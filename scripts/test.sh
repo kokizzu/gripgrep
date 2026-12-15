@@ -87,6 +87,7 @@ printf 'foo\000bar\000\000\000baz\000' > "$TASK_TMP/data/null-data.txt"
 printf 'before\000hit-one\000gap-one\000gap-two\000hit-two\000after\000' > "$TASK_TMP/data/null-data-context.txt"
 printf 'foo\nctx\nbar\nctx\nfoo\nctx\n' > "$TASK_TMP/data/context-separators.txt"
 printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
+printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -774,6 +775,18 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n --field-match-separator '' hit field-separators.txt > "$TASK_TMP/actual"
 printf '2hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --count-matches --with-filename the count-matches.txt > "$TASK_TMP/actual"
+printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --count-matches --invert-match --with-filename the count-matches.txt > "$TASK_TMP/actual"
+printf 'count-matches.txt:1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --count --only-matching --with-filename the count-matches.txt > "$TASK_TMP/actual"
+printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"

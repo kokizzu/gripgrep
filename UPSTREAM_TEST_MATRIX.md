@@ -225,9 +225,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::context` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::context_line_numbers` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::count` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::count_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::count_matches_inverted` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::count_matches_via_only` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::count_matches` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::count_matches_inverted` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::count_matches_via_only` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::dir` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::file_type_add` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_type_add_compose` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

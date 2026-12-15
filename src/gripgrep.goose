@@ -50,6 +50,7 @@ root struct SearchOptions {
     Column:                   bool,
     Vimgrep:                  bool,
     Count:                    bool,
+    CountMatches:             bool,
     Quiet:                    bool,
     Files:                    bool,
     FilesWithMatches:         bool,
@@ -104,6 +105,7 @@ root struct SearchState {
     IgnoreText:            u8[>..],
     IgnoreRules:           IgnoreRule[>..],
     IgnoreSequence:        i64,
+    MatchCount:            i64,
 }
 
 root struct ContextState {
@@ -130,6 +132,7 @@ fn usage() {
     write_stdout("      --no-context-separator    Do not separate context groups\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
+    write_stdout("      --count-matches  Print total matches per file\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
@@ -606,6 +609,27 @@ fn find_search_match(
     return find_line_regex_match(text, offset, options, expression);
 }
 
+fn count_line_matches(
+    text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) -> i64 {
+    var offset = 0;
+    var last_end = -1;
+    var count = 0;
+    while offset <= text.len {
+        var match_start, match_end = find_search_match(text, offset, options, expression);
+        if match_start < 0 { break; }
+        if match_start == match_end && match_end == last_end {
+            if offset == text.len { break; }
+            match_start, match_end = find_search_match(text, offset + 1, options, expression);
+            if match_start < 0 { break; }
+        }
+        count += 1;
+        offset = match_end;
+        last_end = match_end;
+    }
+    return count;
+}
+
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
     let start, _ = find_search_match(text, 0, options, expression);
     var found = start >= 0;
@@ -845,6 +869,9 @@ fn process_line(
     if selected {
         if !options.FilesWithoutMatch { state.AnyMatch = true; }
         file_matches += 1;
+        if options.Count && (options.CountMatches || options.OnlyMatching) {
+            state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
+        }
         if options.Quiet && !options.FilesWithoutMatch { exit(0); }
         if !summaries_only {
             ensure_heading(path, show_filename, options, state, context, output);
@@ -904,8 +931,9 @@ fn process_chunk(
 }
 
 fn count_binary_chunk(
-    chunk:   const u8[:], line: u8[>..]&, file_matches: i64&,
-    options: const SearchOptions&, expression: regex::Regex&,
+    chunk:       const u8[:], line: u8[>..]&, file_matches: i64&,
+    match_count: i64&,
+    options:     const SearchOptions&, expression: regex::Regex&,
 ) {
     var start = 0;
     while start < chunk.len {
@@ -916,7 +944,12 @@ fn count_binary_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline]);
-        if matches_line(line, options, expression) && !max_count_reached(options, file_matches) { file_matches += 1; }
+        if matches_line(line, options, expression) && !max_count_reached(options, file_matches) {
+            file_matches += 1;
+            if options.Count && (options.CountMatches || options.OnlyMatching) {
+                match_count += if options.InvertMatch { 1 } else { count_line_matches(line, options, expression) };
+            }
+        }
         line = [];
         start = newline + 1;
     }
@@ -929,6 +962,7 @@ fn search_binary_file(
     var offset = 0;
     var line: u8[>..] = [];
     var file_matches = 0;
+    state.MatchCount = 0;
     while true {
         var chunk: u8[>..] = [];
         let count = read_file(path, offset, CHUNK_BYTES, chunk);
@@ -939,9 +973,14 @@ fn search_binary_file(
         }
         if count == 0 { break; }
         offset += count;
-        count_binary_chunk(chunk, line, file_matches, options, expression);
+        count_binary_chunk(chunk, line, file_matches, state.MatchCount, options, expression);
     }
-    if line.len > 0 && matches_line(line, options, expression) && !max_count_reached(options, file_matches) { file_matches += 1; }
+    if line.len > 0 && matches_line(line, options, expression) && !max_count_reached(options, file_matches) {
+        file_matches += 1;
+        if options.Count && (options.CountMatches || options.OnlyMatching) {
+            state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(line, options, expression) };
+        }
+    }
     if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
     if file_matches > 0 && !options.Quiet && !options.Count
@@ -986,7 +1025,7 @@ fn finish_search_path(
             append_display_path(row, path, options);
             row.push(if options.Null { 0 } else { ':' });
         }
-        format_int(row, file_matches);
+        format_int(row, if options.CountMatches || options.OnlyMatching { state.MatchCount } else { file_matches });
         row.push('\n');
         append_output(output, row);
         flush_output(output);
@@ -997,6 +1036,7 @@ fn search_file(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    state.MatchCount = 0;
     var probe: u8[>..] = [];
     let probe_size = read_file(path, 0, 4096, probe);
     if probe_size < 0 {
@@ -1040,6 +1080,7 @@ fn search_stdin(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    state.MatchCount = 0;
     var line: u8[>..] = [];
     var next_line = 1;
     var file_matches = 0;
@@ -1634,6 +1675,9 @@ fn main() {
             options.Quiet = true;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
+        } else if !after_double_dash && argument == "--count-matches" {
+            options.Count = true;
+            options.CountMatches = true;
         } else if !after_double_dash && argument == "--files" {
             options.Files = true;
         } else if !after_double_dash && (argument == "-l" || argument == "--files-with-matches") {

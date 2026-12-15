@@ -30,8 +30,9 @@ that executable when the command exits.
   matching with `-w` / `--word-regexp`.
 - NUL-terminated input records with `--null-data`.
 - ASCII case-insensitive search with `-i` / `--ignore-case`.
-- Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
-  names (`-l`), non-matching file names (`--files-without-match`), or just
+- Line numbers (`-n`), per-file matching line counts (`-c`) or total match
+  counts (`--count-matches`), and matching file names (`-l`), non-matching file
+  names (`--files-without-match`), or just
   matched substrings (`-o`).
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
