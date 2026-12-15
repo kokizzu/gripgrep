@@ -229,13 +229,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::count_matches_inverted` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::count_matches_via_only` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::dir` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::file_type_add` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_type_add_compose` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_type_add` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_type_add_compose` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::file_type_clear` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::file_types` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_negate` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_negate_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_types` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_types_all` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_types_negate` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_types_negate_all` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::files` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::files_with_matches` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::files_without_match` | CLI integration | ported | pass | pass |  |
@@ -286,7 +286,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::sortr_accessed` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::type_list` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::unrestricted1` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::unrestricted2` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::unrestricted3` | CLI integration | ported | pass | pass |  |

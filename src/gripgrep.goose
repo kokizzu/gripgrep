@@ -64,6 +64,17 @@ struct GlobRule {
     PatternEnd:    i64  = 0,
 }
 
+struct FileTypeDef {
+    Name:    const u8[:],
+    Pattern: const u8[:],
+    Active:  bool = true,
+}
+
+struct FileTypeSelection {
+    Name:    const u8[:],
+    Include: bool,
+}
+
 struct WorkPath {
     ShowFilename: bool,
     Implicit:     bool,
@@ -200,6 +211,9 @@ root struct SearchOptions {
     SkipTable:                i64[>..],
     GlobText:                 u8[>..],
     GlobRules:                GlobRule[>..],
+    TypeDefinitions:          FileTypeDef[>..],
+    TypeSelections:           FileTypeSelection[>..],
+    TypeList:                 bool,
     IgnoreFiles:              const u8[:][>..],
     CaptureNames:             CaptureName[>..],
 }
@@ -300,6 +314,11 @@ fn usage() {
     write_stdout("      --passthru      Print all lines, marking non-matches as context\n");
     write_stdout("      --stop-on-nonmatch  Stop after the first non-match following a match\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
+    write_stdout("  -t, --type TYPE       Only search files matching a type\n");
+    write_stdout("  -T, --type-not TYPE   Exclude files matching a type\n");
+    write_stdout("      --type-add SPEC  Add a file type definition\n");
+    write_stdout("      --type-clear TYPE Clear a file type definition\n");
+    write_stdout("      --type-list      List supported file types\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
     write_stdout("      --sortr path      Sort files by path in reverse order\n");
@@ -461,6 +480,177 @@ fn glob_matches_path(pattern: const u8[:], path: const u8[:], anchored: bool, ha
         start = end + 1;
     }
     return false;
+}
+
+fn add_file_type_rule(options: SearchOptions&, name: const u8[:], pattern: const u8[:]) {
+    options.TypeDefinitions.push(FileTypeDef { Name: name, Pattern: pattern, Active: true });
+}
+
+fn add_default_file_types(options: SearchOptions&) {
+    add_file_type_rule(options, "c", "*.c");
+    add_file_type_rule(options, "c", "*.h");
+    add_file_type_rule(options, "cpp", "*.cc");
+    add_file_type_rule(options, "cpp", "*.cpp");
+    add_file_type_rule(options, "cpp", "*.cxx");
+    add_file_type_rule(options, "cpp", "*.hh");
+    add_file_type_rule(options, "cpp", "*.hpp");
+    add_file_type_rule(options, "cpp", "*.hxx");
+    add_file_type_rule(options, "css", "*.css");
+    add_file_type_rule(options, "dart", "*.dart");
+    add_file_type_rule(options, "elixir", "*.ex");
+    add_file_type_rule(options, "elixir", "*.exs");
+    add_file_type_rule(options, "go", "*.go");
+    add_file_type_rule(options, "haskell", "*.hs");
+    add_file_type_rule(options, "html", "*.htm");
+    add_file_type_rule(options, "html", "*.html");
+    add_file_type_rule(options, "java", "*.java");
+    add_file_type_rule(options, "js", "*.js");
+    add_file_type_rule(options, "json", "*.json");
+    add_file_type_rule(options, "kotlin", "*.kt");
+    add_file_type_rule(options, "kotlin", "*.kts");
+    add_file_type_rule(options, "lua", "*.lua");
+    add_file_type_rule(options, "make", "Makefile");
+    add_file_type_rule(options, "make", "*.mk");
+    add_file_type_rule(options, "md", "*.md");
+    add_file_type_rule(options, "perl", "*.pl");
+    add_file_type_rule(options, "perl", "*.pm");
+    add_file_type_rule(options, "php", "*.php");
+    add_file_type_rule(options, "py", "*.py");
+    add_file_type_rule(options, "python", "*.py");
+    add_file_type_rule(options, "rb", "*.rb");
+    add_file_type_rule(options, "rust", "*.rs");
+    add_file_type_rule(options, "sh", "*.sh");
+    add_file_type_rule(options, "sql", "*.sql");
+    add_file_type_rule(options, "swift", "*.swift");
+    add_file_type_rule(options, "toml", "*.toml");
+    add_file_type_rule(options, "ts", "*.ts");
+    add_file_type_rule(options, "ts", "*.tsx");
+    add_file_type_rule(options, "xml", "*.xml");
+    add_file_type_rule(options, "yaml", "*.yaml");
+    add_file_type_rule(options, "yaml", "*.yml");
+}
+
+fn clear_file_type(name: const u8[:], options: SearchOptions&) {
+    for index in options.TypeDefinitions.len {
+        if options.TypeDefinitions[index].Name == name { options.TypeDefinitions[index].Active = false; }
+    }
+}
+
+fn select_file_type(name: const u8[:], include: bool, options: SearchOptions&) -> bool {
+    if name.len == 0 {
+        report_error("file type name must not be empty");
+        return false;
+    }
+    options.TypeSelections.push(FileTypeSelection { Name: name, Include: include });
+    return true;
+}
+
+fn add_file_type_definition(specification: const u8[:], options: SearchOptions&) -> bool {
+    let separator = find(specification, ":");
+    if separator <= 0 || separator + 1 >= specification.len {
+        report_error(str("invalid file type definition: ", specification));
+        return false;
+    }
+    let name = specification[..separator];
+    let definition = specification[separator + 1..];
+    if definition.len >= 8 && definition[..8] == "include:" {
+        let names = definition[8..];
+        if names.len == 0 { report_error(str("invalid file type definition: ", specification)); return false; }
+        var included_names: const u8[:][>..] = [];
+        var start = 0;
+        while start < names.len {
+            let relative_end = find(names[start..], ",");
+            let end = if relative_end < 0 { names.len } else { start + relative_end };
+            if end == start { report_error(str("invalid file type definition: ", specification)); return false; }
+            included_names.push(names[start..end]);
+            if relative_end < 0 { break; }
+            start = end + 1;
+            if start >= names.len { report_error(str("invalid file type definition: ", specification)); return false; }
+        }
+        var included_patterns: const u8[:][>..] = [];
+        let definition_count = options.TypeDefinitions.len;
+        for included_name in included_names {
+            var found = false;
+            for index in definition_count {
+                let existing = options.TypeDefinitions[index];
+                if existing.Active && existing.Name == included_name {
+                    included_patterns.push(existing.Pattern);
+                    found = true;
+                }
+            }
+            if !found { report_error(str("unrecognized file type: ", included_name)); return false; }
+        }
+        for pattern in included_patterns { add_file_type_rule(options, name, pattern); }
+        return true;
+    }
+    add_file_type_rule(options, name, definition);
+    return true;
+}
+
+fn file_type_exists(name: const u8[:], options: const SearchOptions&) -> bool {
+    if name == "all" { return true; }
+    for index in options.TypeDefinitions.len {
+        if options.TypeDefinitions[index].Active && options.TypeDefinitions[index].Name == name { return true; }
+    }
+    return false;
+}
+
+fn file_type_matches(path: const u8[:], name: const u8[:], options: const SearchOptions&) -> bool {
+    var filename_start = 0;
+    for index in path.len { if path[index] == '/' { filename_start = index + 1; } }
+    let filename = path[filename_start..];
+    for index in options.TypeDefinitions.len {
+        let definition = options.TypeDefinitions[index];
+        if !definition.Active || (name != "all" && definition.Name != name) { continue; }
+        if glob_match_from(definition.Pattern, 0, filename, 0) { return true; }
+    }
+    return false;
+}
+
+fn file_type_allowed(path: const u8[:], is_directory: bool, options: const SearchOptions&) -> bool {
+    if is_directory || options.TypeSelections.len == 0 { return true; }
+    var has_include = false;
+    for selection in options.TypeSelections { if selection.Include { has_include = true; break; } }
+    var allowed = !has_include;
+    for selection in options.TypeSelections {
+        if file_type_matches(path, selection.Name, options) { allowed = selection.Include; }
+    }
+    return allowed;
+}
+
+fn validate_file_type_selections(options: const SearchOptions&) -> bool {
+    for selection in options.TypeSelections {
+        if !file_type_exists(selection.Name, options) {
+            report_error(str("unrecognized file type: ", selection.Name));
+            return false;
+        }
+    }
+    return true;
+}
+
+fn print_file_types(options: const SearchOptions&) {
+    for index in options.TypeDefinitions.len {
+        let definition = options.TypeDefinitions[index];
+        if !definition.Active { continue; }
+        var already_printed = false;
+        for earlier in index {
+            if options.TypeDefinitions[earlier].Active && options.TypeDefinitions[earlier].Name == definition.Name {
+                already_printed = true;
+                break;
+            }
+        }
+        if already_printed { continue; }
+        write_stdout(definition.Name);
+        write_stdout(": ");
+        var first_pattern = true;
+        for candidate in options.TypeDefinitions {
+            if !candidate.Active || candidate.Name != definition.Name { continue; }
+            if !first_pattern { write_stdout(","); }
+            write_stdout(candidate.Pattern);
+            first_pattern = false;
+        }
+        write_stdout("\n");
+    }
 }
 
 fn relative_to_base(path: const u8[:], base: const u8[:]) -> const u8[:], bool {
@@ -2934,6 +3124,7 @@ fn path_is_hidden(path: const u8[:]) -> bool {
 }
 
 fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchOptions&, state: const SearchState&) -> bool {
+    if !file_type_allowed(path, is_directory, options) { return false; }
     let glob_allowed, glob_matched = command_glob_decision(path, is_directory, options);
     if !glob_allowed { return false; }
     if glob_matched { return true; }
@@ -3283,6 +3474,7 @@ fn main() {
     let process_started_ns = monotonic_ns();
     let argv = args();
     var options = SearchOptions { .. };
+    add_default_file_types(options);
     options.ContextSeparator.append("--");
     var paths:        const u8[:][>..] = [];
     var positionals:  const u8[:][>..] = [];
@@ -3427,6 +3619,36 @@ fn main() {
             options.LineRegexp = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
             options.InvertMatch = true;
+        } else if !after_double_dash && argument == "--type-list" {
+            options.TypeList = true;
+        } else if !after_double_dash && argument == "--type-add" {
+            index += 1;
+            if index >= argv.len { report_error("--type-add requires a definition"); exit(2); }
+            if !add_file_type_definition(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--type-add=" {
+            if !add_file_type_definition(argument[11..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--type-clear" {
+            index += 1;
+            if index >= argv.len { report_error("--type-clear requires a file type"); exit(2); }
+            clear_file_type(argv[index], options);
+        } else if !after_double_dash && argument.len >= 13 && argument[..13] == "--type-clear=" {
+            clear_file_type(argument[13..], options);
+        } else if !after_double_dash && (argument == "-t" || argument == "--type") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a file type")); exit(2); }
+            if !select_file_type(argv[index], true, options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 7 && argument[..7] == "--type=" {
+            if !select_file_type(argument[7..], true, options) { exit(2); }
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-t" {
+            if !select_file_type(argument[2..], true, options) { exit(2); }
+        } else if !after_double_dash && (argument == "-T" || argument == "--type-not") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a file type")); exit(2); }
+            if !select_file_type(argv[index], false, options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--type-not=" {
+            if !select_file_type(argument[11..], false, options) { exit(2); }
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-T" {
+            if !select_file_type(argument[2..], false, options) { exit(2); }
         } else if !after_double_dash && (argument == "-g" || argument == "--glob") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }
@@ -3748,6 +3970,9 @@ fn main() {
         index += 1;
     }
 
+    if options.TypeList { print_file_types(options); exit(0); }
+    if !validate_file_type_selections(options) { exit(2); }
+
     if !options.ThreadsSet {
         var environment_threads: u8[>..] = [];
         if env("RIPGREP_THREADS", environment_threads) {
@@ -3947,7 +4172,7 @@ fn main() {
             }
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
-            if glob_allowed {
+            if glob_allowed && file_type_allowed(path, false, options) {
                 if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortAccessed, sorted_path_order); }
                 else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }

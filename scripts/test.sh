@@ -170,6 +170,16 @@ touch -a -d '2001-01-01 00:00:00 UTC' "$TASK_TMP/sort-accessed/a"
 touch -a -d '2001-01-02 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/c"
 touch -a -d '2001-01-03 00:00:00 UTC' "$TASK_TMP/sort-accessed/b"
 touch -a -d '2001-01-04 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/d"
+mkdir -p "$TASK_TMP/filetypes-basic" "$TASK_TMP/filetypes-lang" "$TASK_TMP/filetypes-custom"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/plain"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.py"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.rs"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-lang/file.py"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-lang/file.rs"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/plain"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.py"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.rs"
+printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.wat"
 
 (
     cd "$TASK_TMP/null-files"
@@ -507,6 +517,53 @@ $TASK_TMP/sort-order/b.txt
 $TASK_TMP/sort-order/c-dir/child.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path -t rust Sherlock "$TASK_TMP/filetypes-lang" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-lang/file.rs:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path -t rust Sherlock "$TASK_TMP/filetypes-lang/file.py" "$TASK_TMP/filetypes-lang/file.rs" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-lang/file.rs:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path -t all Sherlock "$TASK_TMP/filetypes-basic" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-basic/file.py:Sherlock" "$TASK_TMP/filetypes-basic/file.rs:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path -T rust Sherlock "$TASK_TMP/filetypes-lang" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-lang/file.py:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path -T all Sherlock "$TASK_TMP/filetypes-basic" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-basic/plain:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' -t wat Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' -t all Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.rs:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' -T all Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-custom/plain:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' --type-add 'combo:include:wat,py' -t combo Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
+printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"
+rg -q '^python: \*\.py$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Python type\n' >&2; exit 1; }
+rg -q '^rust: \*\.rs$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Rust type\n' >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" --type-clear rust -t rust Sherlock "$TASK_TMP/filetypes-lang" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected selecting a cleared type to fail, got %s\n' "$status" >&2; exit 1; }
+rg -q 'unrecognized file type: rust' "$TASK_TMP/error" || { printf 'expected cleared-type diagnostic\n' >&2; exit 1; }
 
 "$TASK_TMP/gg" --sort accessed --files "$TASK_TMP/sort-accessed" > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<EOF
