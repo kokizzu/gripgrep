@@ -565,7 +565,8 @@ def update_narrow_test_result(output: Path, test_output: str, log: Path, role: s
     for line in lines:
         if row_id(line) == identifier:
             parts = line.split("|")
-            parts[3] = " pending "
+            if role == "gg" and result == "pass" and parts[3].strip() == "pending":
+                parts[3] = " ported "
             parts[result_index] = f" {result} "
             parts[6] = f" {note} "
             changed.append("|".join(parts))

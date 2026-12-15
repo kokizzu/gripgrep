@@ -76,6 +76,12 @@ printf '/haystack\n' > "$TASK_TMP/ignore-file-cwd/.test.gitignore"
 : > "$TASK_TMP/ignore-file-cwd/a/b/c/haystack"
 mkdir -p "$TASK_TMP/binary-report"
 printf 'foo\000bar\nfoo\000baz\n' > "$TASK_TMP/binary-report/hay"
+mkdir -p "$TASK_TMP/binary-late"
+printf 'match before\n' > "$TASK_TMP/data/binary-late.txt"
+for index in {1..9000}; do printf 'padding\n'; done >> "$TASK_TMP/data/binary-late.txt"
+printf '\000match after\n' >> "$TASK_TMP/data/binary-late.txt"
+cp "$TASK_TMP/data/binary-late.txt" "$TASK_TMP/binary-late/hay"
+printf 'prefix abcdef\000suffix\n' > "$TASK_TMP/data/binary-mmap-near-nul.txt"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
@@ -282,12 +288,39 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (
     cd "$TASK_TMP"
-    "$TASK_TMP/gg" -uuu foo binary-report > "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --binary foo binary-report > "$TASK_TMP/actual"
 )
 cat > "$TASK_TMP/expected" <<'EOF'
 binary-report/hay: binary file matches (found "\0" byte around offset 3)
 EOF
 diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" -uuu foo binary-report > "$TASK_TMP/actual"
+)
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-mmap -n match binary-late.txt > "$TASK_TMP/actual"
+printf '1:match before\nbinary file matches (found "\\0" byte around offset 72013)\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --mmap -n abcdef binary-mmap-near-nul.txt > "$TASK_TMP/actual"
+printf 'binary file matches (found "\\0" byte around offset 13)\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf '1:match before\nbinary file matches (found "\\0" byte around offset 72013)\n' > "$TASK_TMP/expected"
+cat binary-late.txt | "$TASK_TMP/gg" --no-mmap -n match > "$TASK_TMP/actual"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+(
+    cd "$TASK_TMP/binary-late"
+    "$TASK_TMP/gg" --no-mmap -n match -g hay > "$TASK_TMP/actual"
+    printf 'hay:1:match before\nhay: WARNING: stopped searching binary file after match (found "\\0" byte around offset 72013)\n' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    set +e
+    "$TASK_TMP/gg" --no-mmap -c match -g hay > "$TASK_TMP/actual"
+    status=$?
+    set -e
+    [[ "$status" -eq 1 ]] || { printf 'expected implicit binary count to be filtered (exit 1), got %s\n' "$status" >&2; exit 1; }
+    [[ ! -s "$TASK_TMP/actual" ]] || { printf 'expected implicit binary count output to be suppressed\n' >&2; exit 1; }
+)
 
 "$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

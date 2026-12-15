@@ -5,7 +5,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-bench.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 FIXTURE="$TASK_TMP/corpus"
-BIN="$TASK_TMP/gg"
+BENCH_BINARY="${GRIPGREP_BENCH_BINARY:-}"
+BIN="${BENCH_BINARY:-$TASK_TMP/gg}"
+REPORT="${GRIPGREP_BENCH_REPORT:-$ROOT/BENCHMARK.md}"
 FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
@@ -14,7 +16,11 @@ REGEX='needle|target-[0-9]{2}'
 
 rg --version > /dev/null
 grep --version > /dev/null
-bash "$ROOT/scripts/gripgrep.sh" build "$BIN"
+if [[ -n "$BENCH_BINARY" ]]; then
+    [[ -x "$BIN" ]] || { printf 'benchmark binary is not executable: %s\n' "$BIN" >&2; exit 2; }
+else
+    bash "$ROOT/scripts/gripgrep.sh" build "$BIN"
+fi
 mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
@@ -141,12 +147,19 @@ rg_version=$(rg --version | sed -n '1p')
 grep_version=$(grep --version | sed -n '1p')
 kernel=$(uname -srmo)
 logical_cpus=$(getconf _NPROCESSORS_ONLN)
-source_commit=$(git rev-parse --short HEAD)
-if ! git diff --quiet HEAD -- src/gripgrep.goose; then
-    source_commit="$source_commit plus uncommitted Goose source changes"
+if [[ -n "${GRIPGREP_BENCH_SOURCE_COMMIT:-}" ]]; then
+    source_commit="$GRIPGREP_BENCH_SOURCE_COMMIT"
+elif [[ -n "$BENCH_BINARY" ]]; then
+    source_commit="prebuilt binary; source commit not supplied"
+else
+    source_commit=$(git rev-parse --short HEAD)
+    if ! git diff --quiet HEAD -- src/gripgrep.goose; then
+        source_commit="$source_commit plus uncommitted Goose source changes"
+    fi
 fi
 
-cat > "$ROOT/BENCHMARK.md" <<EOF
+mkdir -p "$(dirname "$REPORT")"
+cat > "$REPORT" <<EOF
 # grip/gg search benchmark
 
 Measured: $stamp
@@ -202,6 +215,6 @@ baseline for the implemented workloads only.
 EOF
 
 printf 'Fixed and regex output verified across all tools (%s and %s lines).\n' "$match_lines" "$regex_match_lines"
-printf 'Benchmark report written to %s/BENCHMARK.md\n' "$ROOT"
+printf 'Benchmark report written to %s\n' "$REPORT"
 printf 'Fixed medians: grip/gg %s ms, rg %s ms, grep %s ms\n' "$gg_ms" "$rg_ms" "$grep_ms"
 printf 'Regex medians: grip/gg %s ms, rg %s ms, grep %s ms\n' "$gg_regex_ms" "$rg_regex_ms" "$grep_regex_ms"

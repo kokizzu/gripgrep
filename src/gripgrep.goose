@@ -29,6 +29,8 @@ fn monotonic_ns() -> i64 {
 
 let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
+let BINARY_BUFFER_BYTES = 65536;
+let BINARY_BYTE_SET = byte_set("\x00");
 let MAX_DEPTH = 64;
 let OUTPUT_FLUSH_BYTES = 65536;
 // Plain --stats accounts for bytes written through the shared output buffer.
@@ -45,6 +47,7 @@ struct GlobRule {
 
 struct WorkPath {
     ShowFilename: bool,
+    Implicit:     bool,
     Order:        i64,
     PathStart:    i64,
     PathLength:   i64,
@@ -93,6 +96,8 @@ root struct SearchOptions {
     CountMatches:             bool,
     Quiet:                    bool,
     ColorAlways:              bool,
+    BinarySearchAndSuppress:  bool,
+    Mmap:                     bool,
     Json:                     bool,
     Stats:                    bool,
     Files:                    bool,
@@ -116,7 +121,6 @@ root struct SearchOptions {
     NoIgnoreDot:              bool,
     NoIgnoreFiles:            bool,
     UnrestrictedLevel:        i64,
-    BinaryReport:             bool,
     ForceFilename:            bool,
     SuppressFilename:         bool,
     Heading:                  bool,
@@ -1915,7 +1919,7 @@ fn process_line(
     var remembered_text: u8[>..] = [];
     if context_enabled(options) && !summaries_only { remembered_text.append(text); }
     if selected {
-        if !options.FilesWithoutMatch { state.AnyMatch = true; }
+        if !options.FilesWithoutMatch && !options.Count { state.AnyMatch = true; }
         file_matches += 1;
         if options.Stats && !options.Json {
             state.StatsMatchedLines += 1;
@@ -1929,6 +1933,16 @@ fn process_line(
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
         }
         if options.Quiet && !options.FilesWithoutMatch && !options.Stats { exit(0); }
+        if options.Mmap && !options.Text && !options.NullData && !options.InvertMatch
+            && !options.Count && !options.FilesWithMatches && !options.FilesWithoutMatch && !options.Json {
+            let nul_relative = find_any(raw_line, BINARY_BYTE_SET);
+            if nul_relative >= 0 {
+                print_binary_notice(path, show_filename, options, absolute_offset + nul_relative, false, output);
+                context.Stopped = true;
+                return;
+            }
+        }
+        if options.FilesWithMatches { context.Stopped = true; return; }
         if !summaries_only && !options.Quiet {
             if !options.Json { ensure_heading(path, show_filename, options, state, context, output); }
             if context_enabled(options) {
@@ -2071,23 +2085,35 @@ fn search_binary_file(
     finish_search_path(path, show_filename, options, file_matches, state, output);
     if file_matches > 0 && !options.Quiet && !options.Count
         && !options.FilesWithMatches && !options.FilesWithoutMatch {
-        var row: u8[>..] = [];
-        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
-            append_display_path(row, path, options);
-            row.append(": ");
-        }
-        row.append("binary file matches (found \"\\0\" byte around offset ");
-        format_int(row, nul_offset);
-        row.append(")\n");
-        append_output(output, row);
-        flush_output(output);
+        print_binary_notice(path, show_filename, options, nul_offset, false, output);
     }
+}
+
+fn print_binary_notice(
+    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    nul_offset: i64, warning: bool, output: u8[>..]&,
+) {
+    var row: u8[>..] = [];
+    if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+        append_display_path(row, path, options);
+        row.append(": ");
+    }
+    if warning {
+        row.append("WARNING: stopped searching binary file after match (found \"\\0\" byte around offset ");
+    } else {
+        row.append("binary file matches (found \"\\0\" byte around offset ");
+    }
+    format_int(row, nul_offset);
+    row.append(")\n");
+    append_output(output, row);
+    flush_output(output);
 }
 
 fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
     file_matches: i64, state: SearchState&, output: u8[>..]&,
 ) {
+    if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
     if options.Stats && !options.Json && file_matches > 0 {
         state.StatsSearchesWithMatch += 1;
     }
@@ -2126,7 +2152,7 @@ fn finish_search_path(
 }
 
 fn search_file(
-    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     state.MatchCount = 0;
@@ -2138,18 +2164,23 @@ fn search_file(
         state.JsonFileMatches = 0;
         state.JsonFileStartNs = monotonic_ns();
     }
-    var probe: u8[>..] = [];
-    let probe_size = read_file(path, 0, 4096, probe);
-    if probe_size < 0 {
-        report_error(str("cannot read ", path));
-        state.HadError = true;
-        return;
-    }
     if options.Stats && !options.Json { state.StatsSearches += 1; }
-    let nul_offset = if options.Text || options.NullData { -1 } else { find(probe, "\x00") };
-    if nul_offset >= 0 {
-        if options.BinaryReport { search_binary_file(path, show_filename, options, expression, state, output, nul_offset); }
-        return;
+
+    if options.Mmap && !options.Text && !options.NullData {
+        var prefix: u8[>..] = [];
+        let prefix_size = read_file(path, 0, BINARY_BUFFER_BYTES, prefix);
+        if prefix_size < 0 {
+            report_error(str("cannot read ", path));
+            state.HadError = true;
+            return;
+        }
+        let nul_offset = find_any(prefix, BINARY_BYTE_SET);
+        if nul_offset >= 0 {
+            if !implicit || options.BinarySearchAndSuppress {
+                search_binary_file(path, show_filename, options, expression, state, output, nul_offset);
+            }
+            return;
+        }
     }
 
     if options.Multiline {
@@ -2164,6 +2195,16 @@ fn search_file(
                 return;
             }
             if count == 0 { break; }
+            if !options.Text && !options.NullData {
+                let relative_nul = find_any(chunk, BINARY_BYTE_SET);
+                if relative_nul >= 0 {
+                    if !implicit || options.BinarySearchAndSuppress {
+                        search_binary_file(path, show_filename, options, expression, state, output,
+                            offset + relative_nul);
+                    }
+                    return;
+                }
+            }
             data.append(chunk);
             offset += count;
             if options.Json { state.JsonFileBytesSearched = offset; }
@@ -2187,12 +2228,33 @@ fn search_file(
             return;
         }
         if count == 0 { break; }
+        let chunk_start = offset;
         offset += count;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
-        if context.Stopped { break; }
-        if max_count_reached(options, file_matches)
-            && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
+        let relative_nul = if !options.Text && !options.NullData && !options.Mmap { find_any(chunk, BINARY_BYTE_SET) } else { -1 };
+        if relative_nul >= 0 {
+            let detection_boundary = (chunk_start + relative_nul) / BINARY_BUFFER_BYTES * BINARY_BUFFER_BYTES;
+            let safe_bytes = max(0, detection_boundary - chunk_start);
+            if safe_bytes > 0 {
+                process_chunk(path, show_filename, chunk[..safe_bytes], line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+            }
+            if context.Stopped || (max_count_reached(options, file_matches)
+                && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
+            if !implicit || options.BinarySearchAndSuppress {
+                search_binary_file(path, show_filename, options, expression, state, output,
+                    chunk_start + relative_nul);
+            } else if file_matches > 0 && !options.Count && !options.FilesWithoutMatch
+                && !options.Quiet && !options.Json {
+                print_binary_notice(path, show_filename, options,
+                    chunk_start + relative_nul, true, output);
+            }
+            return;
+        }
+        process_chunk(path, show_filename, chunk, line, next_line, next_offset,
+            options, expression, file_matches, state, context, output);
+        if context.Stopped || (max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, next_offset, false,
@@ -2218,18 +2280,13 @@ fn search_stdin(
     }
     if options.Multiline {
         var data: u8[>..] = [];
-        var checked_binary_prefix = false;
         while true {
             var chunk: u8[>..] = [];
             if !read_stdin(chunk, CHUNK_BYTES) { break; }
-            if !checked_binary_prefix {
-                let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
-                if !options.Text && !options.NullData && find(probe, "\x00") >= 0 { return; }
-                checked_binary_prefix = true;
-            }
             data.append(chunk);
             if options.Json { state.JsonFileBytesSearched += chunk.len; }
         }
+        if !options.Text && !options.NullData && find_any(data, BINARY_BYTE_SET) >= 0 { return; }
         search_multiline(path, show_filename, data, options, expression, state, output);
         return;
     }
@@ -2237,32 +2294,68 @@ fn search_stdin(
     var next_line = 1;
     var next_offset = 0;
     var file_matches = 0;
-    var checked_binary_prefix = false;
+    var input_offset = 0;
+    var binary_mode = false;
+    var nul_offset = -1;
     var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
         if !read_stdin(chunk, CHUNK_BYTES) { break; }
         if options.Json { state.JsonFileBytesSearched += chunk.len; }
-        if !checked_binary_prefix {
-            let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
-            if !options.Text && !options.NullData && find(probe, "\x00") >= 0 { return; }
-            checked_binary_prefix = true;
+        let relative_nul = if !binary_mode && !options.Text && !options.NullData && !options.Mmap {
+            find_any(chunk, BINARY_BYTE_SET)
+        } else { -1 };
+        if relative_nul >= 0 {
+            let detection_boundary = (input_offset + relative_nul) / BINARY_BUFFER_BYTES * BINARY_BUFFER_BYTES;
+            let safe_bytes = max(0, detection_boundary - input_offset);
+            if safe_bytes > 0 {
+                process_chunk(path, show_filename, chunk[..safe_bytes], line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+            }
+            if context.Stopped || max_count_reached(options, file_matches)
+                && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
+            binary_mode = true;
+            nul_offset = input_offset + relative_nul;
+            count_binary_chunk(chunk[safe_bytes..], line, file_matches, state.MatchCount, options, expression);
+        } else if binary_mode {
+            count_binary_chunk(chunk, line, file_matches, state.MatchCount, options, expression);
+        } else {
+            process_chunk(path, show_filename, chunk, line, next_line, next_offset,
+                options, expression, file_matches, state, context, output);
         }
-        process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        input_offset += chunk.len;
         if context.Stopped { break; }
-        if max_count_reached(options, file_matches)
+        if !binary_mode && max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, next_offset, false,
-            options, expression, file_matches, state, context, output);
+        if binary_mode {
+            var end = line.len;
+            if end > 0 && line[end - 1] == record_terminator(options) { end -= 1; }
+            if options.Crlf && end > 0 && line[end - 1] == '\r' { end -= 1; }
+            let text = line[..end];
+            if matches_line(text, options, expression) {
+                file_matches += 1;
+                if options.Count && (options.CountMatches || options.OnlyMatching) {
+                    state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
+                }
+            }
+        } else {
+            process_line(path, show_filename, line, next_line, next_offset, false,
+                options, expression, file_matches, state, context, output);
+        }
     }
+    if binary_mode && file_matches > 0 && !options.Quiet && !options.Count
+        && !options.FilesWithMatches && !options.FilesWithoutMatch && !options.Json {
+        print_binary_notice(path, show_filename, options, nul_offset, false, output);
+    }
+    if binary_mode && options.Quiet && file_matches > 0 { exit(0); }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
 }
 
 fn process_file_path(
-    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     if options.Files {
@@ -2275,15 +2368,15 @@ fn process_file_path(
         }
         state.AnyMatch = true;
     } else {
-        search_file(path, show_filename, options, expression, state, output);
+        search_file(path, show_filename, implicit, options, expression, state, output);
     }
 }
 
-fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, order: i64&) {
+fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, order: i64&) {
     let path_start = path_data.len;
     path_data.append(path);
     path_data.push(0);
-    paths.push(WorkPath { ShowFilename: show_filename, Order: order, PathStart: path_start, PathLength: path.len });
+    paths.push(WorkPath { ShowFilename: show_filename, Implicit: implicit, Order: order, PathStart: path_start, PathLength: path.len });
     order += 1;
 }
 
@@ -3030,11 +3123,13 @@ fn main() {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
         } else if !after_double_dash && (argument == "--mmap" || argument == "--no-mmap") {
-            // The streaming reader has no mmap path; both flags preserve output.
+            options.Mmap = argument == "--mmap";
         } else if !after_double_dash && (argument == "-a" || argument == "--text") {
             options.Text = true;
+            options.BinarySearchAndSuppress = false;
         } else if !after_double_dash && argument == "--binary" {
             options.Text = false;
+            options.BinarySearchAndSuppress = true;
         } else if !after_double_dash && argument == "--path-separator" {
             index += 1;
             if index >= argv.len {
@@ -3401,10 +3496,14 @@ fn main() {
             options.NoIgnoreFiles = false;
         } else if !after_double_dash && (argument == "-u" || argument == "--unrestricted") {
             options.UnrestrictedLevel += 1;
+            if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
         } else if !after_double_dash && argument == "-uu" {
             options.UnrestrictedLevel += 2;
+            if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
         } else if !after_double_dash && argument == "-uuu" {
             options.UnrestrictedLevel += 3;
+            options.Text = false;
+            options.BinarySearchAndSuppress = true;
         } else if !after_double_dash && argument == "-H" {
             options.ForceFilename = true;
             options.SuppressFilename = false;
@@ -3462,7 +3561,6 @@ fn main() {
         options.NoIgnoreDot = true;
     }
     if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
-    if options.UnrestrictedLevel >= 3 { options.BinaryReport = true; }
 
     let pattern_from_positionals = !options.Files && !has_pattern && positionals.len > 0;
     if options.Files {
@@ -3597,6 +3695,7 @@ fn main() {
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
+        pending.push(0);
         pending.append(path);
         pending.push('\n');
     }
@@ -3606,7 +3705,8 @@ fn main() {
         var path: u8[>..] = [];
         let show_filename = pending[pending_index] != 0;
         let depth = pending[pending_index + 1] as i64;
-        let path_start = pending_index + 2;
+        let implicit = pending[pending_index + 2] != 0;
+        let path_start = pending_index + 3;
         let path_end_offset = find(pending[path_start..], "\n");
         if path_end_offset < 0 { report_error("internal path queue is invalid"); exit(2); }
         let path_end = path_start + path_end_offset;
@@ -3614,7 +3714,7 @@ fn main() {
         pending_index = path_end + 1;
 
         if path == "-" {
-            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, sorted_path_order); }
+            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
@@ -3636,6 +3736,7 @@ fn main() {
                 if (child_is_directory || file_exists(child)) && path_is_allowed(child, child_is_directory, options, state) {
                     pending.push(1);
                     pending.push((depth + 1) as u8);
+                    pending.push(1);
                     pending.append(child);
                     pending.push('\n');
                 }
@@ -3643,8 +3744,8 @@ fn main() {
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed {
-                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, sorted_path_order); }
-                else { process_file_path(path, show_filename, options, expression, state, output); }
+                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, sorted_path_order); }
+                else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }
         } else {
             report_error(str("path does not exist: ", path));
@@ -3657,7 +3758,7 @@ fn main() {
             let entry = sorted_paths[path_index];
             let file_path = sorted_path_data[entry.PathStart..entry.PathStart + entry.PathLength];
             if file_path == "-" { search_stdin(file_path, entry.ShowFilename, options, expression, state, output); }
-            else { process_file_path(file_path, entry.ShowFilename, options, expression, state, output); }
+            else { process_file_path(file_path, entry.ShowFilename, entry.Implicit, options, expression, state, output); }
         }
     }
     emit_json_summary(options, state, output);

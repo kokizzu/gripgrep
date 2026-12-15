@@ -38,34 +38,34 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 
 | Upstream test ID | Kind | Port status | Reference result | GG result | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `tests/binary.rs::after_match1_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_explicit` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_explicit_count` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_explicit_text` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::after_match1_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_binary` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_implicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_implicit_binary` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_implicit_count` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_implicit_count_binary` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_implicit_path` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_implicit_quiet` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match1_implicit_text` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::after_match1_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match2_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_stdin` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match2_implicit` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::after_match2_implicit_text` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::before_match1_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match1_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match1_implicit_binary` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match1_explicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::before_match1_implicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::before_match1_implicit_binary` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::before_match1_implicit_text` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::before_match2_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match2_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match2_explicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::before_match2_implicit` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::before_match2_implicit_text` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::matching_files_inconsistent_with_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::matching_files_inconsistent_with_count` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_after_nul_match` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_binary_flag` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_match_count` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_match_explicit` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_match_implicit` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_match_multiple` | CLI integration | ported | pass | pass |  |
-| `tests/binary.rs::mmap_match_near_nul` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::mmap_match_near_nul` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_text_flag` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::context_sep` | CLI integration | ported | pass | pass |  |
@@ -201,8 +201,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::after_context_line_numbers` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::before_context` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::before_context_line_numbers` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::binary_convert` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::binary_convert_mmap` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::binary_convert` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::binary_convert_mmap` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::binary_quit` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::binary_quit_mmap` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::binary_search_mmap` | CLI integration | ported | pass | pass |  |

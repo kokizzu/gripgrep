@@ -1,10 +1,11 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test format format-check benchmark clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-integration-test upstream-integration-32-test upstream-workspace-test plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-upstream-matrix format format-check benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-integration-test upstream-integration-32-test upstream-workspace-test plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
-	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean-prune-scratch SCRATCH=/tmp/... Remove reviewed task scratch' '  make clean          Remove the generated build/ directory'
+	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean-prune-scratch SCRATCH=/tmp/... Remove reviewed task scratch' '  make clean          Remove the generated build/ directory'
+	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 
 goose-version:
 	@bash scripts/gripgrep.sh version
@@ -29,8 +30,11 @@ run:
 	@test -n "$(ARGS)" || (printf '%s\n' 'Usage: make run ARGS="PATTERN [PATH ...]"' >&2; exit 2)
 	@bash scripts/gripgrep.sh run $(ARGS)
 
-test:
+test: test-upstream-matrix
 	@bash scripts/test.sh
+
+test-upstream-matrix:
+	@PYTHONDONTWRITEBYTECODE=1 python3 tests/test_upstream_test_matrix.py
 
 format:
 	@bash scripts/gripgrep.sh goose format src/gripgrep.goose
@@ -39,8 +43,16 @@ format-check:
 	@bash scripts/gripgrep.sh goose format --check src/gripgrep.goose
 
 # Performance comparison
+BENCH_BINARY ?=
+BENCH_REPORT ?=
+BENCH_SOURCE_COMMIT ?=
+BENCH_BASELINE_REF ?= HEAD
+
 benchmark:
-	@bash scripts/benchmark.sh
+	@GRIPGREP_BENCH_BINARY="$(BENCH_BINARY)" GRIPGREP_BENCH_REPORT="$(BENCH_REPORT)" GRIPGREP_BENCH_SOURCE_COMMIT="$(BENCH_SOURCE_COMMIT)" bash scripts/benchmark.sh
+
+benchmark-compare:
+	@BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" bash scripts/benchmark-compare.sh
 
 clean:
 	@bash scripts/gripgrep.sh clean
@@ -63,6 +75,7 @@ UPSTREAM_TEST_REF ?= 3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f
 UPSTREAM_TEST_MATRIX ?= UPSTREAM_TEST_MATRIX.md
 UPSTREAM_TEST_SCRATCH ?= /tmp/gripgrep-upstream-tests-3e85c6c1
 UPSTREAM_TEST_BINARY ?= build/gg
+UPSTREAM_TEST_BINARY_32 ?= build/gg-i686
 UPSTREAM_TEST_ROLE ?= gg
 
 install-upstream-rust-toolchain:
@@ -80,8 +93,8 @@ check-upstream-test-matrix: install-upstream-rust-toolchain
 upstream-integration-test: build install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py integration --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)" --binary "$(UPSTREAM_TEST_BINARY)" --role "$(UPSTREAM_TEST_ROLE)"
 
-upstream-integration-32-test: install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py integration-32 --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)" --binary "$(UPSTREAM_TEST_BINARY)" --role "$(UPSTREAM_TEST_ROLE)"
+upstream-integration-32-test: build-32 install-upstream-rust-toolchain
+	@python3 scripts/upstream_test_matrix.py integration-32 --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)" --binary "$(UPSTREAM_TEST_BINARY_32)" --role "$(UPSTREAM_TEST_ROLE)"
 
 upstream-workspace-test: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py workspace-test --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
