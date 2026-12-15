@@ -354,6 +354,7 @@ fn usage() {
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
+    write_stdout("      --no-unicode    Search using byte-oriented regex semantics\n");
     write_stdout("  -s, --case-sensitive  Search case sensitively\n");
     write_stdout("  -S, --smart-case     Search case insensitively for lowercase patterns\n");
     write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
@@ -4160,6 +4161,8 @@ fn main() {
         } else if !after_double_dash && (argument == "-s" || argument == "--case-sensitive") {
             options.IgnoreCase = false;
             options.SmartCase = false;
+        } else if !after_double_dash && argument == "--no-unicode" {
+            // The regex engine is byte-oriented and uses ASCII classes already.
         } else if !after_double_dash && (argument == "-n" || argument == "--line-number") {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-b" || argument == "--byte-offset") {

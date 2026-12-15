@@ -27,7 +27,8 @@ that executable when the command exits.
 
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
 - Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
-  matching with `-w` / `--word-regexp`.
+  matching with `-w` / `--word-regexp`. `--no-unicode` is accepted for
+  compatibility with ripgrep's byte-oriented regex mode.
 - NUL-terminated input records with `--null-data`.
 - ASCII case-insensitive search with `-i` / `--ignore-case`, case-sensitive
   search with `-s` / `--case-sensitive`, and ASCII smart case with `-S` /
@@ -133,7 +134,9 @@ that executable when the command exits.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search compressed input, or
-provide parallel search, PCRE2, or Unicode case folding. The
+provide parallel search, PCRE2, or Unicode regex semantics and case folding.
+The regex engine is byte-oriented; `--no-unicode` is accepted because that is
+the engine's current mode, and `--unicode` is not implemented. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially. The
 ignore support does not read global Git exclude files or expand brace

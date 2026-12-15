@@ -226,6 +226,7 @@ printf '     0123456789abcdefghijklmnopqrstuvwxyz\n' > "$TASK_TMP/data/trim-max-
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
+printf 'some.domain.com\nsome.domain.com/x\n' > "$TASK_TMP/data/no-unicode-word.txt"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
 mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
@@ -1232,6 +1233,10 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -w --vimgrep min word > "$TASK_TMP/actual"
 printf 'word:1:9:minimum min amin\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --no-unicode -w -o '(\w+\.)*domain\.(\w+)' no-unicode-word.txt > "$TASK_TMP/actual"
+printf 'some.domain.com\nsome.domain.com\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -won 'min|max' word > "$TASK_TMP/actual"
