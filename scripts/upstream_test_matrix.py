@@ -155,12 +155,36 @@ def install_toolchain(version: str) -> None:
     rustup = shutil.which("rustup")
     if rustup is None:
         raise ValueError("rustup is not installed or is not on PATH")
+    installed = subprocess.run([rustup, "run", version, "rustc", "--version"], cwd=repo_root(),
+                               env=os.environ.copy(), text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, check=False)
+    if installed.returncode == 0:
+        print(installed.stdout.strip())
+        print(f"Using installed Rust toolchain {version}.")
+        return
     log = state_dir() / f"rustup-install-{version}.log"
     run_capture([rustup, "toolchain", "install", version, "--profile", "minimal"],
                 cwd=repo_root(), env=os.environ.copy(), log=log)
     version_output = run([rustup, "run", version, "rustc", "--version"], cwd=repo_root()).stdout.strip()
     print(version_output)
     print(f"Toolchain installation log: {log}")
+
+
+def install_rust_target(target: str) -> None:
+    rustup = shutil.which("rustup")
+    if rustup is None:
+        raise ValueError("rustup is not installed or is not on PATH")
+    installed = run([rustup, "target", "list", "--installed", "--toolchain", UPSTREAM_RUST],
+                    cwd=repo_root()).stdout.splitlines()
+    if target in installed:
+        print(f"Rust target {target} is already installed for Rust {UPSTREAM_RUST}.")
+        return
+    log = state_dir() / f"rustup-target-{target}.log"
+    started = time.monotonic()
+    run_capture([rustup, "target", "add", "--toolchain", UPSTREAM_RUST, target],
+                cwd=repo_root(), env=os.environ.copy(), log=log)
+    print(f"Installed/verified Rust target {target} for Rust {UPSTREAM_RUST} in {time.monotonic() - started:.3f}s.")
+    print(f"Target installation log: {log}")
 
 
 def run_capture(command: list[str], *, cwd: Path, env: dict[str, str], log: Path,
@@ -309,6 +333,8 @@ def check_matrix(ref: str, output: Path, scratch: Path) -> None:
 def update_integration_results(output: Path, test_output: str, log: Path, role: str) -> tuple[int, int, int]:
     results = {match.group(1): match.group(2) for line in test_output.splitlines()
                if (match := RESULT_TEST.match(line))}
+    narrow_test = "f362_u64_to_narrow_usize_overflow"
+    narrow_missing = not any(name.endswith(narrow_test) for name in results)
     lines = output.read_text(encoding="utf-8").splitlines()
     changed: list[str] = []
     passed = failed = 0
@@ -328,6 +354,9 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
             failed += 1
             result_text = "fail"
             note = f"See {log}"
+        elif identifier == "tests/feature.rs::f362_u64_to_narrow_usize_overflow":
+            changed.append(line)
+            continue
         elif "| platform-gated |" in line:
             changed.append(line)
             continue
@@ -340,9 +369,74 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
         parts[6] = f" {note} "
         changed.append("|".join(parts))
     total = sum(1 for line in lines if "| CLI integration |" in line)
-    platform_gated = sum(1 for line in lines if "| CLI integration |" in line and "| platform-gated |" in line)
+    platform_gated = matrix_platform_gated_count(lines, role)
+    narrow_result = matrix_narrow_result(lines, role)
     output.write_text("\n".join(changed) + "\n", encoding="utf-8")
-    return passed, failed, max(0, total - platform_gated - passed - failed)
+    excluded_narrow = int(narrow_missing and narrow_result in ("pass", "fail"))
+    return passed, failed, max(0, total - platform_gated - passed - failed - excluded_narrow)
+
+
+def matrix_narrow_result(lines: list[str], role: str) -> str:
+    identifier = "tests/feature.rs::f362_u64_to_narrow_usize_overflow"
+    result_index = 4 if role == "reference" else 5
+    for line in lines:
+        if row_id(line) == identifier:
+            return line.split("|")[result_index].strip()
+    raise ValueError(f"matrix is missing 32-bit-only case {identifier}")
+
+
+def matrix_platform_gated_count(lines: list[str], role: str) -> int:
+    result_index = 4 if role == "reference" else 5
+    return sum(1 for line in lines if "| CLI integration |" in line
+               and line.split("|")[result_index].strip() == "platform-gated")
+
+
+def update_narrow_test_result(output: Path, test_output: str, log: Path, role: str,
+                              behavior_ok: bool, probe_note: str) -> str:
+    identifier = "tests/feature.rs::f362_u64_to_narrow_usize_overflow"
+    matching = [match for line in test_output.splitlines()
+                if (match := RESULT_TEST.match(line)) and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")]
+    if len(matching) != 1:
+        raise RuntimeError(f"expected exactly one 32-bit-only test result, found {len(matching)}; see {log}")
+    result = "pass" if matching[0].group(2) == "ok" and behavior_ok else "fail"
+    lines = output.read_text(encoding="utf-8").splitlines()
+    changed: list[str] = []
+    found = False
+    result_index = 4 if role == "reference" else 5
+    note = "" if result == "pass" else f"{probe_note}; see {log}"
+    for line in lines:
+        if row_id(line) == identifier:
+            parts = line.split("|")
+            parts[3] = " pending "
+            parts[result_index] = f" {result} "
+            parts[6] = f" {note} "
+            changed.append("|".join(parts))
+            found = True
+        else:
+            changed.append(line)
+    if not found:
+        raise ValueError(f"matrix is missing 32-bit-only case {identifier}")
+    output.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    return result
+
+
+def probe_narrow_overflow(binary: Path, env: dict[str, str]) -> tuple[bool, str, str]:
+    with tempfile.TemporaryDirectory(prefix="narrow-overflow-", dir=env["TMPDIR"]) as directory:
+        root = Path(directory)
+        (root / "foo").write_bytes(b"x" * 1_000_000)
+        result = subprocess.run(
+            [str(binary), "--path-separator", "/", "--dfa-size-limit", "34359738368M", "--files"],
+            cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    expected_error = "size is too big" in result.stderr.lower()
+    if expected_error and result.returncode != 0:
+        note = f"overflow probe exit={result.returncode}, expected diagnostic present"
+    elif "unsupported option: --path-separator" in result.stderr:
+        note = "probe blocked because --path-separator is unsupported"
+    elif "cannot reserve data stack address space" in result.stderr:
+        note = "probe blocked by Goose 32-bit data-stack reservation"
+    else:
+        note = f"overflow probe exit={result.returncode}, expected diagnostic missing"
+    return result.returncode != 0 and expected_error, note, result.stderr
 
 
 def probe_ignore_behavior(binary: Path, env: dict[str, str]) -> tuple[str, tuple[int, str], tuple[int, str], tuple[int, str]]:
@@ -393,12 +487,58 @@ def run_integration(ref: str, binary: Path, output: Path, scratch: Path, role: s
     with log.open("a", encoding="utf-8") as stream:
         stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
     passed, failed, not_run = update_integration_results(output, output_text, log, role)
-    platform_gated = sum(1 for line in output.read_text(encoding="utf-8").splitlines()
-                         if "| CLI integration |" in line and "| platform-gated |" in line)
+    platform_gated = matrix_platform_gated_count(output.read_text(encoding="utf-8").splitlines(), role)
     print(f"{role} integration result against {binary}: {passed} passed, {failed} failed, {not_run} runnable not reported, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
     print(f"Full test log: {log}")
-    if exit_code != 0 or passed + failed + not_run != INTEGRATION_COUNT - platform_gated or failed or not_run:
+    narrow_reported = any((match := RESULT_TEST.match(line)) and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")
+                          for line in output_text.splitlines())
+    narrow_previously_run = matrix_narrow_result(output.read_text(encoding="utf-8").splitlines(), role) in ("pass", "fail")
+    excluded_narrow = int(not narrow_reported and narrow_previously_run)
+    if exit_code != 0 or passed + failed + not_run != INTEGRATION_COUNT - platform_gated - excluded_narrow or failed or not_run:
         raise RuntimeError(f"expected every Linux-buildable integration case to report a result")
+
+
+def run_narrow_integration(ref: str, binary: Path, output: Path, scratch: Path, role: str) -> None:
+    commit = resolve_commit(ref)
+    source = prepare_source(commit, scratch)
+    patched_test_util(source)
+    install_rust_target("i686-unknown-linux-gnu")
+    env = cargo_env(scratch)
+    if role == "reference":
+        build_log = state_dir() / "upstream-build-reference-i686.log"
+        build_started = time.monotonic()
+        build_output, build_exit = run_capture(
+            ["cargo", "build", "--target", "i686-unknown-linux-gnu", "--package", "ripgrep", "--bin", "rg"],
+            cwd=source, env=env, log=build_log, allow_failure=True)
+        build_elapsed = time.monotonic() - build_started
+        with build_log.open("a", encoding="utf-8") as stream:
+            stream.write(f"\nMeasured elapsed time: {build_elapsed:.3f} seconds; exit={build_exit}.\n")
+        if build_exit != 0:
+            tail = "\n".join(build_output.splitlines()[-100:])
+            raise RuntimeError(f"32-bit upstream reference build failed; full output: {build_log}\n{tail}")
+        print(f"Built 32-bit upstream reference in {build_elapsed:.3f}s; log: {build_log}")
+        binary = scratch / "cargo-target/i686-unknown-linux-gnu/debug/rg"
+    else:
+        binary = binary.expanduser().resolve()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError(f"test binary is missing or not executable: {binary}")
+    log = state_dir() / f"upstream-integration-32-{role}-{binary.name}.log"
+    env["GRIPGREP_TEST_BINARY"] = str(binary)
+    env.pop("RIPGREP_CONFIG_PATH", None)
+    behavior_ok, probe_note, probe_stderr = probe_narrow_overflow(binary, env)
+    command = ["cargo", "test", "--target", "i686-unknown-linux-gnu", "--package", "ripgrep", "--test", "integration",
+               "f362_u64_to_narrow_usize_overflow", "--", "--test-threads=1"]
+    started = time.monotonic()
+    test_output, exit_code = run_capture(command, cwd=source, env=env, log=log, allow_failure=True)
+    elapsed = time.monotonic() - started
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(f"\nBehavior probe: {probe_note}; stderr={probe_stderr!r}\n")
+        stream.write(f"Measured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
+    result = update_narrow_test_result(output, test_output, log, role, behavior_ok, probe_note)
+    print(f"{role} 32-bit-only case: {result}; {probe_note}; elapsed {elapsed:.3f}s; binary {binary}.")
+    print(f"Full test log: {log}")
+    if exit_code != 0 or result != "pass":
+        raise RuntimeError("expected the 32-bit-only upstream integration case to pass")
 
 
 def plan_clean(scratch: Path) -> None:
@@ -444,7 +584,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -463,6 +603,8 @@ def main() -> int:
         check_matrix(args.ref, output, scratch)
     elif args.mode == "integration":
         run_integration(args.ref, Path(args.binary), output, scratch, args.role)
+    elif args.mode == "integration-32":
+        run_narrow_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
