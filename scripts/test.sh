@@ -89,6 +89,8 @@ printf 'foo\nctx\nbar\nctx\nfoo\nctx\n' > "$TASK_TMP/data/context-separators.txt
 printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
 printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/data/dfa-size-limit.txt"
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
+printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -788,6 +790,42 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --count --only-matching --with-filename the count-matches.txt > "$TASK_TMP/actual"
 printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -S word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --smart-case Word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -S word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -i Word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -i -S Word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -S -i Word smart-case.txt > "$TASK_TMP/actual"
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -S -s word smart-case.txt > "$TASK_TMP/actual"
+printf 'word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -S éclair unicode-smart-case.txt > "$TASK_TMP/actual"
+printf 'éclair\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -S Éclair unicode-smart-case.txt > "$TASK_TMP/actual"
+printf 'Éclair\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"

@@ -45,6 +45,7 @@ root struct SearchOptions {
     Pattern:                  const u8[:],
     FixedStrings:             bool,
     IgnoreCase:               bool,
+    SmartCase:                bool,
     WordRegexp:               bool,
     LineRegexp:               bool,
     InvertMatch:              bool,
@@ -126,6 +127,8 @@ fn usage() {
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
+    write_stdout("  -s, --case-sensitive  Search case sensitively\n");
+    write_stdout("  -S, --smart-case     Search case insensitively for lowercase patterns\n");
     write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
@@ -1602,6 +1605,83 @@ fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, boo
     return count, true;
 }
 
+fn pattern_has_non_ascii(pattern: const u8[:]) -> bool {
+    for byte in pattern { if byte >= 128 { return true; } }
+    return false;
+}
+
+fn smart_case_ignore_case(pattern: const u8[:]) -> bool {
+    // Goose's regex engine currently folds ASCII only and has no Unicode
+    // property support. Keep non-ASCII patterns sensitive instead of
+    // guessing whether a Unicode scalar is uppercase.
+    if pattern_has_non_ascii(pattern) { return false; }
+    var has_literal = false;
+    var in_class = false;
+    var index = 0;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if byte == '\\' {
+            index += 1;
+            if index >= pattern.len { break; }
+            let escaped = pattern[index];
+            if escaped == 'Q' {
+                index += 1;
+                while index < pattern.len {
+                    if pattern[index] == '\\' && index + 1 < pattern.len && pattern[index + 1] == 'E' {
+                        index += 2;
+                        break;
+                    }
+                    let quoted = pattern[index];
+                    if quoted >= 'A' && quoted <= 'Z' { return false; }
+                    has_literal = true;
+                    index += 1;
+                }
+                continue;
+            }
+            if (escaped == 'p' || escaped == 'P') && index + 1 < pattern.len && pattern[index + 1] == '{' {
+                index += 2;
+                while index < pattern.len && pattern[index] != '}' { index += 1; }
+                if index < pattern.len { index += 1; }
+                continue;
+            }
+            if escaped >= 128 {
+                has_literal = true;
+                index += 1;
+                continue;
+            }
+            if (escaped >= 'a' && escaped <= 'z') || (escaped >= 'A' && escaped <= 'Z') || (escaped >= '0' && escaped <= '9') {
+                // Regex classes, assertions, and character escapes are not literal letters.
+            } else {
+                has_literal = true;
+            }
+            index += 1;
+            continue;
+        }
+        if byte >= 128 {
+            has_literal = true;
+            index += 1;
+            continue;
+        }
+        if in_class {
+            if byte == ']' { in_class = false; }
+            else if byte != '^' && byte != '-' {
+                if byte >= 'A' && byte <= 'Z' { return false; }
+                has_literal = true;
+            }
+        } else if byte == '[' {
+            in_class = true;
+        } else if byte == '.' || byte == '^' || byte == '$' || byte == '*' || byte == '+'
+            || byte == '?' || byte == '(' || byte == ')' || byte == '{' || byte == '}' || byte == '|' {
+            // Regex syntax does not count as a literal for smart case.
+        } else {
+            if byte >= 'A' && byte <= 'Z' { return false; }
+            has_literal = true;
+        }
+        index += 1;
+    }
+    return has_literal;
+}
+
 fn parse_dfa_size_limit(value: const u8[:]) -> u64, bool, bool {
     if value.len == 0 { return 0, false, false; }
     var number_text = value;
@@ -1685,6 +1765,13 @@ fn main() {
             options.FixedStrings = true;
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
             options.IgnoreCase = true;
+            options.SmartCase = false;
+        } else if !after_double_dash && (argument == "-S" || argument == "--smart-case") {
+            options.IgnoreCase = false;
+            options.SmartCase = true;
+        } else if !after_double_dash && (argument == "-s" || argument == "--case-sensitive") {
+            options.IgnoreCase = false;
+            options.SmartCase = false;
         } else if !after_double_dash && (argument == "-n" || argument == "--line-number") {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-N" || argument == "--no-line-number") {
@@ -1968,7 +2055,7 @@ fn main() {
         options.ImplicitPath = true;
     }
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
-
+    if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
     if options.LineRegexp {
         if !options.FixedStrings {
             let _, _, valid_anchors = analyze_line_anchors(options.Pattern);

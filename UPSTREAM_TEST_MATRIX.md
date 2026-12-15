@@ -128,7 +128,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f45_relative_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f68_no_ignore_vcs` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f7` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f70_smart_case` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f70_smart_case` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f740_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f7_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f89_count` | CLI integration | ported | pass | pass |  |

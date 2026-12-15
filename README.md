@@ -29,7 +29,9 @@ that executable when the command exits.
 - Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
   matching with `-w` / `--word-regexp`.
 - NUL-terminated input records with `--null-data`.
-- ASCII case-insensitive search with `-i` / `--ignore-case`.
+- ASCII case-insensitive search with `-i` / `--ignore-case`, case-sensitive
+  search with `-s` / `--case-sensitive`, and ASCII smart case with `-S` /
+  `--smart-case`.
 - Line numbers (`-n`), per-file matching line counts (`-c`) or total match
   counts (`--count-matches`), and matching file names (`-l`), non-matching file
   names (`--files-without-match`), or just
@@ -81,8 +83,10 @@ unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
 byte-based word boundaries for CLI matches.
 Case folding is ASCII-only. By default, files with a NUL byte in the first
 4096 bytes are skipped; `-uuu` reports matching binary files with the first NUL
-offset. Paths containing newline characters are not supported by the current
-directory queue.
+offset. Smart case treats non-ASCII patterns as case-sensitive because the
+current regex engine does not support Unicode case properties or folding.
+Paths containing newline characters are not supported by the current directory
+queue.
 
 `make benchmark` compares fixed-string and regular-expression searches against
 the installed `rg` and GNU `grep` using the same generated fixture, checks
