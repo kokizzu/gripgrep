@@ -2483,8 +2483,6 @@ fn finish_search_path(
 fn detect_file_encoding(
     path: const u8[:], options: const SearchOptions&, kind: i64&, skip: i64&,
 ) -> bool {
-    kind = ENCODING_RAW;
-    skip = 0;
     if options.EncodingMode == ENCODING_NONE { return true; }
     if options.MaxBytes == 0 { return true; }
     var request = 4;
@@ -2493,6 +2491,16 @@ fn detect_file_encoding(
     var prefix: u8[>..] = [];
     let count = read_file(path, 0, request, prefix);
     if count < 0 { return false; }
+    detect_encoding_prefix(prefix, options, kind, skip);
+    return true;
+}
+
+fn detect_encoding_prefix(
+    prefix: const u8[:], options: const SearchOptions&, kind: i64&, skip: i64&,
+) {
+    kind = ENCODING_RAW;
+    skip = 0;
+    if options.EncodingMode == ENCODING_NONE { return; }
     if options.EncodingMode != ENCODING_AUTO { kind = options.EncodingMode; }
     if prefix.len >= 3 && prefix[0] == 0xEF && prefix[1] == 0xBB && prefix[2] == 0xBF {
         kind = ENCODING_UTF8;
@@ -2504,7 +2512,6 @@ fn detect_file_encoding(
         kind = ENCODING_UTF16BE;
         skip = 2;
     }
-    return true;
 }
 
 fn utf16_emit_unit(unit: i64, decoder: Utf16Decoder&, output: u8[>..]&) {
@@ -2546,6 +2553,31 @@ fn utf16_decode_chunk(input: const u8[:], decoder: Utf16Decoder&, output: u8[>..
 fn utf16_finish(decoder: Utf16Decoder&, output: u8[>..]&) {
     if decoder.PendingHigh >= 0 { push_utf8(output, 0xFFFD); decoder.PendingHigh = -1; }
     if decoder.PendingByte >= 0 { push_utf8(output, 0xFFFD); decoder.PendingByte = -1; }
+}
+
+fn decode_text_chunk(
+    kind:  i64, decoder: Utf16Decoder&, iconv_handle: i64,
+    input: const u8[:], output: u8[>..]&,
+) -> bool {
+    if kind == ENCODING_UTF16LE || kind == ENCODING_UTF16BE {
+        utf16_decode_chunk(input, decoder, output);
+    } else if iconv_handle != 0 {
+        return iconv_decode_chunk(iconv_handle, input, output);
+    } else {
+        output.append(input);
+    }
+    return true;
+}
+
+fn finish_text_decoder(
+    kind: i64, decoder: Utf16Decoder&, iconv_handle: i64, output: u8[>..]&,
+) -> bool {
+    if kind == ENCODING_UTF16LE || kind == ENCODING_UTF16BE {
+        utf16_finish(decoder, output);
+    } else if iconv_handle != 0 {
+        return iconv_finish(iconv_handle, output);
+    }
+    return true;
 }
 
 fn iconv_decode_chunk(handle: i64, input: const u8[:], output: u8[>..]&) -> bool {
@@ -2796,24 +2828,84 @@ fn search_stdin(
         state.JsonFileMatches = 0;
         state.JsonFileStartNs = monotonic_ns();
     }
+
+    var prefix: u8[>..] = [];
+    var raw_offset = 0;
+    var stdin_ended = false;
+    var prefix_limit = 4;
+    if options.MaxBytes >= 0 { prefix_limit = min(prefix_limit, options.MaxBytes); }
+    while prefix.len < prefix_limit {
+        var prefix_chunk: u8[>..] = [];
+        let request_size = prefix_limit - prefix.len;
+        if !read_stdin(prefix_chunk, request_size) || prefix_chunk.len == 0 {
+            stdin_ended = true;
+            break;
+        }
+        raw_offset += prefix_chunk.len;
+        prefix.append(prefix_chunk);
+    }
+    var encoding_kind = ENCODING_RAW;
+    var encoding_skip = 0;
+    detect_encoding_prefix(prefix, options, encoding_kind, encoding_skip);
+    var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
+    var iconv_handle = 0;
+    if encoding_kind == ENCODING_SJIS || encoding_kind == ENCODING_EUCJP {
+        iconv_handle = gripgrep_iconv_open(encoding_kind);
+        if iconv_handle == 0 {
+            report_error(str("encoding conversion is unavailable for ", path));
+            state.HadError = true;
+            return;
+        }
+    }
+    var initial_chunk: u8[>..] = [];
+    if !decode_text_chunk(encoding_kind, decoder, iconv_handle, prefix[encoding_skip..], initial_chunk) {
+        iconv_close(iconv_handle);
+        report_error(str("cannot decode ", path));
+        state.HadError = true;
+        return;
+    }
+
     if options.Multiline {
         var data: u8[>..] = [];
-        var input_offset = 0;
-        while true {
+        data.append(initial_chunk);
+        if options.Json { state.JsonFileBytesSearched = data.len; }
+        var reached_end = stdin_ended;
+        while !reached_end {
+            let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
+            if request_size == 0 { reached_end = true; break; }
+            var raw_chunk: u8[>..] = [];
+            if !read_stdin(raw_chunk, request_size) || raw_chunk.len == 0 {
+                reached_end = true;
+                break;
+            }
+            raw_offset += raw_chunk.len;
             var chunk: u8[>..] = [];
-            let has_chunk = if options.MaxBytes < 0 {
-                read_stdin(chunk, CHUNK_BYTES)
-            } else {
-                let request_size = search_read_size(input_offset, options.MaxBytes, CHUNK_BYTES);
-                request_size > 0 && read_stdin(chunk, request_size)
-            };
-            if !has_chunk { break; }
+            if !decode_text_chunk(encoding_kind, decoder, iconv_handle, raw_chunk, chunk) {
+                iconv_close(iconv_handle);
+                report_error(str("cannot decode ", path));
+                state.HadError = true;
+                return;
+            }
             data.append(chunk);
-            input_offset += chunk.len;
-            if options.Json { state.JsonFileBytesSearched += chunk.len; }
+            if options.Json { state.JsonFileBytesSearched = data.len; }
         }
-        if !options.Text && !options.NullData && find_any(data, BINARY_BYTE_SET) >= 0 { return; }
+        if reached_end {
+            var final_chunk: u8[>..] = [];
+            if !finish_text_decoder(encoding_kind, decoder, iconv_handle, final_chunk) {
+                iconv_close(iconv_handle);
+                report_error(str("cannot finish decoding ", path));
+                state.HadError = true;
+                return;
+            }
+            data.append(final_chunk);
+            if options.Json { state.JsonFileBytesSearched = data.len; }
+        }
+        if !options.Text && !options.NullData && find_any(data, BINARY_BYTE_SET) >= 0 {
+            iconv_close(iconv_handle);
+            return;
+        }
         search_multiline(path, show_filename, data, options, expression, state, output);
+        iconv_close(iconv_handle);
         return;
     }
     var line: u8[>..] = [];
@@ -2824,15 +2916,30 @@ fn search_stdin(
     var binary_mode = false;
     var nul_offset = -1;
     var context = ContextState { .. };
+    var first_chunk = true;
+    var reached_end = stdin_ended;
     while true {
         var chunk: u8[>..] = [];
-        let has_chunk = if options.MaxBytes < 0 {
-            read_stdin(chunk, CHUNK_BYTES)
+        if first_chunk {
+            chunk = copy(initial_chunk);
+            first_chunk = false;
         } else {
-            let request_size = search_read_size(input_offset, options.MaxBytes, CHUNK_BYTES);
-            request_size > 0 && read_stdin(chunk, request_size)
-        };
-        if !has_chunk { break; }
+            if stdin_ended { reached_end = true; break; }
+            let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
+            if request_size == 0 { reached_end = true; break; }
+            var raw_chunk: u8[>..] = [];
+            if !read_stdin(raw_chunk, request_size) || raw_chunk.len == 0 {
+                reached_end = true;
+                break;
+            }
+            raw_offset += raw_chunk.len;
+            if !decode_text_chunk(encoding_kind, decoder, iconv_handle, raw_chunk, chunk) {
+                iconv_close(iconv_handle);
+                report_error(str("cannot decode ", path));
+                state.HadError = true;
+                return;
+            }
+        }
         if options.Json { state.JsonFileBytesSearched += chunk.len; }
         let relative_nul = if !binary_mode && !options.Text && !options.NullData && !options.Mmap {
             find_any(chunk, BINARY_BYTE_SET)
@@ -2860,6 +2967,26 @@ fn search_stdin(
         if !binary_mode && max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
+    if reached_end {
+        var final_chunk: u8[>..] = [];
+        if !finish_text_decoder(encoding_kind, decoder, iconv_handle, final_chunk) {
+            iconv_close(iconv_handle);
+            report_error(str("cannot finish decoding ", path));
+            state.HadError = true;
+            return;
+        }
+        if final_chunk.len > 0 {
+            if options.Json { state.JsonFileBytesSearched += final_chunk.len; }
+            if binary_mode {
+                count_binary_chunk(final_chunk, line, file_matches, state.MatchCount, options, expression);
+            } else {
+                process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+            }
+            input_offset += final_chunk.len;
+        }
+    }
+    iconv_close(iconv_handle);
     if line.len > 0 {
         if binary_mode {
             var end = line.len;

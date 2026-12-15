@@ -8,9 +8,13 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
 BASELINE_LABEL=${BASELINE_COMMIT:0:7}
-git -C "$ROOT" show "$BASELINE_COMMIT:src/gripgrep.goose" > "$TASK_TMP/baseline.goose"
+if [[ -f "$ROOT/BENCHMARK.md" ]]; then
+    sed -n '/^## Earlier performance follow-ups$/,$p' "$ROOT/BENCHMARK.md" > "$TASK_TMP/earlier-performance.md"
+fi
+mkdir -p "$TASK_TMP/baseline"
+git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 
-make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline.goose -o $TASK_TMP/gg-baseline"
+make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline"
 make -C "$ROOT" build OUT="$TASK_TMP/gg-current"
 
 run_benchmark() {
@@ -87,9 +91,14 @@ current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]
                 bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100
         }'
     printf '\nThe comparison uses default fixed-string and regex modes on generated plain text. '
-    printf 'It checks the default search path and does not measure capped-file throughput for '
-    printf '`--max-bytes` or binary-input performance.\n'
+    printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
+    printf 'or binary-input performance.\n'
 } >> "$ROOT/BENCHMARK.md"
+
+if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
+    printf '\n' >> "$ROOT/BENCHMARK.md"
+    cat "$TASK_TMP/earlier-performance.md" >> "$ROOT/BENCHMARK.md"
+fi
 
 printf 'Baseline %s vs working tree; per-round medians (ms):\n' "$BASELINE_LABEL"
 printf '  fixed: baseline %s / %s / %s; current %s / %s / %s\n' \

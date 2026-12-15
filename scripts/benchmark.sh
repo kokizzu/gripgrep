@@ -209,9 +209,8 @@ Raw regex samples in nanoseconds (run order):
 - rg: $(samples "$TASK_TMP/rg_regex.times")
 - grep: $(samples "$TASK_TMP/grep_regex.times")
 
-This port currently omits ripgrep's ignore-file handling, parallel search,
-memory mapping, and many compatibility features. Treat these numbers as a
-baseline for the implemented workloads only.
+This report measures the default plain-text search path, not every ripgrep
+feature. See README.md for the current compatibility differences.
 EOF
 
 printf 'Fixed and regex output verified across all tools (%s and %s lines).\n' "$match_lines" "$regex_match_lines"

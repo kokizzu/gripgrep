@@ -128,8 +128,8 @@ outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
 byte-based word boundaries for CLI matches.
-Encoding conversion supports UTF-8, UTF-16LE/BE, Shift-JIS, and EUC-JP; other
-labels and stdin encoding conversion remain pending.
+Encoding conversion supports UTF-8, UTF-16LE/BE, Shift-JIS, and EUC-JP for
+files and stdin; other labels remain pending.
 Case folding is ASCII-only. Binary detection scans throughout each file. A
 directly named binary file reports a summary when it matches; recursive search
 stops after a match before a binary byte and prints a warning. `--binary` and

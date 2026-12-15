@@ -1770,14 +1770,47 @@ expect_exit 2 -E foo
 rg --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --only-matching --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --only-matching B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --multiline --only-matching --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --multiline --only-matching --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --json --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected-json"
+"$TASK_TMP/gg" --json --encoding utf-16le B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual-json"
+jq -S -c 'select(.type == "match") | .data | {lines: .lines.text, line_number, absolute_offset, submatches: [.submatches[] | {start, end, match: .match.text}]}' "$TASK_TMP/expected-json" > "$TASK_TMP/expected"
+jq -S -c 'select(.type == "match") | .data | {lines: .lines.text, line_number, absolute_offset, submatches: [.submatches[] | {start, end, match: .match.text}]}' "$TASK_TMP/actual-json" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+rg --no-heading --only-matching --encoding utf-16le --max-bytes=4 B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+rg_status=$?
+"$TASK_TMP/gg" --no-heading --only-matching --encoding utf-16le --max-bytes=4 B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+gg_status=$?
+set -e
+[[ "$rg_status" -eq 1 && "$gg_status" -eq 1 && ! -s "$TASK_TMP/expected" && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected --max-bytes=4 to stop before the UTF-16 match (rg=%s, gg=%s)\n' "$rg_status" "$gg_status" >&2
+    exit 1
+}
+rg --no-heading --only-matching --encoding utf-16le --max-bytes=6 B - < encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching --encoding utf-16le --max-bytes=6 B - < encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --with-filename -Esjis 'Шерлок Холмс' encoding-russian-sjis.txt > "$TASK_TMP/actual"
 printf 'encoding-russian-sjis.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --only-matching --encoding sjis 'Шерлок Холмс' - < encoding-russian-sjis.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching --encoding sjis 'Шерлок Холмс' - < encoding-russian-sjis.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --with-filename -Eeuc-jp 'Шерлок Холмс' encoding-russian-eucjp.txt > "$TASK_TMP/actual"
 printf 'encoding-russian-eucjp.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --only-matching --encoding euc-jp 'Шерлок Холмс' - < encoding-russian-eucjp.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching --encoding euc-jp 'Шерлок Холмс' - < encoding-russian-eucjp.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 printf '%s\n' 'All gripgrep CLI regression checks passed.'
