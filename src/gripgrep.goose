@@ -8,6 +8,20 @@ import base64;
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
 // Linux sysconf(_SC_LONG_BIT), used because Goose has no target-width integer cast.
 extern fn sysconf(name: i32) -> i32 = "sysconf";
+extern fn isatty(fd: i32) -> i32 = "isatty";
+extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
+
+fn stdin_is_readable() -> bool {
+    if isatty(0) != 0 { return false; }
+    var path: u8[16] = [0; 16];
+    for index in 15 { path[index] = "/proc/self/fd/0"[index]; }
+    var target: u8[4096] = [0; 4096];
+    let length = readlink(path, target, 4096) as! i64;
+    if length <= 0 { return false; }
+    let name = target[..length];
+    if name == "/dev/null" { return false; }
+    return !(name.len >= 5 && name[..5] == "/dev/");
+}
 
 fn monotonic_ns() -> i64 {
     return clock_ns();
@@ -48,6 +62,9 @@ struct IgnoreRule {
 }
 
 struct CaptureName { Name: const u8[:], Index: i64 }
+struct MultiLineRecord { Start: i64, End: i64, BodyEnd: i64 }
+struct MultiLineMatch { Start: i64, End: i64, StartLine: i64, EndLine: i64 }
+struct MultiLineGroup { StartLine: i64, EndLine: i64, FirstMatch: i64, MatchEnd: i64 }
 
 root struct SearchOptions {
     Pattern:                  const u8[:],
@@ -71,6 +88,8 @@ root struct SearchOptions {
     Null:                     bool,
     NullData:                 bool,
     Crlf:                     bool,
+    Multiline:                bool,
+    MultilineDotall:          bool,
     OnlyMatching:             bool,
     Trim:                     bool,
     MaxColumnsPreview:        bool,
@@ -166,6 +185,9 @@ fn usage() {
     write_stdout("  -S, --smart-case     Search case insensitively for lowercase patterns\n");
     write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
     write_stdout("      --crlf          Treat CRLF as a line terminator\n");
+    write_stdout("      --no-crlf       Treat only LF as a line terminator\n");
+    write_stdout("  -U, --multiline     Search across line boundaries\n");
+    write_stdout("      --multiline-dotall  Also let . match line terminators\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("      --column         Print one-based match columns\n");
@@ -511,29 +533,67 @@ fn append_marker_pattern(pattern: u8[>..]&, marker: const u8[:]) {
     }
 }
 
+fn regex_pattern_body(pattern: const u8[:]) -> const u8[:] {
+    if pattern.len >= 5 && pattern[..5] == "(?-u)" { return pattern[5..]; }
+    return pattern;
+}
+
+fn append_regex_pattern(output: u8[>..]&, pattern: const u8[:]) {
+    let body = regex_pattern_body(pattern);
+    var index = 0;
+    while index < body.len {
+        if index + 7 <= body.len && body[index..index + 7] == "\\p{Any}" {
+            output.append("(?s:.)");
+            index += 7;
+        } else {
+            output.push(body[index]);
+            index += 1;
+        }
+    }
+}
+
+fn regex_has_prefix_anchor(pattern: const u8[:]) -> bool {
+    let body = regex_pattern_body(pattern);
+    return body.len > 0 && body[0] == '^';
+}
+
+fn regex_has_suffix_anchor(pattern: const u8[:]) -> bool {
+    let body = regex_pattern_body(pattern);
+    if body.len == 0 || body[body.len - 1] != '$' { return false; }
+    var slashes = 0;
+    var index = body.len - 1;
+    while index > 0 {
+        index -= 1;
+        if body[index] != '\\' { break; }
+        slashes += 1;
+    }
+    return slashes % 2 == 0;
+}
+
 fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const u8[:]) -> u8[>..] {
     var pattern: u8[>..] = [];
+    if options.MultilineDotall { pattern.append("(?s)"); }
     if options.IgnoreCase { pattern.append("(?i)"); }
     if options.LineRegexp {
         append_marker_pattern(pattern, marker);
         pattern.append("(?:");
-        var body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
+        var body = regex_pattern_body(options.Pattern);
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(body);
         if valid_anchors {
             if start_anchor { body = body[1..]; }
             if end_anchor { body = body[..body.len - 1]; }
         }
-        pattern.append(body);
+        append_regex_pattern(pattern, body);
         pattern.push(')');
         append_marker_pattern(pattern, marker);
         return pattern;
     }
     if options.StartAnchor { append_marker_pattern(pattern, marker); }
     pattern.append("(?:");
-    var body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
+    var body = regex_pattern_body(options.Pattern);
     if options.StartAnchor { body = body[1..]; }
     if options.EndAnchor { body = body[..body.len - 1]; }
-    pattern.append(body);
+    append_regex_pattern(pattern, body);
     pattern.push(')');
     if options.EndAnchor { append_marker_pattern(pattern, marker); }
     return pattern;
@@ -547,9 +607,9 @@ fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>.
     } else if options.StartAnchor || options.EndAnchor {
         pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
     } else {
+        if options.MultilineDotall { pattern.append("(?s)"); }
         if options.IgnoreCase { pattern.append("(?i)"); }
-        let body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
-        pattern.append(body);
+        append_regex_pattern(pattern, options.Pattern);
     }
     return regex::compile(pattern, compile_error);
 }
@@ -1106,6 +1166,359 @@ fn emit_json_summary(options: const SearchOptions&, state: SearchState&, output:
     append_output(output, row);
 }
 
+fn collect_multiline_records(data: const u8[:], options: const SearchOptions&, records: MultiLineRecord[>..]&) {
+    var start = 0;
+    while start < data.len {
+        let relative_end = find_record_terminator(data, start, options);
+        let end = if relative_end < 0 { data.len } else { start + relative_end + 1 };
+        var body_end = if relative_end < 0 { data.len } else { start + relative_end };
+        if options.Crlf && body_end > start && data[body_end - 1] == '\r' { body_end -= 1; }
+        records.push(MultiLineRecord { Start: start, End: end, BodyEnd: body_end });
+        start = end;
+    }
+}
+
+fn multiline_line_at(records: const MultiLineRecord[:], offset: i64) -> i64 {
+    if records.len == 0 { return -1; }
+    var low = 0;
+    var high = records.len;
+    while low < high {
+        let mid = (low + high) / 2;
+        if offset < records[mid].End { high = mid; }
+        else { low = mid + 1; }
+    }
+    if low >= records.len { return records.len - 1; }
+    return low;
+}
+
+fn collect_multiline_matches(
+    data:       const u8[:], records: const MultiLineRecord[:], options: const SearchOptions&,
+    expression: regex::Regex&, matches: MultiLineMatch[>..]&,
+) {
+    if options.Pattern == "^" && !options.FixedStrings {
+        for line_index in records.len {
+            let record = records[line_index];
+            matches.push(MultiLineMatch { Start: record.Start, End: record.Start, StartLine: line_index, EndLine: line_index });
+        }
+        return;
+    }
+    if options.Pattern == "$" && !options.FixedStrings {
+        for line_index in records.len {
+            let record = records[line_index];
+            matches.push(MultiLineMatch { Start: record.BodyEnd, End: record.BodyEnd, StartLine: line_index, EndLine: line_index });
+        }
+        return;
+    }
+    let body = regex_pattern_body(options.Pattern);
+    let line_anchored = regex_has_prefix_anchor(options.Pattern) || regex_has_suffix_anchor(options.Pattern);
+    if line_anchored && find(body, "\\n") < 0 {
+        for line_index in records.len {
+            let record = records[line_index];
+            let text = data[record.Start..record.BodyEnd];
+            var offset = 0;
+            var last_end = -1;
+            while offset <= text.len {
+                var start, end = find_search_match(text, offset, options, expression);
+                if start < 0 { break; }
+                if start == end && end == last_end {
+                    if offset >= text.len { break; }
+                    start, end = find_search_match(text, offset + 1, options, expression);
+                    if start < 0 { break; }
+                }
+                matches.push(MultiLineMatch {
+                    Start:     record.Start + start, End: record.Start + end,
+                    StartLine: line_index, EndLine: line_index,
+                });
+                offset = if end > start { end } else { start + 1 };
+                last_end = end;
+            }
+        }
+        return;
+    }
+    var offset = 0;
+    var last_end = -1;
+    while offset <= data.len {
+        var start, end = find_search_match(data, offset, options, expression);
+        if start < 0 { break; }
+        if start == end && end == last_end {
+            if offset >= data.len { break; }
+            start, end = find_search_match(data, offset + 1, options, expression);
+            if start < 0 { break; }
+        }
+        let first_line = multiline_line_at(records, start);
+        let last_line = multiline_line_at(records, if end > start { end - 1 } else { start });
+        if first_line >= 0 && last_line >= first_line {
+            matches.push(MultiLineMatch { Start: start, End: end, StartLine: first_line, EndLine: last_line });
+        }
+        offset = if end > start { end } else { start + 1 };
+        last_end = end;
+    }
+}
+
+fn group_multiline_matches(matches: const MultiLineMatch[:], groups: MultiLineGroup[>..]&) {
+    for match_index in matches.len {
+        let matched = matches[match_index];
+        if groups.len > 0 && groups[groups.len - 1].EndLine + 1 >= matched.StartLine {
+            groups[groups.len - 1].EndLine = max(groups[groups.len - 1].EndLine, matched.EndLine);
+            groups[groups.len - 1].MatchEnd = match_index + 1;
+        } else {
+            groups.push(MultiLineGroup {
+                StartLine:  matched.StartLine, EndLine: matched.EndLine,
+                FirstMatch: match_index, MatchEnd: match_index + 1,
+            });
+        }
+    }
+}
+
+fn emit_json_multiline_group(
+    path:  const u8[:], data: const u8[:], records: const MultiLineRecord[:], matches: const MultiLineMatch[:],
+    group: MultiLineGroup, options: const SearchOptions&, expression: regex::Regex&,
+    state: SearchState&, output: u8[>..]&,
+) {
+    if options.Quiet { return; }
+    ensure_json_begin(path, options, state, output);
+    var message_start = group.StartLine;
+    var first_match = group.FirstMatch;
+    for line_index in group.StartLine..group.EndLine + 1 {
+        let line_end = records[line_index].End;
+        var match_end = first_match;
+        while match_end < group.MatchEnd && matches[match_end].Start < line_end { match_end += 1; }
+        if match_end > first_match && matches[match_end - 1].End > line_end { continue; }
+        if match_end > first_match {
+            let message_start_byte = records[message_start].Start;
+            let message_end_byte = records[line_index].End;
+            var row: u8[>..] = [];
+            row.append("{\"type\":\"match\",\"data\":{\"path\":");
+            append_json_path(row, path, options);
+            row.append(",\"lines\":");
+            append_json_data(row, data[message_start_byte..message_end_byte]);
+            row.append(",\"line_number\":");
+            format_int(row, message_start + 1);
+            row.append(",\"absolute_offset\":");
+            format_int(row, message_start_byte);
+            row.append(",\"submatches\":[");
+            for match_index in first_match..match_end {
+                if match_index > first_match { row.push(','); }
+                let matched = matches[match_index];
+                row.append("{\"match\":");
+                append_json_data(row, data[matched.Start..matched.End]);
+                if options.ReplacementSet {
+                    var replaced: u8[>..] = [];
+                    append_replacement_for_match(replaced, data[matched.Start..matched.End], options, expression);
+                    row.append(",\"replacement\":");
+                    append_json_data(row, replaced);
+                }
+                row.append(",\"start\":");
+                format_int(row, matched.Start - message_start_byte);
+                row.append(",\"end\":");
+                format_int(row, matched.End - message_start_byte);
+                row.push('}');
+            }
+            row.append("]}}\n");
+            append_json_event(output, row, state);
+            first_match = match_end;
+            message_start = line_index + 1;
+        }
+    }
+}
+
+fn search_multiline_json(
+    path:    const u8[:], data: const u8[:], file_matches: i64&,
+    options: const SearchOptions&, expression: regex::Regex&,
+    state:   SearchState&, output: u8[>..]&,
+) {
+    var records: MultiLineRecord[>..] = [];
+    var matches: MultiLineMatch[>..]  = [];
+    var groups:  MultiLineGroup[>..]  = [];
+    collect_multiline_records(data, options, records);
+    collect_multiline_matches(data, records, options, expression, matches);
+    group_multiline_matches(matches, groups);
+    file_matches = matches.len;
+    if matches.len > 0 { state.AnyMatch = true; }
+    var is_match:   bool[>..] = [];
+    var is_context: bool[>..] = [];
+    is_match.resize(records.len, false);
+    is_context.resize(records.len, false);
+    for group in groups {
+        state.JsonFileMatchedLines += group.EndLine - group.StartLine + 1;
+        for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
+        let before_start = max(0, group.StartLine - options.BeforeContext);
+        let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
+        if options.BeforeContext > 0 {
+            for line_index in before_start..group.StartLine { is_context[line_index] = true; }
+        }
+        if options.AfterContext > 0 {
+            for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
+        }
+    }
+    state.JsonFileMatches += matches.len;
+    var line_index = 0;
+    var group_index = 0;
+    while line_index < records.len {
+        if group_index < groups.len && line_index == groups[group_index].StartLine {
+            emit_json_multiline_group(path, data, records, matches, groups[group_index], options, expression, state, output);
+            line_index = groups[group_index].EndLine + 1;
+            group_index += 1;
+            continue;
+        }
+        if !is_match[line_index] && is_context[line_index] {
+            let record = records[line_index];
+            emit_json_line(path, data[record.Start..record.End], line_index + 1, record.Start,
+                true, options, expression, state, output);
+        }
+        line_index += 1;
+    }
+}
+
+fn append_multiline_line_prefix(
+    row:           u8[>..]&, path: const u8[:], show_filename: bool, line_number: i64,
+    column_number: i64, options: const SearchOptions&,
+) {
+    if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
+        append_display_path(row, path, options);
+        row.push(':');
+    }
+    if options.LineNumber {
+        format_int(row, line_number);
+        row.push(':');
+    }
+    if options.Column {
+        format_int(row, max(1, column_number));
+        row.push(':');
+    }
+}
+
+fn print_multiline_vimgrep(
+    path:    const u8[:], show_filename: bool, data: const u8[:], records: const MultiLineRecord[:],
+    matched: MultiLineMatch, options: const SearchOptions&, output: u8[>..]&,
+) {
+    let record = records[matched.StartLine];
+    let column = matched.Start - record.Start + 1;
+    var row: u8[>..] = [];
+    if !options.SuppressFilename {
+        append_display_path(row, path, options);
+        row.push(':');
+    }
+    format_int(row, matched.StartLine + 1);
+    row.push(':');
+    format_int(row, column);
+    row.push(':');
+    var end = record.End;
+    if end > record.Start && data[end - 1] == record_terminator(options) { end -= 1; }
+    row.append(data[record.Start..end]);
+    row.push(record_terminator(options));
+    append_output(output, row);
+}
+
+fn print_multiline_only_match(
+    path:    const u8[:], show_filename: bool, data: const u8[:], records: const MultiLineRecord[:],
+    matched: MultiLineMatch, options: const SearchOptions&, expression: regex::Regex&,
+    output:  u8[>..]&,
+) {
+    for line_index in matched.StartLine..matched.EndLine + 1 {
+        let record = records[line_index];
+        let start = max(matched.Start, record.Start);
+        let end = min(matched.End, record.BodyEnd);
+        if end <= start { continue; }
+        var row: u8[>..] = [];
+        append_multiline_line_prefix(row, path, show_filename, line_index + 1, start - record.Start + 1, options);
+        if options.ReplacementSet {
+            append_replacement_for_match(row, data[matched.Start..matched.End], options, expression);
+        } else {
+            let leading = if options.Trim { leading_ascii_whitespace_len(data[start..end]) } else { 0 };
+            row.append(data[start + leading..end]);
+        }
+        if options.Crlf && record.End >= 2 && data[record.End - 2] == '\r' && data[record.End - 1] == '\n' {
+            row.append("\r\n");
+        } else { row.push(record_terminator(options)); }
+        append_output(output, row);
+    }
+}
+
+fn search_multiline_standard(
+    path:    const u8[:], show_filename: bool, data: const u8[:], file_matches: i64&,
+    options: const SearchOptions&, expression: regex::Regex&,
+    state:   SearchState&, output: u8[>..]&,
+) {
+    var records: MultiLineRecord[>..] = [];
+    var matches: MultiLineMatch[>..]  = [];
+    var groups:  MultiLineGroup[>..]  = [];
+    collect_multiline_records(data, options, records);
+    collect_multiline_matches(data, records, options, expression, matches);
+    group_multiline_matches(matches, groups);
+    file_matches = matches.len;
+    if matches.len > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
+    if options.Count && (options.CountMatches || options.OnlyMatching) { state.MatchCount = matches.len; }
+    if options.Quiet && matches.len > 0 && !options.FilesWithoutMatch { exit(0); }
+    var is_match:   bool[>..] = [];
+    var is_context: bool[>..] = [];
+    is_match.resize(records.len, false);
+    is_context.resize(records.len, false);
+    for group in groups {
+        for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
+        let before_start = max(0, group.StartLine - options.BeforeContext);
+        let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
+        if options.BeforeContext > 0 {
+            for line_index in before_start..group.StartLine { is_context[line_index] = true; }
+        }
+        if options.AfterContext > 0 {
+            for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
+        }
+    }
+    var context = ContextState { .. };
+    for line_index in records.len {
+        if !is_match[line_index] && !is_context[line_index] { continue; }
+        let line_number = line_index + 1;
+        if !options.Vimgrep && (!options.OnlyMatching || options.BeforeContext > 0 || options.AfterContext > 0) {
+            separate_context_group(context, line_number, options, output);
+        }
+        let record = records[line_index];
+        if is_match[line_index] {
+            ensure_heading(path, show_filename, options, state, context, output);
+            if options.OnlyMatching && !options.InvertMatch {
+                for matched in matches {
+                    if line_index == matched.StartLine {
+                        print_multiline_only_match(path, show_filename, data, records, matched, options, expression, output);
+                    }
+                }
+            } else if options.Vimgrep && !options.InvertMatch {
+                for matched in matches {
+                    if matched.StartLine == line_index { print_multiline_vimgrep(path, show_filename, data, records, matched, options, output); }
+                }
+            } else {
+                var column = 0;
+                for matched in matches {
+                    if matched.StartLine <= line_index && matched.EndLine >= line_index {
+                        column = if matched.StartLine == line_index { matched.Start - record.Start + 1 } else { 0 };
+                        break;
+                    }
+                }
+                print_line_marked(path, show_filename, line_number, data[record.Start..record.End], false, column,
+                    options, expression, output);
+            }
+            context.PrintedAny = true;
+        } else {
+            ensure_heading(path, show_filename, options, state, context, output);
+            print_line_marked(path, show_filename, line_number, data[record.Start..record.End], true, 0,
+                options, expression, output);
+        }
+        context.LastPrinted = line_number;
+    }
+    if context.PrintedAny { state.PreviousContextOutput = true; }
+    finish_search_path(path, show_filename, options, file_matches, state, output);
+}
+
+fn search_multiline(
+    path:    const u8[:], show_filename: bool, data: const u8[:],
+    options: const SearchOptions&, expression: regex::Regex&,
+    state:   SearchState&, output: u8[>..]&,
+) {
+    var file_matches = 0;
+    if options.Json { search_multiline_json(path, data, file_matches, options, expression, state, output); }
+    else { search_multiline_standard(path, show_filename, data, file_matches, options, expression, state, output); }
+    if options.Json { finish_search_path(path, show_filename, options, file_matches, state, output); }
+}
+
 fn leading_ascii_whitespace_len(text: const u8[:]) -> i64 {
     var length = 0;
     while length < text.len {
@@ -1181,7 +1594,7 @@ fn print_line_marked(
 fn print_only_matching(
     path:       const u8[:], show_filename: bool, line_number: i64,
     text:       const u8[:], options: const SearchOptions&,
-    expression: regex::Regex&, output: u8[>..]&, context_line: bool,
+    expression: regex::Regex&, output: u8[>..]&, context_line: bool, crlf_terminated: bool,
 ) {
     var offset = 0;
     var last_end = -1;
@@ -1212,7 +1625,11 @@ fn print_only_matching(
         let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
         if options.ReplacementSet { append_replacement_for_match(row, matched_text, options, expression); }
         else { row.append(matched_text[leading..]); }
-        row.push(record_terminator(options));
+        if crlf_terminated {
+            row.append("\r\n");
+        } else {
+            row.push(record_terminator(options));
+        }
         append_output(output, row);
         offset = match_end;
         last_end = match_end;
@@ -1356,9 +1773,9 @@ fn ensure_heading(
 }
 
 fn process_line(
-    path:    const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64, absolute_offset: i64,
-    options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
-    state:   SearchState&, context: ContextState&, output: u8[>..]&,
+    path:            const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64, absolute_offset: i64,
+    crlf_terminated: bool, options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
+    state:           SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
@@ -1391,7 +1808,7 @@ fn process_line(
             if options.Json {
                 emit_json_line(path, raw_line, line_number, absolute_offset, false, options, expression, state, output);
             } else if options.OnlyMatching && !options.InvertMatch {
-                print_only_matching(path, show_filename, line_number, text, options, expression, output, false);
+                print_only_matching(path, show_filename, line_number, text, options, expression, output, false, crlf_terminated);
             } else {
                 if options.Vimgrep && !options.InvertMatch {
                     print_vimgrep_line(path, show_filename, line_number, text, options, expression, output);
@@ -1435,7 +1852,9 @@ fn process_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline + 1]);
-        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        let crlf_terminated = options.Crlf && line.len >= 2 && line[line.len - 2] == '\r' && line[line.len - 1] == '\n';
+        process_line(path, show_filename, line, next_line, next_offset, crlf_terminated,
+            options, expression, file_matches, state, context, output);
         next_offset += line.len;
         line = [];
         next_line += 1;
@@ -1576,6 +1995,26 @@ fn search_file(
         return;
     }
 
+    if options.Multiline {
+        var data: u8[>..] = [];
+        var offset = 0;
+        while true {
+            var chunk: u8[>..] = [];
+            let count = read_file(path, offset, CHUNK_BYTES, chunk);
+            if count < 0 {
+                report_error(str("cannot read ", path));
+                state.HadError = true;
+                return;
+            }
+            if count == 0 { break; }
+            data.append(chunk);
+            offset += count;
+            if options.Json { state.JsonFileBytesSearched = offset; }
+        }
+        search_multiline(path, show_filename, data, options, expression, state, output);
+        return;
+    }
+
     var offset = 0;
     var next_line = 1;
     var next_offset = 0;
@@ -1598,7 +2037,8 @@ fn search_file(
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        process_line(path, show_filename, line, next_line, next_offset, false,
+            options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
@@ -1616,6 +2056,23 @@ fn search_stdin(
         state.JsonFileMatchedLines = 0;
         state.JsonFileMatches = 0;
         state.JsonFileStartNs = monotonic_ns();
+    }
+    if options.Multiline {
+        var data: u8[>..] = [];
+        var checked_binary_prefix = false;
+        while true {
+            var chunk: u8[>..] = [];
+            if !read_stdin(chunk, CHUNK_BYTES) { break; }
+            if !checked_binary_prefix {
+                let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
+                if !options.Text && !options.NullData && find(probe, "\x00") >= 0 { return; }
+                checked_binary_prefix = true;
+            }
+            data.append(chunk);
+            if options.Json { state.JsonFileBytesSearched += chunk.len; }
+        }
+        search_multiline(path, show_filename, data, options, expression, state, output);
+        return;
     }
     var line: u8[>..] = [];
     var next_line = 1;
@@ -1637,7 +2094,8 @@ fn search_stdin(
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        process_line(path, show_filename, line, next_line, next_offset, false,
+            options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
@@ -2342,6 +2800,13 @@ fn main() {
             options.NullData = true;
         } else if !after_double_dash && argument == "--crlf" {
             options.Crlf = true;
+        } else if !after_double_dash && argument == "--no-crlf" {
+            options.Crlf = false;
+        } else if !after_double_dash && (argument == "-U" || argument == "--multiline") {
+            options.Multiline = true;
+        } else if !after_double_dash && argument == "--multiline-dotall" {
+            options.Multiline = true;
+            options.MultilineDotall = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && argument == "-ow" {
@@ -2639,8 +3104,12 @@ fn main() {
     }
     if options.ReplacementSet { collect_capture_names(options.Pattern, options.CaptureNames); }
     if paths.len == 0 {
-        paths.push(".");
-        options.ImplicitPath = true;
+        if !options.Files && stdin_is_readable() {
+            paths.push("-");
+        } else {
+            paths.push(".");
+            options.ImplicitPath = true;
+        }
     }
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
     if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }

@@ -54,14 +54,17 @@ that executable when the command exits.
   numbered and named capture references, and `$$` for a literal dollar sign.
 - `--json` emits JSON Lines begin/match/context/end/summary messages with match
   offsets, replacement data, UTF-8 or Base64 payloads, and CRLF line handling.
-  Multiline JSON results are not implemented yet.
+  Multiline matches are grouped into ripgrep-compatible match messages.
+- `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
+  also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--with-filename`,
   `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
-  standard input when `-` is given as a path.
+  standard input when `-` is given as a path or piped to a search without a
+  path.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
@@ -82,8 +85,8 @@ that executable when the command exits.
   sort keys (`accessed`, `modified`, and `created`) are not implemented yet.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not follow all ripgrep option conventions, search multiline or compressed
-input, or provide parallel search, PCRE2, or Unicode case folding. The
+does not follow all ripgrep option conventions, search compressed input, or
+provide parallel search, PCRE2, or Unicode case folding. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially. The
 ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git

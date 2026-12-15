@@ -102,7 +102,10 @@ printf 'xxx\n' > "$TASK_TMP/data/replace-interpolation.txt"
 printf 'yyyxxx\n' > "$TASK_TMP/data/replace-adjacent.txt"
 printf 'before\nhit "quoted"\n' > "$TASK_TMP/data/json.txt"
 printf 'before\r\nhit\r\n' > "$TASK_TMP/data/json-crlf.txt"
+printf 'test\r\n\n' > "$TASK_TMP/data/json-crlf-empty.txt"
 printf '\377\n' > "$TASK_TMP/data/json-bytes.txt"
+printf 'pre\n.a1\n.b2 .a3\n.b4\n.c5\npost\n' > "$TASK_TMP/data/json-multiline.txt"
+printf 'left\nright\n' > "$TASK_TMP/data/multiline-any.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -997,6 +1000,41 @@ jq -e -s 'length == 4 and .[1].type == "match" and .[1].data.lines.bytes == "/wo
 
 "$TASK_TMP/gg" --json --crlf -B1 'hit$' json-crlf.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 5 and .[1].type == "context" and .[1].data.lines.text == "before\r\n" and .[2].type == "match" and .[2].data.lines.text == "hit\r\n" and .[2].data.absolute_offset == 8 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].end == 3' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --multiline -C1 '\.a[0-9]\n\.b[0-9]|\.c[0-9]' json-multiline.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 7 and .[1].type == "context" and .[1].data.lines.text == "pre\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == ".a1\n.b2 .a3\n.b4\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 4 and .[2].data.submatches[0].match.text == ".a1\n.b2" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 7 and .[2].data.submatches[1].match.text == ".a3\n.b4" and .[2].data.submatches[1].start == 8 and .[2].data.submatches[1].end == 15 and .[3].data.lines.text == ".c5\n" and .[3].data.absolute_offset == 20 and .[4].type == "context" and .[4].data.lines.text == "post\n" and .[4].data.absolute_offset == 24 and .[5].type == "end" and .[6].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --multiline -C1 -r '[$0]' '\.a[0-9]\n\.b[0-9]|\.c[0-9]' json-multiline.txt > "$TASK_TMP/actual"
+jq -e -s '.[2].data.submatches[0].replacement.text == "[.a1\n.b2]" and .[2].data.submatches[1].replacement.text == "[.a3\n.b4]" and .[3].data.submatches[0].replacement.text == "[.c5]"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --multiline '\n' --no-crlf json-crlf-empty.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 5 and .[1].data.lines.text == "test\r\n" and .[1].data.submatches[0].match.text == "\n" and .[2].data.lines.text == "\n" and .[2].data.submatches[0].match.text == "\n"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --multiline 'left\p{Any}+?right' multiline-any.txt > "$TASK_TMP/actual"
+jq -e -s '.[1].data.lines.text == "left\nright\n" and .[1].data.submatches[0].match.text == "left\nright"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" -n --multiline 'left\p{Any}+?right' multiline-any.txt > "$TASK_TMP/actual"
+printf '1:left\n2:right\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' > "$TASK_TMP/data/multiline-sherlock.txt"
+"$TASK_TMP/gg" -n -U --only-matching 'Watson|Sherlock\p{Any}+?Holmes' multiline-sherlock.txt > "$TASK_TMP/actual"
+printf '1:Watson\n1:Sherlock\n2:Holmes\n3:Sherlock Holmes\n5:Watson\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n -U --vimgrep 'Watson|Sherlock\p{Any}+?Holmes' multiline-sherlock.txt > "$TASK_TMP/actual"
+printf 'multiline-sherlock.txt:1:16:For the Doctor Watsons of this world, as opposed to the Sherlock\nmultiline-sherlock.txt:1:57:For the Doctor Watsons of this world, as opposed to the Sherlock\nmultiline-sherlock.txt:3:49:be, to a very large extent, the result of luck. Sherlock Holmes\nmultiline-sherlock.txt:5:12:but Doctor Watson has to have it taken out for him and dusted,\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'Sherlock\r\n' > "$TASK_TMP/data/multiline-crlf.txt"
+"$TASK_TMP/gg" --crlf -o 'Sherlock$' multiline-crlf.txt > "$TASK_TMP/actual"
+printf 'Sherlock\r\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+printf '%s\n' 'For the Doctor Watsons of this world, as opposed to the Sherlock' 'Holmeses, success in the province of detective work must always' 'be, to a very large extent, the result of luck. Sherlock Holmes' 'can extract a clew from a wisp of straw or a flake of cigar ash;' 'but Doctor Watson has to have it taken out for him and dusted,' 'and exhibited clearly, with a label attached.' | "$TASK_TMP/gg" -n -U 'of this world\p{Any}+?detective work' > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 ]] || { printf 'expected multiline stdin match exit 0, got %s\n' "$status" >&2; exit 1; }
+printf '1:For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
