@@ -36,8 +36,8 @@ that executable when the command exits.
   columns (`--column`). `--vimgrep` emits the full line for each match; `-N`
   and `--no-column` suppress line numbers and columns.
 - Per-file matching line counts (`-c`) or total match counts (`--count-matches`),
-  matching file names (`-l`), non-matching file names
-  (`--files-without-match`), or just matched substrings (`-o`).
+  with `--include-zero` for files with no matches; matching file names (`-l`),
+  non-matching file names (`--files-without-match`), or matched substrings (`-o`).
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms); specific

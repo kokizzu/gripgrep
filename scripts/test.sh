@@ -112,6 +112,8 @@ printf 'foo\n' > "$TASK_TMP/rgignore-precedence/.rgignore"
 printf '!foo\n!bar\n' > "$TASK_TMP/rgignore-precedence-explicit"
 : > "$TASK_TMP/rgignore-precedence/foo"
 : > "$TASK_TMP/rgignore-precedence/bar"
+mkdir -p "$TASK_TMP/count-zero"
+printf 'Sherlock Holmes\n' > "$TASK_TMP/count-zero/sherlock"
 mkdir -p "$TASK_TMP/no-ignore-parent/.git" "$TASK_TMP/no-ignore-parent/foo"
 printf 'sherlock\n' > "$TASK_TMP/no-ignore-parent/.gitignore"
 printf 'watson\n' > "$TASK_TMP/no-ignore-parent/foo/.gitignore"
@@ -1001,8 +1003,11 @@ else
     status=$?
 fi
 [[ "$status" -eq 1 ]] || { printf 'expected zero-count search exit 1, got %s\n' "$status" >&2; exit 1; }
-printf '0\n' > "$TASK_TMP/expected"
-diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected default count mode to omit zero counts\n' >&2
+    cat "$TASK_TMP/actual" >&2
+    exit 1
+}
 
 "$TASK_TMP/gg" -i -v -n needle alpha.txt > "$TASK_TMP/actual"
 printf '1:quiet\n' > "$TASK_TMP/expected"
@@ -1789,6 +1794,28 @@ expect_exit() {
 }
 
 expect_exit 1 --no-heading needle "$TASK_TMP/rgignore-root"
+(
+    cd "$TASK_TMP/count-zero"
+    if "$TASK_TMP/gg" --count nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected default count mode to suppress zero counts, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    if "$TASK_TMP/gg" --count --include-zero nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -eq 1 ]] || {
+        printf 'expected --count --include-zero to keep no-match exit status 1, got %s\n' "$status" >&2
+        exit 1
+    }
+    printf 'sherlock:0\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    if "$TASK_TMP/gg" --count --include-zero --no-include-zero nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected --no-include-zero to override include-zero, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+)
 (
     cd "$TASK_TMP/rgignore-multi"
     "$TASK_TMP/gg" --files-with-matches AWS alpha beta > "$TASK_TMP/actual"

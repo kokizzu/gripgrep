@@ -210,6 +210,7 @@ root struct SearchOptions {
     Vimgrep:                  bool,
     Count:                    bool,
     CountMatches:             bool,
+    IncludeZero:              bool,
     Quiet:                    bool,
     ColorAlways:              bool,
     ColorMatchBackground:     bool,
@@ -357,6 +358,7 @@ fn usage() {
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --count-matches  Print total matches per file\n");
+    write_stdout("      --include-zero / --no-include-zero  Include / omit zero-count files\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("      --no-messages / --messages  Suppress / show some error messages\n");
     write_stdout("      --json          Print search results as JSON Lines\n");
@@ -2509,7 +2511,7 @@ fn finish_search_path(
             flush_output(output);
         }
         state.AnyMatch = true;
-    } else if options.Count && !options.Quiet {
+    } else if options.Count && !options.Quiet && (file_matches > 0 || options.IncludeZero) {
         var row: u8[>..] = [];
         if show_filename && !options.SuppressFilename {
             append_display_path(row, path, options);
@@ -4094,6 +4096,10 @@ fn main() {
             options.Json = true;
         } else if !after_double_dash && argument == "--stats" {
             options.Stats = true;
+        } else if !after_double_dash && argument == "--include-zero" {
+            options.IncludeZero = true;
+        } else if !after_double_dash && argument == "--no-include-zero" {
+            options.IncludeZero = false;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
         } else if !after_double_dash && argument == "--count-matches" {

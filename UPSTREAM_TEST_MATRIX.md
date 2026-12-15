@@ -257,7 +257,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::ignore_rgignore_multi_root_order` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_ripgrep` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_ripgrep_parent_no_stop` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::include_zero` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::include_zero` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::include_zero_override` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::inverted` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::inverted_line_numbers` | CLI integration | ported | pass | pass |  |
