@@ -92,6 +92,7 @@ root struct SearchOptions {
     Count:                    bool,
     CountMatches:             bool,
     Quiet:                    bool,
+    ColorAlways:              bool,
     Json:                     bool,
     Stats:                    bool,
     Files:                    bool,
@@ -742,9 +743,10 @@ fn find_search_match(
     return find_line_regex_match(text, offset, options, expression);
 }
 
-fn count_line_matches(
-    text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+fn count_line_matches_after(
+    text: const u8[:], start_offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64 {
+    let threshold = min(max(0, start_offset), text.len);
     var offset = 0;
     var last_end = -1;
     var count = 0;
@@ -756,11 +758,17 @@ fn count_line_matches(
             match_start, match_end = find_search_match(text, offset + 1, options, expression);
             if match_start < 0 { break; }
         }
-        count += 1;
+        if match_start >= threshold { count += 1; }
         offset = match_end;
         last_end = match_end;
     }
     return count;
+}
+
+fn count_line_matches(
+    text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) -> i64 {
+    return count_line_matches_after(text, 0, options, expression);
 }
 
 fn collect_capture_names(pattern: const u8[:], names: CaptureName[>..]&) {
@@ -938,6 +946,20 @@ fn append_replaced_preview(
     if replaced.len > limit {
         var marker: u8[>..] = [];
         marker.append(" [... ");
+        format_int(marker, remaining);
+        marker.append(if remaining == 1 { " more match]" } else { " more matches]" });
+        output.append(marker);
+    }
+}
+
+fn append_counted_preview(
+    output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) {
+    let limit = min(text.len, options.MaxColumns);
+    output.append(text[..limit]);
+    if text.len > limit {
+        var marker: u8[>..] = " [... ";
+        let remaining = count_line_matches_after(text, limit, options, expression);
         format_int(marker, remaining);
         marker.append(if remaining == 1 { " more match]" } else { " more matches]" });
         output.append(marker);
@@ -1451,10 +1473,16 @@ fn append_multiline_line_prefix(
 
 fn print_multiline_vimgrep(
     path:    const u8[:], show_filename: bool, data: const u8[:], records: const MultiLineRecord[:],
-    matched: MultiLineMatch, options: const SearchOptions&, output: u8[>..]&,
+    matched: MultiLineMatch, options: const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
 ) {
     let record = records[matched.StartLine];
-    let column = matched.Start - record.Start + 1;
+    var end = record.End;
+    if end > record.Start && data[end - 1] == record_terminator(options) { end -= 1; }
+    if options.Crlf && end > record.Start && data[end - 1] == '\r' { end -= 1; }
+    let raw_text = data[record.Start..end];
+    let leading = if options.Trim { leading_ascii_whitespace_len(raw_text) } else { 0 };
+    let display_text = raw_text[leading..];
+    let column = max(1, matched.Start - record.Start + 1 - leading);
     var row: u8[>..] = [];
     if !options.SuppressFilename {
         append_display_path(row, path, options);
@@ -1464,10 +1492,20 @@ fn print_multiline_vimgrep(
     row.push(':');
     format_int(row, column);
     row.push(':');
-    var end = record.End;
-    if end > record.Start && data[end - 1] == record_terminator(options) { end -= 1; }
-    row.append(data[record.Start..end]);
-    row.push(record_terminator(options));
+    if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
+        if options.MaxColumnsPreview {
+            append_counted_preview(row, display_text, options, expression);
+        } else {
+            row.append("[Omitted long matching line]");
+        }
+    } else {
+        row.append(display_text);
+    }
+    if options.Crlf && record.End >= 2 && data[record.End - 2] == '\r' && data[record.End - 1] == '\n' {
+        row.append("\r\n");
+    } else {
+        row.push(record_terminator(options));
+    }
     append_output(output, row);
 }
 
@@ -1482,12 +1520,23 @@ fn print_multiline_only_match(
         let end = min(matched.End, record.BodyEnd);
         if end <= start { continue; }
         var row: u8[>..] = [];
-        append_multiline_line_prefix(row, path, show_filename, line_index + 1, start - record.Start + 1, options);
+        let line_text = data[start..end];
+        let leading = if options.Trim { leading_ascii_whitespace_len(line_text) } else { 0 };
+        append_multiline_line_prefix(row, path, show_filename, line_index + 1,
+            max(1, start - record.Start + 1 - leading), options);
         if options.ReplacementSet {
             append_replacement_for_match(row, data[matched.Start..matched.End], options, expression);
         } else {
-            let leading = if options.Trim { leading_ascii_whitespace_len(data[start..end]) } else { 0 };
-            row.append(data[start + leading..end]);
+            let display_text = line_text[leading..];
+            if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
+                if options.MaxColumnsPreview {
+                    append_counted_preview(row, display_text, options, expression);
+                } else {
+                    row.append("[Omitted long matching line]");
+                }
+            } else {
+                row.append(display_text);
+            }
         }
         if options.Crlf && record.End >= 2 && data[record.End - 2] == '\r' && data[record.End - 1] == '\n' {
             row.append("\r\n");
@@ -1554,7 +1603,7 @@ fn search_multiline_standard(
                 }
             } else if options.Vimgrep && !options.InvertMatch {
                 for matched in matches {
-                    if matched.StartLine == line_index { print_multiline_vimgrep(path, show_filename, data, records, matched, options, output); }
+                    if matched.StartLine == line_index { print_multiline_vimgrep(path, show_filename, data, records, matched, options, expression, output); }
                 }
             } else {
                 var column = 0;
@@ -1645,6 +1694,8 @@ fn print_line_marked(
         if options.MaxColumnsPreview {
             if options.ReplacementSet && !context_line {
                 append_replaced_preview(row, display_text, options, expression);
+            } else if options.ColorAlways && !context_line {
+                append_counted_preview(row, display_text, options, expression);
             } else {
                 row.append(display_text[..options.MaxColumns]);
                 row.append(" [... omitted end of long line]");
@@ -2290,6 +2341,25 @@ fn set_path_sort(value: const u8[:], reverse: bool, options: SearchOptions&) -> 
         return true;
     }
     report_error(str("unsupported sort type: ", value, " (supported: path)"));
+    return false;
+}
+
+fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
+    if value == "always" || value == "ansi" || value == "decorated" {
+        options.ColorAlways = true;
+        return true;
+    }
+    if value == "auto" || value == "never" {
+        options.ColorAlways = false;
+        return true;
+    }
+    report_error(str("unsupported color mode: ", value));
+    return false;
+}
+
+fn set_color_spec(value: const u8[:]) -> bool {
+    if value.len > 0 { return true; }
+    report_error("--colors requires a non-empty style specification");
     return false;
 }
 
@@ -3010,6 +3080,18 @@ fn main() {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-q" || argument == "--quiet") {
             options.Quiet = true;
+        } else if !after_double_dash && argument == "--color" {
+            index += 1;
+            if index >= argv.len { report_error("--color requires a mode"); exit(2); }
+            if !set_color_mode(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 8 && argument[..8] == "--color=" {
+            if !set_color_mode(argument[8..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--colors" {
+            index += 1;
+            if index >= argv.len { report_error("--colors requires a style specification"); exit(2); }
+            if !set_color_spec(argv[index]) { exit(2); }
+        } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--colors=" {
+            if !set_color_spec(argument[9..]) { exit(2); }
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
         } else if !after_double_dash && argument == "--stats" {

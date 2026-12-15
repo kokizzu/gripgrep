@@ -110,6 +110,8 @@ Case folding is ASCII-only. By default, files with a NUL byte in the first
 4096 bytes are skipped; `-uuu` reports matching binary files with the first NUL
 offset. Smart case treats non-ASCII patterns as case-sensitive because the
 current regex engine does not support Unicode case properties or folding.
+ANSI color styling is not implemented yet; `--color` and `--colors` are parsed,
+but output remains uncolored.
 Paths containing newline characters are not supported by the current directory
 queue.
 
