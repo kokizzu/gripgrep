@@ -18,6 +18,7 @@ struct SearchOptions {
     Hidden:           bool,
     ForceFilename:    bool,
     SuppressFilename: bool,
+    SkipTable:        i64[>..],
 }
 
 struct SearchState { AnyMatch: bool, HadError: bool }
@@ -48,13 +49,19 @@ fn lower_ascii(byte: u8) -> u8 {
     return byte;
 }
 
-fn fixed_matches(text: const u8[:], pattern: const u8[:], ignore_case: bool) -> bool {
+fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
+    let pattern = options.Pattern;
+    let ignore_case = options.IgnoreCase;
     if pattern.len == 0 { return true; }
     if pattern.len > text.len { return false; }
+
     let last_start = text.len - pattern.len;
-    for start in (last_start + 1) {
+    var start = 0;
+    while start <= last_start {
         var same = true;
-        for index in pattern.len {
+        var index = pattern.len;
+        while index > 0 {
+            index -= 1;
             let left = text[start + index];
             let right = pattern[index];
             if ignore_case {
@@ -62,13 +69,17 @@ fn fixed_matches(text: const u8[:], pattern: const u8[:], ignore_case: bool) -> 
             } else if left != right { same = false; break; }
         }
         if same { return true; }
+        let tail = if ignore_case { lower_ascii(text[start + pattern.len - 1]) } else { text[start + pattern.len - 1] };
+        var step = options.SkipTable[tail];
+        if step < 1 { step = 1; }
+        start += step;
     }
     return false;
 }
 
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
     var found = false;
-    if options.FixedStrings { found = fixed_matches(text, options.Pattern, options.IgnoreCase); }
+    if options.FixedStrings { found = fixed_matches(text, options); }
     else { found = regex::matches(expression, text); }
     if options.InvertMatch { return !found; }
     return found;
@@ -275,6 +286,15 @@ fn main() {
     var compile_error: u8[>..] = [];
     let expression = if options.FixedStrings { regex::nothing() } else { regex::compile(compile_pattern, compile_error) };
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
+    if options.FixedStrings {
+        // Build Horspool skips once per invocation, not once per input line.
+        for byte in 256 { options.SkipTable.push(options.Pattern.len); }
+        for pattern_index in options.Pattern.len {
+            if pattern_index + 1 >= options.Pattern.len { continue; }
+            let byte = if options.IgnoreCase { lower_ascii(options.Pattern[pattern_index]) } else { options.Pattern[pattern_index] };
+            options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
+        }
+    }
 
     var state = SearchState { .. };
     var output:  u8[>..] = [];

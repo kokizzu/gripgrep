@@ -12,6 +12,7 @@ printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
 printf 'needle secret\n' > "$TASK_TMP/data/.hidden-dir/secret.txt"
 printf 'a+b\nab\na+b\n' > "$TASK_TMP/data/literal.txt"
+printf 'aaaaab\nabcacabcab\n' > "$TASK_TMP/data/search-edges.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 
 cd "$TASK_TMP/data"
@@ -26,6 +27,18 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -c 'a+b' literal.txt > "$TASK_TMP/actual"
 printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -n aaab search-edges.txt > "$TASK_TMP/actual"
+printf '1:aaaaab\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -n abcab search-edges.txt > "$TASK_TMP/actual"
+printf '2:abcacabcab\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -i NEEDLE alpha.txt > "$TASK_TMP/actual"
+printf 'Needle three\nneedle four\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 if "$TASK_TMP/gg" -F -c absent literal.txt > "$TASK_TMP/actual"; then
