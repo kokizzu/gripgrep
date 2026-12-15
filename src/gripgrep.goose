@@ -7,7 +7,29 @@ let CHUNK_BYTES = 1048576;
 let MAX_DEPTH = 64;
 let OUTPUT_FLUSH_BYTES = 65536;
 
-struct SearchOptions {
+struct GlobRule {
+    Include:       bool = true,
+    DirectoryOnly: bool = false,
+    Anchored:      bool = false,
+    PatternStart:  i64  = 0,
+    PatternEnd:    i64  = 0,
+}
+
+struct IgnoreRule {
+    Include:       bool = false,
+    DirectoryOnly: bool = false,
+    Anchored:      bool = false,
+    HasSlash:      bool = false,
+    BaseStart:     i64  = 0,
+    BaseEnd:       i64  = 0,
+    PatternStart:  i64  = 0,
+    PatternEnd:    i64  = 0,
+    TypeRank:      i64  = 0,
+    Depth:         i64  = 0,
+    Sequence:      i64  = 0,
+}
+
+root struct SearchOptions {
     Pattern:          const u8[:],
     FixedStrings:     bool,
     IgnoreCase:       bool,
@@ -22,9 +44,18 @@ struct SearchOptions {
     BeforeContext:    i64,
     AfterContext:     i64,
     SkipTable:        i64[>..],
+    GlobText:         u8[>..],
+    GlobRules:        GlobRule[>..],
 }
 
-struct SearchState { AnyMatch: bool, HadError: bool, PreviousContextOutput: bool }
+root struct SearchState {
+    AnyMatch:              bool,
+    HadError:              bool,
+    PreviousContextOutput: bool,
+    IgnoreText:            u8[>..],
+    IgnoreRules:           IgnoreRule[>..],
+    IgnoreSequence:        i64,
+}
 
 root struct ContextState {
     BeforeText:    u8[>..]  = [],
@@ -47,6 +78,7 @@ fn usage() {
     write_stdout("  -A, --after-context N  Print N lines after each match\n");
     write_stdout("  -B, --before-context N Print N lines before each match\n");
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
+    write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("  -H                   Always print file names\n");
@@ -95,6 +127,143 @@ fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i6
 
 fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
     return fixed_find(text, 0, options) >= 0;
+}
+
+fn glob_class_contains(class: const u8[:], byte: u8) -> bool {
+    if class.len == 0 { return false; }
+    var index = 0;
+    var negate = false;
+    if class[0] == '!' || class[0] == '^' {
+        negate = true;
+        index = 1;
+    }
+    var found = false;
+    while index < class.len {
+        let first = class[index];
+        if index + 2 < class.len && class[index + 1] == '-' {
+            let last = class[index + 2];
+            if byte >= first && byte <= last { found = true; }
+            index += 3;
+        } else {
+            if byte == first { found = true; }
+            index += 1;
+        }
+    }
+    return if negate { !found } else { found };
+}
+
+recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const u8[:], text_at: i64) -> bool {
+    if pattern_at >= pattern.len { return text_at == text.len; }
+    let current = pattern[pattern_at];
+    if current == '*' {
+        let doubled = pattern_at + 1 < pattern.len && pattern[pattern_at + 1] == '*';
+        if doubled {
+            let next_pattern = pattern_at + 2;
+            if next_pattern < pattern.len && pattern[next_pattern] == '/' {
+                let after_separator = next_pattern + 1;
+                if glob_match_from(pattern, after_separator, text, text_at) { return true; }
+                var scan = text_at;
+                while scan < text.len {
+                    if text[scan] == '/' && glob_match_from(pattern, after_separator, text, scan + 1) { return true; }
+                    scan += 1;
+                }
+                return false;
+            }
+            if glob_match_from(pattern, next_pattern, text, text_at) { return true; }
+            var scan = text_at;
+            while scan < text.len {
+                scan += 1;
+                if glob_match_from(pattern, next_pattern, text, scan) { return true; }
+            }
+            return false;
+        }
+        if glob_match_from(pattern, pattern_at + 1, text, text_at) { return true; }
+        var scan = text_at;
+        while scan < text.len && text[scan] != '/' {
+            scan += 1;
+            if glob_match_from(pattern, pattern_at + 1, text, scan) { return true; }
+        }
+        return false;
+    }
+    if text_at >= text.len { return false; }
+    if current == '?' {
+        if text[text_at] == '/' { return false; }
+        return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
+    }
+    if current == '[' {
+        let close_offset = find(pattern[pattern_at + 1..], "]");
+        if close_offset >= 0 && text[text_at] != '/' {
+            let close = pattern_at + 1 + close_offset;
+            if glob_class_contains(pattern[pattern_at + 1..close], text[text_at]) {
+                return glob_match_from(pattern, close + 1, text, text_at + 1);
+            }
+            return false;
+        }
+    }
+    if current == '\\' && pattern_at + 1 < pattern.len {
+        if text[text_at] != pattern[pattern_at + 1] { return false; }
+        return glob_match_from(pattern, pattern_at + 2, text, text_at + 1);
+    }
+    if text[text_at] != current { return false; }
+    return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
+}
+
+fn strip_dot_slash(path: const u8[:]) -> const u8[:] {
+    var result = path;
+    while result.len >= 2 && result[..2] == "./" { result = result[2..]; }
+    return result;
+}
+
+fn glob_matches_path(pattern: const u8[:], path: const u8[:], anchored: bool, has_slash: bool) -> bool {
+    let clean_path = strip_dot_slash(path);
+    if anchored || has_slash { return glob_match_from(pattern, 0, clean_path, 0); }
+    var start = 0;
+    while start <= clean_path.len {
+        let relative_end = find(clean_path[start..], "/");
+        let end = if relative_end < 0 { clean_path.len } else { start + relative_end };
+        if glob_match_from(pattern, 0, clean_path[start..end], 0) { return true; }
+        if relative_end < 0 { break; }
+        start = end + 1;
+    }
+    return false;
+}
+
+fn relative_to_base(path: const u8[:], base: const u8[:]) -> const u8[:], bool {
+    if base == "." {
+        if path == "." { return "", true; }
+        if path.len >= 2 && path[..2] == "./" { return path[2..], true; }
+        if path == ".." || (path.len >= 3 && path[..3] == "../") { return "", false; }
+        return path, true;
+    }
+    if base == "/" {
+        if path.len > 0 && path[0] == '/' { return path[1..], true; }
+        return "", false;
+    }
+    if path == base { return "", true; }
+    if path.len > base.len && path[..base.len] == base && path[base.len] == '/' {
+        return path[base.len + 1..], true;
+    }
+    return "", false;
+}
+
+fn ignore_rule_matches_one(
+    rule: const IgnoreRule&, pattern: const u8[:], relative: const u8[:], is_directory: bool,
+) -> bool {
+    if rule.DirectoryOnly && !is_directory { return false; }
+    return glob_matches_path(pattern, relative, rule.Anchored, rule.HasSlash);
+}
+
+fn ignore_rule_matches(
+    rule: const IgnoreRule&, path: const u8[:], is_directory: bool, rules_text: const u8[:],
+) -> bool {
+    let relative, inside = relative_to_base(path, rules_text[rule.BaseStart..rule.BaseEnd]);
+    if !inside || relative.len == 0 { return false; }
+    let pattern = rules_text[rule.PatternStart..rule.PatternEnd];
+    if ignore_rule_matches_one(rule, pattern, relative, is_directory) { return true; }
+    for slash in relative.len {
+        if relative[slash] == '/' && ignore_rule_matches_one(rule, pattern, relative[..slash], true) { return true; }
+    }
+    return false;
 }
 
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
@@ -379,14 +548,251 @@ fn search_stdin(
     finish_search_path(path, show_filename, options, file_matches, output);
 }
 
-fn hidden_name(name: const u8[:]) -> bool { return name.len > 0 && name[0] == '.'; }
-
 fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
     var child: u8[>..] = [];
     child.append(parent);
     if parent.len == 0 || parent[parent.len - 1] != '/' { child.push('/'); }
     child.append(name);
     return child;
+}
+
+fn add_command_glob(value: const u8[:], options: SearchOptions&) -> bool {
+    var pattern = value;
+    var include = true;
+    var anchored = false;
+    var directory_only = false;
+    if pattern.len > 0 && pattern[0] == '!' {
+        include = false;
+        pattern = pattern[1..];
+    }
+    if pattern.len > 0 && pattern[0] == '/' {
+        anchored = true;
+        pattern = pattern[1..];
+    }
+    if pattern.len > 0 && pattern[pattern.len - 1] == '/' {
+        directory_only = true;
+        pattern = pattern[..pattern.len - 1];
+    }
+    if pattern.len == 0 {
+        report_error("glob must not be empty");
+        return false;
+    }
+    var rule = GlobRule { .. };
+    rule.Include = include;
+    rule.DirectoryOnly = directory_only;
+    rule.Anchored = anchored;
+    rule.PatternStart = options.GlobText.len;
+    options.GlobText.append(pattern);
+    rule.PatternEnd = options.GlobText.len;
+    options.GlobRules.push(rule);
+    return true;
+}
+
+fn command_glob_matches(
+    rule: const GlobRule&, path: const u8[:], is_directory: bool, patterns: const u8[:],
+) -> bool {
+    if rule.DirectoryOnly && !is_directory { return false; }
+    let pattern = patterns[rule.PatternStart..rule.PatternEnd];
+    let has_slash = find(pattern, "/") >= 0;
+    let clean_path = strip_dot_slash(path);
+    if rule.Anchored || has_slash { return glob_match_from(pattern, 0, clean_path, 0); }
+    var component_start = 0;
+    for index in clean_path.len {
+        if clean_path[index] == '/' { component_start = index + 1; }
+    }
+    return glob_match_from(pattern, 0, clean_path[component_start..], 0);
+}
+
+fn command_glob_matches_parent(rule: const GlobRule&, path: const u8[:], patterns: const u8[:]) -> bool {
+    for slash in path.len {
+        if path[slash] == '/' && slash > 0 && command_glob_matches(rule, path[..slash], true, patterns) { return true; }
+    }
+    return false;
+}
+
+fn command_glob_decision(path: const u8[:], is_directory: bool, options: const SearchOptions&) -> bool, bool {
+    var has_include = false;
+    for index in options.GlobRules.len {
+        if options.GlobRules[index].Include { has_include = true; break; }
+    }
+    var allowed = !has_include;
+    var matched = false;
+    for index in options.GlobRules.len {
+        let rule = options.GlobRules[index];
+        let direct_match = command_glob_matches(rule, path, is_directory, options.GlobText);
+        let inherited_exclusion = !rule.Include && command_glob_matches_parent(rule, path, options.GlobText);
+        if direct_match || inherited_exclusion {
+            matched = true;
+            allowed = rule.Include;
+        }
+    }
+    if is_directory && has_include && !matched { allowed = true; }
+    if !is_directory && has_include && !matched { allowed = false; }
+    return allowed, matched;
+}
+
+fn trim_ignore_trailing_spaces(raw_line: const u8[:]) -> const u8[:] {
+    var end = raw_line.len;
+    while end > 0 && raw_line[end - 1] == ' ' {
+        var cursor = end - 1;
+        var backslashes = 0;
+        while cursor > 0 && raw_line[cursor - 1] == '\\' {
+            cursor -= 1;
+            backslashes += 1;
+        }
+        if backslashes % 2 == 1 { break; }
+        end -= 1;
+    }
+    return raw_line[..end];
+}
+
+fn ignore_file_line(
+    raw_line: const u8[:], base: const u8[:], type_rank: i64,
+    depth:    i64, state: SearchState&,
+) {
+    var line = raw_line;
+    if line.len > 0 && line[line.len - 1] == '\r' { line = line[..line.len - 1]; }
+    line = trim_ignore_trailing_spaces(line);
+    if line.len == 0 || line[0] == '#' { return; }
+    var include = false;
+    var anchored = false;
+    var directory_only = false;
+    if line[0] == '!' {
+        include = true;
+        line = line[1..];
+    }
+    if line.len > 0 && line[0] == '/' {
+        anchored = true;
+        line = line[1..];
+    }
+    if line.len > 0 && line[line.len - 1] == '/' {
+        directory_only = true;
+        line = line[..line.len - 1];
+    }
+    if line.len == 0 { return; }
+    var rule = IgnoreRule { .. };
+    rule.Include = include;
+    rule.DirectoryOnly = directory_only;
+    rule.Anchored = anchored;
+    rule.HasSlash = find(line, "/") >= 0;
+    rule.TypeRank = type_rank;
+    rule.Depth = depth;
+    state.IgnoreSequence += 1;
+    rule.Sequence = state.IgnoreSequence;
+    rule.BaseStart = state.IgnoreText.len;
+    state.IgnoreText.append(base);
+    rule.BaseEnd = state.IgnoreText.len;
+    rule.PatternStart = state.IgnoreText.len;
+    state.IgnoreText.append(line);
+    rule.PatternEnd = state.IgnoreText.len;
+    state.IgnoreRules.push(rule);
+}
+
+fn load_ignore_file(base: const u8[:], filename: const u8[:], type_rank: i64, depth: i64, state: SearchState&) {
+    let path = append_child_path(base, filename);
+    if !file_exists(path) { return; }
+    var contents: u8[>..] = [];
+    var offset = 0;
+    while true {
+        var chunk: u8[>..] = [];
+        let count = read_file(path, offset, CHUNK_BYTES, chunk);
+        if count < 0 {
+            report_error(str("cannot read ignore file ", path));
+            state.HadError = true;
+            return;
+        }
+        if count == 0 { break; }
+        contents.append(chunk);
+        offset += count;
+    }
+    var start = 0;
+    while start < contents.len {
+        let relative_newline = find(contents[start..], "\n");
+        let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
+        ignore_file_line(contents[start..end], base, type_rank, depth, state);
+        if relative_newline < 0 { break; }
+        start = end + 1;
+    }
+}
+
+fn directory_depth(path: const u8[:]) -> i64 {
+    var depth = 0;
+    var in_component = false;
+    for index in path.len {
+        if path[index] == '/' {
+            if in_component { depth += 1; }
+            in_component = false;
+        } else {
+            in_component = true;
+        }
+    }
+    if in_component { depth += 1; }
+    return depth;
+}
+
+fn load_directory_ignores(path: const u8[:], state: SearchState&) {
+    let depth = directory_depth(path);
+    load_ignore_file(path, ".gitignore", 1, depth, state);
+    load_ignore_file(path, ".ignore", 2, depth, state);
+}
+
+fn load_parent_ignores(path: const u8[:], state: SearchState&) {
+    if path == "." || path == "-" { return; }
+    if path.len == 0 || path[0] != '/' { load_directory_ignores(".", state); }
+    for slash in path.len {
+        if path[slash] != '/' { continue; }
+        if slash == 0 {
+            load_directory_ignores("/", state);
+        } else {
+            let parent = path[..slash];
+            if is_dir(parent) { load_directory_ignores(parent, state); }
+        }
+    }
+}
+
+fn ignored_path(path: const u8[:], is_directory: bool, state: const SearchState&) -> bool, bool {
+    var found = false;
+    var include = false;
+    var best_type = -1;
+    var best_depth = -1;
+    var best_sequence = -1;
+    for index in state.IgnoreRules.len {
+        let rule = state.IgnoreRules[index];
+        if !ignore_rule_matches(rule, path, is_directory, state.IgnoreText) { continue; }
+        let more_precedent = rule.TypeRank > best_type
+            || (rule.TypeRank == best_type && rule.Depth > best_depth)
+            || (rule.TypeRank == best_type && rule.Depth == best_depth && rule.Sequence > best_sequence);
+        if more_precedent {
+            found = true;
+            include = rule.Include;
+            best_type = rule.TypeRank;
+            best_depth = rule.Depth;
+            best_sequence = rule.Sequence;
+        }
+    }
+    return found, include;
+}
+
+fn path_is_hidden(path: const u8[:]) -> bool {
+    let clean_path = strip_dot_slash(path);
+    for index in clean_path.len {
+        if clean_path[index] != '.' || (index > 0 && clean_path[index - 1] != '/') { continue; }
+        let single_dot = index + 1 == clean_path.len || clean_path[index + 1] == '/';
+        let parent_dot = index + 1 < clean_path.len && clean_path[index + 1] == '.'
+            && (index + 2 == clean_path.len || clean_path[index + 2] == '/');
+        if !single_dot && !parent_dot { return true; }
+    }
+    return false;
+}
+
+fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchOptions&, state: const SearchState&) -> bool {
+    let glob_allowed, glob_matched = command_glob_decision(path, is_directory, options);
+    if !glob_allowed { return false; }
+    if glob_matched { return true; }
+    let ignore_matched, ignore_whitelisted = ignored_path(path, is_directory, state);
+    if ignore_matched && !ignore_whitelisted { return false; }
+    if !options.Hidden && path_is_hidden(path) && !ignore_whitelisted { return false; }
+    return true;
 }
 
 fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, bool {
@@ -441,6 +847,16 @@ fn main() {
             options.OnlyMatching = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
             options.InvertMatch = true;
+        } else if !after_double_dash && (argument == "-g" || argument == "--glob") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }
+            if !add_command_glob(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 7 && argument[..7] == "--glob=" {
+            if !add_command_glob(argument[7..], options) { exit(2); }
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-g" {
+            var value = argument[2..];
+            if value[0] == '=' { value = value[1..]; }
+            if !add_command_glob(value, options) { exit(2); }
         } else if !after_double_dash && (argument == "-A" || argument == "--after-context") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
@@ -543,10 +959,9 @@ fn main() {
     var state = SearchState { .. };
     var output:  u8[>..] = [];
     var pending: u8[>..] = [];
-    var path_index = paths.len;
-    while path_index > 0 {
-        path_index -= 1;
+    for path_index in paths.len {
         let path = paths[path_index];
+        load_parent_ignores(path, state);
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
@@ -569,6 +984,7 @@ fn main() {
             search_stdin(path, show_filename, options, expression, state, output);
         } else if is_dir(path) {
             if depth >= MAX_DEPTH { continue; }
+            load_directory_ignores(path, state);
             var names: u8[>..] = [];
             if !list_dir(path, names) {
                 report_error(str("cannot list ", path));
@@ -580,9 +996,10 @@ fn main() {
                 if names[name_end] != '\n' { continue; }
                 let name = names[name_start..name_end];
                 name_start = name_end + 1;
-                if name.len == 0 || (!options.Hidden && hidden_name(name)) { continue; }
+                if name.len == 0 { continue; }
                 let child = append_child_path(path, name);
-                if is_dir(child) || file_exists(child) {
+                let child_is_directory = is_dir(child);
+                if (child_is_directory || file_exists(child)) && path_is_allowed(child, child_is_directory, options, state) {
                     pending.push(1);
                     pending.push((depth + 1) as u8);
                     pending.append(child);
@@ -590,7 +1007,8 @@ fn main() {
                 }
             }
         } else if file_exists(path) {
-            search_file(path, show_filename, options, expression, state, output);
+            let glob_allowed, _ = command_glob_decision(path, false, options);
+            if glob_allowed { search_file(path, show_filename, options, expression, state, output); }
         } else {
             report_error(str("path does not exist: ", path));
             state.HadError = true;

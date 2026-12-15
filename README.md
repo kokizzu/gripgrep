@@ -30,16 +30,21 @@ that executable when the command exits.
 - Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
   names (`-l`), or just matched substrings (`-o`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
+- Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input
   when `-` is given as a path.
+- Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
+  trailing `/` directory rules, and `!` exclusions; later matching `-g` rules
+  take precedence. Nested `.ignore` rules take precedence over `.gitignore`.
 - Recursive directory traversal, sorted directory entries, and exit statuses
   `0` for a match, `1` for no matches, and `2` for an error.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not honor `.gitignore` or `.ignore`, follow all ripgrep option conventions,
-search multiline or compressed input, or provide parallel search, JSON, PCRE2,
-or Unicode case folding. Goose's regex
+does not follow all ripgrep option conventions, search multiline or compressed
+input, or provide parallel search, JSON, PCRE2, or Unicode case folding. The
+ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
+exclude files or expand brace alternatives. Goose's regex
 library does not implement anchors or word-boundary assertions. Case folding
 is ASCII-only. Files with a NUL byte in the first 4096 bytes are skipped, and
 paths containing newline characters are not supported by the current directory

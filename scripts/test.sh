@@ -7,6 +7,7 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
+mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -17,6 +18,27 @@ printf 'abc\n' > "$TASK_TMP/data/empty-match.txt"
 printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\ngap-one\ngap-two\nhit last\nafter-last\n' > "$TASK_TMP/data/context.txt"
 printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
+printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gitignore"
+printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
+printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
+printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
+printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
+printf 'needle visible\n' > "$TASK_TMP/ignore-tree/visible.txt"
+printf 'needle hidden but selected by an explicit glob\n' > "$TASK_TMP/ignore-tree/.hidden.txt"
+printf 'needle hidden directory selected by an explicit glob\n' > "$TASK_TMP/ignore-tree/.hidden-dir/secret.txt"
+printf 'needle ignored\n' > "$TASK_TMP/ignore-tree/ignored.txt"
+printf 'needle ignored with trailing rule spaces\n' > "$TASK_TMP/ignore-tree/space.txt"
+printf 'needle ignored with escaped rule space\n' > "$TASK_TMP/ignore-tree/literal .txt"
+printf 'needle generated\n' > "$TASK_TMP/ignore-tree/build/generated.txt"
+printf 'needle temporary\n' > "$TASK_TMP/ignore-tree/temp.tmp"
+printf 'needle dropped\n' > "$TASK_TMP/ignore-tree/drop.log"
+printf 'needle override\n' > "$TASK_TMP/ignore-tree/override.log"
+printf 'needle nested ignored by gitignore but re-included by ignore\n' > "$TASK_TMP/ignore-tree/sub/nested-ignored.txt"
+printf 'needle nested visible\n' > "$TASK_TMP/ignore-tree/sub/nested-visible.txt"
+printf 'needle excluded by parent ignore despite nested gitignore negation\n' > "$TASK_TMP/ignore-tree/sub/nested-cross.txt"
+printf 'needle feature one\n' > "$TASK_TMP/ignore-tree/feature-1.txt"
+printf 'needle feature two\n' > "$TASK_TMP/ignore-tree/feature-2.txt"
+printf 'needle feature x\n' > "$TASK_TMP/ignore-tree/feature-x.txt"
 
 cd "$TASK_TMP/data"
 
@@ -26,6 +48,14 @@ cat > "$TASK_TMP/expected" <<'EOF'
 ./alpha.txt:3:needle four
 ./sub/beta.txt:1:needle nested
 EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+mkdir -p parent-tree
+printf 'parent-tree/parent-ignored.txt\n' > .gitignore
+printf 'needle ignored by parent rule\n' > parent-tree/parent-ignored.txt
+printf 'needle visible under parent rule\n' > parent-tree/visible.txt
+"$TASK_TMP/gg" -n needle parent-tree | LC_ALL=C sort > "$TASK_TMP/actual"
+rg --no-heading -n -- needle parent-tree | LC_ALL=C sort > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -c 'a+b' literal.txt > "$TASK_TMP/actual"
@@ -60,6 +90,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -F -l needle . > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
 ./alpha.txt
+./parent-tree/visible.txt
 ./sub/beta.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -84,6 +115,35 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg -F -i -c -- needle - < "$TASK_TMP/stdin.txt" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+"$TASK_TMP/gg" -n needle ../ignore-tree | LC_ALL=C sort > "$TASK_TMP/actual"
+rg --no-heading -n -- needle ../ignore-tree | LC_ALL=C sort > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/ignore-tree"
+    "$TASK_TMP/gg" -g '*.txt' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading -g '*.txt' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --glob='sub/*.txt' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading --glob='sub/*.txt' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" -g 'feature-[12].txt' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading -g 'feature-[12].txt' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" -g '**/nested-visible.txt' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading -g '**/nested-visible.txt' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" -g '*.txt' -g '!sub/nested-visible.txt' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading -g '*.txt' -g '!sub/nested-visible.txt' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" -g '!*.txt' -g visible.txt -n needle . > "$TASK_TMP/actual"
+    rg --no-heading -g '!*.txt' -g visible.txt -n -- needle . > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" -g '!*.log' -n needle . | LC_ALL=C sort > "$TASK_TMP/actual"
+    rg --no-heading -g '!*.log' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
 "$TASK_TMP/gg" -n -C 1 hit context.txt > "$TASK_TMP/actual"
 rg --no-heading -n -C 1 -- hit context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -105,15 +165,15 @@ rg --no-heading -A2 -B=1 -n -- hit context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
-rg --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
+rg --threads 1 --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
-rg --no-heading -n -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
+rg --threads 1 --no-heading -n -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n -C 1 'hit|Needle' alpha.txt context.txt > "$TASK_TMP/actual"
-rg --no-heading -n -C 1 -- 'hit|Needle' alpha.txt context.txt > "$TASK_TMP/expected"
+rg --threads 1 --no-heading -n -C 1 -- 'hit|Needle' alpha.txt context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -o -n -F hit context.txt > "$TASK_TMP/actual"
