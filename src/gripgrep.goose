@@ -15,13 +15,24 @@ struct SearchOptions {
     LineNumber:       bool,
     Count:            bool,
     FilesWithMatches: bool,
+    OnlyMatching:     bool,
     Hidden:           bool,
     ForceFilename:    bool,
     SuppressFilename: bool,
+    BeforeContext:    i64,
+    AfterContext:     i64,
     SkipTable:        i64[>..],
 }
 
-struct SearchState { AnyMatch: bool, HadError: bool }
+struct SearchState { AnyMatch: bool, HadError: bool, PreviousContextOutput: bool }
+
+root struct ContextState {
+    BeforeText:    u8[>..]  = [],
+    BeforeNumbers: i64[>..] = [],
+    AfterUntil:    i64      = 0,
+    LastPrinted:   i64      = 0,
+    PrintedAny:    bool     = false,
+}
 
 fn usage() {
     write_stdout("Usage: grip/gg [OPTIONS] PATTERN [PATH ...]\n");
@@ -32,6 +43,10 @@ fn usage() {
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
+    write_stdout("  -o, --only-matching  Print only matched parts of lines\n");
+    write_stdout("  -A, --after-context N  Print N lines after each match\n");
+    write_stdout("  -B, --before-context N Print N lines before each match\n");
+    write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("  -H                   Always print file names\n");
@@ -49,14 +64,15 @@ fn lower_ascii(byte: u8) -> u8 {
     return byte;
 }
 
-fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
+fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i64 {
     let pattern = options.Pattern;
     let ignore_case = options.IgnoreCase;
-    if pattern.len == 0 { return true; }
-    if pattern.len > text.len { return false; }
+    if from < 0 || from > text.len { return -1; }
+    if pattern.len == 0 { return from; }
+    if pattern.len > text.len - from { return -1; }
 
     let last_start = text.len - pattern.len;
-    var start = 0;
+    var start = from;
     while start <= last_start {
         var same = true;
         var index = pattern.len;
@@ -68,13 +84,17 @@ fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
                 if lower_ascii(left) != lower_ascii(right) { same = false; break; }
             } else if left != right { same = false; break; }
         }
-        if same { return true; }
+        if same { return start; }
         let tail = if ignore_case { lower_ascii(text[start + pattern.len - 1]) } else { text[start + pattern.len - 1] };
         var step = options.SkipTable[tail];
         if step < 1 { step = 1; }
         start += step;
     }
-    return false;
+    return -1;
+}
+
+fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
+    return fixed_find(text, 0, options) >= 0;
 }
 
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
@@ -97,45 +117,165 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
-fn print_line(
+fn print_line_marked(
     path:     const u8[:], show_filename: bool, line_number: i64,
-    raw_line: const u8[:], options: const SearchOptions&, output: u8[>..]&,
+    raw_line: const u8[:], context_line: bool,
+    options:  const SearchOptions&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
-
     var row: u8[>..] = [];
-    if show_filename && !options.SuppressFilename { row.append(path); row.push(':'); }
+    if show_filename && !options.SuppressFilename {
+        row.append(path);
+        row.push(if context_line { '-' } else { ':' });
+    }
     if options.LineNumber {
         format_int(row, line_number);
-        row.push(':');
+        row.push(if context_line { '-' } else { ':' });
     }
     row.append(text);
     row.push('\n');
     append_output(output, row);
 }
 
+fn print_only_matching(
+    path:       const u8[:], show_filename: bool, line_number: i64,
+    text:       const u8[:], options: const SearchOptions&,
+    expression: regex::Regex&, output: u8[>..]&, context_line: bool,
+) {
+    var offset = 0;
+    var last_end = -1;
+    while offset <= text.len {
+        var search_from = offset;
+        var match_start = -1;
+        var match_end = -1;
+        if options.FixedStrings {
+            match_start = fixed_find(text, search_from, options);
+            if match_start < 0 { break; }
+            match_end = match_start + options.Pattern.len;
+        } else {
+            let relative_start, relative_end = regex::find(expression, text[search_from..]);
+            if relative_start < 0 { break; }
+            match_start = search_from + relative_start;
+            match_end = search_from + relative_end;
+        }
+        if match_start == match_end && match_end == last_end {
+            if offset == text.len { break; }
+            search_from = offset + 1;
+            if options.FixedStrings {
+                match_start = fixed_find(text, search_from, options);
+                if match_start < 0 { break; }
+                match_end = match_start + options.Pattern.len;
+            } else {
+                let relative_start, relative_end = regex::find(expression, text[search_from..]);
+                if relative_start < 0 { break; }
+                match_start = search_from + relative_start;
+                match_end = search_from + relative_end;
+            }
+        }
+        var row: u8[>..] = [];
+        if show_filename && !options.SuppressFilename { row.append(path); row.push(':'); }
+        if options.LineNumber {
+            format_int(row, line_number);
+            row.push(if context_line { '-' } else { ':' });
+        }
+        row.append(text[match_start..match_end]);
+        row.push('\n');
+        append_output(output, row);
+        offset = match_end;
+        last_end = match_end;
+    }
+}
+
+fn context_enabled(options: const SearchOptions&) -> bool {
+    return options.BeforeContext > 0 || options.AfterContext > 0;
+}
+
+fn separate_context_group(context: ContextState&, line_number: i64, output: u8[>..]&) {
+    if context.LastPrinted > 0 && line_number > context.LastPrinted + 1 {
+        append_output(output, "--\n");
+    }
+}
+
+fn remember_context_line(
+    text:    const u8[:], line_number: i64,
+    options: const SearchOptions&, context: ContextState&,
+) {
+    if options.BeforeContext <= 0 { return; }
+    context.BeforeText.append(text);
+    context.BeforeText.push('\n');
+    context.BeforeNumbers.push(line_number);
+    while context.BeforeNumbers.len > options.BeforeContext {
+        let first_newline = find(context.BeforeText, "\n");
+        if first_newline < 0 { break; }
+        context.BeforeText = context.BeforeText[first_newline + 1..];
+        context.BeforeNumbers = context.BeforeNumbers[1..];
+    }
+}
+
+fn emit_before_context(
+    path:    const u8[:], show_filename: bool, options: const SearchOptions&,
+    context: ContextState&, output: u8[>..]&,
+) {
+    var start = 0;
+    var number_index = 0;
+    while start < context.BeforeText.len {
+        let newline = find(context.BeforeText[start..], "\n");
+        if newline < 0 { break; }
+        let end = start + newline;
+        let number = context.BeforeNumbers[number_index];
+        if number > context.LastPrinted {
+            separate_context_group(context, number, output);
+            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, options, output);
+            context.LastPrinted = number;
+        }
+        number_index += 1;
+        start = end + 1;
+    }
+}
+
 fn process_line(
     path:    const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64,
     options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
-    state:   SearchState&, output: u8[>..]&,
+    state:   SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
-    if matches_line(text, options, expression) {
+    let selected = matches_line(text, options, expression);
+    let summaries_only = options.Count || options.FilesWithMatches;
+    if selected {
         state.AnyMatch = true;
         file_matches += 1;
-        if !options.Count && !options.FilesWithMatches {
-            print_line(path, show_filename, line_number, raw_line, options, output);
+        if !summaries_only {
+            if context_enabled(options) {
+                if !context.PrintedAny && state.PreviousContextOutput { append_output(output, "--\n"); }
+                emit_before_context(path, show_filename, options, context, output);
+                separate_context_group(context, line_number, output);
+            }
+            if options.OnlyMatching && !options.InvertMatch {
+                print_only_matching(path, show_filename, line_number, text, options, expression, output, false);
+            } else {
+                print_line_marked(path, show_filename, line_number, raw_line, false, options, output);
+            }
+            if context_enabled(options) {
+                context.LastPrinted = line_number;
+                context.AfterUntil = max(context.AfterUntil, line_number + options.AfterContext);
+                context.PrintedAny = true;
+            }
         }
+    } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
+        separate_context_group(context, line_number, output);
+        print_line_marked(path, show_filename, line_number, raw_line, true, options, output);
+        context.LastPrinted = line_number;
     }
+    if context_enabled(options) && !summaries_only { remember_context_line(text, line_number, options, context); }
 }
 
 fn process_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
     line:         u8[>..]&, next_line: i64&,
     options:      const SearchOptions&, expression: regex::Regex&,
-    file_matches: i64&, state: SearchState&, output: u8[>..]&,
+    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var start = 0;
     while start < chunk.len {
@@ -146,7 +286,7 @@ fn process_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline + 1]);
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
+        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
         line = [];
         next_line += 1;
         start = newline + 1;
@@ -193,6 +333,7 @@ fn search_file(
     var next_line = 1;
     var line: u8[>..] = [];
     var file_matches = 0;
+    var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
         let count = read_file(path, offset, CHUNK_BYTES, chunk);
@@ -203,11 +344,12 @@ fn search_file(
         }
         if count == 0 { break; }
         offset += count;
-        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, output);
+        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
+        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
     }
+    if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, output);
 }
 
@@ -219,6 +361,7 @@ fn search_stdin(
     var next_line = 1;
     var file_matches = 0;
     var checked_binary_prefix = false;
+    var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
         if !read_stdin(chunk, CHUNK_BYTES) { break; }
@@ -227,11 +370,12 @@ fn search_stdin(
             if find(probe, "\x00") >= 0 { return; }
             checked_binary_prefix = true;
         }
-        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, output);
+        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
+        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
     }
+    if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, output);
 }
 
@@ -243,6 +387,21 @@ fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
     if parent.len == 0 || parent[parent.len - 1] != '/' { child.push('/'); }
     child.append(name);
     return child;
+}
+
+fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, bool {
+    let count, valid = parse_int(value);
+    if !valid || count < 0 {
+        report_error(str(option_name, " requires a non-negative integer"));
+        return 0, false;
+    }
+    return count, true;
+}
+
+fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:]) -> i64, bool {
+    var value = argument[2..];
+    if value.len > 0 && value[0] == '=' { value = value[1..]; }
+    return parse_context_count(value, option_name);
 }
 
 fn main() {
@@ -278,8 +437,55 @@ fn main() {
             options.Count = true;
         } else if !after_double_dash && (argument == "-l" || argument == "--files-with-matches") {
             options.FilesWithMatches = true;
+        } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
+            options.OnlyMatching = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
             options.InvertMatch = true;
+        } else if !after_double_dash && (argument == "-A" || argument == "--after-context") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
+            let count, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.AfterContext = count;
+        } else if !after_double_dash && (argument == "-B" || argument == "--before-context") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
+            let count, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+        } else if !after_double_dash && (argument == "-C" || argument == "--context") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
+            let count, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+            options.AfterContext = count;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-A" {
+            let count, valid = parse_attached_context_count(argument, "-A");
+            if !valid { exit(2); }
+            options.AfterContext = count;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-B" {
+            let count, valid = parse_attached_context_count(argument, "-B");
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-C" {
+            let count, valid = parse_attached_context_count(argument, "-C");
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+            options.AfterContext = count;
+        } else if !after_double_dash && argument.len >= 16 && argument[..16] == "--after-context=" {
+            let count, valid = parse_context_count(argument[16..], "--after-context");
+            if !valid { exit(2); }
+            options.AfterContext = count;
+        } else if !after_double_dash && argument.len >= 17 && argument[..17] == "--before-context=" {
+            let count, valid = parse_context_count(argument[17..], "--before-context");
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+        } else if !after_double_dash && argument.len >= 10 && argument[..10] == "--context=" {
+            let count, valid = parse_context_count(argument[10..], "--context");
+            if !valid { exit(2); }
+            options.BeforeContext = count;
+            options.AfterContext = count;
         } else if !after_double_dash && argument == "--hidden" {
             options.Hidden = true;
         } else if !after_double_dash && argument == "-H" {
@@ -337,7 +543,9 @@ fn main() {
     var state = SearchState { .. };
     var output:  u8[>..] = [];
     var pending: u8[>..] = [];
-    for path_index in paths.len {
+    var path_index = paths.len;
+    while path_index > 0 {
+        path_index -= 1;
         let path = paths[path_index];
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });

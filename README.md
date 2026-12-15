@@ -28,7 +28,8 @@ that executable when the command exits.
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
 - ASCII case-insensitive search with `-i` / `--ignore-case`.
 - Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
-  names (`-l`).
+  names (`-l`), or just matched substrings (`-o`).
+- Before and after context (`-A`, `-B`, `-C`, and their long forms).
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input
   when `-` is given as a path.
@@ -37,8 +38,8 @@ that executable when the command exits.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not honor `.gitignore` or `.ignore`, follow all ripgrep option conventions,
-search multiline or compressed input, or provide parallel search, context,
-JSON, PCRE2, or Unicode case folding. Goose's regex
+search multiline or compressed input, or provide parallel search, JSON, PCRE2,
+or Unicode case folding. Goose's regex
 library does not implement anchors or word-boundary assertions. Case folding
 is ASCII-only. Files with a NUL byte in the first 4096 bytes are skipped, and
 paths containing newline characters are not supported by the current directory
