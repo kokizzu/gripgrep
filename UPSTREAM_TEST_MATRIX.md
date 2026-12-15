@@ -9,393 +9,393 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 
 | Upstream test ID | Kind | Port status | Reference result | GG result | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `tests/binary.rs::after_match1_explicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_explicit_count` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_explicit_text` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_binary` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_count` | CLI integration | pending | pass | pass |  |
-| `tests/binary.rs::after_match1_implicit_count_binary` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_path` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_quiet` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_implicit_text` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match1_stdin` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match2_implicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::after_match2_implicit_text` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match1_explicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match1_implicit` | CLI integration | pending | pass | pass |  |
-| `tests/binary.rs::before_match1_implicit_binary` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match1_implicit_text` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match2_explicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::before_match2_implicit` | CLI integration | pending | pass | pass |  |
-| `tests/binary.rs::before_match2_implicit_text` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::matching_files_inconsistent_with_count` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_after_nul_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_binary_flag` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_match_count` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_match_explicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_match_implicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_match_multiple` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_match_near_nul` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/binary.rs::mmap_text_flag` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::context_sep` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::context_sep_default` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::context_sep_empty` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f109_case_sensitive_part2` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f109_max_depth` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1207_ignore_encoding` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f129_context` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f129_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f129_replace` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1414_no_require_git` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1466_no_ignore_files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f159_max_count` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f159_max_count_zero` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f1842_field_context_separator` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1842_field_match_separator` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f196_persistent_config` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_eucjp` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_replacement_encoding` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f1_sjis` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_unknown_encoding` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f1_utf16_auto` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_utf16_explicit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f20_no_filename` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f2288_context_partial_override` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f2361_sort_nested_files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f243_column_line` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f263_sort_files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f263_sort_files_reverse` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_explicit_count` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_explicit_text` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_implicit_binary` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_implicit_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_implicit_count_binary` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_implicit_path` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_implicit_quiet` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match1_implicit_text` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::after_match1_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match2_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::after_match2_implicit_text` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::before_match1_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match1_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match1_implicit_binary` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match1_implicit_text` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::before_match2_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match2_implicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::before_match2_implicit_text` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::matching_files_inconsistent_with_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::mmap_after_nul_match` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_binary_flag` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_match_count` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_match_explicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_match_implicit` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_match_multiple` | CLI integration | ported | pass | pass |  |
+| `tests/binary.rs::mmap_match_near_nul` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/binary.rs::mmap_text_flag` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::context_sep_default` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::context_sep_empty` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f109_case_sensitive_part2` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f109_max_depth` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1207_ignore_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f129_context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f129_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f129_replace` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1414_no_require_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1466_no_ignore_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f159_max_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f159_max_count_zero` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1842_field_context_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1842_field_match_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f196_persistent_config` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_eucjp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_replacement_encoding` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1_sjis` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_unknown_encoding` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1_utf16_auto` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_utf16_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f20_no_filename` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f2288_context_partial_override` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f2361_sort_nested_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f243_column_line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f263_sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f263_sort_files_reverse` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f275_pathsep` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f34_only_matching` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f34_only_matching_line_column` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f362_dfa_size_limit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | pending | pass | pass |  |
+| `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f34_only_matching` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f34_only_matching_line_column` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f362_dfa_size_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | fail | probe blocked because --dfa-size-limit is unsupported; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-32-gg-gg-i686.log |
-| `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_single_threaded_search_stats` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f416_crlf` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f416_crlf_multiline` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f416_crlf_only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f419_zero_as_shortcut_for_null` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f45_precedence_internal` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f45_precedence_with_others` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f45_relative_cwd` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f68_no_ignore_vcs` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f7` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f70_smart_case` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f740_passthru` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f7_stdin` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_count` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files_with_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files_without_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_multi_only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_multi_per_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_multi_standard` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_normal` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_multi_standard` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f948_exit_code_error` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f948_exit_code_match` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f948_exit_code_no_match` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f993_null_data` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_context_sep` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_context_sep_overridden` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_context_sep_overrides` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_unicode` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::stop_on_nonmatch` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::arg_stdin_consumed_by_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::arg_stdin_consumed_by_in` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::arg_stdin_consumed_by_in0` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::arg_stdin_consumed_by_search` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::in0_contains_non_existing_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_non_existing_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_stdin_consumed_by_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_stdin_consumed_by_in` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_stdin_consumed_by_in0` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_stdin_consumed_by_search` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in0_terminated` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::in0_unterminated` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::in_contains_non_existing_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_contains_stdin_in0_in` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_contains_stdin_in_in0` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_empty` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_non_existing_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_stdin_consumed_by_file` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_stdin_consumed_by_in` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_stdin_consumed_by_in0` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_stdin_consumed_by_search` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::in_terminated` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::in_unterminated` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::in_with_nul_byte` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::input_order` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::positional_args` | CLI integration | pending | pass | pass |  |
-| `tests/json.rs::basic` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::crlf` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::multiline_empty_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::multiline_line_terminators` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::multiline_match_groups` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::notutf8` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::notutf8_file` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::quiet_stats` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::r1095_crlf_empty_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::r1095_missing_crlf` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::r1412_look_behind_match_missing` | CLI integration | pending | pass | pass |  |
-| `tests/json.rs::r1983_multiline_adjacent_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::r3364_multiline_adjacent_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::replacement` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_binary_quick` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_full` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_limit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_stdin` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::after_context` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::after_context_line_numbers` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::before_context` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::before_context_line_numbers` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::binary_convert` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::binary_convert_mmap` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::binary_quit` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::binary_quit_mmap` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::binary_search_mmap` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::binary_search_no_mmap` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::byte_offset_only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::case_insensitive` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::columns` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_brotli` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::compressed_bzip2` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_failing_gzip` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::compressed_gzip` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_gzip_by_magic` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_lz4` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::compressed_lzma` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_magic_plain_passthru` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_magic_requires_search_zip` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::compressed_uncompress` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_xz` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_zstd` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::context` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::context_line_numbers` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::count` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::count_matches` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::count_matches_inverted` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::count_matches_via_only` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::dir` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::file_type_add` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_type_add_compose` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_type_clear` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::file_types` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_all` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_negate` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::file_types_negate_all` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::files_with_matches` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::files_without_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::glob_always_case_insensitive` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_case_insensitive` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_case_sensitive` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::glob_negate` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::glob_not` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_not_long` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_not_negated` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_generic` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git_parent` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_git_parent_stop` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git_parent_stop_file` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_hidden` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_rgignore_multi_root_order` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_ripgrep` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_ripgrep_parent_no_stop` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::include_zero` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::include_zero_override` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::inverted` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::inverted_line_numbers` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::line` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::line_numbers` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::literal` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::max_filesize_parse_error_length` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::max_filesize_parse_error_suffix` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::max_filesize_parse_k_suffix` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::max_filesize_parse_m_suffix` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::max_filesize_parse_no_suffix` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::max_filesize_suffix_overflow` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::no_ignore` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::no_ignore_hidden` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::no_parent_ignore_git` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::preprocessing` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::preprocessing_glob` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::quiet` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::replace` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::replace_groups` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::replace_named_groups` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::replace_with_only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::single_file` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::sort_accessed` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::sort_files` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::sortr_accessed` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted1` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted2` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted3` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::vimgrep` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::vimgrep_no_line` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::vimgrep_no_line_no_column` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::with_filename` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::with_heading` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::with_heading_default` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::word` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::word_period` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::context` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::dot_all` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::dot_no_newline` | CLI integration | pending | pass | pass |  |
-| `tests/multiline.rs::only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::overlap1` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::overlap2` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::stdin` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/multiline.rs::vimgrep` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::f1757` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r105_part1` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r105_part2` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1064` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1098` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1130` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1159_exit_status` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1159_invalid_flag` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1163` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1164` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1173` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1174` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1176_line_regex` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1176_literal_file` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1203_reverse_suffix_literal` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1223_no_dir_check_for_default_path` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1259_drop_last_byte_nonl` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r127` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r128` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r131` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1311_multi_line_term_replace` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1319` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1334_crazy_literals` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1334_invert_empty_patterns` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r137` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1380` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1389_bad_symlinks_no_biscuit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1401_look_ahead_only_matching_1` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1401_look_ahead_only_matching_2` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1412_look_behind_no_replacement` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1446_respect_excludes_in_worktree` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1537` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1559` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r156` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1573` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r16` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1638` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1739_replacement_lineterm_match` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1765` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1838_nul_error_with_binary_detection` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r184` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r1866` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1868_context_passthru_override` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1878` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1891` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r199` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r206` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r2094` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2095` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r210` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r2198` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2208` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2236` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r228` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r229` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r2480` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r25` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r251` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r256` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r256_j1` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r270` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r2711` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r279` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r30` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3067_gitignore_error` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3108_files_without_match_quiet_exit` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3127_gitignore_allow_unclosed_class` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3275_git_global_config_env` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3382_truncated_zstd` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3503` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r3527` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r391` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r405` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r428_color_context_path` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r428_unrecognized_style` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r451_only_matching` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r451_only_matching_as_in_issue` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r483_matching_no_stdout` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r483_non_matching_exit_code` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r49` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r493` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r50` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r506_word_not_parenthesized` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r553_flag` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r553_switch` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r599` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r64` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r65` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r67` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r807` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r829_2731` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r829_2747` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_2778` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_2836` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r829_2933` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_original` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r87` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r90` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r900` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r93` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r99` | CLI integration | pending | pass | fail | Other-side failure; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f411_single_threaded_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f416_crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f416_crlf_multiline` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f416_crlf_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f419_zero_as_shortcut_for_null` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f45_precedence_internal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f45_precedence_with_others` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f45_relative_cwd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f68_no_ignore_vcs` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f7` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f70_smart_case` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f740_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f7_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_files_with_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_files_without_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_multi_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_multi_per_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_multi_standard` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_normal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_multi_standard` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f948_exit_code_error` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f948_exit_code_match` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f948_exit_code_no_match` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f993_null_data` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::no_context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::no_context_sep_overridden` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::no_context_sep_overrides` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::no_unicode` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::stop_on_nonmatch` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::arg_stdin_consumed_by_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::arg_stdin_consumed_by_in` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::arg_stdin_consumed_by_in0` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::arg_stdin_consumed_by_search` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::in0_contains_non_existing_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_non_existing_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_stdin_consumed_by_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_stdin_consumed_by_in` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_stdin_consumed_by_in0` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_stdin_consumed_by_search` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in0_terminated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::in0_unterminated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::in_contains_non_existing_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_contains_stdin_in0_in` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_contains_stdin_in_in0` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_empty` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_non_existing_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_stdin_consumed_by_file` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_stdin_consumed_by_in` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_stdin_consumed_by_in0` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_stdin_consumed_by_search` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::in_terminated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::in_unterminated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::in_with_nul_byte` | CLI integration | ported | pass | pass |  |
+| `tests/input.rs::input_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::positional_args` | CLI integration | ported | pass | pass |  |
+| `tests/json.rs::basic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::multiline_empty_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::multiline_line_terminators` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::multiline_match_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::notutf8` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::notutf8_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::quiet_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::r1095_crlf_empty_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::r1095_missing_crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::r1412_look_behind_match_missing` | CLI integration | ported | pass | pass |  |
+| `tests/json.rs::r1983_multiline_adjacent_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::r3364_multiline_adjacent_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::replacement` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/max_bytes.rs::max_bytes_binary_quick` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/max_bytes.rs::max_bytes_full` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/max_bytes.rs::max_bytes_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/max_bytes.rs::max_bytes_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::after_context` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::after_context_line_numbers` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::before_context` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::before_context_line_numbers` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::binary_convert` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::binary_convert_mmap` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::binary_quit` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::binary_quit_mmap` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::binary_search_mmap` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::binary_search_no_mmap` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::byte_offset_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::case_insensitive` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::columns` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_brotli` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_bzip2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_failing_gzip` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_gzip` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_gzip_by_magic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_lz4` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_lzma` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_magic_plain_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_magic_requires_search_zip` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_uncompress` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_xz` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::context` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::context_line_numbers` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::count` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::count_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::count_matches_inverted` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::count_matches_via_only` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::dir` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_type_add` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_type_add_compose` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_type_clear` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::file_types` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_types_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_types_negate` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::file_types_negate_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::files_with_matches` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::files_without_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_always_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_case_sensitive` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_negate` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_not` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_not_long` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_not_negated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_generic` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_git` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_git_parent` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_git_parent_stop` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_git_parent_stop_file` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_hidden` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::ignore_rgignore_multi_root_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_ripgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_ripgrep_parent_no_stop` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::include_zero` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::include_zero_override` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::inverted` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::inverted_line_numbers` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::line_numbers` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::literal` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::max_filesize_parse_error_length` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::max_filesize_parse_error_suffix` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::max_filesize_parse_k_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::max_filesize_parse_m_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::max_filesize_parse_no_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::max_filesize_suffix_overflow` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::no_ignore` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::no_ignore_hidden` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::no_parent_ignore_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::preprocessing` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::preprocessing_glob` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::quiet` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::replace` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::replace_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::replace_named_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::replace_with_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::single_file` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::sort_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::sortr_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::unrestricted1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::unrestricted2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::unrestricted3` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::vimgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::vimgrep_no_line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::vimgrep_no_line_no_column` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::with_filename` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::with_heading` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::with_heading_default` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::word` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::word_period` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::dot_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::dot_no_newline` | CLI integration | ported | pass | pass |  |
+| `tests/multiline.rs::only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::overlap1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::overlap2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/multiline.rs::vimgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::f1757` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r105_part1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r105_part2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1064` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1098` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1130` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1159_exit_status` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1159_invalid_flag` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1163` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1164` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1173` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1174` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1176_line_regex` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1176_literal_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1203_reverse_suffix_literal` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1223_no_dir_check_for_default_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1259_drop_last_byte_nonl` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r127` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r128` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r131` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1311_multi_line_term_replace` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1319` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1334_crazy_literals` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1334_invert_empty_patterns` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r137` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1380` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1389_bad_symlinks_no_biscuit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1401_look_ahead_only_matching_1` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1401_look_ahead_only_matching_2` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1412_look_behind_no_replacement` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1446_respect_excludes_in_worktree` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1537` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1559` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r156` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1573` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r16` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1638` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1739_replacement_lineterm_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1765` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1838_nul_error_with_binary_detection` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r184` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r1866` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1868_context_passthru_override` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1878` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1891` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r199` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r206` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r2094` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2095` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r210` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r2198` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2208` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2236` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r228` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r229` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r2480` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r25` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r251` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r256` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r256_j1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r270` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r2711` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r279` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r30` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3067_gitignore_error` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3108_files_without_match_quiet_exit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3127_gitignore_allow_unclosed_class` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3275_git_global_config_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3382_truncated_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3503` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r3527` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r391` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r405` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r428_color_context_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r428_unrecognized_style` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r451_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r451_only_matching_as_in_issue` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r483_matching_no_stdout` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r483_non_matching_exit_code` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r49` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r493` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r50` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r506_word_not_parenthesized` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r553_flag` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r553_switch` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r599` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r64` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r65` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r67` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r807` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r829_2731` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r829_2747` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_2778` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_2836` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r829_2933` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_original` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r87` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r90` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r900` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r93` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r99` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace1` | Rust unit/doc | pending | pass | not-applicable |  |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace2` | Rust unit/doc | pending | pass | not-applicable |  |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace3` | Rust unit/doc | pending | pass | not-applicable |  |

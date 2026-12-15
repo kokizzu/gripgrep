@@ -41,8 +41,17 @@ printf 'needle feature two\n' > "$TASK_TMP/ignore-tree/feature-2.txt"
 printf 'needle feature x\n' > "$TASK_TMP/ignore-tree/feature-x.txt"
 mkdir -p "$TASK_TMP/data/pathsep-root/foo"
 printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
+printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
 
 cd "$TASK_TMP/data"
+
+"$TASK_TMP/gg" --no-mmap -F Needle alpha.txt > "$TASK_TMP/actual"
+printf 'Needle three\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --mmap --text -n -F Needle binary-with-match.txt > "$TASK_TMP/actual"
+printf '1:prefix\000Needle after nul\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F separator --path-separator Z pathsep-root > "$TASK_TMP/actual"
 printf 'pathsep-rootZfooZbar:separator hit\n' > "$TASK_TMP/expected"

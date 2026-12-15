@@ -38,6 +38,7 @@ root struct SearchOptions {
     Count:            bool,
     FilesWithMatches: bool,
     OnlyMatching:     bool,
+    Text:             bool,
     StartAnchor:      bool,
     EndAnchor:        bool,
     BoundaryMarker:   u8[>..],
@@ -86,6 +87,8 @@ fn usage() {
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
+    write_stdout("  -a, --text           Search binary files as text\n");
+    write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("  -H                   Always print file names\n");
@@ -688,7 +691,7 @@ fn search_file(
         state.HadError = true;
         return;
     }
-    if find(probe, "\x00") >= 0 { return; }
+    if !options.Text && find(probe, "\x00") >= 0 { return; }
 
     var offset = 0;
     var next_line = 1;
@@ -728,7 +731,7 @@ fn search_stdin(
         if !read_stdin(chunk, CHUNK_BYTES) { break; }
         if !checked_binary_prefix {
             let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
-            if find(probe, "\x00") >= 0 { return; }
+            if !options.Text && find(probe, "\x00") >= 0 { return; }
             checked_binary_prefix = true;
         }
         process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
@@ -1076,6 +1079,12 @@ fn main() {
         if !after_double_dash && argument == "--version" {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
+        } else if !after_double_dash && (argument == "--mmap" || argument == "--no-mmap") {
+            // The streaming reader has no mmap path; both flags preserve output.
+        } else if !after_double_dash && (argument == "-a" || argument == "--text") {
+            options.Text = true;
+        } else if !after_double_dash && argument == "--binary" {
+            options.Text = false;
         } else if !after_double_dash && argument == "--path-separator" {
             index += 1;
             if index >= argv.len {

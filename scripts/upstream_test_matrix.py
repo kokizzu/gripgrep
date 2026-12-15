@@ -364,6 +364,8 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
             result_text = "not-run"
             note = f"No result in this run; see {log}"
         parts = line.split("|")
+        if role == "gg" and result_text == "pass" and parts[3].strip() == "pending":
+            parts[3] = " ported "
         result_index = 4 if role == "reference" else 5
         other_result_index = 5 if role == "reference" else 4
         if result_text == "pass" and parts[other_result_index].strip() == "fail":
