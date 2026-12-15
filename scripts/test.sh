@@ -85,6 +85,8 @@ printf 'A second Sherlock story.\n' > "$TASK_TMP/data/heading/bar"
 printf 'foo\nfoo\n' > "$TASK_TMP/data/null-count.txt"
 printf 'foo\000bar\000\000\000baz\000' > "$TASK_TMP/data/null-data.txt"
 printf 'before\000hit-one\000gap-one\000gap-two\000hit-two\000after\000' > "$TASK_TMP/data/null-data-context.txt"
+printf 'foo\nctx\nbar\nctx\nfoo\nctx\n' > "$TASK_TMP/data/context-separators.txt"
+printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -741,6 +743,37 @@ diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
 rg --threads 1 --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator AAA foo context-separators.txt > "$TASK_TMP/actual"
+printf 'foo\nctx\nAAA\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator '' foo context-separators.txt > "$TASK_TMP/actual"
+printf 'foo\nctx\n\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --no-context-separator foo context-separators.txt > "$TASK_TMP/actual"
+printf 'foo\nctx\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator AAA --no-context-separator foo context-separators.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --no-context-separator --context-separator AAA foo context-separators.txt > "$TASK_TMP/actual"
+printf 'foo\nctx\nAAA\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n -A1 --field-context-separator '!!' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3!!after\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n --field-match-separator '\x7F' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2\177hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n --field-match-separator '' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2hit\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"

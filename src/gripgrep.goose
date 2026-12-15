@@ -40,51 +40,57 @@ struct IgnoreRule {
 }
 
 root struct SearchOptions {
-    Pattern:           const u8[:],
-    FixedStrings:      bool,
-    IgnoreCase:        bool,
-    WordRegexp:        bool,
-    LineRegexp:        bool,
-    InvertMatch:       bool,
-    LineNumber:        bool,
-    Column:            bool,
-    Vimgrep:           bool,
-    Count:             bool,
-    Quiet:             bool,
-    Files:             bool,
-    FilesWithMatches:  bool,
-    FilesWithoutMatch: bool,
-    Null:              bool,
-    NullData:          bool,
-    OnlyMatching:      bool,
-    Text:              bool,
-    StartAnchor:       bool,
-    EndAnchor:         bool,
-    BoundaryMarker:    u8[>..],
-    Hidden:            bool,
-    NoIgnore:          bool,
-    NoIgnoreVCS:       bool,
-    NoIgnoreDot:       bool,
-    NoIgnoreFiles:     bool,
-    UnrestrictedLevel: i64,
-    BinaryReport:      bool,
-    ForceFilename:     bool,
-    SuppressFilename:  bool,
-    Heading:           bool,
-    BeforeContext:     i64,
-    AfterContext:      i64,
-    MaxCount:          i64 = -1,
-    ThreadCount:       i64,
-    ThreadsSet:        bool,
-    PathSeparator:     u8,
-    PathSeparatorSet:  bool,
-    SortPaths:         bool,
-    SortReverse:       bool,
-    ImplicitPath:      bool,
-    SkipTable:         i64[>..],
-    GlobText:          u8[>..],
-    GlobRules:         GlobRule[>..],
-    IgnoreFiles:       const u8[:][>..],
+    Pattern:                  const u8[:],
+    FixedStrings:             bool,
+    IgnoreCase:               bool,
+    WordRegexp:               bool,
+    LineRegexp:               bool,
+    InvertMatch:              bool,
+    LineNumber:               bool,
+    Column:                   bool,
+    Vimgrep:                  bool,
+    Count:                    bool,
+    Quiet:                    bool,
+    Files:                    bool,
+    FilesWithMatches:         bool,
+    FilesWithoutMatch:        bool,
+    Null:                     bool,
+    NullData:                 bool,
+    OnlyMatching:             bool,
+    Text:                     bool,
+    StartAnchor:              bool,
+    EndAnchor:                bool,
+    BoundaryMarker:           u8[>..],
+    Hidden:                   bool,
+    NoIgnore:                 bool,
+    NoIgnoreVCS:              bool,
+    NoIgnoreDot:              bool,
+    NoIgnoreFiles:            bool,
+    UnrestrictedLevel:        i64,
+    BinaryReport:             bool,
+    ForceFilename:            bool,
+    SuppressFilename:         bool,
+    Heading:                  bool,
+    ContextSeparator:         u8[>..],
+    ContextSeparatorEnabled:  bool = true,
+    FieldMatchSeparator:      u8[>..],
+    FieldMatchSeparatorSet:   bool,
+    FieldContextSeparator:    u8[>..],
+    FieldContextSeparatorSet: bool,
+    BeforeContext:            i64,
+    AfterContext:             i64,
+    MaxCount:                 i64 = -1,
+    ThreadCount:              i64,
+    ThreadsSet:               bool,
+    PathSeparator:            u8,
+    PathSeparatorSet:         bool,
+    SortPaths:                bool,
+    SortReverse:              bool,
+    ImplicitPath:             bool,
+    SkipTable:                i64[>..],
+    GlobText:                 u8[>..],
+    GlobRules:                GlobRule[>..],
+    IgnoreFiles:              const u8[:][>..],
 }
 
 root struct SearchState {
@@ -120,6 +126,8 @@ fn usage() {
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("      --column         Print one-based match columns\n");
+    write_stdout("      --context-separator TEXT  Set the context group separator\n");
+    write_stdout("      --no-context-separator    Do not separate context groups\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
@@ -622,6 +630,16 @@ fn append_display_path(output: u8[>..]&, path: const u8[:], options: const Searc
     }
 }
 
+fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, context_line: bool) {
+    if context_line && options.FieldContextSeparatorSet {
+        row.append(options.FieldContextSeparator);
+    } else if !context_line && options.FieldMatchSeparatorSet {
+        row.append(options.FieldMatchSeparator);
+    } else {
+        row.push(if context_line { '-' } else { ':' });
+    }
+}
+
 fn append_output(output: u8[>..]&, value: const u8[:]) {
     output.append(value);
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
@@ -655,7 +673,7 @@ fn print_line_marked(
     }
     if options.LineNumber {
         format_int(row, line_number);
-        row.push(if context_line { '-' } else { ':' });
+        append_line_field_separator(row, options, context_line);
     }
     if options.Column && !context_line {
         format_int(row, column_number);
@@ -690,7 +708,7 @@ fn print_only_matching(
         }
         if options.LineNumber {
             format_int(row, line_number);
-            row.push(if context_line { '-' } else { ':' });
+            append_line_field_separator(row, options, context_line);
         }
         if options.Column {
             format_int(row, match_start + 1);
@@ -725,7 +743,7 @@ fn print_vimgrep_line(
         }
         if options.LineNumber {
             format_int(row, line_number);
-            row.push(':');
+            append_line_field_separator(row, options, false);
         }
         if options.Column {
             format_int(row, match_start + 1);
@@ -748,8 +766,9 @@ fn max_count_reached(options: const SearchOptions&, file_matches: i64) -> bool {
 }
 
 fn append_context_separator(options: const SearchOptions&, output: u8[>..]&) {
+    if !options.ContextSeparatorEnabled { return; }
     var separator: u8[>..] = [];
-    separator.append("--");
+    separator.append(options.ContextSeparator);
     separator.push(record_terminator(options));
     append_output(output, separator);
 }
@@ -1548,6 +1567,7 @@ fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:])
 fn main() {
     let argv = args();
     var options = SearchOptions { .. };
+    options.ContextSeparator.append("--");
     var paths:       const u8[:][>..] = [];
     var positionals: const u8[:][>..] = [];
     var has_pattern = false;
@@ -1670,6 +1690,34 @@ fn main() {
             if !valid { exit(2); }
             options.BeforeContext = count;
             options.AfterContext = count;
+        } else if !after_double_dash && argument == "--context-separator" {
+            index += 1;
+            if index >= argv.len { report_error("--context-separator requires text"); exit(2); }
+            options.ContextSeparator = [];
+            options.ContextSeparator.append(argv[index]);
+            options.ContextSeparatorEnabled = true;
+        } else if !after_double_dash && argument.len >= 20 && argument[..20] == "--context-separator=" {
+            options.ContextSeparator = [];
+            options.ContextSeparator.append(argument[20..]);
+            options.ContextSeparatorEnabled = true;
+        } else if !after_double_dash && argument == "--no-context-separator" {
+            options.ContextSeparatorEnabled = false;
+        } else if !after_double_dash && argument == "--field-match-separator" {
+            index += 1;
+            if index >= argv.len { report_error("--field-match-separator requires text"); exit(2); }
+            options.FieldMatchSeparator = decode_path_separator(argv[index]);
+            options.FieldMatchSeparatorSet = true;
+        } else if !after_double_dash && argument.len >= 24 && argument[..24] == "--field-match-separator=" {
+            options.FieldMatchSeparator = decode_path_separator(argument[24..]);
+            options.FieldMatchSeparatorSet = true;
+        } else if !after_double_dash && argument == "--field-context-separator" {
+            index += 1;
+            if index >= argv.len { report_error("--field-context-separator requires text"); exit(2); }
+            options.FieldContextSeparator = decode_path_separator(argv[index]);
+            options.FieldContextSeparatorSet = true;
+        } else if !after_double_dash && argument.len >= 26 && argument[..26] == "--field-context-separator=" {
+            options.FieldContextSeparator = decode_path_separator(argument[26..]);
+            options.FieldContextSeparatorSet = true;
         } else if !after_double_dash && (argument == "-m" || argument == "--max-count") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a match count")); exit(2); }

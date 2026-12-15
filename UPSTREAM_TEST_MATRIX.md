@@ -68,9 +68,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/binary.rs::mmap_match_near_nul` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/binary.rs::mmap_text_flag` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::context_sep` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep_default` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::context_sep_empty` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::context_sep_empty` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | ported | pass | pass |  |
@@ -90,8 +90,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1466_no_ignore_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count_zero` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1842_field_context_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1842_field_match_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1842_field_context_separator` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1842_field_match_separator` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f196_persistent_config` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1_eucjp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1_replacement_encoding` | CLI integration | ported | pass | pass |  |
@@ -148,9 +148,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f948_exit_code_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f948_exit_code_no_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f993_null_data` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::no_context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_context_sep_overridden` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::no_context_sep_overrides` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::no_context_sep` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::no_context_sep_overridden` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::no_context_sep_overrides` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::no_unicode` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::stop_on_nonmatch` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/input.rs::arg_stdin_consumed_by_file` | CLI integration | ported | pass | pass |  |

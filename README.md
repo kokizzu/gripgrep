@@ -36,6 +36,7 @@ that executable when the command exits.
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
+- Custom context-group separators and match/context field separators.
 - Line and one-based match columns (`-n`, `--column`) and per-match full-line
   output (`--vimgrep`, `-N`, `--no-column`).
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
