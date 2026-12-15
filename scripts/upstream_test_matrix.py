@@ -22,6 +22,112 @@ RGTEST = re.compile(r"\brgtest!\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)", re.S)
 LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
 RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
+COVERAGE_DESCRIPTIONS = {
+    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; see tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob* rows.",
+    "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
+    "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
+    "ignore-walking": "Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows.",
+    "file-types": "Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows.",
+    "ignore-cache": "Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases.",
+    "cli-options": "Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows.",
+    "compressed-input": "Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows.",
+    "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
+    "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, and tests/regression.rs::*replace* rows.",
+    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows.",
+    "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
+    "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
+    "hyperlink-output": "Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior.",
+    "printer-output": "Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows.",
+    "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows.",
+    "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
+    "diagnostics": "Goose CLI behavior: option and search error messages/exit status; see tests/feature.rs::*invalid* and tests/regression.rs::*error* rows.",
+    "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
+    "matcher-api": "Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases.",
+}
+INTERNAL_ONLY_COVERAGE = {
+    "glob-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
+    "matcher-api",
+}
+
+
+def unit_doc_coverage_key(identifier: str) -> str:
+    if identifier.startswith("Doc-tests "):
+        crate = identifier.removeprefix("Doc-tests ").split("::", 1)[0]
+        if crate == "globset":
+            return "glob-filtering"
+        if crate == "grep_cli":
+            if "decompress.rs" in identifier:
+                return "compressed-input"
+            if "process.rs" in identifier:
+                return "preprocessor"
+            return "cli-options"
+        if crate in ("grep_matcher", "grep_regex"):
+            return "regex-matching"
+        if crate == "grep_printer":
+            if "hyperlink" in identifier:
+                return "hyperlink-output"
+            return "printer-output"
+        if crate == "grep_searcher":
+            return "line-search"
+        if crate == "ignore":
+            if "types.rs" in identifier:
+                return "file-types"
+            return "ignore-walking"
+        raise ValueError(f"no Goose behavior mapping for Rust doc test: {identifier}")
+
+    target, separator, name = identifier.partition("]::")
+    if not separator:
+        raise ValueError(f"unrecognized Rust unit/doc test ID: {identifier}")
+    if "[globset-" in target:
+        if name.startswith("pathutil::"):
+            return "path-helpers"
+        if any(token in name for token in ("debug_impl", "literal_length_filter", "matches_all_")):
+            return "glob-internals"
+        return "glob-filtering"
+    if "[ignore-" in target:
+        if name.startswith("pathutil::"):
+            return "path-helpers"
+        if name.startswith(("default_types::", "types::")):
+            return "file-types"
+        if name.startswith("incremental::") and any(token in name for token in ("compiled_matchers_are_reused", "compiled_multi")):
+            return "ignore-cache"
+        return "ignore-walking"
+    if "[grep_cli-" in target:
+        if name.startswith("decompress::"):
+            return "compressed-input"
+        if name.startswith(("hostname::", "human::")):
+            return "statistics"
+        if name.startswith("process::"):
+            return "preprocessor"
+        return "cli-options"
+    if "[grep_matcher-" in target:
+        return "replacement"
+    if "[grep_regex-" in target:
+        return "regex-matching"
+    if "[grep_pcre2-" in target:
+        return "pcre2-wrapper"
+    if "[grep_printer-" in target:
+        if name.startswith(("json::", "jsont::")):
+            return "json-output"
+        if name.startswith("hyperlink::"):
+            return "hyperlink-output"
+        if name.startswith("summary::"):
+            return "statistics"
+        return "printer-output"
+    if "[grep_searcher-" in target:
+        if name.startswith("testutil::"):
+            return "test-helper"
+        return "line-search"
+    if "[rg-" in target:
+        if name.startswith("messages::"):
+            return "diagnostics"
+        return "cli-options"
+    if identifier.startswith("tests/gitignore_"):
+        return "ignore-walking"
+    if identifier.startswith("tests/tests.rs "):
+        return "matcher-api"
+    raise ValueError(f"no Goose behavior mapping for Rust unit/doc test: {identifier}")
+
 
 def run(args: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
         stdout: int | None = subprocess.PIPE, stderr: int | None = subprocess.STDOUT) -> subprocess.CompletedProcess[str]:
@@ -244,16 +350,36 @@ def row_id(line: str) -> str | None:
     return line.split("|", 2)[1].strip().strip("`")
 
 
+def coverage_section(keys: set[str]) -> list[str]:
+    rows = [
+        "## Rust unit/doc coverage map", "",
+        "Every Cargo-enumerated Rust unit/doc ID below has a deterministic coverage key. Keys point to black-box CLI cases where the behavior is public; `internal-only` keys explain Rust-only APIs or implementation assertions that do not exist in the Goose CLI.",
+        "The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-upstream-test-matrix`.", "",
+        "| Coverage key | Goose CLI cases or internal-only reason |", "| --- | --- |",
+    ]
+    for key in sorted(keys):
+        description = COVERAGE_DESCRIPTIONS.get(key)
+        if description is None:
+            raise ValueError(f"Rust unit/doc coverage key has no explanation: {key}")
+        rows.append(f"| `{key}` | {description} |")
+    return rows
+
+
 def make_matrix(commit: str, integration: list[tuple[str, str]],
                 runnable_integration: set[str], other: list[tuple[str, str]]) -> str:
+    coverage_keys = {unit_doc_coverage_key(f"{target}::{name}") for target, name in other}
     rows = [
         "# Upstream ripgrep test-port matrix", "", f"Source commit: `{commit}`", "",
         f"Default upstream tests: {len(integration)} CLI integration source cases ({len(runnable_integration)} built on this Linux host) + {len(other)} compiled non-integration cases = {len(integration) + len(other)} source/listed cases.",
         f"Optional PCRE2 variants: {len(integration)} additional integration executions. Every variant is listed; Goose has no PCRE2 backend, so these remain an explicit compatibility difference until implemented.",
-        "Rust unit and doc tests are listed individually because they target ripgrep's internal Rust APIs. Map each to a Goose CLI behavior test where applicable; mark only truly implementation-specific cases `internal-only` with a reason.",
+        "Rust unit and doc tests are listed individually. Each is mapped below to Goose CLI behavior coverage or a specific Rust-only implementation assertion.",
         "Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every source case remains listed.", "",
-        "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |", "| --- | --- | --- | --- | --- | --- |",
     ]
+    rows.extend(coverage_section(coverage_keys))
+    rows.extend([
+        "",
+        "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |", "| --- | --- | --- | --- | --- | --- |",
+    ])
     for path, name in integration:
         module_name = f"{Path(path).stem}::{name}"
         if module_name in runnable_integration:
@@ -261,7 +387,10 @@ def make_matrix(commit: str, integration: list[tuple[str, str]],
         else:
             rows.append(f"| `{path}::{name}` | CLI integration | pending | platform-gated | platform-gated | Requires 32-bit target; upstream source has `#[cfg(target_pointer_width = \"32\")]` |")
     for target, name in other:
-        rows.append(f"| `{target}::{name}` | Rust unit/doc | pending | not-run | not-applicable | |")
+        identifier = f"{target}::{name}"
+        key = unit_doc_coverage_key(identifier)
+        status = "internal-only" if key in INTERNAL_ONLY_COVERAGE else "pending"
+        rows.append(f"| `{identifier}` | Rust unit/doc | {status} | not-run | not-applicable | Coverage: {key} |")
     for path, name in integration:
         rows.append(f"| `PCRE2::{path}::{name}` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |")
     return "\n".join(rows) + "\n"
@@ -327,6 +456,28 @@ def check_matrix(ref: str, output: Path, scratch: Path) -> None:
     actual_other = {row_id(line) for line in text.splitlines() if "| Rust unit/doc |" in line}
     if actual_other != expected_other:
         raise ValueError(f"unit/doc matrix mismatch: {len(expected_other-actual_other)} missing, {len(actual_other-expected_other)} extra")
+    if "## Rust unit/doc coverage map" not in text:
+        raise ValueError("matrix is missing the Rust unit/doc coverage map")
+    coverage_keys: set[str] = set()
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None:
+            raise ValueError("Rust unit/doc row has no test ID")
+        key = unit_doc_coverage_key(identifier)
+        if key not in COVERAGE_DESCRIPTIONS:
+            raise ValueError(f"Rust unit/doc test has no coverage explanation: {identifier}")
+        parts = line.split("|")
+        if parts[6].strip() != f"Coverage: {key}":
+            raise ValueError(f"Rust unit/doc test is not mapped to {key}: {identifier}")
+        expected_status = "internal-only" if key in INTERNAL_ONLY_COVERAGE else parts[3].strip()
+        if key in INTERNAL_ONLY_COVERAGE and expected_status != parts[3].strip():
+            raise ValueError(f"Rust-only test must be marked internal-only: {identifier}")
+        coverage_keys.add(key)
+    for key in coverage_keys:
+        if f"| `{key}` |" not in text:
+            raise ValueError(f"coverage map has no explanation row for {key}")
     print(f"Verified {len(expected_cli)} CLI, {len(pcre2)} PCRE2, and {len(expected_other)} Cargo unit/doc test IDs.")
 
 
@@ -449,6 +600,13 @@ def parse_workspace_results(test_output: str) -> dict[str, str]:
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
+    if "## Rust unit/doc coverage map" not in lines:
+        table_index = next((index for index, line in enumerate(lines) if line.startswith("| Upstream test ID |")), None)
+        if table_index is None:
+            raise ValueError("matrix is missing its upstream test table")
+        unit_ids = [row_id(line) for line in lines if "| Rust unit/doc |" in line]
+        keys = {unit_doc_coverage_key(identifier) for identifier in unit_ids if identifier is not None}
+        lines[table_index:table_index] = ["", *coverage_section(keys), ""]
     expected = {row_id(line) for line in lines if "| Rust unit/doc |" in line}
     expected.discard(None)
     passed = failed = ignored = 0
@@ -460,24 +618,26 @@ def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[
             continue
         identifier = row_id(line)
         result = results.get(identifier or "")
+        key = unit_doc_coverage_key(identifier or "")
         if result == "ok":
             result_text = "pass"
-            note = ""
+            note = f"Coverage: {key}"
             passed += 1
         elif result == "FAILED":
             result_text = "fail"
-            note = f"See {log}"
+            note = f"Coverage: {key}; reference failure; see {log}"
             failed += 1
         elif result == "ignored":
             result_text = "ignored"
-            note = "Cargo reported ignored despite --include-ignored; inspect the upstream test attributes"
+            note = f"Coverage: {key}; Cargo reported ignored despite --include-ignored"
             ignored += 1
         else:
             result_text = "not-run"
-            note = f"No result in this run; see {log}"
+            note = f"Coverage: {key}; no result in this run; see {log}"
             if identifier is not None:
                 missing.add(identifier)
         parts = line.split("|")
+        parts[3] = " internal-only " if key in INTERNAL_ONLY_COVERAGE else " pending "
         parts[4] = f" {result_text} "
         parts[6] = f" {note} "
         changed.append("|".join(parts))
