@@ -124,6 +124,10 @@ printf '\nfoo\nbar\nfoobar\n\nbaz\n' > "$TASK_TMP/data/passthru.txt"
 printf 'foo\nbar\nbaz\nquux\n' > "$TASK_TMP/data/passthru-context.txt"
 printf 'line1\nline2\nline3\nline4\nline5' > "$TASK_TMP/data/stop-on-nonmatch.txt"
 printf 'line1\nline2\n' > "$TASK_TMP/data/stop-on-nonmatch-multiline.txt"
+printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats.txt"
+printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats-two.txt"
+printf 'foo1\nfoo2\nfoo3\nfoo4\nfoo5\n' > "$TASK_TMP/data/stats-max-count.txt"
+printf 'foo1\nctx\nfoo2\n' > "$TASK_TMP/data/stats-context.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -1158,6 +1162,35 @@ set +e
 status=$?
 set -e
 [[ "$status" -eq 1 ]] || { printf 'expected --no-multiline input to have no matches (exit 1), got %s\n' "$status" >&2; exit 1; }
+
+"$TASK_TMP/gg" --stats foo stats.txt > "$TASK_TMP/actual"
+rg -q '^3 matches$' "$TASK_TMP/actual"
+rg -q '3 matched lines' "$TASK_TMP/actual"
+rg -q '1 files contained matches' "$TASK_TMP/actual"
+rg -q '1 files searched' "$TASK_TMP/actual"
+rg -q '^15 bytes printed$' "$TASK_TMP/actual"
+rg -q '^15 bytes searched$' "$TASK_TMP/actual"
+rg -q 'seconds' "$TASK_TMP/actual"
+"$TASK_TMP/gg" --stats -j 2 foo stats.txt stats-two.txt > "$TASK_TMP/actual"
+rg -q '^6 matches$' "$TASK_TMP/actual"
+rg -q '6 matched lines' "$TASK_TMP/actual"
+rg -q '2 files contained matches' "$TASK_TMP/actual"
+rg -q '2 files searched' "$TASK_TMP/actual"
+"$TASK_TMP/gg" --quiet --stats foo stats.txt > "$TASK_TMP/actual"
+if rg -q '^foo[0-9]$' "$TASK_TMP/actual"; then
+    printf 'quiet stats output included search results\n' >&2
+    exit 1
+fi
+rg -q '3 matched lines' "$TASK_TMP/actual"
+"$TASK_TMP/gg" --stats -m 2 foo stats-max-count.txt > "$TASK_TMP/actual"
+rg -q '^10 bytes searched$' "$TASK_TMP/actual"
+"$TASK_TMP/gg" --stats -m 1 -A 1 foo stats-context.txt > "$TASK_TMP/actual"
+rg -q '^9 bytes searched$' "$TASK_TMP/actual"
+rg -q '^1 matches$' "$TASK_TMP/actual"
+if rg -q '^foo2$' "$TASK_TMP/actual"; then
+    printf 'max-count context search continued past its requested context\n' >&2
+    exit 1
+fi
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"

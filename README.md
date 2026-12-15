@@ -48,6 +48,9 @@ that executable when the command exits.
   output (`--vimgrep`, `-N`, `--no-column`).
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
+- `--stats` prints match, line, file, byte, and elapsed-time statistics; it
+  continues collecting them with `--quiet` and respects `--max-count` when
+  accounting for searched bytes.
 - Per-file match limits with `-m N` / `--max-count N`, including count and
   context output.
 - `-M NUM` / `--max-columns NUM` omit overlong printed lines;

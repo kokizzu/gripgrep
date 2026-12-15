@@ -114,11 +114,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f34_only_matching_line_column` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_dfa_size_limit` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f411_single_threaded_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f411_parallel_search_stats` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f411_single_threaded_search_stats` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f416_crlf` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f416_crlf_multiline` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f416_crlf_only_matching` | CLI integration | ported | pass | pass |  |
@@ -376,7 +376,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r279` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r30` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3067_gitignore_error` | CLI integration | ported | pass | pass |  |

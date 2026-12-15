@@ -31,6 +31,9 @@ let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
 let MAX_DEPTH = 64;
 let OUTPUT_FLUSH_BYTES = 65536;
+// Plain --stats accounts for bytes written through the shared output buffer.
+var plain_stats_enabled:       bool = false;
+var plain_stats_bytes_printed: i64  = 0;
 
 struct GlobRule {
     Include:       bool = true,
@@ -144,30 +147,35 @@ root struct SearchOptions {
 }
 
 root struct SearchState {
-    AnyMatch:              bool,
-    HadError:              bool,
-    PreviousContextOutput: bool,
-    PreviousHeadingOutput: bool,
-    NoIgnoreVCS:           bool,
-    NoIgnoreDot:           bool,
-    NoIgnoreFiles:         bool,
-    IgnoreText:            u8[>..],
-    IgnoreRules:           IgnoreRule[>..],
-    IgnoreSequence:        i64,
-    MatchCount:            i64,
-    JsonBeginPrinted:      bool,
-    JsonFileBytesPrinted:  i64,
-    JsonFileBytesSearched: i64,
-    JsonFileMatchedLines:  i64,
-    JsonFileMatches:       i64,
-    JsonFileStartNs:       i64,
-    JsonSearches:          i64,
-    JsonSearchesWithMatch: i64,
-    JsonBytesSearched:     i64,
-    JsonBytesPrinted:      i64,
-    JsonMatchedLines:      i64,
-    JsonElapsedNs:         i64,
-    JsonMatches:           i64,
+    AnyMatch:               bool,
+    HadError:               bool,
+    PreviousContextOutput:  bool,
+    PreviousHeadingOutput:  bool,
+    NoIgnoreVCS:            bool,
+    NoIgnoreDot:            bool,
+    NoIgnoreFiles:          bool,
+    IgnoreText:             u8[>..],
+    IgnoreRules:            IgnoreRule[>..],
+    IgnoreSequence:         i64,
+    MatchCount:             i64,
+    JsonBeginPrinted:       bool,
+    JsonFileBytesPrinted:   i64,
+    JsonFileBytesSearched:  i64,
+    JsonFileMatchedLines:   i64,
+    JsonFileMatches:        i64,
+    JsonFileStartNs:        i64,
+    JsonSearches:           i64,
+    JsonSearchesWithMatch:  i64,
+    JsonBytesSearched:      i64,
+    JsonBytesPrinted:       i64,
+    JsonMatchedLines:       i64,
+    JsonElapsedNs:          i64,
+    JsonMatches:            i64,
+    StatsSearches:          i64,
+    StatsSearchesWithMatch: i64,
+    StatsBytesSearched:     i64,
+    StatsMatchedLines:      i64,
+    StatsMatches:           i64,
 }
 
 root struct ContextState {
@@ -950,6 +958,42 @@ fn flush_output(output: u8[>..]&) {
     }
 }
 
+fn append_stats_seconds(output: u8[>..]&, nanoseconds: i64) {
+    let elapsed = max(0, nanoseconds);
+    format_int(output, elapsed / 1000000000);
+    output.push('.');
+    let micros = (elapsed % 1000000000) / 1000;
+    var divisor = 100000;
+    for _ in 6 {
+        output.push('0' + ((micros / divisor) % 10) as! u8);
+        divisor /= 10;
+    }
+}
+
+fn print_search_stats(
+    state: const SearchState&, search_elapsed_ns: i64, process_elapsed_ns: i64,
+) {
+    var row: u8[>..] = [];
+    row.push('\n');
+    format_int(row, state.StatsMatches);
+    row.append(" matches\n");
+    format_int(row, state.StatsMatchedLines);
+    row.append(" matched lines\n");
+    format_int(row, state.StatsSearchesWithMatch);
+    row.append(" files contained matches\n");
+    format_int(row, state.StatsSearches);
+    row.append(" files searched\n");
+    format_int(row, plain_stats_bytes_printed);
+    row.append(" bytes printed\n");
+    format_int(row, state.StatsBytesSearched);
+    row.append(" bytes searched\n");
+    append_stats_seconds(row, search_elapsed_ns);
+    row.append(" seconds spent searching\n");
+    append_stats_seconds(row, process_elapsed_ns);
+    row.append(" seconds total\n");
+    write_stdout(row);
+}
+
 fn append_display_path(output: u8[>..]&, path: const u8[:], options: const SearchOptions&) {
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
@@ -971,6 +1015,7 @@ fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, con
 }
 
 fn append_output(output: u8[>..]&, value: const u8[:]) {
+    if plain_stats_enabled { plain_stats_bytes_printed += value.len; }
     output.append(value);
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
@@ -1464,8 +1509,9 @@ fn search_multiline_standard(
     group_multiline_matches(matches, groups);
     file_matches = matches.len;
     if matches.len > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
+    if options.Stats && !options.Json { state.StatsMatches += matches.len; }
     if options.Count && (options.CountMatches || options.OnlyMatching) { state.MatchCount = matches.len; }
-    if options.Quiet && matches.len > 0 && !options.FilesWithoutMatch { exit(0); }
+    if options.Quiet && !options.Stats && matches.len > 0 && !options.FilesWithoutMatch { exit(0); }
     var is_match:   bool[>..] = [];
     var is_context: bool[>..] = [];
     is_match.resize(records.len, false);
@@ -1480,6 +1526,15 @@ fn search_multiline_standard(
         if options.AfterContext > 0 {
             for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
         }
+    }
+    if options.Stats && !options.Json {
+        for line_index in records.len {
+            if is_match[line_index] { state.StatsMatchedLines += 1; }
+        }
+    }
+    if options.Quiet && options.Stats {
+        finish_search_path(path, show_filename, options, file_matches, state, output);
+        return;
     }
     var context = ContextState { .. };
     for line_index in records.len {
@@ -1529,6 +1584,7 @@ fn search_multiline(
     options: const SearchOptions&, expression: regex::Regex&,
     state:   SearchState&, output: u8[>..]&,
 ) {
+    if options.Stats && !options.Json { state.StatsBytesSearched += data.len; }
     var file_matches = 0;
     if options.Json { search_multiline_json(path, data, file_matches, options, expression, state, output); }
     else { search_multiline_standard(path, show_filename, data, file_matches, options, expression, state, output); }
@@ -1794,6 +1850,7 @@ fn process_line(
     state:           SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     if context.Stopped { return; }
+    if options.Stats && !options.Json { state.StatsBytesSearched += raw_line.len; }
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
     if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
@@ -1809,6 +1866,10 @@ fn process_line(
     if selected {
         if !options.FilesWithoutMatch { state.AnyMatch = true; }
         file_matches += 1;
+        if options.Stats && !options.Json {
+            state.StatsMatchedLines += 1;
+            state.StatsMatches += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
+        }
         if options.Json {
             state.JsonFileMatchedLines += 1;
             if !options.InvertMatch { state.JsonFileMatches += count_line_matches(text, options, expression); }
@@ -1816,8 +1877,8 @@ fn process_line(
         if options.Count && (options.CountMatches || options.OnlyMatching) {
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
         }
-        if options.Quiet && !options.FilesWithoutMatch && !(options.Json && options.Stats) { exit(0); }
-        if !summaries_only {
+        if options.Quiet && !options.FilesWithoutMatch && !options.Stats { exit(0); }
+        if !summaries_only && !options.Quiet {
             if !options.Json { ensure_heading(path, show_filename, options, state, context, output); }
             if context_enabled(options) {
                 if !options.Json && !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
@@ -1845,7 +1906,7 @@ fn process_line(
                 context.PrintedAny = true;
             }
         }
-    } else if options.Passthru && !summaries_only {
+    } else if options.Passthru && !summaries_only && !options.Quiet {
         if options.Json {
             emit_json_line(path, raw_line, line_number, absolute_offset, true, options, expression, state, output);
         } else {
@@ -1854,7 +1915,8 @@ fn process_line(
         }
         context.LastPrinted = line_number;
         context.PrintedAny = true;
-    } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
+    } else if context_enabled(options) && !summaries_only && !options.Quiet
+        && line_number <= context.AfterUntil && line_number > context.LastPrinted {
         if options.Json {
             emit_json_line(path, raw_line, line_number, absolute_offset, true, options, expression, state, output);
         } else {
@@ -1873,6 +1935,10 @@ fn process_chunk(
     options:      const SearchOptions&, expression: regex::Regex&,
     file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
+    if options.MaxCount == 0 {
+        context.Stopped = true;
+        return;
+    }
     var start = 0;
     while start < chunk.len {
         let relative_newline = find_record_terminator(chunk, start, options);
@@ -1889,6 +1955,11 @@ fn process_chunk(
         line = [];
         next_line += 1;
         if context.Stopped { return; }
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) {
+            context.Stopped = true;
+            return;
+        }
         start = newline + 1;
     }
 }
@@ -1966,6 +2037,9 @@ fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
     file_matches: i64, state: SearchState&, output: u8[>..]&,
 ) {
+    if options.Stats && !options.Json && file_matches > 0 {
+        state.StatsSearchesWithMatch += 1;
+    }
     if options.Json {
         finish_json_path(path, file_matches, options, state, output);
         return;
@@ -2020,6 +2094,7 @@ fn search_file(
         state.HadError = true;
         return;
     }
+    if options.Stats && !options.Json { state.StatsSearches += 1; }
     let nul_offset = if options.Text || options.NullData { -1 } else { find(probe, "\x00") };
     if nul_offset >= 0 {
         if options.BinaryReport { search_binary_file(path, show_filename, options, expression, state, output, nul_offset); }
@@ -2081,6 +2156,7 @@ fn search_stdin(
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     state.MatchCount = 0;
+    if options.Stats && !options.Json { state.StatsSearches += 1; }
     if options.Json {
         state.JsonBeginPrinted = false;
         state.JsonFileBytesPrinted = 0;
@@ -2855,6 +2931,7 @@ fn append_pattern_set(
 }
 
 fn main() {
+    let process_started_ns = monotonic_ns();
     let argv = args();
     var options = SearchOptions { .. };
     options.ContextSeparator.append("--");
@@ -3414,6 +3491,8 @@ fn main() {
     state.NoIgnoreVCS = options.NoIgnoreVCS;
     state.NoIgnoreDot = options.NoIgnoreDot;
     state.NoIgnoreFiles = options.NoIgnoreFiles;
+    plain_stats_enabled = options.Stats && !options.Json;
+    plain_stats_bytes_printed = 0;
     var output:           u8[>..]       = [];
     var pending:          u8[>..]       = [];
     var sorted_paths:     WorkPath[>..] = [];
@@ -3439,6 +3518,7 @@ fn main() {
         pending.append(path);
         pending.push('\n');
     }
+    let search_started_ns = monotonic_ns();
     var pending_index = 0;
     while pending_index < pending.len {
         var path: u8[>..] = [];
@@ -3500,6 +3580,11 @@ fn main() {
     }
     emit_json_summary(options, state, output);
     flush_output(output);
+    if options.Stats && !options.Json {
+        let finished_ns = monotonic_ns();
+        plain_stats_enabled = false;
+        print_search_stats(state, finished_ns - search_started_ns, finished_ns - process_started_ns);
+    }
     if state.HadError { exit(2); }
     if state.AnyMatch { exit(0); }
     exit(1);
