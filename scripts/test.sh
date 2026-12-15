@@ -65,6 +65,13 @@ printf '\x84\x59\x84\x75\x84\x82\x84\x7c\x84\x80\x84\x7b\x20\x84\x56\x84\x80\x84
 head -c 1048575 /dev/zero | tr '\0' 'A' > "$TASK_TMP/data/encoding-sjis-boundary.txt"
 printf '\x84\x59\n' >> "$TASK_TMP/data/encoding-sjis-boundary.txt"
 printf '\xa7\xba\xa7\xd6\xa7\xe2\xa7\xdd\xa7\xe0\xa7\xdc\x20\xa7\xb7\xa7\xe0\xa7\xdd\xa7\xde\xa7\xe3' > "$TASK_TMP/data/encoding-russian-eucjp.txt"
+printf '\xc0\x20\xc0\n' > "$TASK_TMP/data/encoding-cyrillic-windows1251.txt"
+printf '\x80\n' > "$TASK_TMP/data/encoding-euro-windows1252.txt"
+printf 'A\n' > "$TASK_TMP/data/encoding-label-ascii.txt"
+printf '\x41\x00\x0a\x00' > "$TASK_TMP/data/encoding-label-utf16le.txt"
+printf '\x00\x41\x00\x0a' > "$TASK_TMP/data/encoding-label-utf16be.txt"
+printf '\x80\n' > "$TASK_TMP/data/encoding-label-x-user-defined.txt"
+printf '\x1b\x24\x42\x46\x7c\x4b\x5c\x1b\x28\x42\n' > "$TASK_TMP/data/encoding-label-iso2022jp.txt"
 
 cd "$TASK_TMP/data"
 
@@ -1767,6 +1774,10 @@ expect_exit 0 --no-encoding -E none -a '\x00' encoding-utf16le.txt
 expect_exit 0 -E utf-16 'Шерлок Холмс' encoding-russian-utf16le.txt
 expect_exit 0 -E utf-16 --no-encoding 'Шерлок Холмс' encoding-russian-utf16le.txt
 expect_exit 2 -E foo
+expect_exit 2 --encoding cp932 A encoding-label-ascii.txt
+expect_exit 2 --encoding euc_jp A encoding-label-ascii.txt
+expect_exit 2 --encoding utf16le A encoding-label-ascii.txt
+expect_exit 2 --encoding utf16be A encoding-label-ascii.txt
 rg --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -1812,5 +1823,41 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading --only-matching --encoding euc-jp 'Шерлок Холмс' - < encoding-russian-eucjp.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --only-matching --encoding euc-jp 'Шерлок Холмс' - < encoding-russian-eucjp.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --encoding windows-1251 'А' encoding-cyrillic-windows1251.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --encoding windows-1251 'А' encoding-cyrillic-windows1251.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --encoding ' ISO-8859-1 ' '€' encoding-euro-windows1252.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --encoding ' ISO-8859-1 ' '€' encoding-euro-windows1252.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --encoding WINDOWS-1251 'А' encoding-cyrillic-windows1251.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --encoding WINDOWS-1251 'А' encoding-cyrillic-windows1251.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --encoding x-user-defined $'\uF780' encoding-label-x-user-defined.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --encoding x-user-defined $'\uF780' encoding-label-x-user-defined.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --encoding iso-2022-jp '日本' encoding-label-iso2022jp.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --encoding iso-2022-jp '日本' encoding-label-iso2022jp.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+encoding_label_count=0
+while IFS=$'\t' read -r encoding_class encoding_label; do
+    encoding_label_count=$((encoding_label_count + 1))
+    if [[ "$encoding_class" == REPLACEMENT ]]; then
+        expect_exit 2 --encoding "$encoding_label" A encoding-label-ascii.txt
+        continue
+    fi
+    case "$encoding_class" in
+        UTF_16LE) label_fixture=encoding-label-utf16le.txt ;;
+        UTF_16BE) label_fixture=encoding-label-utf16be.txt ;;
+        *) label_fixture=encoding-label-ascii.txt ;;
+    esac
+    rg --no-heading --encoding "$encoding_label" A "$label_fixture" > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --no-heading --encoding "$encoding_label" A "$label_fixture" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done < <(sed -nE 's/^GG_ENCODING_LABEL\(([A-Z0-9_]+), "([^"]+)"\)$/\1\t\2/p' "$ROOT/src/encoding_labels.inc")
+[[ "$encoding_label_count" -eq 228 ]] || {
+    printf 'expected 228 encoding_rs label cases, found %s\n' "$encoding_label_count" >&2
+    exit 1
+}
 
 printf '%s\n' 'All gripgrep CLI regression checks passed.'

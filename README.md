@@ -47,9 +47,15 @@ that executable when the command exits.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
-- `-E` / `--encoding` supports raw bytes with `none`, UTF-8, UTF-16LE/BE,
-  Shift-JIS, and EUC-JP. The default `auto` mode detects and strips UTF-8/UTF-16
-  BOMs; `--no-encoding` resets to that mode.
+- `-E` / `--encoding` supports raw bytes with `none`, UTF-8/16, Shift-JIS,
+  EUC-JP, Windows-1250 through 1258 and 874, IBM866, ISO-8859-2/-3/-4/-5/-6/
+  7/-8/-8-I/-10/-13/-14/-15/-16, GBK/GB18030, Big5, EUC-KR, ISO-2022-JP,
+  Macintosh, KOI8-R/U, Mac Cyrillic, and x-user-defined. It accepts the labels
+  and aliases from the pinned ripgrep `encoding_rs` version; replacement
+  encodings remain rejected. Legacy conversion uses system `iconv`, so
+  malformed or uncommon byte sequences may differ by platform.
+  The default `auto` mode detects and strips UTF-8/UTF-16 BOMs;
+  `--no-encoding` resets to that mode.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
 - An implicit directory search with no files searched reports ripgrep's filter

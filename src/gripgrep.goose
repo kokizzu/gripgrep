@@ -11,6 +11,7 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
+extern fn gripgrep_encoding_label_kind(value: const u8[:]) -> i64;
 extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
 extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
 extern fn gripgrep_iconv_finish(handle: i64, output: u8[>..]&) -> i32;
@@ -64,6 +65,40 @@ let ENCODING_UTF16BE = 4;
 let ENCODING_RAW = 5;
 let ENCODING_SJIS = 6;
 let ENCODING_EUCJP = 7;
+let ENCODING_WINDOWS_1250 = 8;
+let ENCODING_WINDOWS_1251 = 9;
+let ENCODING_WINDOWS_1252 = 10;
+let ENCODING_WINDOWS_1253 = 11;
+let ENCODING_WINDOWS_1254 = 12;
+let ENCODING_WINDOWS_1255 = 13;
+let ENCODING_WINDOWS_1256 = 14;
+let ENCODING_WINDOWS_1257 = 15;
+let ENCODING_WINDOWS_1258 = 16;
+let ENCODING_WINDOWS_874 = 17;
+let ENCODING_IBM866 = 18;
+let ENCODING_ISO_8859_2 = 19;
+let ENCODING_ISO_8859_3 = 20;
+let ENCODING_ISO_8859_4 = 21;
+let ENCODING_ISO_8859_5 = 22;
+let ENCODING_ISO_8859_6 = 23;
+let ENCODING_ISO_8859_7 = 24;
+let ENCODING_ISO_8859_8 = 25;
+let ENCODING_ISO_8859_8_I = 26;
+let ENCODING_ISO_8859_10 = 27;
+let ENCODING_ISO_8859_13 = 28;
+let ENCODING_ISO_8859_14 = 29;
+let ENCODING_ISO_8859_15 = 30;
+let ENCODING_ISO_8859_16 = 31;
+let ENCODING_GBK = 32;
+let ENCODING_GB18030 = 33;
+let ENCODING_BIG5 = 34;
+let ENCODING_EUCKR = 35;
+let ENCODING_ISO2022JP = 36;
+let ENCODING_MACINTOSH = 37;
+let ENCODING_KOI8R = 38;
+let ENCODING_KOI8U = 39;
+let ENCODING_XMACCYRILLIC = 40;
+let ENCODING_XUSERDEFINED = 41;
 // Plain --stats accounts for bytes written through the shared output buffer.
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
@@ -2592,6 +2627,11 @@ fn iconv_close(handle: i64) {
     if handle != 0 { gripgrep_iconv_close(handle); }
 }
 
+fn encoding_uses_iconv(kind: i64) -> bool {
+    return kind == ENCODING_SJIS || kind == ENCODING_EUCJP
+        || (kind >= ENCODING_WINDOWS_1250 && kind <= ENCODING_XUSERDEFINED);
+}
+
 fn search_file(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
@@ -2616,7 +2656,7 @@ fn search_file(
         return;
     }
     var iconv_handle = 0;
-    if encoding_kind == ENCODING_SJIS || encoding_kind == ENCODING_EUCJP {
+    if encoding_uses_iconv(encoding_kind) {
         iconv_handle = gripgrep_iconv_open(encoding_kind);
         if iconv_handle == 0 {
             report_error(str("encoding conversion is unavailable for ", path));
@@ -2849,7 +2889,7 @@ fn search_stdin(
     detect_encoding_prefix(prefix, options, encoding_kind, encoding_skip);
     var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
     var iconv_handle = 0;
-    if encoding_kind == ENCODING_SJIS || encoding_kind == ENCODING_EUCJP {
+    if encoding_uses_iconv(encoding_kind) {
         iconv_handle = gripgrep_iconv_open(encoding_kind);
         if iconv_handle == 0 {
             report_error(str("encoding conversion is unavailable for ", path));
@@ -3141,12 +3181,11 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
 fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     if value == "auto" { options.EncodingMode = ENCODING_AUTO; }
     else if value == "none" { options.EncodingMode = ENCODING_NONE; }
-    else if value == "utf-8" || value == "utf8" { options.EncodingMode = ENCODING_UTF8; }
-    else if value == "utf-16" || value == "utf-16le" || value == "utf16le" { options.EncodingMode = ENCODING_UTF16LE; }
-    else if value == "utf-16be" || value == "utf16be" { options.EncodingMode = ENCODING_UTF16BE; }
-    else if value == "sjis" || value == "shift-jis" || value == "shift_jis" || value == "windows-31j" || value == "cp932" || value == "ms932" || value == "x-sjis" { options.EncodingMode = ENCODING_SJIS; }
-    else if value == "euc-jp" || value == "euc_jp" || value == "x-euc-jp" { options.EncodingMode = ENCODING_EUCJP; }
-    else { report_error(str("unsupported encoding: ", value)); return false; }
+    else {
+        let kind = gripgrep_encoding_label_kind(value);
+        if kind < 0 { report_error(str("unsupported encoding: ", value)); return false; }
+        options.EncodingMode = kind;
+    }
     return true;
 }
 
