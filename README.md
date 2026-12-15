@@ -42,3 +42,7 @@ library does not implement anchors or word-boundary assertions. Case folding
 is ASCII-only. Files with a NUL byte in the first 4096 bytes are skipped, and
 paths containing newline characters are not supported by the current directory
 queue.
+
+`make benchmark` compares fixed-string and regular-expression searches against
+the installed `rg` and GNU `grep` using the same generated fixture, checks
+matching output, and writes the methodology and results to `BENCHMARK.md`.
