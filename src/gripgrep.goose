@@ -61,6 +61,7 @@ root struct SearchOptions {
     Null:                     bool,
     NullData:                 bool,
     OnlyMatching:             bool,
+    Trim:                     bool,
     Text:                     bool,
     StartAnchor:              bool,
     EndAnchor:                bool,
@@ -113,12 +114,15 @@ root struct SearchState {
 }
 
 root struct ContextState {
-    BeforeText:     u8[>..]  = [],
-    BeforeNumbers:  i64[>..] = [],
-    AfterUntil:     i64      = 0,
-    LastPrinted:    i64      = 0,
-    PrintedAny:     bool     = false,
-    HeadingPrinted: bool     = false,
+    // These offsets drop old context lines without shifting the retained window.
+    BeforeText:        u8[>..]  = [],
+    BeforeTextStart:   i64      = 0,
+    BeforeNumbers:     i64[>..] = [],
+    BeforeNumberStart: i64      = 0,
+    AfterUntil:        i64      = 0,
+    LastPrinted:       i64      = 0,
+    PrintedAny:        bool     = false,
+    HeadingPrinted:    bool     = false,
 }
 
 fn usage() {
@@ -150,6 +154,7 @@ fn usage() {
     write_stdout("      --files-without-match Print non-matching file names\n");
     write_stdout("      --null           Print a NUL after file names\n");
     write_stdout("  -o, --only-matching  Print only matched parts of lines\n");
+    write_stdout("      --trim           Remove leading ASCII whitespace from printed lines\n");
     write_stdout("  -A, --after-context N  Print N lines after each match\n");
     write_stdout("  -B, --before-context N Print N lines before each match\n");
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
@@ -677,6 +682,16 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
+fn leading_ascii_whitespace_len(text: const u8[:]) -> i64 {
+    var length = 0;
+    while length < text.len {
+        let byte = text[length];
+        if byte != 32 && byte != 9 && byte != 10 && byte != 11 && byte != 12 && byte != 13 { break; }
+        length += 1;
+    }
+    return length;
+}
+
 fn record_terminator(options: const SearchOptions&) -> u8 {
     return if options.NullData { 0 } else { '\n' };
 }
@@ -698,6 +713,11 @@ fn print_line_marked(
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+    var display_column = column_number;
+    let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
+    if options.Trim {
+        if options.Column && !context_line && display_column > 0 { display_column = max(1, display_column - leading); }
+    }
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path(row, path, options);
@@ -708,10 +728,10 @@ fn print_line_marked(
         append_line_field_separator(row, options, context_line);
     }
     if options.Column && !context_line {
-        format_int(row, column_number);
+        format_int(row, display_column);
         row.push(':');
     }
-    row.append(text);
+    row.append(text[leading..]);
     row.push(record_terminator(options));
     append_output(output, row);
 }
@@ -746,7 +766,9 @@ fn print_only_matching(
             format_int(row, match_start + 1);
             row.push(':');
         }
-        row.append(text[match_start..match_end]);
+        let matched_text = text[match_start..match_end];
+        let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
+        row.append(matched_text[leading..]);
         row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
@@ -758,6 +780,7 @@ fn print_vimgrep_line(
     path:    const u8[:], show_filename: bool, line_number: i64, text: const u8[:],
     options: const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
 ) {
+    let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
     var offset = 0;
     var last_end = -1;
     while offset <= text.len {
@@ -778,10 +801,10 @@ fn print_vimgrep_line(
             append_line_field_separator(row, options, false);
         }
         if options.Column {
-            format_int(row, match_start + 1);
+            format_int(row, max(1, match_start - leading + 1));
             row.push(':');
         }
-        row.append(text);
+        row.append(text[leading..]);
         row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
@@ -821,11 +844,25 @@ fn remember_context_line(
     context.BeforeText.append(text);
     context.BeforeText.push(record_terminator(options));
     context.BeforeNumbers.push(line_number);
-    while context.BeforeNumbers.len > options.BeforeContext {
-        let first_newline = find(context.BeforeText, if options.NullData { "\x00" } else { "\n" });
+    while context.BeforeNumbers.len - context.BeforeNumberStart > options.BeforeContext {
+        let first_newline = find(context.BeforeText[context.BeforeTextStart..], if options.NullData { "\x00" } else { "\n" });
         if first_newline < 0 { break; }
-        context.BeforeText = context.BeforeText[first_newline + 1..];
-        context.BeforeNumbers = context.BeforeNumbers[1..];
+        context.BeforeTextStart += first_newline + 1;
+        context.BeforeNumberStart += 1;
+    }
+    // Compact occasionally so discarded history stays bounded without moving
+    // the retained bytes on every input line.
+    if context.BeforeTextStart > 65536 && context.BeforeTextStart >= context.BeforeText.len / 2 {
+        var retained_text: u8[>..] = [];
+        retained_text.append(context.BeforeText[context.BeforeTextStart..]);
+        context.BeforeText = copy(retained_text);
+        context.BeforeTextStart = 0;
+    }
+    if context.BeforeNumberStart > 1024 && context.BeforeNumberStart >= context.BeforeNumbers.len / 2 {
+        var retained_numbers: i64[>..] = [];
+        retained_numbers.append(context.BeforeNumbers[context.BeforeNumberStart..]);
+        context.BeforeNumbers = copy(retained_numbers);
+        context.BeforeNumberStart = 0;
     }
 }
 
@@ -833,8 +870,8 @@ fn emit_before_context(
     path:    const u8[:], show_filename: bool, options: const SearchOptions&,
     context: ContextState&, output: u8[>..]&,
 ) {
-    var start = 0;
-    var number_index = 0;
+    var start = context.BeforeTextStart;
+    var number_index = context.BeforeNumberStart;
     while start < context.BeforeText.len {
         let newline = find(context.BeforeText[start..], if options.NullData { "\x00" } else { "\n" });
         if newline < 0 { break; }
@@ -2008,6 +2045,10 @@ fn main() {
             options.Heading = true;
         } else if !after_double_dash && argument == "--no-heading" {
             options.Heading = false;
+        } else if !after_double_dash && argument == "--trim" {
+            options.Trim = true;
+        } else if !after_double_dash && argument == "--no-trim" {
+            options.Trim = false;
         } else if !after_double_dash && argument == "--no-filename" {
             options.SuppressFilename = true;
         } else if !after_double_dash && (argument == "-e" || argument == "--regexp") {

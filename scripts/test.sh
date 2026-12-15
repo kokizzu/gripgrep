@@ -94,6 +94,9 @@ printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/pass"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/too/many"
+printf 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n' > "$TASK_TMP/data/trim.txt"
+for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
+printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -853,6 +856,29 @@ if "$TASK_TMP/gg" -d 0 far max-depth > "$TASK_TMP/actual"; then
 else
     test "$?" -eq 1
 fi
+
+"$TASK_TMP/gg" -n -B1 target context-compact.txt > "$TASK_TMP/actual"
+printf '10000-filler\n10001:target\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n -B1 -A2 --trim --no-trim Holmeses trim.txt > "$TASK_TMP/actual"
+printf '2-    For the Doctor Watsons of this world, as opposed to the Sherlock\n3:  Holmeses, success in the province of detective work must always\n4-\tbe, to a very large extent, the result of luck. Sherlock Holmes\n5-     can extract a clew from a wisp of straw or a flake of cigar ash;\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n -B1 -A2 --trim Holmeses trim.txt > "$TASK_TMP/actual"
+printf '2-For the Doctor Watsons of this world, as opposed to the Sherlock\n3:Holmeses, success in the province of detective work must always\n4-be, to a very large extent, the result of luck. Sherlock Holmes\n5-can extract a clew from a wisp of straw or a flake of cigar ash;\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n -B1 -A2 --trim '\s+Holmeses' trim.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --trim -o '\s+Holmeses' trim.txt > "$TASK_TMP/actual"
+printf 'Holmeses\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --trim --vimgrep --no-filename Holmeses trim.txt > "$TASK_TMP/actual"
+printf '3:1:Holmeses, success in the province of detective work must always\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"

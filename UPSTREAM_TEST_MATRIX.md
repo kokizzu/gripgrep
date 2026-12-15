@@ -136,8 +136,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f89_files_with_matches` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f89_files_without_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f89_match` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f917_trim` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f917_trim_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f917_trim_max_columns_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_max_columns_multi_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_max_columns_multi_per_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

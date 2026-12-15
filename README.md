@@ -48,6 +48,8 @@ that executable when the command exits.
   exit statuses, including file-only modes.
 - Per-file match limits with `-m N` / `--max-count N`, including count and
   context output.
+- `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
+  disables it.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--with-filename`,
