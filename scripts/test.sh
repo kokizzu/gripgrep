@@ -21,6 +21,7 @@ printf 'a+b\nab\na+b\n' > "$TASK_TMP/data/literal.txt"
 printf 'aaaaab\nabcacabcab\n' > "$TASK_TMP/data/search-edges.txt"
 printf 'abc\n' > "$TASK_TMP/data/empty-match.txt"
 printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\ngap-one\ngap-two\nhit last\nafter-last\n' > "$TASK_TMP/data/context.txt"
+printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' > "$TASK_TMP/data/context-override.txt"
 printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in detective work.\n' > "$TASK_TMP/data/max-bytes.txt"
@@ -888,6 +889,13 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     rg --no-heading -g '!*.log' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+"$TASK_TMP/gg" -C1 -A2 5 context-override.txt > "$TASK_TMP/actual"
+printf '4\n5\n6\n7\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A2 -C1 5 context-override.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n -C 1 hit context.txt > "$TASK_TMP/actual"
 rg --no-heading -n -C 1 -- hit context.txt > "$TASK_TMP/expected"

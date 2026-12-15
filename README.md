@@ -40,7 +40,8 @@ that executable when the command exits.
   (`--files-without-match`), or just matched substrings (`-o`).
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
-- Before and after context (`-A`, `-B`, `-C`, and their long forms).
+- Before and after context (`-A`, `-B`, `-C`, and their long forms); specific
+  `-A` / `-B` values override `-C` regardless of argument order, as in ripgrep.
 - `--passthru` prints every input line, marking non-matching lines as context;
   a later context option overrides it, matching ripgrep's option ordering.
 - Custom context-group separators and match/context field separators.
