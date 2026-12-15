@@ -61,6 +61,12 @@ printf 'needle hidden\n' > "$TASK_TMP/no-ignore/.hidden.txt"
 printf 'needle generic\n' > "$TASK_TMP/no-ignore/generic.txt"
 printf 'needle ignored\n' > "$TASK_TMP/no-ignore/ignored.txt"
 printf 'needle visible\n' > "$TASK_TMP/no-ignore/visible.txt"
+mkdir -p "$TASK_TMP/ignore-controls/.git"
+printf 'foo.txt\n' > "$TASK_TMP/ignore-controls/.gitignore"
+printf 'bar.txt\n' > "$TASK_TMP/ignore-controls/.ignore"
+: > "$TASK_TMP/ignore-controls/foo.txt"
+: > "$TASK_TMP/ignore-controls/bar.txt"
+: > "$TASK_TMP/ignore-controls/quux.txt"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
@@ -146,6 +152,26 @@ no-ignore/.hidden.txt
 no-ignore/generic.txt
 no-ignore/ignored.txt
 no-ignore/visible.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --no-ignore-vcs --sort path --files ignore-controls > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+ignore-controls/foo.txt
+ignore-controls/quux.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --no-ignore-dot --sort path --files ignore-controls > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+ignore-controls/bar.txt
+ignore-controls/quux.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

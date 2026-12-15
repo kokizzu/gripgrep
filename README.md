@@ -43,6 +43,8 @@ that executable when the command exits.
   when `-` is given as a path.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
+- `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
+  disables `.ignore` rules.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
   trailing `/` directory rules, and `!` exclusions; later matching `-g` rules
   take precedence. Nested `.ignore` rules take precedence over `.gitignore`.

@@ -60,6 +60,8 @@ root struct SearchOptions {
     BoundaryMarker:    u8[>..],
     Hidden:            bool,
     NoIgnore:          bool,
+    NoIgnoreVCS:       bool,
+    NoIgnoreDot:       bool,
     ForceFilename:     bool,
     SuppressFilename:  bool,
     BeforeContext:     i64,
@@ -78,6 +80,8 @@ root struct SearchState {
     AnyMatch:              bool,
     HadError:              bool,
     PreviousContextOutput: bool,
+    NoIgnoreVCS:           bool,
+    NoIgnoreDot:           bool,
     IgnoreText:            u8[>..],
     IgnoreRules:           IgnoreRule[>..],
     IgnoreSequence:        i64,
@@ -120,6 +124,8 @@ fn usage() {
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
+    write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
+    write_stdout("      --no-ignore-dot  Do not read .ignore files\n");
     write_stdout("  -H                   Always print file names\n");
     write_stdout("      --no-filename    Suppress file names\n");
     write_stdout("  -h, --help           Show this help\n");
@@ -1191,8 +1197,8 @@ fn load_ancestor_ignores(state: SearchState&) {
         }
         if slash < 0 || slash + 1 >= cursor { break; }
         let cwd_prefix = cwd[slash + 1..cwd_end];
-        load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state);
-        load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state);
+        if !state.NoIgnoreVCS { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state); }
+        if !state.NoIgnoreDot { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state); }
         let git_marker = append_child_path(ancestor_path, ".git");
         if is_dir(git_marker) || file_exists(git_marker) { break; }
         cursor = slash;
@@ -1221,8 +1227,8 @@ fn directory_depth(path: const u8[:]) -> i64 {
 
 fn load_directory_ignores(path: const u8[:], state: SearchState&) {
     let depth = directory_depth(path);
-    load_ignore_file(path, ".gitignore", 1, depth, state);
-    load_ignore_file(path, ".ignore", 2, depth, state);
+    if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", 1, depth, state); }
+    if !state.NoIgnoreDot { load_ignore_file(path, ".ignore", 2, depth, state); }
 }
 
 fn load_parent_ignores(path: const u8[:], state: SearchState&) {
@@ -1497,6 +1503,10 @@ fn main() {
             options.Hidden = true;
         } else if !after_double_dash && argument == "--no-ignore" {
             options.NoIgnore = true;
+        } else if !after_double_dash && argument == "--no-ignore-vcs" {
+            options.NoIgnoreVCS = true;
+        } else if !after_double_dash && argument == "--no-ignore-dot" {
+            options.NoIgnoreDot = true;
         } else if !after_double_dash && argument == "-H" {
             options.ForceFilename = true;
         } else if !after_double_dash && argument == "--no-filename" {
@@ -1571,6 +1581,8 @@ fn main() {
     }
 
     var state = SearchState { .. };
+    state.NoIgnoreVCS = options.NoIgnoreVCS;
+    state.NoIgnoreDot = options.NoIgnoreDot;
     var output:           u8[>..]       = [];
     var pending:          u8[>..]       = [];
     var sorted_paths:     WorkPath[>..] = [];
