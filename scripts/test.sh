@@ -14,6 +14,7 @@ fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-case/.git"
+mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -41,6 +42,8 @@ printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
 printf 'myfile\n' > "$TASK_TMP/ignore-case/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
+printf 'foo\\/\n' > "$TASK_TMP/ignore-escaped-slash/.ignore"
+printf 'test\n' > "$TASK_TMP/ignore-escaped-slash/foo/bar"
 printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
 printf 'needle visible\n' > "$TASK_TMP/ignore-tree/visible.txt"
 printf 'needle hidden but selected by an explicit glob\n' > "$TASK_TMP/ignore-tree/.hidden.txt"
@@ -1929,6 +1932,15 @@ fi
     }
     "$TASK_TMP/gg" --ignore-file-case-insensitive test --no-ignore-file-case-insensitive > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/ignore-escaped-slash"
+    if "$TASK_TMP/gg" test > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -ne 0 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected an escaped trailing slash to ignore the foo directory, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
 )
 
 expect_exit 1 --encoding auto -a '\x00' encoding-utf16le.txt

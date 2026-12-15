@@ -3392,6 +3392,7 @@ fn ignore_file_line(
     if line.len > 0 && line[line.len - 1] == '/' {
         directory_only = true;
         line = line[..line.len - 1];
+        if line.len > 0 && line[line.len - 1] == '\\' { line = line[..line.len - 1]; }
     }
     var inherited_all = false;
     if inherited_prefix.len > 0 && (anchored || find(line, "/") >= 0) {

@@ -359,7 +359,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r210` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2198` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2208` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2236` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2236` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r228` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r229` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2480` | CLI integration | ported | pass | pass |  |
