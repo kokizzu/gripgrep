@@ -33,6 +33,8 @@ that executable when the command exits.
 - ASCII case-insensitive search with `-i` / `--ignore-case`, case-sensitive
   search with `-s` / `--case-sensitive`, and ASCII smart case with `-S` /
   `--smart-case`.
+- `RIPGREP_CONFIG_PATH` reads one argument per line before command-line options;
+  blank lines and comments are ignored, and `--no-config` disables the file.
 - Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
   columns (`--column`). `--vimgrep` emits the full line for each match; `-N`
   and `--no-column` suppress line numbers and columns.

@@ -436,6 +436,7 @@ fn usage() {
     write_stdout("  -u, --unrestricted  Relax ignore, hidden, and binary filtering\n");
     write_stdout("  -H                   Always print file names\n");
     write_stdout("      --no-filename    Suppress file names\n");
+    write_stdout("      --no-config      Do not read RIPGREP_CONFIG_PATH\n");
     write_stdout("  -h, --help           Show this help\n");
     write_stdout("      --version        Show version information\n");
 }
@@ -4122,9 +4123,70 @@ fn append_pattern_set(
     expression.push(')');
 }
 
+fn is_config_whitespace(byte: u8) -> bool {
+    return byte == ' ' || byte == '\t' || byte == '\r' || byte == 0x0b || byte == 0x0c;
+}
+
+fn append_config_arguments(contents: const u8[:], argv: const u8[:][>..]&) {
+    var start = 0;
+    while start < contents.len {
+        let relative_end = find(contents[start..], "\n");
+        let end = if relative_end < 0 { contents.len } else { start + relative_end };
+        var line = contents[start..end];
+        while line.len > 0 && is_config_whitespace(line[0]) { line = line[1..]; }
+        while line.len > 0 && is_config_whitespace(line[line.len - 1]) { line = line[..line.len - 1]; }
+        if line.len > 0 && line[0] != '#' { argv.push(line); }
+        if relative_end < 0 { break; }
+        start = end + 1;
+    }
+}
+
+fn option_takes_separate_value(argument: const u8[:]) -> bool {
+    return argument == "--encoding" || argument == "-E" || argument == "--path-separator"
+        || argument == "--sort" || argument == "--sortr" || argument == "--color" || argument == "--colors"
+        || argument == "--type-add" || argument == "--type-clear" || argument == "-t" || argument == "--type"
+        || argument == "-T" || argument == "--type-not" || argument == "--iglob" || argument == "-iglob"
+        || argument == "-G" || argument == "--glob-not" || argument == "-g" || argument == "--glob"
+        || argument == "-A" || argument == "--after-context" || argument == "-B" || argument == "--before-context"
+        || argument == "-C" || argument == "--context" || argument == "--context-separator"
+        || argument == "--dfa-size-limit" || argument == "--field-match-separator" || argument == "--field-context-separator"
+        || argument == "--max-bytes" || argument == "--max-filesize" || argument == "-m" || argument == "--max-count"
+        || argument == "-r" || argument == "--replace" || argument == "-M" || argument == "--max-columns"
+        || argument == "-d" || argument == "--max-depth" || argument == "--maxdepth" || argument == "-j" || argument == "--threads"
+        || argument == "--ignore-file" || argument == "--in" || argument == "--in0" || argument == "-f" || argument == "--file"
+        || argument == "-Ff" || argument == "-vf" || argument == "-e" || argument == "--regexp";
+}
+
+fn cli_disables_config(cli_argv: u8[:][>..]&) -> bool {
+    var index = 1;
+    while index < cli_argv.len {
+        let argument = cli_argv[index];
+        if argument == "--" { break; }
+        if option_takes_separate_value(argument) { index += 2; continue; }
+        if argument == "--no-config" || argument == "--help" || argument == "-h" || argument == "--version" {
+            return true;
+        }
+        index += 1;
+    }
+    return false;
+}
+
 fn main() {
     let process_started_ns = monotonic_ns();
-    let argv = args();
+    let cli_argv = args();
+    var argv: const u8[:][>..] = [];
+    if cli_argv.len > 0 { argv.push(cli_argv[0]); }
+    var config_contents: u8[>..] = [];
+    var config_path:     u8[>..] = [];
+    let skip_config = cli_disables_config(cli_argv);
+    if !skip_config && env("RIPGREP_CONFIG_PATH", config_path) && config_path.len > 0 {
+        if read_file(config_path, config_contents) {
+            append_config_arguments(config_contents, argv);
+        } else {
+            report_error(str("failed to read the file specified in RIPGREP_CONFIG_PATH: ", config_path));
+        }
+    }
+    for argument_index in 1..cli_argv.len { argv.push(cli_argv[argument_index]); }
     var options = SearchOptions { .. };
     add_default_file_types(options);
     options.ContextSeparator.append("--");
@@ -4152,6 +4214,8 @@ fn main() {
         if !after_double_dash && argument == "--version" {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
+        } else if !after_double_dash && argument == "--no-config" {
+            // Config loading was disabled before argument parsing began.
         } else if !after_double_dash && (argument == "--mmap" || argument == "--no-mmap") {
             options.Mmap = argument == "--mmap";
         } else if !after_double_dash && (argument == "-a" || argument == "--text") {

@@ -12,6 +12,7 @@ else
     bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
 fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
+mkdir -p "$TASK_TMP/config-test"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
@@ -75,6 +76,9 @@ printf '\xa7\xba\xa7\xd6\xa7\xe2\xa7\xdd\xa7\xe0\xa7\xdc\x20\xa7\xb7\xa7\xe0\xa7
 printf '\xc0\x20\xc0\n' > "$TASK_TMP/data/encoding-cyrillic-windows1251.txt"
 printf '\x80\n' > "$TASK_TMP/data/encoding-euro-windows1252.txt"
 printf 'A\n' > "$TASK_TMP/data/encoding-label-ascii.txt"
+printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/config-test/sherlock"
+printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/config-test/config-value"
+printf '# persistent options\n--ignore-case\n' > "$TASK_TMP/config-test/.ripgreprc"
 printf '\x41\x00\x0a\x00' > "$TASK_TMP/data/encoding-label-utf16le.txt"
 printf '\x00\x41\x00\x0a' > "$TASK_TMP/data/encoding-label-utf16be.txt"
 printf '\x80\n' > "$TASK_TMP/data/encoding-label-x-user-defined.txt"
@@ -1344,6 +1348,44 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --smart-case Word smart-case.txt > "$TASK_TMP/actual"
 printf 'Word\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" sherlock sherlock > "$TASK_TMP/actual"
+)
+printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" -e --no-config config-value > "$TASK_TMP/actual"
+)
+printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+if (
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" --case-sensitive sherlock sherlock > "$TASK_TMP/actual"
+); then
+    printf 'expected --case-sensitive to override config\n' >&2
+    exit 1
+else
+    config_status=$?
+    [[ "$config_status" -eq 1 ]] || exit "$config_status"
+fi
+[[ ! -s "$TASK_TMP/actual" ]]
+
+if (
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" --no-config sherlock sherlock > "$TASK_TMP/actual"
+); then
+    printf 'expected --no-config to suppress config options\n' >&2
+    exit 1
+else
+    config_status=$?
+    [[ "$config_status" -eq 1 ]] || exit "$config_status"
+fi
+[[ ! -s "$TASK_TMP/actual" ]]
 
 "$TASK_TMP/gg" --smart-case '\btest\b' regex-word-boundary.txt > "$TASK_TMP/actual"
 printf 'tEsT\nnot-test\n' > "$TASK_TMP/expected"
