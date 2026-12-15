@@ -52,6 +52,12 @@ let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let MAX_DEPTH = 64;
 let OUTPUT_FLUSH_BYTES = 65536;
+let ENCODING_AUTO = 0;
+let ENCODING_NONE = 1;
+let ENCODING_UTF8 = 2;
+let ENCODING_UTF16LE = 3;
+let ENCODING_UTF16BE = 4;
+let ENCODING_RAW = 5;
 // Plain --stats accounts for bytes written through the shared output buffer.
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
@@ -177,6 +183,7 @@ root struct SearchOptions {
     Trim:                     bool,
     MaxColumnsPreview:        bool,
     Text:                     bool,
+    EncodingMode:             i64 = ENCODING_AUTO,
     StartAnchor:              bool,
     EndAnchor:                bool,
     BoundaryMarker:           u8[>..],
@@ -273,6 +280,12 @@ root struct ContextState {
     Stopped:           bool     = false,
 }
 
+root struct Utf16Decoder {
+    LittleEndian: bool,
+    PendingByte:  i64 = -1,
+    PendingHigh:  i64 = -1,
+}
+
 fn usage() {
     write_stdout("Usage: grip/gg [OPTIONS] PATTERN [PATH ...]\n");
     write_stdout("Search text files recursively with Goose regex or fixed strings.\n\n");
@@ -341,6 +354,8 @@ fn usage() {
     write_stdout("      --sortr accessed Sort files by last access time in reverse order\n");
     write_stdout("      --sort-files      Alias for --sort path\n");
     write_stdout("  -a, --text           Search binary files as text\n");
+    write_stdout("  -E, --encoding TYPE  Decode UTF-8/UTF-16; auto detects a BOM\n");
+    write_stdout("      --no-encoding    Reset encoding detection to auto\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
@@ -2459,6 +2474,74 @@ fn finish_search_path(
     }
 }
 
+fn detect_file_encoding(
+    path: const u8[:], options: const SearchOptions&, kind: i64&, skip: i64&,
+) -> bool {
+    kind = ENCODING_RAW;
+    skip = 0;
+    if options.EncodingMode == ENCODING_NONE { return true; }
+    if options.MaxBytes == 0 { return true; }
+    var request = 4;
+    if options.MaxBytes >= 0 { request = min(request, options.MaxBytes); }
+    if request == 0 { return true; }
+    var prefix: u8[>..] = [];
+    let count = read_file(path, 0, request, prefix);
+    if count < 0 { return false; }
+    if options.EncodingMode != ENCODING_AUTO { kind = options.EncodingMode; }
+    if prefix.len >= 3 && prefix[0] == 0xEF && prefix[1] == 0xBB && prefix[2] == 0xBF {
+        kind = ENCODING_UTF8;
+        skip = 3;
+    } else if prefix.len >= 2 && prefix[0] == 0xFF && prefix[1] == 0xFE {
+        kind = ENCODING_UTF16LE;
+        skip = 2;
+    } else if prefix.len >= 2 && prefix[0] == 0xFE && prefix[1] == 0xFF {
+        kind = ENCODING_UTF16BE;
+        skip = 2;
+    }
+    return true;
+}
+
+fn utf16_emit_unit(unit: i64, decoder: Utf16Decoder&, output: u8[>..]&) {
+    if decoder.PendingHigh >= 0 {
+        if unit >= 0xDC00 && unit <= 0xDFFF {
+            let codepoint = 0x10000 + ((decoder.PendingHigh - 0xD800) << 10) + (unit - 0xDC00);
+            push_utf8(output, codepoint);
+            decoder.PendingHigh = -1;
+            return;
+        }
+        push_utf8(output, 0xFFFD);
+        decoder.PendingHigh = -1;
+    }
+    if unit >= 0xD800 && unit <= 0xDBFF { decoder.PendingHigh = unit; }
+    else if unit >= 0xDC00 && unit <= 0xDFFF { push_utf8(output, 0xFFFD); }
+    else { push_utf8(output, unit); }
+}
+
+fn utf16_decode_chunk(input: const u8[:], decoder: Utf16Decoder&, output: u8[>..]&) {
+    var index = 0;
+    if decoder.PendingByte >= 0 && input.len > 0 {
+        let first = decoder.PendingByte;
+        let second = input[0] as! i64;
+        let unit = if decoder.LittleEndian { first | (second << 8) } else { (first << 8) | second };
+        utf16_emit_unit(unit, decoder, output);
+        decoder.PendingByte = -1;
+        index = 1;
+    }
+    while index + 1 < input.len {
+        let first = input[index] as! i64;
+        let second = input[index + 1] as! i64;
+        let unit = if decoder.LittleEndian { first | (second << 8) } else { (first << 8) | second };
+        utf16_emit_unit(unit, decoder, output);
+        index += 2;
+    }
+    if index < input.len { decoder.PendingByte = input[index]; }
+}
+
+fn utf16_finish(decoder: Utf16Decoder&, output: u8[>..]&) {
+    if decoder.PendingHigh >= 0 { push_utf8(output, 0xFFFD); decoder.PendingHigh = -1; }
+    if decoder.PendingByte >= 0 { push_utf8(output, 0xFFFD); decoder.PendingByte = -1; }
+}
+
 fn search_file(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
@@ -2475,7 +2558,15 @@ fn search_file(
     }
     if options.Stats && !options.Json { state.StatsSearches += 1; }
 
-    if options.Mmap && !options.Text && !options.NullData {
+    var encoding_kind = ENCODING_RAW;
+    var encoding_skip = 0;
+    if !detect_file_encoding(path, options, encoding_kind, encoding_skip) {
+        report_io_error(str("cannot read ", path));
+        state.HadError = true;
+        return;
+    }
+
+    if encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData {
         var prefix: u8[>..] = [];
         let prefix_size = if options.MaxBytes < 0 {
             read_file(path, 0, BINARY_BUFFER_BYTES, prefix)
@@ -2499,15 +2590,16 @@ fn search_file(
 
     if options.Multiline {
         var data: u8[>..] = [];
-        var offset = 0;
+        var raw_offset = encoding_skip;
+        var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
         while true {
             var chunk: u8[>..] = [];
             let count = if options.MaxBytes < 0 {
-                read_file(path, offset, CHUNK_BYTES, chunk)
+                read_file(path, raw_offset, CHUNK_BYTES, chunk)
             } else {
-                let request_size = search_read_size(offset, options.MaxBytes, CHUNK_BYTES);
+                let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
                 if request_size == 0 { break; }
-                read_file(path, offset, request_size, chunk)
+                read_file(path, raw_offset, request_size, chunk)
             };
             if count < 0 {
                 report_io_error(str("cannot read ", path));
@@ -2515,47 +2607,66 @@ fn search_file(
                 return;
             }
             if count == 0 { break; }
+            raw_offset += count;
+            if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
+                var decoded: u8[>..] = [];
+                utf16_decode_chunk(chunk, decoder, decoded);
+                chunk = copy(decoded);
+            }
             if !options.Text && !options.NullData {
                 let relative_nul = find_any(chunk, BINARY_BYTE_SET);
                 if relative_nul >= 0 {
                     if !implicit || options.BinarySearchAndSuppress {
                         search_binary_file(path, show_filename, options, expression, state, output,
-                            offset + relative_nul);
+                            data.len + relative_nul);
                     }
                     return;
                 }
             }
             data.append(chunk);
-            offset += count;
-            if options.Json { state.JsonFileBytesSearched = offset; }
+            if options.Json { state.JsonFileBytesSearched = data.len; }
+        }
+        if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
+            var final_chunk: u8[>..] = [];
+            utf16_finish(decoder, final_chunk);
+            data.append(final_chunk);
         }
         search_multiline(path, show_filename, data, options, expression, state, output);
         return;
     }
 
+    var raw_offset = encoding_skip;
     var offset = 0;
+    var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
     var next_line = 1;
     var next_offset = 0;
     var line: u8[>..] = [];
     var file_matches = 0;
     var context = ContextState { .. };
+    var reached_end = false;
     while true {
         var chunk: u8[>..] = [];
         let count = if options.MaxBytes < 0 {
-            read_file(path, offset, CHUNK_BYTES, chunk)
+            read_file(path, raw_offset, CHUNK_BYTES, chunk)
         } else {
-            let request_size = search_read_size(offset, options.MaxBytes, CHUNK_BYTES);
-            if request_size == 0 { break; }
-            read_file(path, offset, request_size, chunk)
+            let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
+            if request_size == 0 { reached_end = true; break; }
+            read_file(path, raw_offset, request_size, chunk)
         };
         if count < 0 {
             report_io_error(str("cannot read ", path));
             state.HadError = true;
             return;
         }
-        if count == 0 { break; }
+        if count == 0 { reached_end = true; break; }
+        raw_offset += count;
+        if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
+            var decoded: u8[>..] = [];
+            utf16_decode_chunk(chunk, decoder, decoded);
+            chunk = copy(decoded);
+        }
         let chunk_start = offset;
-        offset += count;
+        offset += chunk.len;
         if options.Json { state.JsonFileBytesSearched = offset; }
         let relative_nul = if !options.Text && !options.NullData && !options.Mmap { find_any(chunk, BINARY_BYTE_SET) } else { -1 };
         if relative_nul >= 0 {
@@ -2581,6 +2692,14 @@ fn search_file(
             options, expression, file_matches, state, context, output);
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
+    }
+    if reached_end && (encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE) {
+        var final_chunk: u8[>..] = [];
+        utf16_finish(decoder, final_chunk);
+        if final_chunk.len > 0 {
+            process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
+                options, expression, file_matches, state, context, output);
+        }
     }
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, next_offset, false,
@@ -2818,6 +2937,16 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
     }
     report_error(str("unsupported color mode: ", value));
     return false;
+}
+
+fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
+    if value == "auto" { options.EncodingMode = ENCODING_AUTO; }
+    else if value == "none" { options.EncodingMode = ENCODING_NONE; }
+    else if value == "utf-8" || value == "utf8" { options.EncodingMode = ENCODING_UTF8; }
+    else if value == "utf-16" || value == "utf-16le" || value == "utf16le" { options.EncodingMode = ENCODING_UTF16LE; }
+    else if value == "utf-16be" || value == "utf16be" { options.EncodingMode = ENCODING_UTF16BE; }
+    else { report_error(str("unsupported encoding: ", value)); return false; }
+    return true;
 }
 
 fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
@@ -3627,6 +3756,16 @@ fn main() {
         } else if !after_double_dash && argument == "--binary" {
             options.Text = false;
             options.BinarySearchAndSuppress = true;
+        } else if !after_double_dash && argument == "--no-encoding" {
+            options.EncodingMode = ENCODING_AUTO;
+        } else if !after_double_dash && (argument == "--encoding" || argument == "-E") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires an encoding")); exit(2); }
+            if !set_encoding_mode(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--encoding=" {
+            if !set_encoding_mode(argument[11..], options) { exit(2); }
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-E" {
+            if !set_encoding_mode(argument[2..], options) { exit(2); }
         } else if !after_double_dash && argument == "--path-separator" {
             index += 1;
             if index >= argv.len {

@@ -78,8 +78,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f109_max_depth` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1207_ignore_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1207_auto_encoding` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1207_ignore_encoding` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_context` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_matches` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_replace` | CLI integration | ported | pass | pass |  |
@@ -97,8 +97,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1_replacement_encoding` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1_sjis` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1_unknown_encoding` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1_utf16_auto` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_utf16_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_utf16_auto` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1_utf16_explicit` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f20_no_filename` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f2288_context_partial_override` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | ported | pass | pass |  |
@@ -314,7 +314,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1130` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1159_exit_status` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1159_invalid_flag` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1163` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1163` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1164` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1173` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1174` | CLI integration | ported | pass | pass |  |
@@ -342,7 +342,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r156` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1573` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r16` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1638` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1638` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1739_replacement_lineterm_match` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1765` | CLI integration | ported | pass | pass |  |
@@ -1307,7 +1307,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_crlf` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_debug` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_dfa_size_limit` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_encoding` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_encoding` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_engine` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_context_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_match_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

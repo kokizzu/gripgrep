@@ -47,6 +47,9 @@ that executable when the command exits.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
+- `-E` / `--encoding` supports raw bytes with `none`, UTF-8, UTF-16LE, and
+  UTF-16BE. The default `auto` mode detects and strips UTF-8/UTF-16 BOMs;
+  `--no-encoding` resets to that mode.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
 - An implicit directory search with no files searched reports ripgrep's filter
@@ -125,6 +128,9 @@ outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
 byte-based word boundaries for CLI matches.
+Encoding conversion currently supports only UTF-8 and UTF-16LE/BE; labels such
+as Shift-JIS and EUC-JP remain unimplemented. Encoding options currently apply
+to files; stdin encoding conversion remains pending.
 Case folding is ASCII-only. Binary detection scans throughout each file. A
 directly named binary file reports a summary when it matches; recursive search
 stops after a match before a binary byte and prints a warning. `--binary` and

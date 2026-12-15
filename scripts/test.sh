@@ -58,6 +58,8 @@ printf 'needle feature x\n' > "$TASK_TMP/ignore-tree/feature-x.txt"
 mkdir -p "$TASK_TMP/data/pathsep-root/foo"
 printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
 printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
+printf '\xff\xfe\x00\x62' > "$TASK_TMP/data/encoding-utf16le.txt"
+printf '\xff\xfe\x28\x04\x35\x04\x40\x04\x3b\x04\x3e\x04\x3a\x04\x20\x00\x25\x04\x3e\x04\x3b\x04\x3c\x04\x41\x04' > "$TASK_TMP/data/encoding-russian-utf16le.txt"
 
 cd "$TASK_TMP/data"
 
@@ -1712,5 +1714,53 @@ set +e
 status=$?
 set -e
 [[ "$status" -eq 2 ]] || { printf 'expected invalid context count exit 2, got %s\n' "$status" >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" -a '\x00' encoding-utf16le.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected automatic UTF-16 BOM decoding to remove NUL (exit 1), got %s\n' "$status" >&2; exit 1; }
+[[ ! -s "$TASK_TMP/actual" ]] || { printf 'automatic UTF-16 BOM decoding unexpectedly matched a NUL byte\n' >&2; exit 1; }
+"$TASK_TMP/gg" --with-filename 'Шерлок Холмс' encoding-russian-utf16le.txt > "$TASK_TMP/actual"
+printf 'encoding-russian-utf16le.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --with-filename -Eutf-16le 'Шерлок Холмс' encoding-russian-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+"$TASK_TMP/gg" --encoding none -a '\x00' encoding-utf16le.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 ]] || { printf 'expected --encoding none to search raw UTF-16 bytes (exit 0), got %s\n' "$status" >&2; exit 1; }
+set +e
+"$TASK_TMP/gg" --encoding none --no-encoding -a '\x00' encoding-utf16le.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected --no-encoding to reset BOM detection (exit 1), got %s\n' "$status" >&2; exit 1; }
+
+expect_exit() {
+    local expected_status="$1"
+    shift
+    local status
+    set +e
+    "$TASK_TMP/gg" "$@" > /dev/null 2>&1
+    status=$?
+    set -e
+    [[ "$status" -eq "$expected_status" ]] || {
+        printf 'expected exit %s for:' "$expected_status" >&2
+        printf ' %q' "$@" >&2
+        printf '; got %s\n' "$status" >&2
+        exit 1
+    }
+}
+
+expect_exit 1 --encoding auto -a '\x00' encoding-utf16le.txt
+expect_exit 0 --encoding=none -a '\x00' encoding-utf16le.txt
+expect_exit 0 -E none -a '\x00' encoding-utf16le.txt
+expect_exit 0 -Enone -a '\x00' encoding-utf16le.txt
+expect_exit 1 -E none --no-encoding -a '\x00' encoding-utf16le.txt
+expect_exit 0 --no-encoding -E none -a '\x00' encoding-utf16le.txt
+expect_exit 0 -E utf-16 'Шерлок Холмс' encoding-russian-utf16le.txt
+expect_exit 0 -E utf-16 --no-encoding 'Шерлок Холмс' encoding-russian-utf16le.txt
+expect_exit 2 -E foo
 
 printf '%s\n' 'All gripgrep CLI regression checks passed.'
