@@ -284,8 +284,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::sort_accessed` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::sort_files` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::sortr_accessed` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::symlink_follow` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::symlink_nofollow` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::type_list` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::unrestricted1` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::unrestricted2` | CLI integration | ported | pass | pass |  |
@@ -330,7 +330,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1319` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1334_crazy_literals` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1334_invert_empty_patterns` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r137` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r137` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1380` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1389_bad_symlinks_no_biscuit` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1401_look_ahead_only_matching_1` | CLI integration | ported | pass | pass |  |
@@ -366,7 +366,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r25` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r251` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r256` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r256_j1` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

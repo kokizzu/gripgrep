@@ -42,6 +42,15 @@ fn file_size(path: const u8[:]) -> u64, bool {
     return info.Size, true;
 }
 
+fn path_is_symlink(path: const u8[:]) -> bool {
+    if path.len >= 4096 { return false; }
+    var c_path: u8[4096] = [0; 4096];
+    for index in path.len { c_path[index] = path[index]; }
+    var info = Statx { .. };
+    if statx(-100, c_path, 0x100, 0x1, info) != 0 { return false; }
+    return info.Mode & 0xf000 == 0xa000;
+}
+
 fn file_accessed(path: const u8[:]) -> i64, i64, bool {
     if path.len >= 4096 { return 0, 0, false; }
     var c_path: u8[4096] = [0; 4096];
@@ -235,6 +244,7 @@ root struct SearchOptions {
     EndAnchor:                bool,
     BoundaryMarker:           u8[>..],
     Hidden:                   bool,
+    FollowSymlinks:           bool,
     NoIgnore:                 bool,
     NoIgnoreVCS:              bool,
     NoIgnoreDot:              bool,
@@ -408,6 +418,8 @@ fn usage() {
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
+    write_stdout("  -L, --follow         Follow symbolic links while traversing\n");
+    write_stdout("      --no-follow      Stop following symbolic links\n");
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
     write_stdout("      --no-ignore-parent  Do not read ignore files from parent directories\n");
@@ -4401,6 +4413,10 @@ fn main() {
             set_both_context(options, count);
         } else if !after_double_dash && argument == "--hidden" {
             options.Hidden = true;
+        } else if !after_double_dash && (argument == "-L" || argument == "--follow") {
+            options.FollowSymlinks = true;
+        } else if !after_double_dash && argument == "--no-follow" {
+            options.FollowSymlinks = false;
         } else if !after_double_dash && argument == "--no-ignore" {
             options.NoIgnore = true;
             options.NoIgnoreVCS = true;
@@ -4713,6 +4729,7 @@ fn main() {
                 state.HadError = true;
                 continue;
             }
+            var child_pending: u8[>..] = [];
             var name_start = 0;
             for name_end in names.len {
                 if names[name_end] != '\n' { continue; }
@@ -4720,14 +4737,32 @@ fn main() {
                 name_start = name_end + 1;
                 if name.len == 0 { continue; }
                 let child = append_child_path(path, name);
+                let child_is_symlink = path_is_symlink(child);
+                if child_is_symlink && !options.FollowSymlinks { continue; }
                 let child_is_directory = is_dir(child);
-                if (child_is_directory || file_exists(child)) && path_is_allowed(child, child_is_directory, options, state) {
-                    pending.push(1);
-                    pending.push((depth + 1) as u8);
-                    pending.push(1);
-                    pending.append(child);
-                    pending.push('\n');
+                let child_exists = child_is_directory || file_exists(child);
+                let child_allowed = path_is_allowed(child, child_is_directory, options, state);
+                if child_is_symlink && options.FollowSymlinks && !child_exists {
+                    if child_allowed {
+                        report_io_error(str("cannot follow broken symbolic link ", child));
+                        state.HadError = true;
+                    }
+                    continue;
                 }
+                if child_exists && child_allowed {
+                    child_pending.push(1);
+                    child_pending.push((depth + 1) as u8);
+                    child_pending.push(1);
+                    child_pending.append(child);
+                    child_pending.push('\n');
+                }
+            }
+            if child_pending.len > 0 {
+                var next_pending: u8[>..] = [];
+                next_pending.append(child_pending);
+                next_pending.append(pending[pending_index..]);
+                pending = copy(next_pending);
+                pending_index = 0;
             }
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);

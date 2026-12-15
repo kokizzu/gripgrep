@@ -114,6 +114,15 @@ printf '!foo\n!bar\n' > "$TASK_TMP/rgignore-precedence-explicit"
 : > "$TASK_TMP/rgignore-precedence/bar"
 mkdir -p "$TASK_TMP/count-zero"
 printf 'Sherlock Holmes\n' > "$TASK_TMP/count-zero/sherlock"
+mkdir -p "$TASK_TMP/symlink-follow/real" "$TASK_TMP/symlink-follow/work"
+printf 'Sherlock Holmes\n' > "$TASK_TMP/symlink-follow/real/sherlock"
+ln -s ../real "$TASK_TMP/symlink-follow/work/baz"
+printf 'broken\n' > "$TASK_TMP/symlink-follow/work/.ignore"
+ln -s ../missing "$TASK_TMP/symlink-follow/work/broken"
+mkdir -p "$TASK_TMP/symlink-explicit-files"
+printf 'Sherlock one\nSherlock two\n' > "$TASK_TMP/symlink-explicit-files/sherlock"
+ln -s sherlock "$TASK_TMP/symlink-explicit-files/sym1"
+ln -s sherlock "$TASK_TMP/symlink-explicit-files/sym2"
 mkdir -p "$TASK_TMP/no-ignore-parent/.git" "$TASK_TMP/no-ignore-parent/foo"
 printf 'sherlock\n' > "$TASK_TMP/no-ignore-parent/.gitignore"
 printf 'watson\n' > "$TASK_TMP/no-ignore-parent/foo/.gitignore"
@@ -1794,6 +1803,38 @@ expect_exit() {
 }
 
 expect_exit 1 --no-heading needle "$TASK_TMP/rgignore-root"
+(
+    cd "$TASK_TMP/symlink-explicit-files"
+    "$TASK_TMP/gg" -j1 --no-heading Sherlock ./ sym1 sym2 > "$TASK_TMP/actual"
+    printf './sherlock:Sherlock one\n./sherlock:Sherlock two\nsym1:Sherlock one\nsym1:Sherlock two\nsym2:Sherlock one\nsym2:Sherlock two\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/symlink-follow/work"
+    if "$TASK_TMP/gg" --no-heading Sherlock > "$TASK_TMP/actual" 2> "$TASK_TMP/stderr"; then status=0; else status=$?; fi
+    [[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected directory symlinks to be skipped by default, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    for follow_flag in -L --follow; do
+        "$TASK_TMP/gg" "$follow_flag" --no-heading Sherlock > "$TASK_TMP/actual"
+        printf 'baz/sherlock:Sherlock Holmes\n' > "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    done
+    "$TASK_TMP/gg" -L --files > "$TASK_TMP/actual"
+    printf 'baz/sherlock\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    if "$TASK_TMP/gg" -L --no-follow --no-heading Sherlock > "$TASK_TMP/actual" 2> "$TASK_TMP/stderr"; then status=0; else status=$?; fi
+    [[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected --no-follow to override -L, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    "$TASK_TMP/gg" --no-follow -L --no-heading Sherlock > "$TASK_TMP/actual"
+    printf 'baz/sherlock:Sherlock Holmes\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
 (
     cd "$TASK_TMP/count-zero"
     if "$TASK_TMP/gg" --count nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi
