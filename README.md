@@ -26,6 +26,8 @@ that executable when the command exits.
 ## Supported search options
 
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
+- Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
+  matching with `-w` / `--word-regexp`.
 - ASCII case-insensitive search with `-i` / `--ignore-case`.
 - Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
   names (`-l`), non-matching file names (`--files-without-match`), or just
@@ -70,7 +72,8 @@ ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
 exclude files, or expand brace alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
-unsupported. Goose's regex library does not implement word-boundary assertions.
+unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
+byte-based word boundaries for CLI matches.
 Case folding is ASCII-only. By default, files with a NUL byte in the first
 4096 bytes are skipped; `-uuu` reports matching binary files with the first NUL
 offset. Paths containing newline characters are not supported by the current

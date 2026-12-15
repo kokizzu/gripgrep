@@ -261,7 +261,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::include_zero_override` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::inverted` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::inverted_line_numbers` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::line` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::line_numbers` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::literal` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_error_length` | CLI integration | ported | pass | pass |  |
@@ -296,8 +296,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::with_filename` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::with_heading` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::with_heading_default` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::word` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::word_period` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::word` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::word_period` | CLI integration | ported | pass | pass |  |
 | `tests/multiline.rs::context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/multiline.rs::dot_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/multiline.rs::dot_no_newline` | CLI integration | ported | pass | pass |  |
@@ -351,7 +351,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1866` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1868_context_passthru_override` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1878` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1891` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1891` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r199` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r206` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2094` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -404,7 +404,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r49` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r493` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r50` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r506_word_not_parenthesized` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r506_word_not_parenthesized` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r553_flag` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r553_switch` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

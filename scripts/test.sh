@@ -82,6 +82,9 @@ printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimg
 mkdir -p "$TASK_TMP/data/heading"
 printf 'Sherlock Holmes lives on Baker Street.\nSherlock again\n' > "$TASK_TMP/data/heading/foo"
 printf 'A second Sherlock story.\n' > "$TASK_TMP/data/heading/bar"
+printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
+printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
+printf '...\n' > "$TASK_TMP/data/word-period"
 mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
 printf 'needle nested a\n' > "$TASK_TMP/sort-order/a-dir/child.txt"
 printf 'needle root b\n' > "$TASK_TMP/sort-order/b.txt"
@@ -667,6 +670,47 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --no-heading Sherlock heading > "$TASK_TMP/actual"
 rg --no-heading --sort path Sherlock heading > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -w -o 'min|max' word > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+min
+max
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -w -o min word > "$TASK_TMP/actual"
+printf 'min\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -w --vimgrep min word > "$TASK_TMP/actual"
+printf 'word:1:9:minimum min amin\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -won 'min|max' word > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+1:min
+2:max
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -ow '.' word-period > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+.
+.
+.
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -x 'foo|bar' line-regexp > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+foo
+bar
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -x '^foo$' line-regexp > "$TASK_TMP/actual"
+printf 'foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"

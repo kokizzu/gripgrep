@@ -43,6 +43,8 @@ root struct SearchOptions {
     Pattern:           const u8[:],
     FixedStrings:      bool,
     IgnoreCase:        bool,
+    WordRegexp:        bool,
+    LineRegexp:        bool,
     InvertMatch:       bool,
     LineNumber:        bool,
     Column:            bool,
@@ -111,6 +113,8 @@ fn usage() {
     write_stdout("Search text files recursively with Goose regex or fixed strings.\n\n");
     write_stdout("  -e PATTERN       Set the search pattern\n");
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
+    write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
+    write_stdout("  -x, --line-regexp    Match whole lines\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("      --column         Print one-based match columns\n");
@@ -448,6 +452,20 @@ fn append_marker_pattern(pattern: u8[>..]&, marker: const u8[:]) {
 fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const u8[:]) -> u8[>..] {
     var pattern: u8[>..] = [];
     if options.IgnoreCase { pattern.append("(?i)"); }
+    if options.LineRegexp {
+        append_marker_pattern(pattern, marker);
+        pattern.append("(?:");
+        var body = options.Pattern;
+        let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(body);
+        if valid_anchors {
+            if start_anchor { body = body[1..]; }
+            if end_anchor { body = body[..body.len - 1]; }
+        }
+        pattern.append(body);
+        pattern.push(')');
+        append_marker_pattern(pattern, marker);
+        return pattern;
+    }
     if options.StartAnchor { append_marker_pattern(pattern, marker); }
     pattern.append("(?:");
     var body = options.Pattern;
@@ -462,7 +480,9 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
 fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
     if options.FixedStrings { return regex::nothing(); }
     var pattern: u8[>..] = [];
-    if options.StartAnchor || options.EndAnchor {
+    if options.LineRegexp {
+        pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
+    } else if options.StartAnchor || options.EndAnchor {
         pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
     } else {
         if options.IgnoreCase { pattern.append("(?i)"); }
@@ -517,14 +537,68 @@ fn find_line_regex_match(
     return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, expression);
 }
 
-fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
-    var found = false;
-    if options.FixedStrings { found = fixed_matches(text, options); }
-    else if !options.StartAnchor && !options.EndAnchor { found = regex::matches(expression, text); }
-    else {
-        let start, _ = find_line_regex_match(text, 0, options, expression);
-        found = start >= 0;
+fn is_ascii_word_byte(byte: u8) -> bool {
+    return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
+        || (byte >= '0' && byte <= '9') || byte == '_';
+}
+
+fn has_word_boundaries(text: const u8[:], start: i64, end: i64) -> bool {
+    let left_ok = start == 0 || !is_ascii_word_byte(text[start - 1]);
+    let right_ok = end >= text.len || !is_ascii_word_byte(text[end]);
+    return left_ok && right_ok;
+}
+
+fn find_fixed_word_match(text: const u8[:], offset: i64, options: const SearchOptions&) -> i64, i64 {
+    var search_from = offset;
+    while search_from <= text.len {
+        let start = fixed_find(text, search_from, options);
+        if start < 0 { return -1, -1; }
+        let end = start + options.Pattern.len;
+        if has_word_boundaries(text, start, end) { return start, end; }
+        search_from = start + 1;
     }
+    return -1, -1;
+}
+
+fn find_word_regex_match(
+    text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
+) -> i64, i64 {
+    var search_from = offset;
+    while search_from <= text.len {
+        let start, end = find_line_regex_match(text, search_from, options, expression);
+        if start < 0 { return -1, -1; }
+        if has_word_boundaries(text, start, end) { return start, end; }
+        search_from = start + 1;
+    }
+    return -1, -1;
+}
+
+fn find_search_match(
+    text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
+) -> i64, i64 {
+    if options.LineRegexp {
+        if offset > 0 { return -1, -1; }
+        if options.FixedStrings {
+            if text.len == options.Pattern.len && fixed_matches(text, options) { return 0, text.len; }
+            return -1, -1;
+        }
+        let start, end = find_line_regex_match(text, 0, options, expression);
+        if start == 0 && end == text.len { return start, end; }
+        return -1, -1;
+    }
+    if options.FixedStrings {
+        if options.WordRegexp { return find_fixed_word_match(text, offset, options); }
+        let start = fixed_find(text, offset, options);
+        if start < 0 { return -1, -1; }
+        return start, start + options.Pattern.len;
+    }
+    if options.WordRegexp { return find_word_regex_match(text, offset, options, expression); }
+    return find_line_regex_match(text, offset, options, expression);
+}
+
+fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
+    let start, _ = find_search_match(text, 0, options, expression);
+    var found = start >= 0;
     if options.InvertMatch { return !found; }
     return found;
 }
@@ -552,8 +626,7 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
 }
 
 fn first_match_start(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> i64 {
-    if options.FixedStrings { return fixed_find(text, 0, options); }
-    let start, _ = find_line_regex_match(text, 0, options, expression);
+    let start, _ = find_search_match(text, 0, options, expression);
     return start;
 }
 
@@ -591,27 +664,13 @@ fn print_only_matching(
     var last_end = -1;
     while offset <= text.len {
         var search_from = offset;
-        var match_start = -1;
-        var match_end = -1;
-        if options.FixedStrings {
-            match_start = fixed_find(text, search_from, options);
-            if match_start < 0 { break; }
-            match_end = match_start + options.Pattern.len;
-        } else {
-            match_start, match_end = find_line_regex_match(text, search_from, options, expression);
-            if match_start < 0 { break; }
-        }
+        var match_start, match_end = find_search_match(text, search_from, options, expression);
+        if match_start < 0 { break; }
         if match_start == match_end && match_end == last_end {
             if offset == text.len { break; }
             search_from = offset + 1;
-            if options.FixedStrings {
-                match_start = fixed_find(text, search_from, options);
-                if match_start < 0 { break; }
-                match_end = match_start + options.Pattern.len;
-            } else {
-                match_start, match_end = find_line_regex_match(text, search_from, options, expression);
-                if match_start < 0 { break; }
-            }
+            match_start, match_end = find_search_match(text, search_from, options, expression);
+            if match_start < 0 { break; }
         }
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
@@ -641,26 +700,12 @@ fn print_vimgrep_line(
     var offset = 0;
     var last_end = -1;
     while offset <= text.len {
-        var match_start = -1;
-        var match_end = -1;
-        if options.FixedStrings {
-            match_start = fixed_find(text, offset, options);
-            if match_start < 0 { break; }
-            match_end = match_start + options.Pattern.len;
-        } else {
-            match_start, match_end = find_line_regex_match(text, offset, options, expression);
-            if match_start < 0 { break; }
-        }
+        var match_start, match_end = find_search_match(text, offset, options, expression);
+        if match_start < 0 { break; }
         if match_start == match_end && match_end == last_end {
             if offset == text.len { break; }
-            if options.FixedStrings {
-                match_start = fixed_find(text, offset + 1, options);
-                if match_start < 0 { break; }
-                match_end = match_start + options.Pattern.len;
-            } else {
-                match_start, match_end = find_line_regex_match(text, offset + 1, options, expression);
-                if match_start < 0 { break; }
-            }
+            match_start, match_end = find_search_match(text, offset + 1, options, expression);
+            if match_start < 0 { break; }
         }
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
@@ -1559,6 +1604,17 @@ fn main() {
             options.Null = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
+        } else if !after_double_dash && argument == "-ow" {
+            options.OnlyMatching = true;
+            options.WordRegexp = true;
+        } else if !after_double_dash && argument == "-won" {
+            options.WordRegexp = true;
+            options.OnlyMatching = true;
+            options.LineNumber = true;
+        } else if !after_double_dash && (argument == "-w" || argument == "--word-regexp") {
+            options.WordRegexp = true;
+        } else if !after_double_dash && (argument == "-x" || argument == "--line-regexp") {
+            options.LineRegexp = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
             options.InvertMatch = true;
         } else if !after_double_dash && (argument == "-g" || argument == "--glob") {
@@ -1754,7 +1810,17 @@ fn main() {
     }
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
 
-    if !options.FixedStrings {
+    if options.LineRegexp {
+        if !options.FixedStrings {
+            let _, _, valid_anchors = analyze_line_anchors(options.Pattern);
+            if !valid_anchors {
+                report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
+            }
+        }
+        options.StartAnchor = true;
+        options.EndAnchor = true;
+        options.BoundaryMarker = default_boundary_marker(true, true);
+    } else if !options.FixedStrings {
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(options.Pattern);
         if !valid_anchors {
             report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
