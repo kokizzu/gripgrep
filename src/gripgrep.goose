@@ -82,6 +82,7 @@ root struct SearchOptions {
     LineRegexp:               bool,
     InvertMatch:              bool,
     Passthru:                 bool,
+    StopOnNonmatch:           bool,
     LineNumber:               bool,
     Column:                   bool,
     Vimgrep:                  bool,
@@ -180,6 +181,7 @@ root struct ContextState {
     LastPrinted:       i64      = 0,
     PrintedAny:        bool     = false,
     HeadingPrinted:    bool     = false,
+    Stopped:           bool     = false,
 }
 
 fn usage() {
@@ -227,6 +229,7 @@ fn usage() {
     write_stdout("  -B, --before-context N Print N lines before each match\n");
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("      --passthru      Print all lines, marking non-matches as context\n");
+    write_stdout("      --stop-on-nonmatch  Stop after the first non-match following a match\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
@@ -1790,11 +1793,16 @@ fn process_line(
     crlf_terminated: bool, options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
     state:           SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
+    if context.Stopped { return; }
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
     if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
     var selected = matches_line(text, options, expression);
     if selected && max_count_reached(options, file_matches) { selected = false; }
+    if options.StopOnNonmatch && file_matches > 0 && !selected {
+        context.Stopped = true;
+        return;
+    }
     let summaries_only = options.Count || options.FilesWithMatches || options.FilesWithoutMatch;
     var remembered_text: u8[>..] = [];
     if context_enabled(options) && !summaries_only { remembered_text.append(text); }
@@ -1880,6 +1888,7 @@ fn process_chunk(
         next_offset += line.len;
         line = [];
         next_line += 1;
+        if context.Stopped { return; }
         start = newline + 1;
     }
 }
@@ -2055,6 +2064,7 @@ fn search_file(
         offset += count;
         if options.Json { state.JsonFileBytesSearched = offset; }
         process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        if context.Stopped { break; }
         if max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
@@ -2112,6 +2122,7 @@ fn search_stdin(
             checked_binary_prefix = true;
         }
         process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        if context.Stopped { break; }
         if max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
@@ -2947,11 +2958,18 @@ fn main() {
             options.Crlf = true;
         } else if !after_double_dash && argument == "--no-crlf" {
             options.Crlf = false;
+        } else if !after_double_dash && argument == "--stop-on-nonmatch" {
+            options.StopOnNonmatch = true;
+            options.Multiline = false;
         } else if !after_double_dash && (argument == "-U" || argument == "--multiline") {
             options.Multiline = true;
+            options.StopOnNonmatch = false;
+        } else if !after_double_dash && argument == "--no-multiline" {
+            options.Multiline = false;
         } else if !after_double_dash && argument == "--multiline-dotall" {
             options.Multiline = true;
             options.MultilineDotall = true;
+            options.StopOnNonmatch = false;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && argument == "-ow" {

@@ -59,6 +59,8 @@ that executable when the command exits.
   Multiline matches are grouped into ripgrep-compatible match messages.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
   also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
+- `--stop-on-nonmatch` stops each file after its first non-matching line that
+  follows a match; it overrides multiline mode according to option order.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.

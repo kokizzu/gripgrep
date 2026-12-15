@@ -152,7 +152,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::no_context_sep_overridden` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::no_context_sep_overrides` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::no_unicode` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::stop_on_nonmatch` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::stop_on_nonmatch` | CLI integration | ported | pass | pass |  |
 | `tests/input.rs::arg_stdin_consumed_by_file` | CLI integration | ported | pass | pass |  |
 | `tests/input.rs::arg_stdin_consumed_by_in` | CLI integration | ported | pass | pass |  |
 | `tests/input.rs::arg_stdin_consumed_by_in0` | CLI integration | ported | pass | pass |  |

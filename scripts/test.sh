@@ -122,6 +122,8 @@ printf '[foo]\n' > "$TASK_TMP/data/pattern-final-newline.txt"
 printf '\n' > "$TASK_TMP/data/pattern-empty-line.txt"
 printf '\nfoo\nbar\nfoobar\n\nbaz\n' > "$TASK_TMP/data/passthru.txt"
 printf 'foo\nbar\nbaz\nquux\n' > "$TASK_TMP/data/passthru-context.txt"
+printf 'line1\nline2\nline3\nline4\nline5' > "$TASK_TMP/data/stop-on-nonmatch.txt"
+printf 'line1\nline2\n' > "$TASK_TMP/data/stop-on-nonmatch-multiline.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -1139,6 +1141,23 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -A 1 --passthru bar passthru-context.txt > "$TASK_TMP/actual"
 printf 'foo\nbar\nbaz\nquux\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --with-filename --stop-on-nonmatch '[235]' stop-on-nonmatch.txt > "$TASK_TMP/actual"
+printf 'stop-on-nonmatch.txt:line2\nstop-on-nonmatch.txt:line3\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --stop-on-nonmatch -U $'line1\nline2' stop-on-nonmatch-multiline.txt > "$TASK_TMP/actual"
+printf 'line1\nline2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+"$TASK_TMP/gg" -U --stop-on-nonmatch $'line1\nline2' stop-on-nonmatch-multiline.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected stop-on-nonmatch to override multiline (exit 1), got %s\n' "$status" >&2; exit 1; }
+set +e
+"$TASK_TMP/gg" --stop-on-nonmatch --no-multiline $'line1\nline2' stop-on-nonmatch-multiline.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected --no-multiline input to have no matches (exit 1), got %s\n' "$status" >&2; exit 1; }
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
