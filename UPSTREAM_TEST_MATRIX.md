@@ -129,7 +129,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f68_no_ignore_vcs` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f7` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f70_smart_case` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f740_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f740_passthru` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f7_stdin` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f89_count` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f89_files` | CLI integration | ported | pass | pass |  |
@@ -349,7 +349,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1838_nul_error_with_binary_detection` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r184` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1866` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1868_context_passthru_override` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1868_context_passthru_override` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1878` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1891` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r199` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

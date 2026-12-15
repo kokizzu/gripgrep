@@ -39,6 +39,8 @@ that executable when the command exits.
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
+- `--passthru` prints every input line, marking non-matching lines as context;
+  a later context option overrides it, matching ripgrep's option ordering.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
