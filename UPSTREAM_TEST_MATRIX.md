@@ -112,9 +112,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f34_only_matching` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f34_only_matching_line_column` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f362_dfa_size_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f362_dfa_size_limit` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | fail | probe blocked because --dfa-size-limit is unsupported; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-32-gg-gg-i686.log |
+| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

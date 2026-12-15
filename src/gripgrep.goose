@@ -4,6 +4,8 @@ import regex;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
+// Linux sysconf(_SC_LONG_BIT), used because Goose has no target-width integer cast.
+extern fn sysconf(name: i32) -> i32 = "sysconf";
 
 let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
@@ -130,6 +132,7 @@ fn usage() {
     write_stdout("      --column         Print one-based match columns\n");
     write_stdout("      --context-separator TEXT  Set the context group separator\n");
     write_stdout("      --no-context-separator    Do not separate context groups\n");
+    write_stdout("      --dfa-size-limit SIZE     Validate the regex DFA size limit\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --count-matches  Print total matches per file\n");
@@ -1599,6 +1602,30 @@ fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, boo
     return count, true;
 }
 
+fn parse_dfa_size_limit(value: const u8[:]) -> u64, bool, bool {
+    if value.len == 0 { return 0, false, false; }
+    var number_text = value;
+    var multiplier: u64 = 1;
+    let suffix = value[value.len - 1];
+    if suffix == 'K' {
+        number_text = value[..value.len - 1];
+        multiplier = 1024;
+    } else if suffix == 'M' {
+        number_text = value[..value.len - 1];
+        multiplier = 1048576;
+    } else if suffix == 'G' {
+        number_text = value[..value.len - 1];
+        multiplier = 1073741824;
+    }
+    let number, valid = parse_uint(number_text, 10);
+    if !valid { return 0, false, false; }
+    if number > 18446744073709551615 / multiplier { return 0, false, false; }
+    let size = number * multiplier;
+    // _SC_LONG_BIT is 106 on the Linux libc targets used by our builds.
+    if sysconf(106) == 32 && size > 4294967295 { return 0, false, true; }
+    return size, true, false;
+}
+
 fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:]) -> i64, bool {
     var value = argument[2..];
     if value.len > 0 && value[0] == '=' { value = value[1..]; }
@@ -1746,6 +1773,22 @@ fn main() {
             options.ContextSeparatorEnabled = true;
         } else if !after_double_dash && argument == "--no-context-separator" {
             options.ContextSeparatorEnabled = false;
+        } else if !after_double_dash && argument == "--dfa-size-limit" {
+            index += 1;
+            if index >= argv.len { report_error("--dfa-size-limit requires a size"); exit(2); }
+            let _, valid, too_big = parse_dfa_size_limit(argv[index]);
+            if !valid {
+                if too_big { report_error("size is too big"); }
+                else { report_error("--dfa-size-limit requires a valid size"); }
+                exit(2);
+            }
+        } else if !after_double_dash && argument.len >= 17 && argument[..17] == "--dfa-size-limit=" {
+            let _, valid, too_big = parse_dfa_size_limit(argument[17..]);
+            if !valid {
+                if too_big { report_error("size is too big"); }
+                else { report_error("--dfa-size-limit requires a valid size"); }
+                exit(2);
+            }
         } else if !after_double_dash && argument == "--field-match-separator" {
             index += 1;
             if index >= argv.len { report_error("--field-match-separator requires text"); exit(2); }

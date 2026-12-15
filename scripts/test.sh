@@ -88,6 +88,7 @@ printf 'before\000hit-one\000gap-one\000gap-two\000hit-two\000after\000' > "$TAS
 printf 'foo\nctx\nbar\nctx\nfoo\nctx\n' > "$TASK_TMP/data/context-separators.txt"
 printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
 printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/data/dfa-size-limit.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -789,6 +790,16 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+"$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --dfa-size-limit=9G 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# This size fits a 64-bit usize but must be rejected by the 32-bit integration case.
+"$TASK_TMP/gg" --dfa-size-limit=34359738368M --files > /dev/null
+
 "$TASK_TMP/gg" -n -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
 rg --threads 1 --no-heading -n -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -832,6 +843,18 @@ set +e
 status=$?
 set -e
 [[ "$status" -eq 2 ]] || { printf 'expected missing-path exit 2, got %s\n' "$status" >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" --dfa-size-limit=18446744073709551616 --files > /dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected overflowing dfa size limit exit 2, got %s\n' "$status" >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" --dfa-size-limit=9g --files > /dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected lowercase dfa size suffix exit 2, got %s\n' "$status" >&2; exit 1; }
 
 set +e
 "$TASK_TMP/gg" -C invalid hit context.txt > /dev/null 2>&1

@@ -38,6 +38,8 @@ that executable when the command exits.
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
 - Custom context-group separators and match/context field separators.
+- `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
+  regex engine has no DFA size cap to tune.
 - Line and one-based match columns (`-n`, `--column`) and per-match full-line
   output (`--vimgrep`, `-N`, `--no-column`).
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
