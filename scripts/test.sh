@@ -50,6 +50,9 @@ printf 'Sherlock\nHolmes\nSherlock\n' > "$TASK_TMP/null-files/sherlock"
 printf 'Sherlock\n' > "$TASK_TMP/null-match/sherlock"
 printf 'foo\n' > "$TASK_TMP/null-no-match/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/null-no-match/matched.txt"
+printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
+mkdir -p "$TASK_TMP/data/vimgrep"
+printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
 mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
 printf 'needle nested a\n' > "$TASK_TMP/sort-order/a-dir/child.txt"
 printf 'needle root b\n' > "$TASK_TMP/sort-order/b.txt"
@@ -75,6 +78,40 @@ printf 'needle nested c\n' > "$TASK_TMP/sort-order/c-dir/child.txt"
     printf 'file.py\0' > "$TASK_TMP/expected"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+"$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+1:5:abc Sherlock and Watson Sherlock
+2:7:plain Watson
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+1:5:Sherlock
+1:18:Watson
+1:25:Sherlock
+2:7:Watson
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+vimgrep/sherlock.txt:1:5:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:1:18:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:1:25:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:2:7:plain Watson
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --vimgrep -N --no-column 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+vimgrep/sherlock.txt:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:abc Sherlock and Watson Sherlock
+vimgrep/sherlock.txt:plain Watson
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --sort path needle "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<EOF

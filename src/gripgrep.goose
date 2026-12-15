@@ -45,6 +45,8 @@ root struct SearchOptions {
     IgnoreCase:        bool,
     InvertMatch:       bool,
     LineNumber:        bool,
+    Column:            bool,
+    Vimgrep:           bool,
     Count:             bool,
     Files:             bool,
     FilesWithMatches:  bool,
@@ -94,6 +96,8 @@ fn usage() {
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
+    write_stdout("      --column         Print one-based match columns\n");
+    write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
@@ -506,21 +510,31 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
+fn first_match_start(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> i64 {
+    if options.FixedStrings { return fixed_find(text, 0, options); }
+    let start, _ = find_line_regex_match(text, 0, options, expression);
+    return start;
+}
+
 fn print_line_marked(
     path:     const u8[:], show_filename: bool, line_number: i64,
-    raw_line: const u8[:], context_line: bool,
+    raw_line: const u8[:], context_line: bool, column_number: i64,
     options:  const SearchOptions&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
     var row: u8[>..] = [];
-    if show_filename && !options.SuppressFilename {
+    if (show_filename || options.Vimgrep) && !options.SuppressFilename {
         append_display_path(row, path, options);
         row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
     }
     if options.LineNumber {
         format_int(row, line_number);
         row.push(if context_line { '-' } else { ':' });
+    }
+    if options.Column && !context_line {
+        format_int(row, column_number);
+        row.push(':');
     }
     row.append(text);
     row.push('\n');
@@ -559,7 +573,7 @@ fn print_only_matching(
             }
         }
         var row: u8[>..] = [];
-        if show_filename && !options.SuppressFilename {
+        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
             append_display_path(row, path, options);
             row.push(if options.Null { 0 } else { ':' });
         }
@@ -567,7 +581,60 @@ fn print_only_matching(
             format_int(row, line_number);
             row.push(if context_line { '-' } else { ':' });
         }
+        if options.Column {
+            format_int(row, match_start + 1);
+            row.push(':');
+        }
         row.append(text[match_start..match_end]);
+        row.push('\n');
+        append_output(output, row);
+        offset = match_end;
+        last_end = match_end;
+    }
+}
+
+fn print_vimgrep_line(
+    path:    const u8[:], show_filename: bool, line_number: i64, text: const u8[:],
+    options: const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
+) {
+    var offset = 0;
+    var last_end = -1;
+    while offset <= text.len {
+        var match_start = -1;
+        var match_end = -1;
+        if options.FixedStrings {
+            match_start = fixed_find(text, offset, options);
+            if match_start < 0 { break; }
+            match_end = match_start + options.Pattern.len;
+        } else {
+            match_start, match_end = find_line_regex_match(text, offset, options, expression);
+            if match_start < 0 { break; }
+        }
+        if match_start == match_end && match_end == last_end {
+            if offset == text.len { break; }
+            if options.FixedStrings {
+                match_start = fixed_find(text, offset + 1, options);
+                if match_start < 0 { break; }
+                match_end = match_start + options.Pattern.len;
+            } else {
+                match_start, match_end = find_line_regex_match(text, offset + 1, options, expression);
+                if match_start < 0 { break; }
+            }
+        }
+        var row: u8[>..] = [];
+        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+            append_display_path(row, path, options);
+            row.push(':');
+        }
+        if options.LineNumber {
+            format_int(row, line_number);
+            row.push(':');
+        }
+        if options.Column {
+            format_int(row, match_start + 1);
+            row.push(':');
+        }
+        row.append(text);
         row.push('\n');
         append_output(output, row);
         offset = match_end;
@@ -614,7 +681,7 @@ fn emit_before_context(
         let number = context.BeforeNumbers[number_index];
         if number > context.LastPrinted {
             separate_context_group(context, number, output);
-            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, options, output);
+            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, output);
             context.LastPrinted = number;
         }
         number_index += 1;
@@ -645,7 +712,13 @@ fn process_line(
             if options.OnlyMatching && !options.InvertMatch {
                 print_only_matching(path, show_filename, line_number, text, options, expression, output, false);
             } else {
-                print_line_marked(path, show_filename, line_number, raw_line, false, options, output);
+                if options.Vimgrep && !options.InvertMatch {
+                    print_vimgrep_line(path, show_filename, line_number, text, options, expression, output);
+                } else {
+                    let match_start = first_match_start(text, options, expression);
+                    let column_number = if match_start < 0 { 0 } else { match_start + 1 };
+                    print_line_marked(path, show_filename, line_number, raw_line, false, column_number, options, output);
+                }
             }
             if context_enabled(options) {
                 context.LastPrinted = line_number;
@@ -655,7 +728,7 @@ fn process_line(
         }
     } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
         separate_context_group(context, line_number, output);
-        print_line_marked(path, show_filename, line_number, raw_line, true, options, output);
+        print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, output);
         context.LastPrinted = line_number;
     }
     if context_enabled(options) && !summaries_only { remember_context_line(remembered_text, line_number, options, context); }
@@ -1320,6 +1393,17 @@ fn main() {
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
             options.IgnoreCase = true;
         } else if !after_double_dash && (argument == "-n" || argument == "--line-number") {
+            options.LineNumber = true;
+        } else if !after_double_dash && (argument == "-N" || argument == "--no-line-number") {
+            options.LineNumber = false;
+        } else if !after_double_dash && argument == "--column" {
+            options.Column = true;
+            options.LineNumber = true;
+        } else if !after_double_dash && argument == "--no-column" {
+            options.Column = false;
+        } else if !after_double_dash && argument == "--vimgrep" {
+            options.Vimgrep = true;
+            options.Column = true;
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
