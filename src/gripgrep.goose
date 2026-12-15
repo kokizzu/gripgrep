@@ -55,6 +55,7 @@ let OUTPUT_FLUSH_BYTES = 65536;
 // Plain --stats accounts for bytes written through the shared output buffer.
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
+var no_require_git_enabled:    bool = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -317,6 +318,8 @@ fn usage() {
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("      --passthru      Print all lines, marking non-matches as context\n");
     write_stdout("      --stop-on-nonmatch  Stop after the first non-match following a match\n");
+    write_stdout("      --no-require-git  Respect .gitignore outside a Git repository\n");
+    write_stdout("      --require-git     Require a Git repository for .gitignore rules\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
     write_stdout("  -t, --type TYPE       Only search files matching a type\n");
     write_stdout("  -T, --type-not TYPE   Exclude files matching a type\n");
@@ -2974,11 +2977,15 @@ fn ignore_file_line(
     state.IgnoreRules.push(rule);
 }
 
-fn load_ignore_file(base: const u8[:], filename: const u8[:], type_rank: i64, depth: i64, state: SearchState&) {
+fn load_ignore_file(
+    base:           const u8[:], filename: const u8[:], type_rank: i64, depth: i64,
+    no_require_git: bool, state: SearchState&,
+) {
     var path: u8[>..] = [];
     if filename.len > 0 && filename[0] == '/' { path.append(filename); }
     else { path.append(append_child_path(base, filename)); }
     if !file_exists(path) { return; }
+    if type_rank == 1 && !no_require_git && !path_has_git_marker(base) { return; }
     var contents: u8[>..] = [];
     var offset = 0;
     while true {
@@ -3003,12 +3010,53 @@ fn load_ignore_file(base: const u8[:], filename: const u8[:], type_rank: i64, de
     }
 }
 
+fn git_marker_exists_at(path: const u8[:]) -> bool {
+    let marker = append_child_path(path, ".git");
+    let _, exists = file_size(marker);
+    return exists;
+}
+
+fn path_has_git_marker(path: const u8[:]) -> bool {
+    var current: u8[>..] = [];
+    if path.len > 0 && path[0] == '/' {
+        current.append(path);
+    } else {
+        var cwd_buffer: u8[4096] = [0; 4096];
+        getcwd(cwd_buffer, 4096);
+        var cwd_len = 0;
+        while cwd_len < cwd_buffer.len && cwd_buffer[cwd_len] != 0 { cwd_len += 1; }
+        if cwd_len == 0 || cwd_len == cwd_buffer.len { return false; }
+        current.append(cwd_buffer[0..cwd_len]);
+        if path.len > 0 && path != "." {
+            let joined = append_child_path(current, path);
+            current = copy(joined);
+        }
+    }
+    while true {
+        if git_marker_exists_at(current) { return true; }
+        if current == "/" { return false; }
+        var slash = -1;
+        for index in current.len { if current[index] == '/' { slash = index; } }
+        if slash <= 0 {
+            var root: u8[>..] = [];
+            root.push('/');
+            current = copy(root);
+        } else {
+            var parent: u8[>..] = [];
+            for index in slash { parent.push(current[index]); }
+            current = copy(parent);
+        }
+    }
+    return false;
+}
+
 fn load_ancestor_ignore_file(
     ancestor_path: const u8[:], cwd_prefix: const u8[:], filename: const u8[:],
-    type_rank:     i64, depth: i64, state: SearchState&,
+    type_rank:     i64, depth: i64, no_require_git: bool, state: SearchState&,
 ) {
     let path = append_child_path(ancestor_path, filename);
     if !file_exists(path) { return; }
+    if filename == ".gitignore" && !no_require_git && !path_has_git_marker(ancestor_path) { return; }
     var contents: u8[>..] = [];
     var offset = 0;
     while true {
@@ -3033,7 +3081,7 @@ fn load_ancestor_ignore_file(
     }
 }
 
-fn load_ancestor_ignores(state: SearchState&) {
+fn load_ancestor_ignores(no_require_git: bool, state: SearchState&) {
     var cwd_buffer: u8[4096] = [0; 4096];
     getcwd(cwd_buffer, 4096);
     var cwd: u8[>..] = [];
@@ -3056,8 +3104,8 @@ fn load_ancestor_ignores(state: SearchState&) {
         }
         if slash < 0 || slash + 1 >= cursor { break; }
         let cwd_prefix = cwd[slash + 1..cwd_end];
-        if !state.NoIgnoreFiles && !state.NoIgnoreVCS { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state); }
-        if !state.NoIgnoreFiles && !state.NoIgnoreDot { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state); }
+        if !state.NoIgnoreFiles && !state.NoIgnoreVCS { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, no_require_git, state); }
+        if !state.NoIgnoreFiles && !state.NoIgnoreDot { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, no_require_git, state); }
         let git_marker = append_child_path(ancestor_path, ".git");
         if is_dir(git_marker) || file_exists(git_marker) { break; }
         cursor = slash;
@@ -3084,23 +3132,23 @@ fn directory_depth(path: const u8[:]) -> i64 {
     return depth;
 }
 
-fn load_directory_ignores(path: const u8[:], state: SearchState&) {
+fn load_directory_ignores(path: const u8[:], no_require_git: bool, state: SearchState&) {
     if state.NoIgnoreFiles { return; }
     let depth = directory_depth(path);
-    if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", 1, depth, state); }
-    if !state.NoIgnoreDot { load_ignore_file(path, ".ignore", 2, depth, state); }
+    if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", 1, depth, no_require_git, state); }
+    if !state.NoIgnoreDot { load_ignore_file(path, ".ignore", 2, depth, no_require_git, state); }
 }
 
-fn load_parent_ignores(path: const u8[:], state: SearchState&) {
+fn load_parent_ignores(path: const u8[:], no_require_git: bool, state: SearchState&) {
     if path == "." || path == "-" { return; }
-    if path.len == 0 || path[0] != '/' { load_directory_ignores(".", state); }
+    if path.len == 0 || path[0] != '/' { load_directory_ignores(".", no_require_git, state); }
     for slash in path.len {
         if path[slash] != '/' { continue; }
         if slash == 0 {
-            load_directory_ignores("/", state);
+            load_directory_ignores("/", no_require_git, state);
         } else {
             let parent = path[..slash];
-            if is_dir(parent) { load_directory_ignores(parent, state); }
+            if is_dir(parent) { load_directory_ignores(parent, no_require_git, state); }
         }
     }
 }
@@ -3921,6 +3969,11 @@ fn main() {
             options.NoIgnoreVCS = true;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
+        } else if !after_double_dash && (
+            (argument.len == 16 && argument == "--no-require-git")
+            || (argument.len == 13 && argument == "--require-git")
+        ) {
+            no_require_git_enabled = argument.len == 16;
         } else if !after_double_dash && argument == "--ignore-file" {
             index += 1;
             if index >= argv.len { report_error("--ignore-file requires a path"); exit(2); }
@@ -4165,13 +4218,13 @@ fn main() {
     }
     if !options.NoIgnore && !options.NoIgnoreFiles {
         for ignore_index in options.IgnoreFiles.len {
-            load_ignore_file(".", options.IgnoreFiles[ignore_index], 3, 0, state);
+            load_ignore_file(".", options.IgnoreFiles[ignore_index], 3, 0, no_require_git_enabled, state);
         }
     }
-    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles { load_ancestor_ignores(state); }
+    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles { load_ancestor_ignores(no_require_git_enabled, state); }
     for path_index in paths.len {
         let path = paths[path_index];
-        if !options.NoIgnore && !options.NoIgnoreFiles { load_parent_ignores(path, state); }
+        if !options.NoIgnore && !options.NoIgnoreFiles { load_parent_ignores(path, no_require_git_enabled, state); }
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
@@ -4198,7 +4251,7 @@ fn main() {
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
-            if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, state); }
+            if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {
                 report_error(str("cannot list ", path));

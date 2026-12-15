@@ -83,6 +83,10 @@ printf 'bar.txt\n' > "$TASK_TMP/ignore-controls/.ignore"
 : > "$TASK_TMP/ignore-controls/foo.txt"
 : > "$TASK_TMP/ignore-controls/bar.txt"
 : > "$TASK_TMP/ignore-controls/quux.txt"
+mkdir -p "$TASK_TMP/ignore-require-git"
+printf 'foo\n' > "$TASK_TMP/ignore-require-git/.gitignore"
+: > "$TASK_TMP/ignore-require-git/foo"
+: > "$TASK_TMP/ignore-require-git/bar"
 mkdir -p "$TASK_TMP/explicit-ignore"
 printf 'explicit-ignore/bar.txt\n' > "$TASK_TMP/explicit-ignore/.myignore"
 : > "$TASK_TMP/explicit-ignore/foo.txt"
@@ -283,6 +287,27 @@ cat > "$TASK_TMP/expected" <<'EOF'
 ignore-controls/bar.txt
 ignore-controls/quux.txt
 EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files ignore-require-git > "$TASK_TMP/actual"
+    rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --no-require-git ignore-require-git > "$TASK_TMP/actual"
+)
+printf 'ignore-require-git/bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --no-require-git --require-git ignore-require-git > "$TASK_TMP/actual"
+    rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
+)
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (
