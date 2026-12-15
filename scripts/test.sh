@@ -94,6 +94,24 @@ printf 'needle hidden\n' > "$TASK_TMP/no-ignore/.hidden.txt"
 printf 'needle generic\n' > "$TASK_TMP/no-ignore/generic.txt"
 printf 'needle ignored\n' > "$TASK_TMP/no-ignore/ignored.txt"
 printf 'needle visible\n' > "$TASK_TMP/no-ignore/visible.txt"
+mkdir -p "$TASK_TMP/rgignore-root"
+printf 'hidden.txt\n' > "$TASK_TMP/rgignore-root/.rgignore"
+printf 'needle hidden\n' > "$TASK_TMP/rgignore-root/hidden.txt"
+printf 'other visible\n' > "$TASK_TMP/rgignore-root/visible.txt"
+mkdir -p "$TASK_TMP/rgignore-multi/alpha" "$TASK_TMP/rgignore-multi/beta"
+printf 'beta/**/*.svg\n' > "$TASK_TMP/rgignore-multi/.rgignore"
+printf 'AWS\n' > "$TASK_TMP/rgignore-multi/alpha/a.txt"
+printf 'AWS\n' > "$TASK_TMP/rgignore-multi/beta/x.svg"
+mkdir -p "$TASK_TMP/rgignore-parent/foo/.git" "$TASK_TMP/rgignore-parent/foo/bar"
+printf 'sherlock\n' > "$TASK_TMP/rgignore-parent/.rgignore"
+printf 'Sherlock hidden by parent rgignore\n' > "$TASK_TMP/rgignore-parent/foo/bar/sherlock"
+printf 'Watson remains visible\n' > "$TASK_TMP/rgignore-parent/foo/bar/visible"
+mkdir -p "$TASK_TMP/rgignore-precedence"
+printf 'foo\nbar\n' > "$TASK_TMP/rgignore-precedence/.ignore"
+printf 'foo\n' > "$TASK_TMP/rgignore-precedence/.rgignore"
+printf '!foo\n!bar\n' > "$TASK_TMP/rgignore-precedence-explicit"
+: > "$TASK_TMP/rgignore-precedence/foo"
+: > "$TASK_TMP/rgignore-precedence/bar"
 mkdir -p "$TASK_TMP/no-ignore-parent/.git" "$TASK_TMP/no-ignore-parent/foo"
 printf 'sherlock\n' > "$TASK_TMP/no-ignore-parent/.gitignore"
 printf 'watson\n' > "$TASK_TMP/no-ignore-parent/foo/.gitignore"
@@ -1769,6 +1787,36 @@ expect_exit() {
         exit 1
     }
 }
+
+expect_exit 1 --no-heading needle "$TASK_TMP/rgignore-root"
+(
+    cd "$TASK_TMP/rgignore-multi"
+    "$TASK_TMP/gg" --files-with-matches AWS alpha beta > "$TASK_TMP/actual"
+    printf 'alpha/a.txt\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --files-with-matches AWS beta alpha > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+if "$TASK_TMP/gg" --files --ignore-file "$TASK_TMP/rgignore-precedence-explicit" "$TASK_TMP/rgignore-precedence" > "$TASK_TMP/actual"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected ignore precedence to exclude every file, got status %s\n' "$status" >&2
+    cat "$TASK_TMP/actual" >&2
+    exit 1
+}
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --no-ignore-dot --ignore-file rgignore-precedence-explicit rgignore-precedence > "$TASK_TMP/actual"
+    printf 'rgignore-precedence/bar\nrgignore-precedence/foo\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/rgignore-parent/foo/bar"
+    expect_exit 1 --no-heading Sherlock .
+)
 
 expect_exit 1 --encoding auto -a '\x00' encoding-utf16le.txt
 expect_exit 0 --encoding=none -a '\x00' encoding-utf16le.txt

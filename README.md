@@ -85,8 +85,8 @@ that executable when the command exits.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`, `-G`, `--glob-not`), case-insensitive
-  globs (`--iglob`, `--glob-case-insensitive`), and nested `.gitignore` /
-  `.ignore` rules. `.git/info/exclude` is also honored; `--no-ignore-exclude`
+  globs (`--iglob`, `--glob-case-insensitive`), and nested `.gitignore`,
+  `.ignore`, and `.rgignore` rules. `.git/info/exclude` is also honored; `--no-ignore-exclude`
   disables it and `--ignore-exclude` restores it. `.gitignore` applies only
   inside a Git repository by default; `--no-require-git` also applies it outside,
   and `--require-git` restores the default.
@@ -102,7 +102,7 @@ that executable when the command exits.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
-  disables `.ignore` rules.
+  disables `.ignore` and `.rgignore` rules.
 - `--no-ignore-parent` skips ignore files above each search root while retaining
   rules inside the searched directory; `--ignore-parent` restores parent rules.
 - `--ignore-file PATH` adds patterns from an explicit ignore file relative to the
@@ -113,7 +113,8 @@ that executable when the command exits.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
   trailing `/` directory rules, and `!` exclusions; later matching `-g`/`-G`
   rules take precedence. Case-insensitive glob matching folds ASCII only.
-  Nested `.ignore` rules take precedence over `.gitignore`.
+  Nested `.ignore` rules take precedence over `.gitignore`; `.rgignore` rules
+  take precedence over both and continue to apply above Git repository roots.
 - Recursive directory traversal, sorted directory entries, and exit statuses
   `0` for a match, `1` for no matches, and `2` for an error.
 - `-d NUM`, `--max-depth NUM`, and `--maxdepth NUM` limit recursive traversal
@@ -130,8 +131,8 @@ does not follow all ripgrep option conventions, search compressed input, or
 provide parallel search, PCRE2, or Unicode case folding. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially. The
-ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
-exclude files, or expand brace alternatives. Line anchors are supported at the
+ignore support does not read global Git exclude files or expand brace
+alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
