@@ -20,7 +20,7 @@ UPSTREAM_RUST = "1.96.0"
 DEFAULT_SCRATCH = "/tmp/gripgrep-upstream-tests-3e85c6c1"
 RGTEST = re.compile(r"\brgtest!\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)", re.S)
 LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
-RESULT_TEST = re.compile(r"^\s*test\s+([^\s]+)\s+\.\.\.\s+(ok|FAILED)\b")
+RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 
 def run(args: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -365,6 +365,11 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
             note = f"No result in this run; see {log}"
         parts = line.split("|")
         result_index = 4 if role == "reference" else 5
+        other_result_index = 5 if role == "reference" else 4
+        if result_text == "pass" and parts[other_result_index].strip() == "fail":
+            other_role = "gg" if role == "reference" else "reference"
+            other_binary = "gg" if role == "reference" else "rg"
+            note = parts[6].strip() or f"Other-side failure; see {state_dir() / f'upstream-integration-{other_role}-{other_binary}.log'}"
         parts[result_index] = f" {result_text} "
         parts[6] = f" {note} "
         changed.append("|".join(parts))
@@ -418,6 +423,66 @@ def update_narrow_test_result(output: Path, test_output: str, log: Path, role: s
         raise ValueError(f"matrix is missing 32-bit-only case {identifier}")
     output.write_text("\n".join(changed) + "\n", encoding="utf-8")
     return result
+
+
+def parse_workspace_results(test_output: str) -> dict[str, str]:
+    current = "unknown target"
+    results: dict[str, str] = {}
+    for line in test_output.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("Running "):
+            target, separator, executable = stripped.removeprefix("Running ").rpartition(" (")
+            current = f"{target} [{Path(executable[:-1]).name}]" if separator and executable.endswith(")") else target
+            continue
+        if stripped.startswith("Doc-tests "):
+            current = stripped
+            continue
+        match = RESULT_TEST.match(line)
+        if match:
+            name = re.sub(r" - (?:should panic|compile)$", "", match.group(1))
+            results[f"{current}::{name}"] = match.group(2)
+    return results
+
+
+def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
+    results = parse_workspace_results(test_output)
+    lines = output.read_text(encoding="utf-8").splitlines()
+    expected = {row_id(line) for line in lines if "| Rust unit/doc |" in line}
+    expected.discard(None)
+    passed = failed = ignored = 0
+    missing: set[str] = set()
+    changed: list[str] = []
+    for line in lines:
+        if "| Rust unit/doc |" not in line:
+            changed.append(line)
+            continue
+        identifier = row_id(line)
+        result = results.get(identifier or "")
+        if result == "ok":
+            result_text = "pass"
+            note = ""
+            passed += 1
+        elif result == "FAILED":
+            result_text = "fail"
+            note = f"See {log}"
+            failed += 1
+        elif result == "ignored":
+            result_text = "ignored"
+            note = "Cargo reported ignored despite --include-ignored; inspect the upstream test attributes"
+            ignored += 1
+        else:
+            result_text = "not-run"
+            note = f"No result in this run; see {log}"
+            if identifier is not None:
+                missing.add(identifier)
+        parts = line.split("|")
+        parts[4] = f" {result_text} "
+        parts[6] = f" {note} "
+        changed.append("|".join(parts))
+    output.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    extra = {identifier for identifier in results if identifier not in expected
+             and not identifier.startswith("tests/tests.rs ")}
+    return passed, failed, ignored, missing | extra
 
 
 def probe_narrow_overflow(binary: Path, env: dict[str, str]) -> tuple[bool, str, str]:
@@ -543,6 +608,34 @@ def run_narrow_integration(ref: str, binary: Path, output: Path, scratch: Path, 
         raise RuntimeError("expected the 32-bit-only upstream integration case to pass")
 
 
+def run_workspace_test(ref: str, output: Path, scratch: Path) -> None:
+    commit = resolve_commit(ref)
+    source = prepare_source(commit, scratch)
+    patched_test_util(source)
+    env = cargo_env(scratch)
+    log = state_dir() / "upstream-workspace-tests.log"
+    command = ["cargo", "test", "--workspace", "--", "--include-ignored", "--test-threads=1"]
+    started = time.monotonic()
+    test_output, exit_code = run_capture(command, cwd=source, env=env, log=log, allow_failure=True)
+    elapsed = time.monotonic() - started
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
+    unit_passed, unit_failed, unit_ignored, unit_missing = update_unit_doc_results(output, test_output, log)
+    cli_passed, cli_failed, cli_missing = update_integration_results(output, test_output, log, "reference")
+    platform_gated = matrix_platform_gated_count(output.read_text(encoding="utf-8").splitlines(), "reference")
+    cli_reported = cli_passed + cli_failed + cli_missing
+    narrow_reported = any((match := RESULT_TEST.match(line)) and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")
+                          for line in test_output.splitlines())
+    excluded_narrow = int(not narrow_reported and matrix_narrow_result(output.read_text(encoding="utf-8").splitlines(), "reference") in ("pass", "fail"))
+    expected_cli = INTEGRATION_COUNT - platform_gated - excluded_narrow
+    print(f"Workspace tests: Rust unit/doc {unit_passed} passed, {unit_failed} failed, {unit_ignored} ignored, {len(unit_missing)} ID mismatches; CLI {cli_passed} passed, {cli_failed} failed, {cli_missing} missing, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
+    print(f"Full test log: {log}")
+    if unit_missing or unit_passed + unit_failed + unit_ignored != 1006 or cli_reported != expected_cli:
+        raise RuntimeError("workspace test output did not account for every inventoried test ID")
+    if exit_code != 0:
+        raise RuntimeError(f"pinned upstream workspace suite exited {exit_code}; see {log}")
+
+
 def plan_clean(scratch: Path) -> None:
     if scratch.exists() and not (scratch / "UPSTREAM_COMMIT").is_file():
         raise ValueError(f"refusing to inspect unowned scratch directory: {scratch}")
@@ -586,7 +679,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "workspace-test", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -607,6 +700,8 @@ def main() -> int:
         run_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "integration-32":
         run_narrow_integration(args.ref, Path(args.binary), output, scratch, args.role)
+    elif args.mode == "workspace-test":
+        run_workspace_test(args.ref, output, scratch)
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
