@@ -193,10 +193,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/json.rs::r1983_multiline_adjacent_matches` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::r3364_multiline_adjacent_matches` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::replacement` | CLI integration | ported | pass | pass |  |
-| `tests/max_bytes.rs::max_bytes_binary_quick` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_full` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/max_bytes.rs::max_bytes_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/max_bytes.rs::max_bytes_binary_quick` | CLI integration | ported | pass | pass |  |
+| `tests/max_bytes.rs::max_bytes_full` | CLI integration | ported | pass | pass |  |
+| `tests/max_bytes.rs::max_bytes_limit` | CLI integration | ported | pass | pass |  |
+| `tests/max_bytes.rs::max_bytes_stdin` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::after_context` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::after_context_line_numbers` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::before_context` | CLI integration | ported | pass | pass |  |
@@ -1337,7 +1337,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_line_buffered` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_line_number` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_line_regexp` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_max_bytes` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_max_bytes` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_max_columns` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_max_columns_preview` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_max_count` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

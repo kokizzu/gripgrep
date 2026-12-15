@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
-Measured: 2026-12-16 01:04 +08
-Source commit: working tree based on 3c85b7c
+Measured: 2026-12-16 01:21 +08
+Source commit: working tree based on 99d67d6
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -23,29 +23,29 @@ suite.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
-| Fixed string: grip/gg | 34.959 | 33.870–37.310 | 327.1 |
-| Fixed string: rg | 7.817 | 6.989–8.440 | 1462.8 |
-| Fixed string: GNU grep | 3.463 | 3.270–3.719 | 3301.7 |
-| Regex: grip/gg | 41.693 | 41.342–44.355 | 274.3 |
-| Regex: rg | 7.592 | 6.821–8.349 | 1506.3 |
-| Regex: GNU grep | 3.377 | 3.140–3.434 | 3386.3 |
+| Fixed string: grip/gg | 35.042 | 34.233–36.083 | 326.3 |
+| Fixed string: rg | 7.346 | 6.380–7.746 | 1556.7 |
+| Fixed string: GNU grep | 3.292 | 3.022–4.131 | 3474.0 |
+| Regex: grip/gg | 42.747 | 41.797–43.813 | 267.5 |
+| Regex: rg | 7.514 | 6.982–8.392 | 1521.8 |
+| Regex: GNU grep | 3.431 | 3.113–3.990 | 3333.2 |
 
-For fixed-string search, grip/gg was 4.47x the rg median and 10.09x
-the GNU grep median. For regex search, it was 5.49x the rg median and
-12.35x the GNU grep median. These measurements identify optimization
+For fixed-string search, grip/gg was 4.77x the rg median and 10.65x
+the GNU grep median. For regex search, it was 5.69x the rg median and
+12.46x the GNU grep median. These measurements identify optimization
 opportunities for the Goose implementation.
 
 Raw samples in nanoseconds (run order):
 
-- grip/gg: 37310092 35125684 34958799 34666660 35144663 33870249 34556738
-- rg: 7817092 8439948 6989370 7214705 7965676 7713119 8005977
-- grep: 3269649 3527596 3463394 3581388 3355331 3719411 3335140
+- grip/gg: 34328222 35950275 35858303 35041521 34233429 36082729 34849535
+- rg: 6379813 7345879 7686339 6713852 7661538 7745690 6577608
+- grep: 3367161 3077064 3135656 3291630 4131473 3021912 3298120
 
 Raw regex samples in nanoseconds (run order):
 
-- grip/gg: 41693372 41657450 41661461 41341972 42178194 42701519 44354814
-- rg: 7472253 7591586 7634647 8099909 8349116 6820895 7558695
-- grep: 3433563 3139575 3215337 3376841 3380012 3203027 3384802
+- grip/gg: 42198315 42973856 43812559 43466730 42746660 41993239 41797334
+- rg: 6981859 7514364 8392278 7012401 7626417 7863694 7203595
+- grep: 3558487 3112905 3421443 3989588 3903466 3395232 3430604
 
 This port currently omits ripgrep's ignore-file handling, parallel search,
 memory mapping, and many compatibility features. Treat these numbers as a
@@ -53,13 +53,13 @@ baseline for the implemented workloads only.
 
 ## Comparison with pre-change Goose build
 
-Baseline source commit: 3c85b7c. Each table value is the median of seven warm-cache samples; the order alternated across three rounds.
+Baseline source commit: 99d67d6. Each table value is the median of seven warm-cache samples; the order alternated across three rounds.
 
 | Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 34.574 | 34.840 | +0.8% | 41.019 | 41.810 | +1.9% |
-| 2 | 34.744 | 34.875 | +0.4% | 41.212 | 42.045 | +2.0% |
-| 3 | 36.415 | 34.959 | -4.0% | 40.355 | 41.693 | +3.3% |
-| Median of rounds | 34.744 | 34.875 | +0.4% | 41.019 | 41.810 | +1.9% |
+| 1 | 37.055 | 34.744 | -6.2% | 42.662 | 42.433 | -0.5% |
+| 2 | 34.878 | 35.340 | +1.3% | 42.346 | 42.959 | +1.4% |
+| 3 | 35.386 | 35.042 | -1.0% | 43.577 | 42.747 | -1.9% |
+| Median of rounds | 35.386 | 35.042 | -1.0% | 42.662 | 42.747 | +0.2% |
 
-Scanning for NUL bytes beyond the initial buffer is intentional compatibility work: ripgrep detects binary content throughout a file. The measured text-search impact is shown above; this synthetic corpus contains no NUL bytes and does not isolate binary-file performance.
+The comparison uses default fixed-string and regex modes on generated plain text. It checks the default search path and does not measure capped-file throughput for `--max-bytes` or binary-input performance.

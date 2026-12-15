@@ -133,6 +133,7 @@ root struct SearchOptions {
     BeforeContext:            i64,
     AfterContext:             i64,
     MaxCount:                 i64 = -1,
+    MaxBytes:                 i64 = -1,
     MaxColumns:               i64,
     MaxDepth:                 i64 = -1,
     Replacement:              const u8[:],
@@ -224,6 +225,7 @@ fn usage() {
     write_stdout("      --json          Print search results as JSON Lines\n");
     write_stdout("      --stats         Print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
+    write_stdout("      --max-bytes NUM  Search at most NUM bytes from each file or stdin\n");
     write_stdout("  -M NUM, --max-columns NUM Omit lines longer than NUM bytes\n");
     write_stdout("      --max-columns-preview  Show a prefix of long lines\n");
     write_stdout("  -r TEXT, --replace TEXT  Replace each match with TEXT\n");
@@ -2054,6 +2056,11 @@ fn count_binary_chunk(
     }
 }
 
+fn search_read_size(offset: i64, maximum: i64, requested: i64) -> i64 {
+    if maximum < 0 { return requested; }
+    return min(requested, max(0, maximum - offset));
+}
+
 fn search_binary_file(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&, nul_offset: i64,
@@ -2064,7 +2071,13 @@ fn search_binary_file(
     state.MatchCount = 0;
     while true {
         var chunk: u8[>..] = [];
-        let count = read_file(path, offset, CHUNK_BYTES, chunk);
+        let count = if options.MaxBytes < 0 {
+            read_file(path, offset, CHUNK_BYTES, chunk)
+        } else {
+            let request_size = search_read_size(offset, options.MaxBytes, CHUNK_BYTES);
+            if request_size == 0 { break; }
+            read_file(path, offset, request_size, chunk)
+        };
         if count < 0 {
             report_error(str("cannot read ", path));
             state.HadError = true;
@@ -2168,7 +2181,12 @@ fn search_file(
 
     if options.Mmap && !options.Text && !options.NullData {
         var prefix: u8[>..] = [];
-        let prefix_size = read_file(path, 0, BINARY_BUFFER_BYTES, prefix);
+        let prefix_size = if options.MaxBytes < 0 {
+            read_file(path, 0, BINARY_BUFFER_BYTES, prefix)
+        } else {
+            let request_size = search_read_size(0, options.MaxBytes, BINARY_BUFFER_BYTES);
+            if request_size == 0 { 0 } else { read_file(path, 0, request_size, prefix) }
+        };
         if prefix_size < 0 {
             report_error(str("cannot read ", path));
             state.HadError = true;
@@ -2188,7 +2206,13 @@ fn search_file(
         var offset = 0;
         while true {
             var chunk: u8[>..] = [];
-            let count = read_file(path, offset, CHUNK_BYTES, chunk);
+            let count = if options.MaxBytes < 0 {
+                read_file(path, offset, CHUNK_BYTES, chunk)
+            } else {
+                let request_size = search_read_size(offset, options.MaxBytes, CHUNK_BYTES);
+                if request_size == 0 { break; }
+                read_file(path, offset, request_size, chunk)
+            };
             if count < 0 {
                 report_error(str("cannot read ", path));
                 state.HadError = true;
@@ -2221,7 +2245,13 @@ fn search_file(
     var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
-        let count = read_file(path, offset, CHUNK_BYTES, chunk);
+        let count = if options.MaxBytes < 0 {
+            read_file(path, offset, CHUNK_BYTES, chunk)
+        } else {
+            let request_size = search_read_size(offset, options.MaxBytes, CHUNK_BYTES);
+            if request_size == 0 { break; }
+            read_file(path, offset, request_size, chunk)
+        };
         if count < 0 {
             report_error(str("cannot read ", path));
             state.HadError = true;
@@ -2280,10 +2310,18 @@ fn search_stdin(
     }
     if options.Multiline {
         var data: u8[>..] = [];
+        var input_offset = 0;
         while true {
             var chunk: u8[>..] = [];
-            if !read_stdin(chunk, CHUNK_BYTES) { break; }
+            let has_chunk = if options.MaxBytes < 0 {
+                read_stdin(chunk, CHUNK_BYTES)
+            } else {
+                let request_size = search_read_size(input_offset, options.MaxBytes, CHUNK_BYTES);
+                request_size > 0 && read_stdin(chunk, request_size)
+            };
+            if !has_chunk { break; }
             data.append(chunk);
+            input_offset += chunk.len;
             if options.Json { state.JsonFileBytesSearched += chunk.len; }
         }
         if !options.Text && !options.NullData && find_any(data, BINARY_BYTE_SET) >= 0 { return; }
@@ -2300,7 +2338,13 @@ fn search_stdin(
     var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
-        if !read_stdin(chunk, CHUNK_BYTES) { break; }
+        let has_chunk = if options.MaxBytes < 0 {
+            read_stdin(chunk, CHUNK_BYTES)
+        } else {
+            let request_size = search_read_size(input_offset, options.MaxBytes, CHUNK_BYTES);
+            request_size > 0 && read_stdin(chunk, request_size)
+        };
+        if !has_chunk { break; }
         if options.Json { state.JsonFileBytesSearched += chunk.len; }
         let relative_nul = if !binary_mode && !options.Text && !options.NullData && !options.Mmap {
             find_any(chunk, BINARY_BYTE_SET)
@@ -3319,6 +3363,16 @@ fn main() {
         } else if !after_double_dash && argument.len >= 26 && argument[..26] == "--field-context-separator=" {
             options.FieldContextSeparator = decode_path_separator(argument[26..]);
             options.FieldContextSeparatorSet = true;
+        } else if !after_double_dash && argument == "--max-bytes" {
+            index += 1;
+            if index >= argv.len { report_error("--max-bytes requires a byte limit"); exit(2); }
+            let limit, valid = parse_context_count(argv[index], "--max-bytes");
+            if !valid { exit(2); }
+            options.MaxBytes = limit;
+        } else if !after_double_dash && argument.len >= 12 && argument[..12] == "--max-bytes=" {
+            let limit, valid = parse_context_count(argument[12..], "--max-bytes");
+            if !valid { exit(2); }
+            options.MaxBytes = limit;
         } else if !after_double_dash && (argument == "-m" || argument == "--max-count") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a match count")); exit(2); }

@@ -18,6 +18,9 @@ printf 'abc\n' > "$TASK_TMP/data/empty-match.txt"
 printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\ngap-one\ngap-two\nhit last\nafter-last\n' > "$TASK_TMP/data/context.txt"
 printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in detective work.\n' > "$TASK_TMP/data/max-bytes.txt"
+printf 'HEADER Sherlock\n' > "$TASK_TMP/data/max-bytes-binary.txt"
+for index in {1..1024}; do printf '\000'; done >> "$TASK_TMP/data/max-bytes-binary.txt"
 printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gitignore"
 printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
 printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
@@ -321,6 +324,30 @@ diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     [[ "$status" -eq 1 ]] || { printf 'expected implicit binary count to be filtered (exit 1), got %s\n' "$status" >&2; exit 1; }
     [[ ! -s "$TASK_TMP/actual" ]] || { printf 'expected implicit binary count output to be suppressed\n' >&2; exit 1; }
 )
+
+"$TASK_TMP/gg" Sherlock max-bytes.txt --max-bytes=64 > "$TASK_TMP/actual"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" Sherlock max-bytes.txt --max-bytes 64 > "$TASK_TMP/actual"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -F Sherlock max-bytes.txt --max-bytes=63 --max-bytes 64 > "$TASK_TMP/actual"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+"$TASK_TMP/gg" -F Sherlock max-bytes.txt --max-bytes=63 > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected --max-bytes=63 to stop before the match, got %s\n' "$status" >&2; exit 1; }
+[[ ! -s "$TASK_TMP/actual" ]] || { printf 'expected no match output past the byte limit\n' >&2; exit 1; }
+set +e
+"$TASK_TMP/gg" -F Sherlock max-bytes.txt --max-bytes=0 > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected --max-bytes=0 to search no input, got %s\n' "$status" >&2; exit 1; }
+[[ ! -s "$TASK_TMP/actual" ]] || { printf 'expected --max-bytes=0 to print no matches\n' >&2; exit 1; }
+printf 'Sherlock\nextra data that should be ignored\n' | "$TASK_TMP/gg" --max-bytes=16 Sherlock - > "$TASK_TMP/actual"
+printf 'Sherlock\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --max-bytes=64 Sherlock max-bytes-binary.txt > /dev/null
 
 "$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

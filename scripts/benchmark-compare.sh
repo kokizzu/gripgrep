@@ -86,9 +86,9 @@ current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]
             printf "| Median of rounds | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", \
                 bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100
         }'
-    printf '\nScanning for NUL bytes beyond the initial buffer is intentional compatibility work: '
-    printf 'ripgrep detects binary content throughout a file. The measured text-search impact is '
-    printf 'shown above; this synthetic corpus contains no NUL bytes and does not isolate binary-file performance.\n'
+    printf '\nThe comparison uses default fixed-string and regex modes on generated plain text. '
+    printf 'It checks the default search path and does not measure capped-file throughput for '
+    printf '`--max-bytes` or binary-input performance.\n'
 } >> "$ROOT/BENCHMARK.md"
 
 printf 'Baseline %s vs working tree; per-round medians (ms):\n' "$BASELINE_LABEL"

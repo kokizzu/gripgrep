@@ -53,6 +53,8 @@ that executable when the command exits.
   accounting for searched bytes.
 - Per-file match limits with `-m N` / `--max-count N`, including count and
   context output.
+- `--max-bytes NUM` stops reading each file or stdin after the configured byte
+  limit, including when checking binary input.
 - `-M NUM` / `--max-columns NUM` omit overlong printed lines;
   `--max-columns-preview` prints the configured byte prefix with a marker.
 - `-r TEXT` / `--replace TEXT` replace matched text in output, with `$0`,
@@ -106,10 +108,13 @@ outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
 byte-based word boundaries for CLI matches.
-Case folding is ASCII-only. By default, files with a NUL byte in the first
-4096 bytes are skipped; `-uuu` reports matching binary files with the first NUL
-offset. Smart case treats non-ASCII patterns as case-sensitive because the
-current regex engine does not support Unicode case properties or folding.
+Case folding is ASCII-only. Binary detection scans throughout each file. A
+directly named binary file reports a summary when it matches; recursive search
+stops after a match before a binary byte and prints a warning. `--binary` and
+`-uuu` search binary input and report matching files without printing raw bytes.
+Use `-a` / `--text` to bypass binary detection. Smart case treats non-ASCII
+patterns as case-sensitive because the current regex engine does not support
+Unicode case properties or folding.
 ANSI color styling is not implemented yet; `--color` and `--colors` are parsed,
 but output remains uncolored.
 Paths containing newline characters are not supported by the current directory
