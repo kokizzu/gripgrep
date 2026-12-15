@@ -1600,7 +1600,7 @@ fn main() {
         } else if !after_double_dash && argument == "--files-without-match" {
             options.FilesWithoutMatch = true;
             options.FilesWithMatches = false;
-        } else if !after_double_dash && argument == "--null" {
+        } else if !after_double_dash && (argument == "-0" || argument == "--null") {
             options.Null = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;

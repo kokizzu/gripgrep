@@ -82,6 +82,7 @@ printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimg
 mkdir -p "$TASK_TMP/data/heading"
 printf 'Sherlock Holmes lives on Baker Street.\nSherlock again\n' > "$TASK_TMP/data/heading/foo"
 printf 'A second Sherlock story.\n' > "$TASK_TMP/data/heading/bar"
+printf 'foo\nfoo\n' > "$TASK_TMP/data/null-count.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -712,6 +713,10 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -x '^foo$' line-regexp > "$TASK_TMP/actual"
 printf 'foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -0 -c --with-filename foo null-count.txt > "$TASK_TMP/actual"
+printf 'null-count.txt\0002\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
 rg --threads 1 --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
