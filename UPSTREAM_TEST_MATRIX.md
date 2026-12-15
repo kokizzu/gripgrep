@@ -147,7 +147,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f948_exit_code_error` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f948_exit_code_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f948_exit_code_no_match` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f993_null_data` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f993_null_data` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::no_context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::no_context_sep_overridden` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::no_context_sep_overrides` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -370,12 +370,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r256` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r256_j1` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r270` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2711` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r279` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r30` | CLI integration | ported | pass | pass |  |

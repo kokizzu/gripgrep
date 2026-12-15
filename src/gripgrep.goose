@@ -55,6 +55,7 @@ root struct SearchOptions {
     FilesWithMatches:  bool,
     FilesWithoutMatch: bool,
     Null:              bool,
+    NullData:          bool,
     OnlyMatching:      bool,
     Text:              bool,
     StartAnchor:       bool,
@@ -115,6 +116,7 @@ fn usage() {
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
+    write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("      --column         Print one-based match columns\n");
@@ -625,6 +627,15 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
+fn record_terminator(options: const SearchOptions&) -> u8 {
+    return if options.NullData { 0 } else { '\n' };
+}
+
+fn find_record_terminator(text: const u8[:], offset: i64, options: const SearchOptions&) -> i64 {
+    let delimiter = if options.NullData { "\x00" } else { "\n" };
+    return find(text[offset..], delimiter);
+}
+
 fn first_match_start(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> i64 {
     let start, _ = find_search_match(text, 0, options, expression);
     return start;
@@ -636,7 +647,7 @@ fn print_line_marked(
     options:  const SearchOptions&, output: u8[>..]&,
 ) {
     var text = raw_line;
-    if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
+    if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path(row, path, options);
@@ -651,7 +662,7 @@ fn print_line_marked(
         row.push(':');
     }
     row.append(text);
-    row.push('\n');
+    row.push(record_terminator(options));
     append_output(output, row);
 }
 
@@ -686,7 +697,7 @@ fn print_only_matching(
             row.push(':');
         }
         row.append(text[match_start..match_end]);
-        row.push('\n');
+        row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
         last_end = match_end;
@@ -721,7 +732,7 @@ fn print_vimgrep_line(
             row.push(':');
         }
         row.append(text);
-        row.push('\n');
+        row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
         last_end = match_end;
@@ -736,9 +747,18 @@ fn max_count_reached(options: const SearchOptions&, file_matches: i64) -> bool {
     return options.MaxCount >= 0 && file_matches >= options.MaxCount;
 }
 
-fn separate_context_group(context: ContextState&, line_number: i64, output: u8[>..]&) {
+fn append_context_separator(options: const SearchOptions&, output: u8[>..]&) {
+    var separator: u8[>..] = [];
+    separator.append("--");
+    separator.push(record_terminator(options));
+    append_output(output, separator);
+}
+
+fn separate_context_group(
+    context: ContextState&, line_number: i64, options: const SearchOptions&, output: u8[>..]&,
+) {
     if context.LastPrinted > 0 && line_number > context.LastPrinted + 1 {
-        append_output(output, "--\n");
+        append_context_separator(options, output);
     }
 }
 
@@ -748,10 +768,10 @@ fn remember_context_line(
 ) {
     if options.BeforeContext <= 0 { return; }
     context.BeforeText.append(text);
-    context.BeforeText.push('\n');
+    context.BeforeText.push(record_terminator(options));
     context.BeforeNumbers.push(line_number);
     while context.BeforeNumbers.len > options.BeforeContext {
-        let first_newline = find(context.BeforeText, "\n");
+        let first_newline = find(context.BeforeText, if options.NullData { "\x00" } else { "\n" });
         if first_newline < 0 { break; }
         context.BeforeText = context.BeforeText[first_newline + 1..];
         context.BeforeNumbers = context.BeforeNumbers[1..];
@@ -765,12 +785,12 @@ fn emit_before_context(
     var start = 0;
     var number_index = 0;
     while start < context.BeforeText.len {
-        let newline = find(context.BeforeText[start..], "\n");
+        let newline = find(context.BeforeText[start..], if options.NullData { "\x00" } else { "\n" });
         if newline < 0 { break; }
         let end = start + newline;
         let number = context.BeforeNumbers[number_index];
         if number > context.LastPrinted {
-            separate_context_group(context, number, output);
+            separate_context_group(context, number, options, output);
             print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, output);
             context.LastPrinted = number;
         }
@@ -797,7 +817,7 @@ fn process_line(
     state:   SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var text = raw_line;
-    if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
+    if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
     var selected = matches_line(text, options, expression);
     if selected && max_count_reached(options, file_matches) { selected = false; }
     let summaries_only = options.Count || options.FilesWithMatches || options.FilesWithoutMatch;
@@ -810,9 +830,11 @@ fn process_line(
         if !summaries_only {
             ensure_heading(path, show_filename, options, state, context, output);
             if context_enabled(options) {
-                if !options.Heading && !context.PrintedAny && state.PreviousContextOutput { append_output(output, "--\n"); }
+                if !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
+                    append_context_separator(options, output);
+                }
                 emit_before_context(path, show_filename, options, context, output);
-                separate_context_group(context, line_number, output);
+                separate_context_group(context, line_number, options, output);
             }
             if options.OnlyMatching && !options.InvertMatch {
                 print_only_matching(path, show_filename, line_number, text, options, expression, output, false);
@@ -833,7 +855,7 @@ fn process_line(
         }
     } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
         ensure_heading(path, show_filename, options, state, context, output);
-        separate_context_group(context, line_number, output);
+        separate_context_group(context, line_number, options, output);
         print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, output);
         context.LastPrinted = line_number;
     }
@@ -848,7 +870,7 @@ fn process_chunk(
 ) {
     var start = 0;
     while start < chunk.len {
-        let relative_newline = find(chunk[start..], "\n");
+        let relative_newline = find_record_terminator(chunk, start, options);
         if relative_newline < 0 {
             line.append(chunk[start..]);
             break;
@@ -868,7 +890,7 @@ fn count_binary_chunk(
 ) {
     var start = 0;
     while start < chunk.len {
-        let relative_newline = find(chunk[start..], "\n");
+        let relative_newline = find_record_terminator(chunk, start, options);
         if relative_newline < 0 {
             line.append(chunk[start..]);
             break;
@@ -963,7 +985,7 @@ fn search_file(
         state.HadError = true;
         return;
     }
-    let nul_offset = if options.Text { -1 } else { find(probe, "\x00") };
+    let nul_offset = if options.Text || options.NullData { -1 } else { find(probe, "\x00") };
     if nul_offset >= 0 {
         if options.BinaryReport { search_binary_file(path, show_filename, options, expression, state, output, nul_offset); }
         return;
@@ -1009,7 +1031,7 @@ fn search_stdin(
         if !read_stdin(chunk, CHUNK_BYTES) { break; }
         if !checked_binary_prefix {
             let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
-            if !options.Text && find(probe, "\x00") >= 0 { return; }
+            if !options.Text && !options.NullData && find(probe, "\x00") >= 0 { return; }
             checked_binary_prefix = true;
         }
         process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
@@ -1602,6 +1624,8 @@ fn main() {
             options.FilesWithMatches = false;
         } else if !after_double_dash && (argument == "-0" || argument == "--null") {
             options.Null = true;
+        } else if !after_double_dash && argument == "--null-data" {
+            options.NullData = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && argument == "-ow" {
