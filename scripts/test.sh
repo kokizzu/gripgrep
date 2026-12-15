@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-test.XXXXXX")
+trap 'rm -rf -- "$TASK_TMP"' EXIT
+
+bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
+mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
+printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
+printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
+printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
+printf 'needle secret\n' > "$TASK_TMP/data/.hidden-dir/secret.txt"
+printf 'a+b\nab\na+b\n' > "$TASK_TMP/data/literal.txt"
+printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
+
+cd "$TASK_TMP/data"
+
+"$TASK_TMP/gg" -i -n needle . > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+./alpha.txt:2:Needle three
+./alpha.txt:3:needle four
+./sub/beta.txt:1:needle nested
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -c 'a+b' literal.txt > "$TASK_TMP/actual"
+printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+if "$TASK_TMP/gg" -F -c absent literal.txt > "$TASK_TMP/actual"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 1 ]] || { printf 'expected zero-count search exit 1, got %s\n' "$status" >&2; exit 1; }
+printf '0\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -i -v -n needle alpha.txt > "$TASK_TMP/actual"
+printf '1:quiet\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -l needle . > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+./alpha.txt
+./sub/beta.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --hidden -F -l needle . > "$TASK_TMP/actual"
+rg -Fxq './.hidden.txt' "$TASK_TMP/actual"
+rg -Fxq './.hidden-dir/secret.txt' "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F tail-without-newline no-final-newline.txt > "$TASK_TMP/actual"
+printf 'tail-without-newline\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --version | rg -qx 'grip/gg 0\.1\.0'
+
+set +e
+"$TASK_TMP/gg" -F absent alpha.txt > /dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected no-match exit 1, got %s\n' "$status" >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" '[' alpha.txt > /dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected invalid-regex exit 2, got %s\n' "$status" >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" -F needle missing.txt > /dev/null 2>&1
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected missing-path exit 2, got %s\n' "$status" >&2; exit 1; }
+
+printf '%s\n' 'All gripgrep CLI regression checks passed.'
