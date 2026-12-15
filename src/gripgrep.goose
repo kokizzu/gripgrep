@@ -84,6 +84,7 @@ root struct SearchOptions {
     BeforeContext:            i64,
     AfterContext:             i64,
     MaxCount:                 i64 = -1,
+    MaxDepth:                 i64 = -1,
     ThreadCount:              i64,
     ThreadsSet:               bool,
     PathSeparator:            u8,
@@ -141,6 +142,7 @@ fn usage() {
     write_stdout("      --count-matches  Print total matches per file\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
+    write_stdout("  -d NUM, --max-depth NUM Descend at most NUM directories\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --heading       Print each file name as a heading\n");
     write_stdout("      --files          List files that would be searched\n");
@@ -1906,6 +1908,20 @@ fn main() {
             let count, valid = parse_attached_context_count(argument, "-m");
             if !valid { exit(2); }
             options.MaxCount = count;
+        } else if !after_double_dash && (argument == "-d" || argument == "--max-depth" || argument == "--maxdepth") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a directory depth")); exit(2); }
+            let depth, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.MaxDepth = depth;
+        } else if !after_double_dash && argument.len >= 12 && argument[..12] == "--max-depth=" {
+            let depth, valid = parse_context_count(argument[12..], "--max-depth");
+            if !valid { exit(2); }
+            options.MaxDepth = depth;
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--maxdepth=" {
+            let depth, valid = parse_context_count(argument[11..], "--maxdepth");
+            if !valid { exit(2); }
+            options.MaxDepth = depth;
         } else if !after_double_dash && (argument == "-j" || argument == "--threads") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a thread count")); exit(2); }
@@ -2137,7 +2153,7 @@ fn main() {
             if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
-            if depth >= MAX_DEPTH { continue; }
+            if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
             if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {

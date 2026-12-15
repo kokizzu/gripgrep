@@ -75,7 +75,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f109_case_sensitive_part2` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f109_max_depth` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f109_max_depth` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

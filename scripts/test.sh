@@ -91,6 +91,9 @@ printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/data/dfa-size-limit.txt"
 printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
 printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
+mkdir -p "$TASK_TMP/data/max-depth/one/too"
+printf 'far\n' > "$TASK_TMP/data/max-depth/one/pass"
+printf 'far\n' > "$TASK_TMP/data/max-depth/one/too/many"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
 printf 'foo\nfoobar\nbar\n' > "$TASK_TMP/data/line-regexp"
 printf '...\n' > "$TASK_TMP/data/word-period"
@@ -827,6 +830,29 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -S Éclair unicode-smart-case.txt > "$TASK_TMP/actual"
 printf 'Éclair\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"
+printf 'max-depth/one/pass:far\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -d 2 far max-depth > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --max-depth 3 --max-depth 2 far max-depth > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --max-depth=2 far max-depth > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --maxdepth=2 far max-depth > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+if "$TASK_TMP/gg" -d 0 far max-depth > "$TASK_TMP/actual"; then
+    printf '%s\n' 'expected --max-depth 0 to skip directory contents' >&2
+    exit 1
+else
+    test "$?" -eq 1
+fi
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
