@@ -65,9 +65,16 @@ struct CaptureName { Name: const u8[:], Index: i64 }
 struct MultiLineRecord { Start: i64, End: i64, BodyEnd: i64 }
 struct MultiLineMatch { Start: i64, End: i64, StartLine: i64, EndLine: i64 }
 struct MultiLineGroup { StartLine: i64, EndLine: i64, FirstMatch: i64, MatchEnd: i64 }
+struct InputArg { Kind: i64, Position: i64, Value: const u8[:] }
+struct PathRef { Start: i64, Length: i64 }
+struct PatternArg { Kind: i64, Value: const u8[:] }
+struct PatternRef { Start: i64, Length: i64 }
 
 root struct SearchOptions {
     Pattern:                  const u8[:],
+    PatternStorage:           u8[>..],
+    PatternSet:               bool,
+    NoPatterns:               bool,
     FixedStrings:             bool,
     IgnoreCase:               bool,
     SmartCase:                bool,
@@ -208,6 +215,8 @@ fn usage() {
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --heading       Print each file name as a heading\n");
     write_stdout("      --files          List files that would be searched\n");
+    write_stdout("      --in PATH        Read input paths from a line-delimited file\n");
+    write_stdout("      --in0 PATH       Read NUL-delimited input paths from a file\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
     write_stdout("      --files-without-match Print non-matching file names\n");
     write_stdout("      --null           Print a NUL after file names\n");
@@ -699,6 +708,7 @@ fn find_word_regex_match(
 fn find_search_match(
     text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
+    if options.NoPatterns { return -1, -1; }
     if options.LineRegexp {
         if offset > 0 { return -1, -1; }
         if options.FixedStrings {
@@ -1195,6 +1205,7 @@ fn collect_multiline_matches(
     data:       const u8[:], records: const MultiLineRecord[:], options: const SearchOptions&,
     expression: regex::Regex&, matches: MultiLineMatch[>..]&,
 ) {
+    if options.NoPatterns { return; }
     if options.Pattern == "^" && !options.FixedStrings {
         for line_index in records.len {
             let record = records[line_index];
@@ -2702,12 +2713,135 @@ fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:])
     return parse_context_count(value, option_name);
 }
 
+fn append_input_path(
+    path:        const u8[:], path_data: u8[>..]&, paths: PathRef[>..]&, stdin_consumed: bool&,
+    source_flag: const u8[:],
+) -> bool {
+    if path == "-" {
+        if stdin_consumed {
+            report_error(str("error: attempted to read stdin from ", source_flag, ": stdin has already been consumed"));
+            return false;
+        }
+        stdin_consumed = true;
+    }
+    let start = path_data.len;
+    path_data.append(path);
+    path_data.push(0);
+    paths.push(PathRef { Start: start, Length: path.len });
+    return true;
+}
+
+fn append_input_list(
+    source:          const u8[:], kind: i64, source_flag: const u8[:],
+    path_data:       u8[>..]&, paths: PathRef[>..]&, stdin_consumed: bool&,
+    input_had_error: bool&,
+) -> bool {
+    var contents: u8[>..] = [];
+    if source == "-" {
+        if stdin_consumed {
+            report_error(str("error: attempted to read ", source_flag, " from stdin: stdin has already been consumed"));
+            return false;
+        }
+        stdin_consumed = true;
+        read_stdin(contents);
+    } else if !read_file(source, contents) {
+        report_error(str(source_flag, ": cannot read ", source));
+        input_had_error = true;
+        return true;
+    }
+    if kind == 1 && find(contents, "\x00") >= 0 {
+        report_error(str(source_flag, ": input contains a NUL byte; use --in0 instead"));
+        input_had_error = true;
+        return true;
+    }
+    let delimiter = if kind == 2 { "\x00" } else { "\n" };
+    var start = 0;
+    while start < contents.len {
+        let relative_end = find(contents[start..], delimiter);
+        let end = if relative_end < 0 { contents.len } else { start + relative_end };
+        var path = contents[start..end];
+        if kind == 1 && path.len > 0 && path[path.len - 1] == '\r' { path = path[..path.len - 1]; }
+        if !append_input_path(path, path_data, paths, stdin_consumed, source_flag) { return false; }
+        if relative_end < 0 { break; }
+        start = end + 1;
+    }
+    return true;
+}
+
+fn append_pattern(pattern: const u8[:], pattern_data: u8[>..]&, patterns: PatternRef[>..]&) {
+    let start = pattern_data.len;
+    pattern_data.append(pattern);
+    pattern_data.push(0);
+    patterns.push(PatternRef { Start: start, Length: pattern.len });
+}
+
+fn append_pattern_file(
+    source:         const u8[:], pattern_data: u8[>..]&, patterns: PatternRef[>..]&,
+    stdin_consumed: bool&,
+) -> bool {
+    var contents: u8[>..] = [];
+    if source == "-" {
+        if stdin_consumed {
+            report_error("error: attempted to read pattern file from stdin: stdin has already been consumed");
+            return false;
+        }
+        stdin_consumed = true;
+        read_stdin(contents);
+    } else if !read_file(source, contents) {
+        report_error(str("cannot read pattern file ", source));
+        return false;
+    }
+    var start = 0;
+    while start < contents.len {
+        let relative_end = find(contents[start..], "\n");
+        let end = if relative_end < 0 { contents.len } else { start + relative_end };
+        var pattern = contents[start..end];
+        if pattern.len > 0 && pattern[pattern.len - 1] == '\r' { pattern = pattern[..pattern.len - 1]; }
+        append_pattern(pattern, pattern_data, patterns);
+        if relative_end < 0 { break; }
+        start = end + 1;
+    }
+    return true;
+}
+
+fn append_fixed_pattern_as_regex(output: u8[>..]&, pattern: const u8[:]) {
+    for byte in pattern {
+        if byte == '.' || byte == '^' || byte == '$' || byte == '*' || byte == '+' || byte == '?'
+            || byte == '(' || byte == ')' || byte == '[' || byte == ']' || byte == '{' || byte == '}'
+            || byte == '|' || byte == '\\' {
+            output.push('\\');
+        }
+        output.push(byte);
+    }
+}
+
+fn append_pattern_set(
+    pattern_data: const u8[:], patterns: const PatternRef[:], fixed_strings: bool,
+    expression:   u8[>..]&,
+) {
+    expression.append("(?:");
+    for pattern_index in patterns.len {
+        if pattern_index > 0 { expression.push('|'); }
+        let reference = patterns[pattern_index];
+        let pattern = pattern_data[reference.Start..reference.Start + reference.Length];
+        expression.append("(?:");
+        if fixed_strings { append_fixed_pattern_as_regex(expression, pattern); }
+        else { append_regex_pattern(expression, pattern); }
+        expression.push(')');
+    }
+    expression.push(')');
+}
+
 fn main() {
     let argv = args();
     var options = SearchOptions { .. };
     options.ContextSeparator.append("--");
-    var paths:       const u8[:][>..] = [];
-    var positionals: const u8[:][>..] = [];
+    var paths:        const u8[:][>..] = [];
+    var positionals:  const u8[:][>..] = [];
+    var input_args:   InputArg[>..]    = [];
+    var pattern_args: PatternArg[>..]  = [];
+    var stdin_consumed = false;
+    var input_had_error = false;
     var has_pattern = false;
     var after_double_dash = false;
     var index = 1;
@@ -3020,6 +3154,46 @@ fn main() {
             options.IgnoreFiles.push(argv[index]);
         } else if !after_double_dash && argument.len >= 14 && argument[..14] == "--ignore-file=" {
             options.IgnoreFiles.push(argument[14..]);
+        } else if !after_double_dash && (argument == "--in" || argument == "--in0") {
+            let kind = if argument == "--in0" { 2 } else { 1 };
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a path")); exit(2); }
+            input_args.push(InputArg { Kind: kind, Position: -1, Value: argv[index] });
+        } else if !after_double_dash && argument.len >= 5 && argument[..5] == "--in=" {
+            input_args.push(InputArg { Kind: 1, Position: -1, Value: argument[5..] });
+        } else if !after_double_dash && argument.len >= 6 && argument[..6] == "--in0=" {
+            input_args.push(InputArg { Kind: 2, Position: -1, Value: argument[6..] });
+        } else if !after_double_dash && (argument == "-f" || argument == "--file") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a path")); exit(2); }
+            pattern_args.push(PatternArg { Kind: 1, Value: argv[index] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len >= 7 && argument[..7] == "--file=" {
+            pattern_args.push(PatternArg { Kind: 1, Value: argument[7..] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-f" {
+            pattern_args.push(PatternArg { Kind: 1, Value: argument[2..] });
+            has_pattern = true;
+        } else if !after_double_dash && argument == "-Ff" {
+            options.FixedStrings = true;
+            index += 1;
+            if index >= argv.len { report_error("-Ff requires a pattern file path"); exit(2); }
+            pattern_args.push(PatternArg { Kind: 1, Value: argv[index] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len > 3 && argument[..3] == "-Ff" {
+            options.FixedStrings = true;
+            pattern_args.push(PatternArg { Kind: 1, Value: argument[3..] });
+            has_pattern = true;
+        } else if !after_double_dash && argument == "-vf" {
+            options.InvertMatch = true;
+            index += 1;
+            if index >= argv.len { report_error("-vf requires a pattern file path"); exit(2); }
+            pattern_args.push(PatternArg { Kind: 1, Value: argv[index] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len > 3 && argument[..3] == "-vf" {
+            options.InvertMatch = true;
+            pattern_args.push(PatternArg { Kind: 1, Value: argument[3..] });
+            has_pattern = true;
         } else if !after_double_dash && argument == "--no-ignore-files" {
             options.NoIgnoreFiles = true;
         } else if !after_double_dash && argument == "--ignore-files" {
@@ -3052,17 +3226,20 @@ fn main() {
                 report_error("-e requires a pattern");
                 exit(2);
             }
-            if has_pattern || (!options.Files && positionals.len > 0) {
-                report_error("only one pattern is supported");
-                exit(2);
-            }
-            options.Pattern = argv[index];
+            pattern_args.push(PatternArg { Kind: 0, Value: argv[index] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--regexp=" {
+            pattern_args.push(PatternArg { Kind: 0, Value: argument[9..] });
+            has_pattern = true;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-e" {
+            pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
             report_error(str("unsupported option: ", argument));
             exit(2);
         } else {
             positionals.push(argument);
+            input_args.push(InputArg { Kind: 0, Position: positionals.len - 1, Value: argument });
         }
         index += 1;
     }
@@ -3086,15 +3263,12 @@ fn main() {
     if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
     if options.UnrestrictedLevel >= 3 { options.BinaryReport = true; }
 
+    let pattern_from_positionals = !options.Files && !has_pattern && positionals.len > 0;
     if options.Files {
-        for path_index in positionals.len { paths.push(positionals[path_index]); }
         if !has_pattern { options.Pattern = ""; has_pattern = true; }
-    } else if !has_pattern && positionals.len > 0 {
+    } else if pattern_from_positionals {
         options.Pattern = positionals[0];
         has_pattern = true;
-        for path_index in 1..positionals.len { paths.push(positionals[path_index]); }
-    } else {
-        for path_index in positionals.len { paths.push(positionals[path_index]); }
     }
 
     if !has_pattern {
@@ -3102,9 +3276,53 @@ fn main() {
         usage();
         exit(2);
     }
+    var pattern_data: u8[>..]         = [];
+    var pattern_refs: PatternRef[>..] = [];
+    if pattern_args.len > 0 {
+        for pattern_arg in pattern_args {
+            if pattern_arg.Kind == 0 {
+                append_pattern(pattern_arg.Value, pattern_data, pattern_refs);
+            } else if !append_pattern_file(pattern_arg.Value, pattern_data, pattern_refs, stdin_consumed) {
+                exit(2);
+            }
+        }
+        options.PatternSet = true;
+        if pattern_refs.len == 0 {
+            options.NoPatterns = true;
+            options.Pattern = "";
+        } else {
+            append_pattern_set(pattern_data, pattern_refs, options.FixedStrings, options.PatternStorage);
+            options.Pattern = options.PatternStorage;
+            if options.FixedStrings { options.FixedStrings = false; }
+        }
+    }
     if options.ReplacementSet { collect_capture_names(options.Pattern, options.CaptureNames); }
-    if paths.len == 0 {
-        if !options.Files && stdin_is_readable() {
+
+    var path_data: u8[>..]      = [];
+    var path_refs: PathRef[>..] = [];
+    var has_input_list = false;
+    var has_path_positional = false;
+    for input in input_args {
+        if input.Kind == 0 {
+            if pattern_from_positionals && input.Position == 0 { continue; }
+            has_path_positional = true;
+            if !append_input_path(input.Value, path_data, path_refs, stdin_consumed, "path") { exit(2); }
+        } else {
+            has_input_list = true;
+            let source_flag = if input.Kind == 2 { "--in0" } else { "--in" };
+            if !append_input_list(input.Value, input.Kind, source_flag, path_data, path_refs,
+                stdin_consumed, input_had_error) { exit(2); }
+        }
+    }
+    for path_ref in path_refs {
+        paths.push(path_data[path_ref.Start..path_ref.Start + path_ref.Length]);
+    }
+    if has_input_list && !has_path_positional && paths.len == 0 {
+        report_error("when --in or --in0 are used, at least one path is required");
+        input_had_error = true;
+    }
+    if paths.len == 0 && !has_input_list {
+        if !options.Files && !stdin_consumed && stdin_is_readable() {
             paths.push("-");
         } else {
             paths.push(".");
@@ -3114,7 +3332,7 @@ fn main() {
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
     if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
     if options.LineRegexp {
-        if !options.FixedStrings {
+        if !options.FixedStrings && !options.PatternSet {
             let _, _, valid_anchors = analyze_line_anchors(options.Pattern);
             if !valid_anchors {
                 report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
@@ -3123,7 +3341,7 @@ fn main() {
         options.StartAnchor = true;
         options.EndAnchor = true;
         options.BoundaryMarker = default_boundary_marker(true, true);
-    } else if !options.FixedStrings {
+    } else if !options.FixedStrings && !options.PatternSet {
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(options.Pattern);
         if !valid_anchors {
             report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
@@ -3150,6 +3368,7 @@ fn main() {
     }
 
     var state = SearchState { .. };
+    state.HadError = input_had_error;
     state.NoIgnoreVCS = options.NoIgnoreVCS;
     state.NoIgnoreDot = options.NoIgnoreDot;
     state.NoIgnoreFiles = options.NoIgnoreFiles;

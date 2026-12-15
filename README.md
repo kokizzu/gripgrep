@@ -65,6 +65,10 @@ that executable when the command exits.
   `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
   standard input when `-` is given as a path or piped to a search without a
   path.
+- Multiple `-e` / `--regexp` patterns and line-delimited `-f` / `--file`
+  pattern files, including fixed-string pattern files with `-Ff`.
+- Ordered input path lists from `--in PATH` (LF/CRLF) and `--in0 PATH` (NUL);
+  stdin is rejected when more than one input source tries to consume it.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`

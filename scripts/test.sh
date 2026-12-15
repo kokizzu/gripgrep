@@ -106,6 +106,20 @@ printf 'test\r\n\n' > "$TASK_TMP/data/json-crlf-empty.txt"
 printf '\377\n' > "$TASK_TMP/data/json-bytes.txt"
 printf 'pre\n.a1\n.b2 .a3\n.b4\n.c5\npost\n' > "$TASK_TMP/data/json-multiline.txt"
 printf 'left\nright\n' > "$TASK_TMP/data/multiline-any.txt"
+printf 'match one\n' > "$TASK_TMP/data/input-one.txt"
+printf 'match two\n' > "$TASK_TMP/data/input-two.txt"
+printf 'match three\n' > "$TASK_TMP/data/input-three.txt"
+printf 'foo and bar\nfz\n' > "$TASK_TMP/data/pattern-multiple.txt"
+printf 'fz\n' > "$TASK_TMP/data/pattern-single.txt"
+printf 'input-one.txt\r\ninput-two.txt' > "$TASK_TMP/data/input-list-crlf.txt"
+printf 'input-two.txt\0input-one.txt\0' > "$TASK_TMP/data/input-list-nul.txt"
+printf 'input-one.txt\0' > "$TASK_TMP/data/input-list-bad.txt"
+printf 'foo\nbar\n' > "$TASK_TMP/data/pattern-file.txt"
+printf 'foo(bar\n' > "$TASK_TMP/data/pattern-literal.txt"
+printf '[foo]' > "$TASK_TMP/data/pattern-no-final-newline.txt"
+printf '[foo]\n' > "$TASK_TMP/data/pattern-final-newline.txt"
+: > "$TASK_TMP/data/pattern-empty-file.txt"
+printf '\n' > "$TASK_TMP/data/pattern-empty-line.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -1035,6 +1049,58 @@ set -e
 [[ "$status" -eq 0 ]] || { printf 'expected multiline stdin match exit 0, got %s\n' "$status" >&2; exit 1; }
 printf '1:For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -l match --in input-list-crlf.txt > "$TASK_TMP/actual"
+printf 'input-one.txt\ninput-two.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in0 input-list-nul.txt > "$TASK_TMP/actual"
+printf 'input-two.txt\ninput-one.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match input-three.txt --in input-list-crlf.txt > "$TASK_TMP/actual"
+printf 'input-three.txt\ninput-one.txt\ninput-two.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+"$TASK_TMP/gg" -l match --in input-list-bad.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected --in NUL input error exit 2, got %s\n' "$status" >&2; exit 1; }
+rg -q 'NUL' "$TASK_TMP/error"
+set +e
+printf 'match\n' | "$TASK_TMP/gg" match - - > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected repeated stdin search error exit 2, got %s\n' "$status" >&2; exit 1; }
+rg -q 'stdin has already been consumed' "$TASK_TMP/error"
+
+"$TASK_TMP/gg" --no-filename -e foo -e bar --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+printf 'foo\nbar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -f pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -Ff pattern-literal.txt pattern-literal.txt > "$TASK_TMP/actual"
+printf 'foo(bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -f pattern-no-final-newline.txt pattern-single.txt > "$TASK_TMP/actual"
+printf 'fz\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -f pattern-final-newline.txt pattern-single.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+"$TASK_TMP/gg" --no-filename -f pattern-empty-file.txt pattern-single.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 ]] || { printf 'expected empty pattern file to match nothing (exit 1), got %s\n' "$status" >&2; exit 1; }
+"$TASK_TMP/gg" --no-filename -vf pattern-empty-file.txt pattern-single.txt > "$TASK_TMP/actual"
+printf 'fz\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -f pattern-empty-line.txt pattern-single.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+set +e
+printf 'needle\n' | "$TASK_TMP/gg" -f - - > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected pattern-file stdin reuse error exit 2, got %s\n' "$status" >&2; exit 1; }
+rg -q 'stdin has already been consumed' "$TASK_TMP/error"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
