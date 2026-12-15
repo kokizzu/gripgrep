@@ -52,6 +52,9 @@ that executable when the command exits.
   `--max-columns-preview` prints the configured byte prefix with a marker.
 - `-r TEXT` / `--replace TEXT` replace matched text in output, with `$0`,
   numbered and named capture references, and `$$` for a literal dollar sign.
+- `--json` emits JSON Lines begin/match/context/end/summary messages with match
+  offsets, replacement data, UTF-8 or Base64 payloads, and CRLF line handling.
+  Multiline JSON results are not implemented yet.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
@@ -80,7 +83,7 @@ that executable when the command exits.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search multiline or compressed
-input, or provide parallel search, JSON, PCRE2, or Unicode case folding. The
+input, or provide parallel search, PCRE2, or Unicode case folding. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially. The
 ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git

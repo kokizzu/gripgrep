@@ -100,6 +100,9 @@ printf 'test\nabcdefghijklmnopqrstuvwxyz\n' > "$TASK_TMP/data/max-columns-contex
 printf 'Sherlock met Sherlock\nDoctor Watson\nof this and of luck\nfoo foo foo\n' > "$TASK_TMP/data/replace.txt"
 printf 'xxx\n' > "$TASK_TMP/data/replace-interpolation.txt"
 printf 'yyyxxx\n' > "$TASK_TMP/data/replace-adjacent.txt"
+printf 'before\nhit "quoted"\n' > "$TASK_TMP/data/json.txt"
+printf 'before\r\nhit\r\n' > "$TASK_TMP/data/json-crlf.txt"
+printf '\377\n' > "$TASK_TMP/data/json-bytes.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -982,6 +985,18 @@ run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${ } test' $'tes
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${a b} test' $'test ${a b} test\n'
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo' $'test ${foo\n'
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo} test' $'test xxx test\n'
+
+"$TASK_TMP/gg" --json -B1 hit json.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 5 and .[0].type == "begin" and .[0].data.path.text == "json.txt" and .[1].type == "context" and .[1].data.lines.text == "before\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == "hit \"quoted\"\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 7 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 3 and .[3].type == "end" and .[4].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json -r '<$0>' hit json.txt > "$TASK_TMP/actual"
+jq -e -s '.[1].type == "match" and .[1].data.submatches[0].replacement.text == "<hit>"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json '(?-u)\xFF' json-bytes.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 4 and .[1].type == "match" and .[1].data.lines.bytes == "/wo=" and .[1].data.submatches[0].match.bytes == "/w=="' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --crlf -B1 'hit$' json-crlf.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 5 and .[1].type == "context" and .[1].data.lines.text == "before\r\n" and .[2].type == "match" and .[2].data.lines.text == "hit\r\n" and .[2].data.absolute_offset == 8 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].end == 3' "$TASK_TMP/actual" > /dev/null
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"

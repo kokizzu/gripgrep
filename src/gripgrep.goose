@@ -1,11 +1,17 @@
 import std;
 import os;
 import regex;
+import json;
+import base64;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
 // Linux sysconf(_SC_LONG_BIT), used because Goose has no target-width integer cast.
 extern fn sysconf(name: i32) -> i32 = "sysconf";
+
+fn monotonic_ns() -> i64 {
+    return clock_ns();
+}
 
 let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
@@ -57,11 +63,14 @@ root struct SearchOptions {
     Count:                    bool,
     CountMatches:             bool,
     Quiet:                    bool,
+    Json:                     bool,
+    Stats:                    bool,
     Files:                    bool,
     FilesWithMatches:         bool,
     FilesWithoutMatch:        bool,
     Null:                     bool,
     NullData:                 bool,
+    Crlf:                     bool,
     OnlyMatching:             bool,
     Trim:                     bool,
     MaxColumnsPreview:        bool,
@@ -118,6 +127,19 @@ root struct SearchState {
     IgnoreRules:           IgnoreRule[>..],
     IgnoreSequence:        i64,
     MatchCount:            i64,
+    JsonBeginPrinted:      bool,
+    JsonFileBytesPrinted:  i64,
+    JsonFileBytesSearched: i64,
+    JsonFileMatchedLines:  i64,
+    JsonFileMatches:       i64,
+    JsonFileStartNs:       i64,
+    JsonSearches:          i64,
+    JsonSearchesWithMatch: i64,
+    JsonBytesSearched:     i64,
+    JsonBytesPrinted:      i64,
+    JsonMatchedLines:      i64,
+    JsonElapsedNs:         i64,
+    JsonMatches:           i64,
 }
 
 root struct ContextState {
@@ -126,6 +148,7 @@ root struct ContextState {
     BeforeTextStart:   i64      = 0,
     BeforeNumbers:     i64[>..] = [],
     BeforeNumberStart: i64      = 0,
+    BeforeOffsets:     i64[>..] = [],
     AfterUntil:        i64      = 0,
     LastPrinted:       i64      = 0,
     PrintedAny:        bool     = false,
@@ -142,6 +165,7 @@ fn usage() {
     write_stdout("  -s, --case-sensitive  Search case sensitively\n");
     write_stdout("  -S, --smart-case     Search case insensitively for lowercase patterns\n");
     write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
+    write_stdout("      --crlf          Treat CRLF as a line terminator\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("      --column         Print one-based match columns\n");
@@ -152,6 +176,8 @@ fn usage() {
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --count-matches  Print total matches per file\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
+    write_stdout("      --json          Print search results as JSON Lines\n");
+    write_stdout("      --stats         Print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("  -M NUM, --max-columns NUM Omit lines longer than NUM bytes\n");
     write_stdout("      --max-columns-preview  Show a prefix of long lines\n");
@@ -491,7 +517,7 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
     if options.LineRegexp {
         append_marker_pattern(pattern, marker);
         pattern.append("(?:");
-        var body = options.Pattern;
+        var body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(body);
         if valid_anchors {
             if start_anchor { body = body[1..]; }
@@ -504,7 +530,7 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
     }
     if options.StartAnchor { append_marker_pattern(pattern, marker); }
     pattern.append("(?:");
-    var body = options.Pattern;
+    var body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
     if options.StartAnchor { body = body[1..]; }
     if options.EndAnchor { body = body[..body.len - 1]; }
     pattern.append(body);
@@ -522,7 +548,8 @@ fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>.
         pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
     } else {
         if options.IgnoreCase { pattern.append("(?i)"); }
-        pattern.append(options.Pattern);
+        let body = if options.Pattern.len >= 5 && options.Pattern[..5] == "(?-u)" { options.Pattern[5..] } else { options.Pattern };
+        pattern.append(body);
     }
     return regex::compile(pattern, compile_error);
 }
@@ -873,6 +900,212 @@ fn append_output(output: u8[>..]&, value: const u8[:]) {
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
+fn valid_utf8(text: const u8[:]) -> bool {
+    var index = 0;
+    while index < text.len {
+        let first = text[index];
+        if first < 0x80 { index += 1; continue; }
+        if first >= 0xC2 && first <= 0xDF {
+            if index + 1 >= text.len || text[index + 1] < 0x80 || text[index + 1] > 0xBF { return false; }
+            index += 2;
+            continue;
+        }
+        if first >= 0xE0 && first <= 0xEF {
+            if index + 2 >= text.len { return false; }
+            let second = text[index + 1];
+            let third = text[index + 2];
+            if third < 0x80 || third > 0xBF { return false; }
+            if first == 0xE0 {
+                if second < 0xA0 || second > 0xBF { return false; }
+            } else if first == 0xED {
+                if second < 0x80 || second > 0x9F { return false; }
+            } else if second < 0x80 || second > 0xBF { return false; }
+            index += 3;
+            continue;
+        }
+        if first >= 0xF0 && first <= 0xF4 {
+            if index + 3 >= text.len { return false; }
+            let second = text[index + 1];
+            if text[index + 2] < 0x80 || text[index + 2] > 0xBF
+                || text[index + 3] < 0x80 || text[index + 3] > 0xBF { return false; }
+            if first == 0xF0 {
+                if second < 0x90 || second > 0xBF { return false; }
+            } else if first == 0xF4 {
+                if second < 0x80 || second > 0x8F { return false; }
+            } else if second < 0x80 || second > 0xBF { return false; }
+            index += 4;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+fn append_json_data(output: u8[>..]&, data: const u8[:]) {
+    if valid_utf8(data) {
+        output.append("{\"text\":");
+        json::format_string(output, data);
+        output.push('}');
+    } else {
+        var encoded: u8[>..] = [];
+        base64::encode(encoded, data);
+        output.append("{\"bytes\":");
+        json::format_string(output, encoded);
+        output.push('}');
+    }
+}
+
+fn append_json_path(output: u8[>..]&, path: const u8[:], options: const SearchOptions&) {
+    if path == "-" { output.append("null"); }
+    else {
+        var displayed = path;
+        if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { displayed = path[2..]; }
+        append_json_data(output, displayed);
+    }
+}
+
+fn append_json_duration(output: u8[>..]&, nanoseconds: i64) {
+    let elapsed = max(0, nanoseconds);
+    let seconds = elapsed / 1000000000;
+    let fraction = (elapsed % 1000000000) / 100000;
+    output.append("{\"secs\":");
+    format_int(output, seconds);
+    output.append(",\"nanos\":");
+    format_int(output, elapsed % 1000000000);
+    output.append(",\"human\":\"");
+    format_int(output, seconds);
+    output.push('.');
+    output.push('0' + (fraction / 1000) as! u8);
+    output.push('0' + (fraction / 100 % 10) as! u8);
+    output.push('0' + (fraction / 10 % 10) as! u8);
+    output.push('0' + (fraction % 10) as! u8);
+    output.append("s\"}");
+}
+
+fn append_json_stats(
+    output:         u8[>..]&, elapsed_ns: i64, searches: i64, searches_with_match: i64,
+    bytes_searched: i64, bytes_printed: i64, matched_lines: i64, matches: i64,
+) {
+    output.append("{\"elapsed\":");
+    append_json_duration(output, elapsed_ns);
+    output.append(",\"searches\":");
+    format_int(output, searches);
+    output.append(",\"searches_with_match\":");
+    format_int(output, searches_with_match);
+    output.append(",\"bytes_searched\":");
+    format_int(output, bytes_searched);
+    output.append(",\"bytes_printed\":");
+    format_int(output, bytes_printed);
+    output.append(",\"matched_lines\":");
+    format_int(output, matched_lines);
+    output.append(",\"matches\":");
+    format_int(output, matches);
+    output.push('}');
+}
+
+fn append_json_event(output: u8[>..]&, row: const u8[:], state: SearchState&) {
+    state.JsonFileBytesPrinted += row.len;
+    append_output(output, row);
+}
+
+fn ensure_json_begin(path: const u8[:], options: const SearchOptions&, state: SearchState&, output: u8[>..]&) {
+    if state.JsonBeginPrinted || options.Quiet { return; }
+    var row: u8[>..] = [];
+    row.append("{\"type\":\"begin\",\"data\":{\"path\":");
+    append_json_path(row, path, options);
+    row.append("}}\n");
+    append_json_event(output, row, state);
+    state.JsonBeginPrinted = true;
+}
+
+fn emit_json_line(
+    path:         const u8[:], raw_line: const u8[:], line_number: i64, absolute_offset: i64,
+    context_line: bool, options: const SearchOptions&, expression: regex::Regex&,
+    state:        SearchState&, output: u8[>..]&,
+) {
+    if options.Quiet { return; }
+    ensure_json_begin(path, options, state, output);
+    var row: u8[>..] = [];
+    row.append(if context_line { "{\"type\":\"context\",\"data\":{\"path\":" } else { "{\"type\":\"match\",\"data\":{\"path\":" });
+    append_json_path(row, path, options);
+    row.append(",\"lines\":");
+    append_json_data(row, raw_line);
+    row.append(",\"line_number\":");
+    format_int(row, line_number);
+    row.append(",\"absolute_offset\":");
+    format_int(row, absolute_offset);
+    row.append(",\"submatches\":[");
+    var separator = false;
+    if !context_line && !options.InvertMatch {
+        var text = raw_line;
+        if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+        if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
+        var offset = 0;
+        var last_end = -1;
+        while offset <= text.len {
+            var match_start, match_end = find_search_match(text, offset, options, expression);
+            if match_start < 0 { break; }
+            if match_start == match_end && match_end == last_end {
+                if offset == text.len { break; }
+                match_start, match_end = find_search_match(text, offset + 1, options, expression);
+                if match_start < 0 { break; }
+            }
+            if separator { row.push(','); }
+            row.append("{\"match\":");
+            append_json_data(row, text[match_start..match_end]);
+            if options.ReplacementSet {
+                var replaced: u8[>..] = [];
+                append_replacement_for_match(replaced, text[match_start..match_end], options, expression);
+                row.append(",\"replacement\":");
+                append_json_data(row, replaced);
+            }
+            row.append(",\"start\":");
+            format_int(row, match_start);
+            row.append(",\"end\":");
+            format_int(row, match_end);
+            row.push('}');
+            separator = true;
+            offset = match_end;
+            last_end = match_end;
+        }
+    }
+    row.append("]}}\n");
+    append_json_event(output, row, state);
+}
+
+fn finish_json_path(path: const u8[:], file_matches: i64, options: const SearchOptions&, state: SearchState&, output: u8[>..]&) {
+    let elapsed_ns = max(0, monotonic_ns() - state.JsonFileStartNs);
+    state.JsonSearches += 1;
+    if file_matches > 0 { state.JsonSearchesWithMatch += 1; }
+    state.JsonBytesSearched += state.JsonFileBytesSearched;
+    state.JsonBytesPrinted += state.JsonFileBytesPrinted;
+    state.JsonMatchedLines += state.JsonFileMatchedLines;
+    state.JsonMatches += state.JsonFileMatches;
+    state.JsonElapsedNs += elapsed_ns;
+    if state.JsonBeginPrinted && !options.Quiet {
+        var row: u8[>..] = [];
+        row.append("{\"type\":\"end\",\"data\":{\"path\":");
+        append_json_path(row, path, options);
+        row.append(",\"binary_offset\":null,\"stats\":");
+        append_json_stats(row, elapsed_ns, 1, if file_matches > 0 { 1 } else { 0 }, state.JsonFileBytesSearched,
+            state.JsonFileBytesPrinted, state.JsonFileMatchedLines, state.JsonFileMatches);
+        row.append("}}\n");
+        append_output(output, row);
+    }
+}
+
+fn emit_json_summary(options: const SearchOptions&, state: SearchState&, output: u8[>..]&) {
+    if !options.Json { return; }
+    var row: u8[>..] = [];
+    row.append("{\"type\":\"summary\",\"data\":{\"elapsed_total\":");
+    append_json_duration(row, state.JsonElapsedNs);
+    row.append(",\"stats\":");
+    append_json_stats(row, state.JsonElapsedNs, state.JsonSearches, state.JsonSearchesWithMatch, state.JsonBytesSearched,
+        state.JsonBytesPrinted, state.JsonMatchedLines, state.JsonMatches);
+    row.append("}}\n");
+    append_output(output, row);
+}
+
 fn leading_ascii_whitespace_len(text: const u8[:]) -> i64 {
     var length = 0;
     while length < text.len {
@@ -1048,13 +1281,14 @@ fn separate_context_group(
 }
 
 fn remember_context_line(
-    text:    const u8[:], line_number: i64,
+    text:    const u8[:], line_number: i64, absolute_offset: i64,
     options: const SearchOptions&, context: ContextState&,
 ) {
     if options.BeforeContext <= 0 { return; }
     context.BeforeText.append(text);
     context.BeforeText.push(record_terminator(options));
     context.BeforeNumbers.push(line_number);
+    context.BeforeOffsets.push(absolute_offset);
     while context.BeforeNumbers.len - context.BeforeNumberStart > options.BeforeContext {
         let first_newline = find(context.BeforeText[context.BeforeTextStart..], if options.NullData { "\x00" } else { "\n" });
         if first_newline < 0 { break; }
@@ -1073,13 +1307,16 @@ fn remember_context_line(
         var retained_numbers: i64[>..] = [];
         retained_numbers.append(context.BeforeNumbers[context.BeforeNumberStart..]);
         context.BeforeNumbers = copy(retained_numbers);
+        var retained_offsets: i64[>..] = [];
+        retained_offsets.append(context.BeforeOffsets[context.BeforeNumberStart..]);
+        context.BeforeOffsets = copy(retained_offsets);
         context.BeforeNumberStart = 0;
     }
 }
 
 fn emit_before_context(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
-    expression: regex::Regex&, context: ContextState&, output: u8[>..]&,
+    expression: regex::Regex&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var start = context.BeforeTextStart;
     var number_index = context.BeforeNumberStart;
@@ -1089,8 +1326,16 @@ fn emit_before_context(
         let end = start + newline;
         let number = context.BeforeNumbers[number_index];
         if number > context.LastPrinted {
-            separate_context_group(context, number, options, output);
-            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, expression, output);
+            if options.Json {
+                var raw: u8[>..] = [];
+                raw.append(context.BeforeText[start..end]);
+                if options.Crlf { raw.push('\r'); }
+                raw.push(record_terminator(options));
+                emit_json_line(path, raw, number, context.BeforeOffsets[number_index], true, options, expression, state, output);
+            } else {
+                separate_context_group(context, number, options, output);
+                print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, expression, output);
+            }
             context.LastPrinted = number;
         }
         number_index += 1;
@@ -1111,12 +1356,13 @@ fn ensure_heading(
 }
 
 fn process_line(
-    path:    const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64,
+    path:    const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64, absolute_offset: i64,
     options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
     state:   SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+    if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
     var selected = matches_line(text, options, expression);
     if selected && max_count_reached(options, file_matches) { selected = false; }
     let summaries_only = options.Count || options.FilesWithMatches || options.FilesWithoutMatch;
@@ -1125,20 +1371,26 @@ fn process_line(
     if selected {
         if !options.FilesWithoutMatch { state.AnyMatch = true; }
         file_matches += 1;
+        if options.Json {
+            state.JsonFileMatchedLines += 1;
+            if !options.InvertMatch { state.JsonFileMatches += count_line_matches(text, options, expression); }
+        }
         if options.Count && (options.CountMatches || options.OnlyMatching) {
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
         }
-        if options.Quiet && !options.FilesWithoutMatch { exit(0); }
+        if options.Quiet && !options.FilesWithoutMatch && !(options.Json && options.Stats) { exit(0); }
         if !summaries_only {
-            ensure_heading(path, show_filename, options, state, context, output);
+            if !options.Json { ensure_heading(path, show_filename, options, state, context, output); }
             if context_enabled(options) {
-                if !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
+                if !options.Json && !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
                     append_context_separator(options, output);
                 }
-                emit_before_context(path, show_filename, options, expression, context, output);
-                separate_context_group(context, line_number, options, output);
+                emit_before_context(path, show_filename, options, expression, state, context, output);
+                if !options.Json { separate_context_group(context, line_number, options, output); }
             }
-            if options.OnlyMatching && !options.InvertMatch {
+            if options.Json {
+                emit_json_line(path, raw_line, line_number, absolute_offset, false, options, expression, state, output);
+            } else if options.OnlyMatching && !options.InvertMatch {
                 print_only_matching(path, show_filename, line_number, text, options, expression, output, false);
             } else {
                 if options.Vimgrep && !options.InvertMatch {
@@ -1156,17 +1408,21 @@ fn process_line(
             }
         }
     } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
-        ensure_heading(path, show_filename, options, state, context, output);
-        separate_context_group(context, line_number, options, output);
-        print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, expression, output);
+        if options.Json {
+            emit_json_line(path, raw_line, line_number, absolute_offset, true, options, expression, state, output);
+        } else {
+            ensure_heading(path, show_filename, options, state, context, output);
+            separate_context_group(context, line_number, options, output);
+            print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, expression, output);
+        }
         context.LastPrinted = line_number;
     }
-    if context_enabled(options) && !summaries_only { remember_context_line(remembered_text, line_number, options, context); }
+    if context_enabled(options) && !summaries_only { remember_context_line(remembered_text, line_number, absolute_offset, options, context); }
 }
 
 fn process_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
-    line:         u8[>..]&, next_line: i64&,
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
     options:      const SearchOptions&, expression: regex::Regex&,
     file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
@@ -1179,7 +1435,8 @@ fn process_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline + 1]);
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
+        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
+        next_offset += line.len;
         line = [];
         next_line += 1;
         start = newline + 1;
@@ -1229,6 +1486,7 @@ fn search_binary_file(
         }
         if count == 0 { break; }
         offset += count;
+        if options.Json { state.JsonFileBytesSearched = offset; }
         count_binary_chunk(chunk, line, file_matches, state.MatchCount, options, expression);
     }
     if line.len > 0 && matches_line(line, options, expression) && !max_count_reached(options, file_matches) {
@@ -1258,6 +1516,10 @@ fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
     file_matches: i64, state: SearchState&, output: u8[>..]&,
 ) {
+    if options.Json {
+        finish_json_path(path, file_matches, options, state, output);
+        return;
+    }
     if options.FilesWithMatches && file_matches > 0 {
         if !options.Quiet {
             var row: u8[>..] = [];
@@ -1293,6 +1555,14 @@ fn search_file(
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     state.MatchCount = 0;
+    if options.Json {
+        state.JsonBeginPrinted = false;
+        state.JsonFileBytesPrinted = 0;
+        state.JsonFileBytesSearched = 0;
+        state.JsonFileMatchedLines = 0;
+        state.JsonFileMatches = 0;
+        state.JsonFileStartNs = monotonic_ns();
+    }
     var probe: u8[>..] = [];
     let probe_size = read_file(path, 0, 4096, probe);
     if probe_size < 0 {
@@ -1308,6 +1578,7 @@ fn search_file(
 
     var offset = 0;
     var next_line = 1;
+    var next_offset = 0;
     var line: u8[>..] = [];
     var file_matches = 0;
     var context = ContextState { .. };
@@ -1321,12 +1592,13 @@ fn search_file(
         }
         if count == 0 { break; }
         offset += count;
-        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
+        if options.Json { state.JsonFileBytesSearched = offset; }
+        process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
         if max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
+        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
@@ -1337,25 +1609,35 @@ fn search_stdin(
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     state.MatchCount = 0;
+    if options.Json {
+        state.JsonBeginPrinted = false;
+        state.JsonFileBytesPrinted = 0;
+        state.JsonFileBytesSearched = 0;
+        state.JsonFileMatchedLines = 0;
+        state.JsonFileMatches = 0;
+        state.JsonFileStartNs = monotonic_ns();
+    }
     var line: u8[>..] = [];
     var next_line = 1;
+    var next_offset = 0;
     var file_matches = 0;
     var checked_binary_prefix = false;
     var context = ContextState { .. };
     while true {
         var chunk: u8[>..] = [];
         if !read_stdin(chunk, CHUNK_BYTES) { break; }
+        if options.Json { state.JsonFileBytesSearched += chunk.len; }
         if !checked_binary_prefix {
             let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
             if !options.Text && !options.NullData && find(probe, "\x00") >= 0 { return; }
             checked_binary_prefix = true;
         }
-        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
+        process_chunk(path, show_filename, chunk, line, next_line, next_offset, options, expression, file_matches, state, context, output);
         if max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
-        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
+        process_line(path, show_filename, line, next_line, next_offset, options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
@@ -2037,6 +2319,10 @@ fn main() {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-q" || argument == "--quiet") {
             options.Quiet = true;
+        } else if !after_double_dash && argument == "--json" {
+            options.Json = true;
+        } else if !after_double_dash && argument == "--stats" {
+            options.Stats = true;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
         } else if !after_double_dash && argument == "--count-matches" {
@@ -2054,6 +2340,8 @@ fn main() {
             options.Null = true;
         } else if !after_double_dash && argument == "--null-data" {
             options.NullData = true;
+        } else if !after_double_dash && argument == "--crlf" {
+            options.Crlf = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && argument == "-ow" {
@@ -2480,6 +2768,7 @@ fn main() {
             else { process_file_path(file_path, entry.ShowFilename, options, expression, state, output); }
         }
     }
+    emit_json_summary(options, state, output);
     flush_output(output);
     if state.HadError { exit(2); }
     if state.AnyMatch { exit(0); }

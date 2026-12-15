@@ -119,7 +119,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_single_threaded_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f416_crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f416_crlf` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f416_crlf_multiline` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f416_crlf_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f419_zero_as_shortcut_for_null` | CLI integration | ported | pass | pass |  |
@@ -179,20 +179,20 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/input.rs::in_with_nul_byte` | CLI integration | ported | pass | pass |  |
 | `tests/input.rs::input_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/input.rs::positional_args` | CLI integration | ported | pass | pass |  |
-| `tests/json.rs::basic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::basic` | CLI integration | ported | pass | pass |  |
+| `tests/json.rs::crlf` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::multiline_empty_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/json.rs::multiline_line_terminators` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/json.rs::multiline_match_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::notutf8` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::notutf8_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::quiet_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::notutf8` | CLI integration | ported | pass | pass |  |
+| `tests/json.rs::notutf8_file` | CLI integration | ported | pass | pass |  |
+| `tests/json.rs::quiet_stats` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::r1095_crlf_empty_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::r1095_missing_crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::r1095_missing_crlf` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::r1412_look_behind_match_missing` | CLI integration | ported | pass | pass |  |
 | `tests/json.rs::r1983_multiline_adjacent_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/json.rs::r3364_multiline_adjacent_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/json.rs::replacement` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/json.rs::replacement` | CLI integration | ported | pass | pass |  |
 | `tests/max_bytes.rs::max_bytes_binary_quick` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/max_bytes.rs::max_bytes_full` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/max_bytes.rs::max_bytes_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
