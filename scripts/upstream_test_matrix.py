@@ -432,6 +432,8 @@ def probe_narrow_overflow(binary: Path, env: dict[str, str]) -> tuple[bool, str,
         note = f"overflow probe exit={result.returncode}, expected diagnostic present"
     elif "unsupported option: --path-separator" in result.stderr:
         note = "probe blocked because --path-separator is unsupported"
+    elif "unsupported option: --dfa-size-limit" in result.stderr:
+        note = "probe blocked because --dfa-size-limit is unsupported"
     elif "cannot reserve data stack address space" in result.stderr:
         note = "probe blocked by Goose 32-bit data-stack reservation"
     else:

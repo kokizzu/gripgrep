@@ -40,7 +40,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/binary.rs::mmap_text_flag` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::context_sep_default` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::context_sep_default` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::context_sep_empty` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -70,22 +70,22 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/feature.rs::f1_unknown_encoding` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::f1_utf16_auto` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1_utf16_explicit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f20_no_filename` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f2288_context_partial_override` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f20_no_filename` | CLI integration | pending | pass | pass |  |
+| `tests/feature.rs::f2288_context_partial_override` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f2361_sort_nested_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f243_column_line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f263_sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f263_sort_files_reverse` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f275_pathsep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f275_pathsep` | CLI integration | ported | pass | pass | Goose regressions cover display formats, attached/separate values, reset, byte escapes, and implicit paths |
 | `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f34_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | pending | pass | pass |  |
+| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f34_only_matching` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::f34_only_matching_line_column` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f362_dfa_size_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | fail |  |
+| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | pending | pass | fail | probe blocked because --dfa-size-limit is unsupported; see /home/kyz/.local/state/codex/gripgrep/upstream-integration-32-gg-gg-i686.log |
 | `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_parallel_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f411_single_threaded_quiet_search_stats` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -116,8 +116,8 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/feature.rs::f917_trim_max_columns_normal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_multi_standard` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f948_exit_code_error` | CLI integration | pending | pass | pass |  |
-| `tests/feature.rs::f948_exit_code_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f948_exit_code_no_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f948_exit_code_match` | CLI integration | pending | pass | pass |  |
+| `tests/feature.rs::f948_exit_code_no_match` | CLI integration | pending | pass | pass |  |
 | `tests/feature.rs::f993_null_data` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::no_context_sep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::no_context_sep_overridden` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -127,7 +127,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/input.rs::arg_stdin_consumed_by_file` | CLI integration | pending | pass | pass |  |
 | `tests/input.rs::arg_stdin_consumed_by_in` | CLI integration | pending | pass | pass |  |
 | `tests/input.rs::arg_stdin_consumed_by_in0` | CLI integration | pending | pass | pass |  |
-| `tests/input.rs::arg_stdin_consumed_by_search` | CLI integration | pending | pass | pass |  |
+| `tests/input.rs::arg_stdin_consumed_by_search` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/input.rs::in0_contains_non_existing_file` | CLI integration | pending | pass | pass |  |
 | `tests/input.rs::in0_non_existing_file` | CLI integration | pending | pass | pass |  |
 | `tests/input.rs::in0_stdin_consumed_by_file` | CLI integration | pending | pass | pass |  |
@@ -149,7 +149,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/input.rs::in_unterminated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/input.rs::in_with_nul_byte` | CLI integration | pending | pass | pass |  |
 | `tests/input.rs::input_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/input.rs::positional_args` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/input.rs::positional_args` | CLI integration | pending | pass | pass |  |
 | `tests/json.rs::basic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/json.rs::crlf` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/json.rs::multiline_empty_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -168,10 +168,10 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/max_bytes.rs::max_bytes_full` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/max_bytes.rs::max_bytes_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/max_bytes.rs::max_bytes_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::after_context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::after_context_line_numbers` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::before_context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::before_context_line_numbers` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::after_context` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::after_context_line_numbers` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::before_context` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::before_context_line_numbers` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::binary_convert` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::binary_convert_mmap` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::binary_quit` | CLI integration | pending | pass | pass |  |
@@ -179,7 +179,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::binary_search_mmap` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::binary_search_no_mmap` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::byte_offset_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::case_insensitive` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::columns` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::compressed_brotli` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::compressed_bzip2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -193,13 +193,13 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::compressed_uncompress` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::compressed_xz` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::compressed_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::context_line_numbers` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::context` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::context_line_numbers` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::count` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::count_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::count_matches_inverted` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::count_matches_via_only` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::dir` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::dir` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::file_type_add` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_type_add_compose` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_type_clear` | CLI integration | pending | pass | pass |  |
@@ -208,33 +208,33 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::file_types_negate` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_types_negate_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::files_with_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::files_with_matches` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::files_without_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::glob_always_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::glob_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_case_sensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_negate` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_case_sensitive` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::glob_negate` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::glob_not` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::glob_not_long` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::glob_not_negated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::ignore_generic` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::ignore_git` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_git_parent` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_git_parent_stop` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_git_parent_stop_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::ignore_git_parent` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_git_parent_stop` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::ignore_git_parent_stop_file` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::ignore_hidden` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::ignore_rgignore_multi_root_order` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::ignore_ripgrep` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::ignore_ripgrep_parent_no_stop` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::ignore_ripgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_ripgrep_parent_no_stop` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::include_zero` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::include_zero_override` | CLI integration | pending | pass | pass |  |
-| `tests/misc.rs::inverted` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::inverted_line_numbers` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::inverted` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::inverted_line_numbers` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::line_numbers` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::literal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::line_numbers` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::literal` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_error_length` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_error_suffix` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_k_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -242,7 +242,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::max_filesize_parse_no_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::max_filesize_suffix_overflow` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::no_ignore` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::no_ignore_hidden` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::no_ignore_hidden` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::no_parent_ignore_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::preprocessing` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::preprocessing_glob` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -251,12 +251,12 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::replace_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::replace_named_groups` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::replace_with_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::single_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::single_file` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::sort_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::sortr_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | pass |  |
+| `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::unrestricted1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::unrestricted2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -264,7 +264,7 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/misc.rs::vimgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::vimgrep_no_line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::vimgrep_no_line_no_column` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::with_filename` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::with_filename` | CLI integration | pending | pass | pass |  |
 | `tests/misc.rs::with_heading` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::with_heading_default` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::word` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -277,10 +277,10 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/multiline.rs::overlap2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/multiline.rs::stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/multiline.rs::vimgrep` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::f1757` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::f1757` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r105_part1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r105_part2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1064` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1064` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1098` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1130` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1159_exit_status` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -291,14 +291,14 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/regression.rs::r1174` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1176_line_regex` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1176_literal_file` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1203_reverse_suffix_literal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1203_reverse_suffix_literal` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1223_no_dir_check_for_default_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1259_drop_last_byte_nonl` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r127` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r128` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r127` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r128` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r131` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1311_multi_line_term_replace` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1319` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1319` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1334_crazy_literals` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1334_invert_empty_patterns` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r137` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -308,8 +308,8 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/regression.rs::r1401_look_ahead_only_matching_2` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1412_look_behind_no_replacement` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1446_respect_excludes_in_worktree` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1537` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1559` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1537` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r1559` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r156` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1573` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r16` | CLI integration | pending | pass | pass |  |
@@ -318,39 +318,39 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1765` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1838_nul_error_with_binary_detection` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r184` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r184` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r1866` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1868_context_passthru_override` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1878` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1891` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r199` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r206` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r206` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r2094` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2095` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r210` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r210` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r2198` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2208` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2236` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r2236` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r228` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r229` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r2480` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r25` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r25` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r251` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r256` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r256` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r256_j1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r270` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r270` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r2711` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r279` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r30` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3067_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r30` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r3067_gitignore_error` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r3108_files_without_match_quiet_exit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3127_gitignore_allow_unclosed_class` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | CLI integration | pending | pass | pass |  |
@@ -365,36 +365,36 @@ Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every 
 | `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r391` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r405` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r405` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r428_color_context_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r428_unrecognized_style` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r451_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r451_only_matching_as_in_issue` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r451_only_matching_as_in_issue` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r483_matching_no_stdout` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r483_non_matching_exit_code` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r49` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r493` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r50` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r506_word_not_parenthesized` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r553_flag` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r553_switch` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r553_flag` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r553_switch` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r599` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r64` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r65` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r67` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r67` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r807` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_2731` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r807` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r829_2731` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r829_2747` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r829_2778` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r829_2836` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r829_2933` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r829_original` | CLI integration | pending | pass | pass |  |
+| `tests/regression.rs::r829_2933` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_original` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r87` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r90` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r90` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r900` | CLI integration | pending | pass | pass |  |
-| `tests/regression.rs::r93` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r93` | CLI integration | pending | pass | pass |  |
 | `tests/regression.rs::r99` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace1` | Rust unit/doc | pending | not-run | not-applicable | |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace2` | Rust unit/doc | pending | not-run | not-applicable | |

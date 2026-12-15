@@ -39,8 +39,75 @@ printf 'needle excluded by parent ignore despite nested gitignore negation\n' > 
 printf 'needle feature one\n' > "$TASK_TMP/ignore-tree/feature-1.txt"
 printf 'needle feature two\n' > "$TASK_TMP/ignore-tree/feature-2.txt"
 printf 'needle feature x\n' > "$TASK_TMP/ignore-tree/feature-x.txt"
+mkdir -p "$TASK_TMP/data/pathsep-root/foo"
+printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
 
 cd "$TASK_TMP/data"
+
+"$TASK_TMP/gg" -F separator --path-separator Z pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-rootZfooZbar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd pathsep-root
+    "$TASK_TMP/gg" -F separator --path-separator Z > "$TASK_TMP/actual"
+    printf 'fooZbar:separator hit\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+"$TASK_TMP/gg" -F separator pathsep-root --path-separator=Y > "$TASK_TMP/actual"
+printf 'pathsep-rootYfooYbar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '' pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root/foo/bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '\0' pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root\0foo\0bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '\x00' pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root\0foo\0bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '\0' --path-separator=/ pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root/foo/bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '\\' pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root\\foo\\bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F separator --path-separator '\' pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-root\\foo\\bar:separator hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -l -F separator --path-separator=Y pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-rootYfooYbar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -c -F separator --path-separator=Y pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-rootYfooYbar:1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o -F separator --path-separator=Y pathsep-root > "$TASK_TMP/actual"
+printf 'pathsep-rootYfooYbar:separator\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+if "$TASK_TMP/gg" -F separator --path-separator multiple pathsep-root > "$TASK_TMP/actual" 2>&1; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 2 ]] || { printf 'expected multi-byte path separator exit 2, got %s\n' "$status" >&2; exit 1; }
+
+if "$TASK_TMP/gg" -F separator --path-separator '\\x00' pathsep-root > "$TASK_TMP/actual" 2>&1; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 2 ]] || { printf 'expected escaped multi-byte path separator exit 2, got %s\n' "$status" >&2; exit 1; }
 
 "$TASK_TMP/gg" -i -n needle . > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

@@ -46,6 +46,9 @@ root struct SearchOptions {
     SuppressFilename: bool,
     BeforeContext:    i64,
     AfterContext:     i64,
+    PathSeparator:    u8,
+    PathSeparatorSet: bool,
+    ImplicitPath:     bool,
     SkipTable:        i64[>..],
     GlobText:         u8[>..],
     GlobRules:        GlobRule[>..],
@@ -82,6 +85,7 @@ fn usage() {
     write_stdout("  -B, --before-context N Print N lines before each match\n");
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
+    write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("  -H                   Always print file names\n");
@@ -463,6 +467,16 @@ fn flush_output(output: u8[>..]&) {
     }
 }
 
+fn append_display_path(output: u8[>..]&, path: const u8[:], options: const SearchOptions&) {
+    var index = 0;
+    if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
+    while index < path.len {
+        let byte = path[index];
+        output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
+        index += 1;
+    }
+}
+
 fn append_output(output: u8[>..]&, value: const u8[:]) {
     output.append(value);
     if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
@@ -477,7 +491,7 @@ fn print_line_marked(
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
     var row: u8[>..] = [];
     if show_filename && !options.SuppressFilename {
-        row.append(path);
+        append_display_path(row, path, options);
         row.push(if context_line { '-' } else { ':' });
     }
     if options.LineNumber {
@@ -521,7 +535,7 @@ fn print_only_matching(
             }
         }
         var row: u8[>..] = [];
-        if show_filename && !options.SuppressFilename { row.append(path); row.push(':'); }
+        if show_filename && !options.SuppressFilename { append_display_path(row, path, options); row.push(':'); }
         if options.LineNumber {
             format_int(row, line_number);
             row.push(if context_line { '-' } else { ':' });
@@ -646,14 +660,14 @@ fn finish_search_path(
 ) {
     if options.FilesWithMatches && file_matches > 0 {
         var row: u8[>..] = [];
-        row.append(path);
+        append_display_path(row, path, options);
         row.push('\n');
         append_output(output, row);
         flush_output(output);
     } else if options.Count {
         var row: u8[>..] = [];
         if show_filename && !options.SuppressFilename {
-            row.append(path);
+            append_display_path(row, path, options);
             row.push(':');
         }
         format_int(row, file_matches);
@@ -973,6 +987,58 @@ fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchO
     return true;
 }
 
+fn hex_digit(byte: u8) -> i64 {
+    if byte >= '0' && byte <= '9' { return byte - '0'; }
+    if byte >= 'a' && byte <= 'f' { return byte - 'a' + 10; }
+    if byte >= 'A' && byte <= 'F' { return byte - 'A' + 10; }
+    return -1;
+}
+
+fn decode_path_separator(value: const u8[:]) -> u8[>..] {
+    var decoded: u8[>..] = [];
+    var index = 0;
+    while index < value.len {
+        if value[index] == '\\' && index + 1 < value.len {
+            let escaped = value[index + 1];
+            if escaped == '0' { decoded.push(0); index += 2; continue; }
+            if escaped == 'n' { decoded.push('\n'); index += 2; continue; }
+            if escaped == 'r' { decoded.push('\r'); index += 2; continue; }
+            if escaped == 't' { decoded.push('\t'); index += 2; continue; }
+            if escaped == 'a' { decoded.push(7); index += 2; continue; }
+            if escaped == 'b' { decoded.push(8); index += 2; continue; }
+            if escaped == 'f' { decoded.push(12); index += 2; continue; }
+            if escaped == 'v' { decoded.push(11); index += 2; continue; }
+            if escaped == '\\' { decoded.push('\\'); index += 2; continue; }
+            if escaped == 'x' && index + 3 < value.len {
+                let high = hex_digit(value[index + 2]);
+                let low = hex_digit(value[index + 3]);
+                if high >= 0 && low >= 0 {
+                    decoded.push((high * 16 + low) as u8);
+                    index += 4;
+                    continue;
+                }
+            }
+        }
+        decoded.push(value[index]);
+        index += 1;
+    }
+    return decoded;
+}
+
+fn set_path_separator(value: const u8[:], options: SearchOptions&) -> bool {
+    let separator = decode_path_separator(value);
+    if separator.len > 1 {
+        var message: u8[>..] = [];
+        message.append("path separator must be exactly one byte, got ");
+        format_int(message, separator.len);
+        report_error(message);
+        return false;
+    }
+    options.PathSeparatorSet = separator.len == 1;
+    if options.PathSeparatorSet { options.PathSeparator = separator[0]; }
+    return true;
+}
+
 fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, bool {
     let count, valid = parse_int(value);
     if !valid || count < 0 {
@@ -1010,8 +1076,16 @@ fn main() {
         if !after_double_dash && argument == "--version" {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
-        }
-        if !after_double_dash && (argument == "-F" || argument == "--fixed-strings") {
+        } else if !after_double_dash && argument == "--path-separator" {
+            index += 1;
+            if index >= argv.len {
+                report_error("--path-separator requires a value");
+                exit(2);
+            }
+            if !set_path_separator(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 17 && argument[..17] == "--path-separator=" {
+            if !set_path_separator(argument[17..], options) { exit(2); }
+        } else if !after_double_dash && (argument == "-F" || argument == "--fixed-strings") {
             options.FixedStrings = true;
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
             options.IgnoreCase = true;
@@ -1115,7 +1189,10 @@ fn main() {
         usage();
         exit(2);
     }
-    if paths.len == 0 { paths.push("."); }
+    if paths.len == 0 {
+        paths.push(".");
+        options.ImplicitPath = true;
+    }
     if options.FilesWithMatches { options.Count = false; }
 
     if !options.FixedStrings {
