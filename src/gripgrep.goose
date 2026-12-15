@@ -131,6 +131,51 @@ fn process_line(
     }
 }
 
+fn process_chunk(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, output: u8[>..]&,
+) {
+    var start = 0;
+    while start < chunk.len {
+        let relative_newline = find(chunk[start..], "\n");
+        if relative_newline < 0 {
+            line.append(chunk[start..]);
+            break;
+        }
+        let newline = start + relative_newline;
+        line.append(chunk[start..newline + 1]);
+        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
+        line = [];
+        next_line += 1;
+        start = newline + 1;
+    }
+}
+
+fn finish_search_path(
+    path:         const u8[:], show_filename: bool, options: const SearchOptions&,
+    file_matches: i64, output: u8[>..]&,
+) {
+    if options.FilesWithMatches && file_matches > 0 {
+        var row: u8[>..] = [];
+        row.append(path);
+        row.push('\n');
+        append_output(output, row);
+        flush_output(output);
+    } else if options.Count {
+        var row: u8[>..] = [];
+        if show_filename && !options.SuppressFilename {
+            row.append(path);
+            row.push(':');
+        }
+        format_int(row, file_matches);
+        row.push('\n');
+        append_output(output, row);
+        flush_output(output);
+    }
+}
+
 fn search_file(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
@@ -158,43 +203,36 @@ fn search_file(
         }
         if count == 0 { break; }
         offset += count;
-
-        var start = 0;
-        while start < count {
-            let relative_newline = find(chunk[start..count], "\n");
-            if relative_newline < 0 {
-                line.append(chunk[start..count]);
-                break;
-            }
-            let newline = start + relative_newline;
-            line.append(chunk[start..newline + 1]);
-            process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
-            line = [];
-            next_line += 1;
-            start = newline + 1;
-        }
+        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, output);
     }
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
     }
+    finish_search_path(path, show_filename, options, file_matches, output);
+}
 
-    if options.FilesWithMatches && file_matches > 0 {
-        var row: u8[>..] = [];
-        row.append(path);
-        row.push('\n');
-        append_output(output, row);
-        flush_output(output);
-    } else if options.Count {
-        var row: u8[>..] = [];
-        if show_filename && !options.SuppressFilename {
-            row.append(path);
-            row.push(':');
+fn search_stdin(
+    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
+) {
+    var line: u8[>..] = [];
+    var next_line = 1;
+    var file_matches = 0;
+    var checked_binary_prefix = false;
+    while true {
+        var chunk: u8[>..] = [];
+        if !read_stdin(chunk, CHUNK_BYTES) { break; }
+        if !checked_binary_prefix {
+            let probe = if chunk.len > 4096 { chunk[..4096] } else { chunk };
+            if find(probe, "\x00") >= 0 { return; }
+            checked_binary_prefix = true;
         }
-        format_int(row, file_matches);
-        row.push('\n');
-        append_output(output, row);
-        flush_output(output);
+        process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, output);
     }
+    if line.len > 0 {
+        process_line(path, show_filename, line, next_line, options, expression, file_matches, state, output);
+    }
+    finish_search_path(path, show_filename, options, file_matches, output);
 }
 
 fn hidden_name(name: const u8[:]) -> bool { return name.len > 0 && name[0] == '.'; }
@@ -260,7 +298,7 @@ fn main() {
             }
             options.Pattern = argv[index];
             has_pattern = true;
-        } else if !after_double_dash && argument.len > 0 && argument[0] == '-' {
+        } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
             report_error(str("unsupported option: ", argument));
             exit(2);
         } else if !has_pattern {
@@ -301,7 +339,7 @@ fn main() {
     var pending: u8[>..] = [];
     for path_index in paths.len {
         let path = paths[path_index];
-        let show_filename = options.ForceFilename || paths.len > 1 || is_dir(path);
+        let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
         pending.append(path);
@@ -319,7 +357,9 @@ fn main() {
         path.append(pending[path_start..path_end]);
         pending_index = path_end + 1;
 
-        if is_dir(path) {
+        if path == "-" {
+            search_stdin(path, show_filename, options, expression, state, output);
+        } else if is_dir(path) {
             if depth >= MAX_DEPTH { continue; }
             var names: u8[>..] = [];
             if !list_dir(path, names) {

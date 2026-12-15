@@ -13,6 +13,7 @@ printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
 printf 'needle secret\n' > "$TASK_TMP/data/.hidden-dir/secret.txt"
 printf 'a+b\nab\na+b\n' > "$TASK_TMP/data/literal.txt"
 printf 'aaaaab\nabcacabcab\n' > "$TASK_TMP/data/search-edges.txt"
+printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 
 cd "$TASK_TMP/data"
@@ -67,6 +68,18 @@ rg -Fxq './.hidden-dir/secret.txt' "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F tail-without-newline no-final-newline.txt > "$TASK_TMP/actual"
 printf 'tail-without-newline\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -i -n needle - < "$TASK_TMP/stdin.txt" > "$TASK_TMP/actual"
+printf '2:needle from stdin\n3:NEEDLE second\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading -F -i -n -- needle - < "$TASK_TMP/stdin.txt" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F -i -c needle - < "$TASK_TMP/stdin.txt" > "$TASK_TMP/actual"
+printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg -F -i -c -- needle - < "$TASK_TMP/stdin.txt" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --version | rg -qx 'grip/gg 0\.1\.0'

@@ -30,14 +30,15 @@ that executable when the command exits.
 - Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
   names (`-l`).
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
-  (`--hidden`), and filename controls (`-H`, `--no-filename`).
+  (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input
+  when `-` is given as a path.
 - Recursive directory traversal, sorted directory entries, and exit statuses
   `0` for a match, `1` for no matches, and `2` for an error.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not read standard input, honor `.gitignore` or `.ignore`, follow all
-ripgrep option conventions, search multiline or compressed input, or provide
-parallel search, context, JSON, PCRE2, or Unicode case folding. Goose's regex
+does not honor `.gitignore` or `.ignore`, follow all ripgrep option conventions,
+search multiline or compressed input, or provide parallel search, context,
+JSON, PCRE2, or Unicode case folding. Goose's regex
 library does not implement anchors or word-boundary assertions. Case folding
 is ASCII-only. Files with a NUL byte in the first 4096 bytes are skipped, and
 paths containing newline characters are not supported by the current directory
