@@ -57,11 +57,12 @@ var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
 
 struct GlobRule {
-    Include:       bool = true,
-    DirectoryOnly: bool = false,
-    Anchored:      bool = false,
-    PatternStart:  i64  = 0,
-    PatternEnd:    i64  = 0,
+    Include:         bool = true,
+    DirectoryOnly:   bool = false,
+    Anchored:        bool = false,
+    CaseInsensitive: bool = false,
+    PatternStart:    i64  = 0,
+    PatternEnd:      i64  = 0,
 }
 
 struct FileTypeDef {
@@ -214,6 +215,7 @@ root struct SearchOptions {
     TypeDefinitions:          FileTypeDef[>..],
     TypeSelections:           FileTypeSelection[>..],
     TypeList:                 bool,
+    GlobCaseInsensitive:      bool,
     IgnoreFiles:              const u8[:][>..],
     CaptureNames:             CaptureName[>..],
 }
@@ -319,6 +321,9 @@ fn usage() {
     write_stdout("      --type-add SPEC  Add a file type definition\n");
     write_stdout("      --type-clear TYPE Clear a file type definition\n");
     write_stdout("      --type-list      List supported file types\n");
+    write_stdout("  -G, --glob-not GLOB  Exclude paths with a glob\n");
+    write_stdout("      --iglob GLOB     Match a glob without ASCII case sensitivity\n");
+    write_stdout("      --glob-case-insensitive\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
     write_stdout("      --sortr path      Sort files by path in reverse order\n");
@@ -460,6 +465,15 @@ recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const 
     }
     if text[text_at] != current { return false; }
     return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
+}
+
+fn glob_match_case(pattern: const u8[:], text: const u8[:], case_insensitive: bool) -> bool {
+    if !case_insensitive { return glob_match_from(pattern, 0, text, 0); }
+    var folded_pattern: u8[>..] = [];
+    var folded_text:    u8[>..] = [];
+    for byte in pattern { folded_pattern.push(lower_ascii(byte)); }
+    for byte in text { folded_text.push(lower_ascii(byte)); }
+    return glob_match_from(folded_pattern, 0, folded_text, 0);
 }
 
 fn strip_dot_slash(path: const u8[:]) -> const u8[:] {
@@ -2795,13 +2809,13 @@ fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
     return child;
 }
 
-fn add_command_glob(value: const u8[:], options: SearchOptions&) -> bool {
+fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive: bool, options: SearchOptions&) -> bool {
     var pattern = value;
-    var include = true;
+    var include = default_include;
     var anchored = false;
     var directory_only = false;
     if pattern.len > 0 && pattern[0] == '!' {
-        include = false;
+        include = !include;
         pattern = pattern[1..];
     }
     if pattern.len > 0 && pattern[0] == '/' {
@@ -2833,6 +2847,7 @@ fn add_command_glob(value: const u8[:], options: SearchOptions&) -> bool {
     rule.Include = include;
     rule.DirectoryOnly = directory_only;
     rule.Anchored = anchored;
+    rule.CaseInsensitive = case_insensitive;
     rule.PatternStart = options.GlobText.len;
     options.GlobText.append(pattern);
     rule.PatternEnd = options.GlobText.len;
@@ -2841,23 +2856,23 @@ fn add_command_glob(value: const u8[:], options: SearchOptions&) -> bool {
 }
 
 fn command_glob_matches(
-    rule: const GlobRule&, path: const u8[:], is_directory: bool, patterns: const u8[:],
+    rule: const GlobRule&, path: const u8[:], is_directory: bool, patterns: const u8[:], global_case_insensitive: bool,
 ) -> bool {
     if rule.DirectoryOnly && !is_directory { return false; }
     let pattern = patterns[rule.PatternStart..rule.PatternEnd];
     let has_slash = find(pattern, "/") >= 0;
     let clean_path = strip_dot_slash(path);
-    if rule.Anchored || has_slash { return glob_match_from(pattern, 0, clean_path, 0); }
+    if rule.Anchored || has_slash { return glob_match_case(pattern, clean_path, rule.CaseInsensitive || global_case_insensitive); }
     var component_start = 0;
     for index in clean_path.len {
         if clean_path[index] == '/' { component_start = index + 1; }
     }
-    return glob_match_from(pattern, 0, clean_path[component_start..], 0);
+    return glob_match_case(pattern, clean_path[component_start..], rule.CaseInsensitive || global_case_insensitive);
 }
 
-fn command_glob_matches_parent(rule: const GlobRule&, path: const u8[:], patterns: const u8[:]) -> bool {
+fn command_glob_matches_parent(rule: const GlobRule&, path: const u8[:], patterns: const u8[:], global_case_insensitive: bool) -> bool {
     for slash in path.len {
-        if path[slash] == '/' && slash > 0 && command_glob_matches(rule, path[..slash], true, patterns) { return true; }
+        if path[slash] == '/' && slash > 0 && command_glob_matches(rule, path[..slash], true, patterns, global_case_insensitive) { return true; }
     }
     return false;
 }
@@ -2871,8 +2886,8 @@ fn command_glob_decision(path: const u8[:], is_directory: bool, options: const S
     var matched = false;
     for index in options.GlobRules.len {
         let rule = options.GlobRules[index];
-        let direct_match = command_glob_matches(rule, path, is_directory, options.GlobText);
-        let inherited_exclusion = !rule.Include && command_glob_matches_parent(rule, path, options.GlobText);
+        let direct_match = command_glob_matches(rule, path, is_directory, options.GlobText, options.GlobCaseInsensitive);
+        let inherited_exclusion = !rule.Include && command_glob_matches_parent(rule, path, options.GlobText, options.GlobCaseInsensitive);
         if direct_match || inherited_exclusion {
             matched = true;
             allowed = rule.Include;
@@ -3649,16 +3664,38 @@ fn main() {
             if !select_file_type(argument[11..], false, options) { exit(2); }
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-T" {
             if !select_file_type(argument[2..], false, options) { exit(2); }
+        } else if !after_double_dash && argument == "--glob-case-insensitive" {
+            options.GlobCaseInsensitive = true;
+        } else if !after_double_dash && (argument == "--iglob" || argument == "-iglob") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }
+            if !add_command_glob(argv[index], true, true, options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 8 && argument[..8] == "--iglob=" {
+            if !add_command_glob(argument[8..], true, true, options) { exit(2); }
+        } else if !after_double_dash && argument.len > 6 && argument[..6] == "-iglob" {
+            var value = argument[6..];
+            if value[0] == '=' { value = value[1..]; }
+            if !add_command_glob(value, true, true, options) { exit(2); }
+        } else if !after_double_dash && (argument == "-G" || argument == "--glob-not") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }
+            if !add_command_glob(argv[index], false, false, options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--glob-not=" {
+            if !add_command_glob(argument[11..], false, false, options) { exit(2); }
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-G" {
+            var value = argument[2..];
+            if value[0] == '=' { value = value[1..]; }
+            if !add_command_glob(value, false, false, options) { exit(2); }
         } else if !after_double_dash && (argument == "-g" || argument == "--glob") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }
-            if !add_command_glob(argv[index], options) { exit(2); }
+            if !add_command_glob(argv[index], true, false, options) { exit(2); }
         } else if !after_double_dash && argument.len >= 7 && argument[..7] == "--glob=" {
-            if !add_command_glob(argument[7..], options) { exit(2); }
+            if !add_command_glob(argument[7..], true, false, options) { exit(2); }
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-g" {
             var value = argument[2..];
             if value[0] == '=' { value = value[1..]; }
-            if !add_command_glob(value, options) { exit(2); }
+            if !add_command_glob(value, true, false, options) { exit(2); }
         } else if !after_double_dash && argument == "--passthru" {
             options.Passthru = true;
             options.BeforeContext = 0;

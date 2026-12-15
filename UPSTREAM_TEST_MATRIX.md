@@ -240,13 +240,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::files_with_matches` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::files_without_match` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::glob` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::glob_always_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_always_case_insensitive` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_case_insensitive` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::glob_case_sensitive` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::glob_negate` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::glob_not` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_not_long` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::glob_not_negated` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::glob_not` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_not_long` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::glob_not_negated` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_generic` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | ported | pass | pass |  |

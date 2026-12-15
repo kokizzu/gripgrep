@@ -70,7 +70,9 @@ that executable when the command exits.
   follows a match; it overrides multiline mode according to option order.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
-- Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
+- Include/exclude path globs (`-g`, `-G`, `--glob-not`), case-insensitive
+  globs (`--iglob`, `--glob-case-insensitive`), and nested `.gitignore` /
+  `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--with-filename`,
   `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
@@ -90,8 +92,9 @@ that executable when the command exits.
   and `-uuu` progressively disable VCS/dot ignore files, include hidden paths,
   and report matching binary files.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
-  trailing `/` directory rules, and `!` exclusions; later matching `-g` rules
-  take precedence. Nested `.ignore` rules take precedence over `.gitignore`.
+  trailing `/` directory rules, and `!` exclusions; later matching `-g`/`-G`
+  rules take precedence. Case-insensitive glob matching folds ASCII only.
+  Nested `.ignore` rules take precedence over `.gitignore`.
 - Recursive directory traversal, sorted directory entries, and exit statuses
   `0` for a match, `1` for no matches, and `2` for an error.
 - `-d NUM`, `--max-depth NUM`, and `--maxdepth NUM` limit recursive traversal
