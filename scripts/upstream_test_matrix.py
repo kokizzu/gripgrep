@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -98,6 +99,24 @@ def state_dir() -> Path:
     return path
 
 
+def test_temp_dir(scratch: Path) -> Path:
+    marker = scratch / "UPSTREAM_COMMIT"
+    if not marker.is_file():
+        raise ValueError(f"verified upstream scratch marker is missing: {marker}")
+    commit = marker.read_text(encoding="utf-8").strip()
+    path = Path("/dev/shm") / f"{scratch.name}-temp"
+    temp_marker = path / "UPSTREAM_COMMIT"
+    if path.exists():
+        if not temp_marker.is_file() and not any(path.iterdir()):
+            temp_marker.write_text(commit + "\n", encoding="utf-8")
+        if not temp_marker.is_file() or temp_marker.read_text(encoding="utf-8").strip() != commit:
+            raise ValueError(f"refusing to reuse unverified test temporary directory: {path}")
+    else:
+        path.mkdir(parents=True)
+        temp_marker.write_text(commit + "\n", encoding="utf-8")
+    return path
+
+
 def patched_test_util(source: Path) -> None:
     path = source / "tests/util.rs"
     text = path.read_text(encoding="utf-8")
@@ -112,13 +131,24 @@ def patched_test_util(source: Path) -> None:
 
 
 def cargo_env(scratch: Path) -> dict[str, str]:
-    env = os.environ.copy()
-    (scratch / "tmp").mkdir(parents=True, exist_ok=True)
-    env["TMPDIR"] = str(scratch / "tmp")
-    env["CARGO_TARGET_DIR"] = str(scratch / "cargo-target")
-    env["CARGO_TERM_COLOR"] = "never"
-    env["RUSTUP_TOOLCHAIN"] = UPSTREAM_RUST
-    return env
+    test_tmp = test_temp_dir(scratch)
+    home = scratch / "test-home"
+    (home / ".config").mkdir(parents=True, exist_ok=True)
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(home),
+        "TMPDIR": str(test_tmp),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "CARGO_HOME": os.environ.get("CARGO_HOME", str(Path.home() / ".cargo")),
+        "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", str(Path.home() / ".rustup")),
+        "CARGO_TARGET_DIR": str(scratch / "cargo-target"),
+        "CARGO_TERM_COLOR": "never",
+        "RUSTUP_TOOLCHAIN": UPSTREAM_RUST,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+    }
 
 
 def install_toolchain(version: str) -> None:
@@ -198,22 +228,22 @@ def make_matrix(commit: str, integration: list[tuple[str, str]],
         f"Optional PCRE2 variants: {len(integration)} additional integration executions. Every variant is listed; Goose has no PCRE2 backend, so these remain an explicit compatibility difference until implemented.",
         "Rust unit and doc tests are listed individually because they target ripgrep's internal Rust APIs. Map each to a Goose CLI behavior test where applicable; mark only truly implementation-specific cases `internal-only` with a reason.",
         "Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every source case remains listed.", "",
-        "| Upstream test ID | Kind | Port status | GG result | Notes |", "| --- | --- | --- | --- | --- |",
+        "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |", "| --- | --- | --- | --- | --- | --- |",
     ]
     for path, name in integration:
         module_name = f"{Path(path).stem}::{name}"
         if module_name in runnable_integration:
-            rows.append(f"| `{path}::{name}` | CLI integration | pending | not-run | |")
+            rows.append(f"| `{path}::{name}` | CLI integration | pending | not-run | not-run | |")
         else:
-            rows.append(f"| `{path}::{name}` | CLI integration | pending | platform-gated | Not built by upstream Cargo test target on this Linux host |")
+            rows.append(f"| `{path}::{name}` | CLI integration | pending | platform-gated | platform-gated | Requires 32-bit target; upstream source has `#[cfg(target_pointer_width = \"32\")]` |")
     for target, name in other:
-        rows.append(f"| `{target}::{name}` | Rust unit/doc | pending | not-applicable | |")
+        rows.append(f"| `{target}::{name}` | Rust unit/doc | pending | not-run | not-applicable | |")
     for path, name in integration:
-        rows.append(f"| `PCRE2::{path}::{name}` | Optional PCRE2 integration | pending | unsupported | No Goose PCRE2 backend |")
+        rows.append(f"| `PCRE2::{path}::{name}` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |")
     return "\n".join(rows) + "\n"
 
 
-def create_matrix(ref: str, output: Path, scratch: Path) -> None:
+def create_matrix(ref: str, output: Path, scratch: Path, *, replace: bool = False) -> None:
     commit = resolve_commit(ref)
     integration = source_integration_tests(commit)
     source = prepare_source(commit, scratch)
@@ -230,14 +260,20 @@ def create_matrix(ref: str, output: Path, scratch: Path) -> None:
         raise ValueError("Cargo listed no non-integration upstream tests")
     runnable = {name for _, name in cargo_integration}
     output.parent.mkdir(parents=True, exist_ok=True)
-    if output.exists():
+    if output.exists() and not replace:
         raise FileExistsError(f"refusing to replace existing matrix: {output}")
-    output.write_text(make_matrix(commit, integration, runnable, other), encoding="utf-8")
+    staged = output.with_name(output.name + f".tmp.{os.getpid()}")
+    try:
+        staged.write_text(make_matrix(commit, integration, runnable, other), encoding="utf-8")
+        os.replace(staged, output)
+    finally:
+        if staged.exists():
+            staged.unlink()
     print(f"Created {output}: {len(runnable)} Linux integration + {len(integration)-len(runnable)} platform-gated + {len(other)} Rust unit/doc + {len(integration)} optional PCRE2 cases.")
     print(f"Cargo inventory log: {log}")
 
 
-def check_matrix(ref: str, output: Path) -> None:
+def check_matrix(ref: str, output: Path, scratch: Path) -> None:
     commit = resolve_commit(ref)
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{commit}`" not in text:
@@ -254,12 +290,23 @@ def check_matrix(ref: str, output: Path) -> None:
         raise ValueError(f"CLI matrix mismatch: {len(expected_cli-actual_cli)} missing, {len(actual_cli-expected_cli)} extra")
     if len(pcre2) != len(integration):
         raise ValueError(f"expected {len(integration)} explicit PCRE2 cases, found {len(pcre2)}")
-    if not any(" | Rust unit/doc | " in line for line in text.splitlines()):
-        raise ValueError("matrix has no compiled Rust unit/doc test rows")
-    print(f"Verified {len(expected_cli)} CLI and {len(pcre2)} PCRE2 rows, plus the Cargo-enumerated unit/doc rows.")
+    source = prepare_source(commit, scratch)
+    patched_test_util(source)
+    log = state_dir() / "upstream-cargo-test-list.log"
+    cargo_output, exit_code = run_capture(["cargo", "test", "--workspace", "--", "--list"],
+                                          cwd=source, env=cargo_env(scratch), log=log)
+    if exit_code != 0:
+        raise RuntimeError(f"Cargo test inventory check failed; full output: {log}")
+    source_names = {f"{Path(path).stem}::{name}" for path, name in integration}
+    all_tests, cargo_integration = parse_cargo_list(cargo_output, source_names)
+    expected_other = {f"{target}::{name}" for target, name in all_tests if (target, name) not in cargo_integration}
+    actual_other = {row_id(line) for line in text.splitlines() if "| Rust unit/doc |" in line}
+    if actual_other != expected_other:
+        raise ValueError(f"unit/doc matrix mismatch: {len(expected_other-actual_other)} missing, {len(actual_other-expected_other)} extra")
+    print(f"Verified {len(expected_cli)} CLI, {len(pcre2)} PCRE2, and {len(expected_other)} Cargo unit/doc test IDs.")
 
 
-def update_integration_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int]:
+def update_integration_results(output: Path, test_output: str, log: Path, role: str) -> tuple[int, int, int]:
     results = {match.group(1): match.group(2) for line in test_output.splitlines()
                if (match := RESULT_TEST.match(line))}
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -288,8 +335,9 @@ def update_integration_results(output: Path, test_output: str, log: Path) -> tup
             result_text = "not-run"
             note = f"No result in this run; see {log}"
         parts = line.split("|")
-        parts[4] = f" {result_text} "
-        parts[5] = f" {note} "
+        result_index = 4 if role == "reference" else 5
+        parts[result_index] = f" {result_text} "
+        parts[6] = f" {note} "
         changed.append("|".join(parts))
     total = sum(1 for line in lines if "| CLI integration |" in line)
     platform_gated = sum(1 for line in lines if "| CLI integration |" in line and "| platform-gated |" in line)
@@ -297,62 +345,111 @@ def update_integration_results(output: Path, test_output: str, log: Path) -> tup
     return passed, failed, max(0, total - platform_gated - passed - failed)
 
 
-def run_integration(ref: str, binary: Path, output: Path, scratch: Path) -> None:
+def probe_ignore_behavior(binary: Path, env: dict[str, str]) -> tuple[str, tuple[int, str], tuple[int, str], tuple[int, str]]:
+    version = subprocess.run([str(binary), "--version"], cwd=env["TMPDIR"], env=env,
+                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True).stdout.splitlines()[0]
+    with tempfile.TemporaryDirectory(prefix="probe-", dir=env["TMPDIR"]) as directory:
+        root = Path(directory)
+        (root / ".gitignore").write_text("foo\n", encoding="utf-8")
+        (root / "foo").write_text("", encoding="utf-8")
+        (root / "bar").write_text("", encoding="utf-8")
+        common = [str(binary), "--path-separator", "/", "--sort", "path", "--files"]
+        default = subprocess.run(common, cwd=root, env=env, text=True, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, check=False)
+        required = subprocess.run(common + ["--require-git"], cwd=root, env=env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        optional = subprocess.run(common + ["--no-require-git"], cwd=root, env=env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+        default_result = (default.returncode, default.stdout)
+        required_result = (required.returncode, required.stdout)
+        optional_result = (optional.returncode, optional.stdout)
+    return version, default_result, required_result, optional_result
+
+
+def run_integration(ref: str, binary: Path, output: Path, scratch: Path, role: str) -> None:
     commit = resolve_commit(ref)
     source = prepare_source(commit, scratch)
     patched_test_util(source)
     binary = binary.expanduser().resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError(f"test binary is missing or not executable: {binary}")
-    log = state_dir() / f"upstream-integration-{binary.name}.log"
+    log = state_dir() / f"upstream-integration-{role}-{binary.name}.log"
     env = cargo_env(scratch)
     env["GRIPGREP_TEST_BINARY"] = str(binary)
     env.pop("RIPGREP_CONFIG_PATH", None)
+    version, default_probe, required_probe, optional_probe = probe_ignore_behavior(binary, env)
+    print(f"{role} binary: {version}")
+    print(f"Ignore probe default: {default_probe}")
+    print(f"Ignore probe --require-git: {required_probe}")
+    print(f"Ignore probe --no-require-git: {optional_probe}")
+    expected_default = (0, "bar\nfoo\n")
+    expected_optional = (0, "bar\n")
+    if role == "reference" and (default_probe != expected_default or required_probe != expected_default or optional_probe != expected_optional):
+        raise RuntimeError("upstream reference probe did not match the isolated fixture expectations")
     started = time.monotonic()
     output_text, exit_code = run_capture(["cargo", "test", "--package", "ripgrep", "--test", "integration", "--", "--test-threads=1"],
                                          cwd=source, env=env, log=log, allow_failure=True)
     elapsed = time.monotonic() - started
     with log.open("a", encoding="utf-8") as stream:
         stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
-    passed, failed, not_run = update_integration_results(output, output_text, log)
+    passed, failed, not_run = update_integration_results(output, output_text, log, role)
     platform_gated = sum(1 for line in output.read_text(encoding="utf-8").splitlines()
                          if "| CLI integration |" in line and "| platform-gated |" in line)
-    print(f"Integration result against {binary}: {passed} passed, {failed} failed, {not_run} runnable not reported, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
+    print(f"{role} integration result against {binary}: {passed} passed, {failed} failed, {not_run} runnable not reported, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
     print(f"Full test log: {log}")
     if exit_code != 0 or passed + failed + not_run != INTEGRATION_COUNT - platform_gated or failed or not_run:
         raise RuntimeError(f"expected every Linux-buildable integration case to report a result")
 
 
 def plan_clean(scratch: Path) -> None:
-    if not scratch.exists():
-        print(f"Nothing to remove: {scratch}")
-        return
-    if not (scratch / "UPSTREAM_COMMIT").is_file():
+    if scratch.exists() and not (scratch / "UPSTREAM_COMMIT").is_file():
         raise ValueError(f"refusing to inspect unowned scratch directory: {scratch}")
-    size = sum(p.stat().st_size for p in scratch.rglob("*") if p.is_file())
-    print(f"Reviewed task-owned scratch directory: {scratch} ({size} bytes of files)")
-    for child in sorted(scratch.iterdir()):
-        kind = "directory" if child.is_dir() else "file"
-        print(f"{kind}: {child}")
+    if scratch.exists():
+        size = sum(p.stat().st_size for p in scratch.rglob("*") if p.is_file())
+        print(f"Reviewed task-owned scratch directory: {scratch} ({size} bytes of files)")
+        for child in sorted(scratch.iterdir()):
+            kind = "directory" if child.is_dir() else "file"
+            print(f"{kind}: {child}")
+    else:
+        print(f"Scratch directory is absent: {scratch}")
+    temp_dir = Path("/dev/shm") / f"{scratch.name}-temp"
+    if temp_dir.exists():
+        marker = temp_dir / "UPSTREAM_COMMIT"
+        if not marker.is_file() or (scratch.exists() and marker.read_text(encoding="utf-8").strip() != (scratch / "UPSTREAM_COMMIT").read_text(encoding="utf-8").strip()):
+            raise ValueError(f"refusing to inspect unverified test temporary directory: {temp_dir}")
+        size = sum(p.stat().st_size for p in temp_dir.rglob("*") if p.is_file())
+        print(f"Reviewed test temporary directory: {temp_dir} ({size} bytes of files)")
+        for child in sorted(temp_dir.iterdir()):
+            kind = "directory" if child.is_dir() else "file"
+            print(f"{kind}: {child}")
 
 
 def clean(scratch: Path) -> None:
-    if not scratch.exists():
-        print(f"Already absent: {scratch}")
-        return
-    if not (scratch / "UPSTREAM_COMMIT").is_file():
+    if scratch.exists() and not (scratch / "UPSTREAM_COMMIT").is_file():
         raise ValueError(f"refusing to remove unowned scratch directory: {scratch}")
-    shutil.rmtree(scratch)
-    print(f"Removed reviewed task-owned scratch: {scratch}")
+    temp_dir = Path("/dev/shm") / f"{scratch.name}-temp"
+    if temp_dir.exists():
+        if not (temp_dir / "UPSTREAM_COMMIT").is_file():
+            raise ValueError(f"refusing to remove unowned test temporary directory: {temp_dir}")
+        if scratch.exists() and (temp_dir / "UPSTREAM_COMMIT").read_text(encoding="utf-8").strip() != (scratch / "UPSTREAM_COMMIT").read_text(encoding="utf-8").strip():
+            raise ValueError(f"test temporary directory belongs to another upstream commit: {temp_dir}")
+        shutil.rmtree(temp_dir)
+        print(f"Removed reviewed task-owned test temporary directory: {temp_dir}")
+    if scratch.exists():
+        shutil.rmtree(scratch)
+        print(f"Removed reviewed task-owned scratch: {scratch}")
+    else:
+        print(f"Already absent: {scratch}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "check", "integration", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
     parser.add_argument("--binary", default="build/gg")
+    parser.add_argument("--role", choices=("reference", "gg"), default="gg")
     parser.add_argument("--scratch", default=DEFAULT_SCRATCH)
     args = parser.parse_args()
     output = Path(args.output).expanduser()
@@ -360,12 +457,12 @@ def main() -> int:
         output = repo_root() / output
     scratch = scratch_root(args.scratch)
 
-    if args.mode == "create":
-        create_matrix(args.ref, output, scratch)
+    if args.mode in ("create", "refresh"):
+        create_matrix(args.ref, output, scratch, replace=args.mode == "refresh")
     elif args.mode == "check":
-        check_matrix(args.ref, output)
+        check_matrix(args.ref, output, scratch)
     elif args.mode == "integration":
-        run_integration(args.ref, Path(args.binary), output, scratch)
+        run_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
