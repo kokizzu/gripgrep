@@ -96,8 +96,9 @@ that executable when the command exits.
   `0` for a match, `1` for no matches, and `2` for an error.
 - `-d NUM`, `--max-depth NUM`, and `--maxdepth NUM` limit recursive traversal
   depth; a depth of zero searches only explicitly named files.
-- Path ordering with `--sort path`, `--sortr path`, or `--sort-files`. Timestamp
-  sort keys (`accessed`, `modified`, and `created`) are not implemented yet.
+- Path ordering with `--sort path`, `--sortr path`, or `--sort-files`, plus
+  last-accessed-time ordering with `--sort accessed` and `--sortr accessed`.
+  Last-modified and creation-time sort keys are not implemented yet.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search compressed input, or

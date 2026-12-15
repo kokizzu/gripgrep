@@ -161,6 +161,15 @@ mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
 printf 'needle nested a\n' > "$TASK_TMP/sort-order/a-dir/child.txt"
 printf 'needle root b\n' > "$TASK_TMP/sort-order/b.txt"
 printf 'needle nested c\n' > "$TASK_TMP/sort-order/c-dir/child.txt"
+mkdir -p "$TASK_TMP/sort-accessed/dir"
+printf 'needle a\n' > "$TASK_TMP/sort-accessed/a"
+printf 'needle c\n' > "$TASK_TMP/sort-accessed/dir/c"
+printf 'needle b\n' > "$TASK_TMP/sort-accessed/b"
+printf 'needle d\n' > "$TASK_TMP/sort-accessed/dir/d"
+touch -a -d '2001-01-01 00:00:00 UTC' "$TASK_TMP/sort-accessed/a"
+touch -a -d '2001-01-02 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/c"
+touch -a -d '2001-01-03 00:00:00 UTC' "$TASK_TMP/sort-accessed/b"
+touch -a -d '2001-01-04 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/d"
 
 (
     cd "$TASK_TMP/null-files"
@@ -496,6 +505,24 @@ cat > "$TASK_TMP/expected" <<EOF
 $TASK_TMP/sort-order/a-dir/child.txt
 $TASK_TMP/sort-order/b.txt
 $TASK_TMP/sort-order/c-dir/child.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort accessed --files "$TASK_TMP/sort-accessed" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<EOF
+$TASK_TMP/sort-accessed/a
+$TASK_TMP/sort-accessed/dir/c
+$TASK_TMP/sort-accessed/b
+$TASK_TMP/sort-accessed/dir/d
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sortr accessed --files "$TASK_TMP/sort-accessed" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<EOF
+$TASK_TMP/sort-accessed/dir/d
+$TASK_TMP/sort-accessed/b
+$TASK_TMP/sort-accessed/dir/c
+$TASK_TMP/sort-accessed/a
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

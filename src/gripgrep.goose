@@ -37,6 +37,15 @@ fn file_size(path: const u8[:]) -> u64, bool {
     return info.Size, true;
 }
 
+fn file_accessed(path: const u8[:]) -> i64, i64, bool {
+    if path.len >= 4096 { return 0, 0, false; }
+    var c_path: u8[4096] = [0; 4096];
+    for index in path.len { c_path[index] = path[index]; }
+    var info = Statx { .. };
+    if statx(-100, c_path, 0, 0x20, info) != 0 || info.Mask & 0x20 == 0 { return 0, 0, false; }
+    return info.Atime[0] as i64, info.Atime[1] as i64, true;
+}
+
 let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
 let BINARY_BUFFER_BYTES = 65536;
@@ -61,6 +70,9 @@ struct WorkPath {
     Order:        i64,
     PathStart:    i64,
     PathLength:   i64,
+    HasAccessed:  bool,
+    AccessedSec:  i64,
+    AccessedNsec: i64,
 }
 
 struct IgnoreRule {
@@ -182,6 +194,7 @@ root struct SearchOptions {
     PathSeparator:            u8,
     PathSeparatorSet:         bool,
     SortPaths:                bool,
+    SortAccessed:             bool,
     SortReverse:              bool,
     ImplicitPath:             bool,
     SkipTable:                i64[>..],
@@ -290,6 +303,8 @@ fn usage() {
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
     write_stdout("      --sortr path      Sort files by path in reverse order\n");
+    write_stdout("      --sort accessed  Sort files by last access time\n");
+    write_stdout("      --sortr accessed Sort files by last access time in reverse order\n");
     write_stdout("      --sort-files      Alias for --sort path\n");
     write_stdout("  -a, --text           Search binary files as text\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
@@ -2478,15 +2493,27 @@ fn process_file_path(
     }
 }
 
-fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, order: i64&) {
+fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, accessed: bool, order: i64&) {
     let path_start = path_data.len;
     path_data.append(path);
     path_data.push(0);
-    paths.push(WorkPath { ShowFilename: show_filename, Implicit: implicit, Order: order, PathStart: path_start, PathLength: path.len });
+    var accessed_sec = 0;
+    var accessed_nsec = 0;
+    var has_accessed = false;
+    if accessed { accessed_sec, accessed_nsec, has_accessed = file_accessed(path); }
+    paths.push(WorkPath { ShowFilename: show_filename, Implicit: implicit, Order: order, PathStart: path_start, PathLength: path.len, HasAccessed: has_accessed, AccessedSec: accessed_sec, AccessedNsec: accessed_nsec });
     order += 1;
 }
 
-fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], reverse: bool) -> bool {
+fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], accessed: bool, reverse: bool) -> bool {
+    if accessed {
+        if left.HasAccessed != right.HasAccessed { return if reverse { !left.HasAccessed } else { left.HasAccessed }; }
+        if left.HasAccessed {
+            if left.AccessedSec != right.AccessedSec { return if reverse { left.AccessedSec > right.AccessedSec } else { left.AccessedSec < right.AccessedSec }; }
+            if left.AccessedNsec != right.AccessedNsec { return if reverse { left.AccessedNsec > right.AccessedNsec } else { left.AccessedNsec < right.AccessedNsec }; }
+        }
+        return left.Order < right.Order;
+    }
     let left_path = path_data[left.PathStart..left.PathStart + left.PathLength];
     let right_path = path_data[right.PathStart..right.PathStart + right.PathLength];
     let shared_length = min(left_path.len, right_path.len);
@@ -2500,46 +2527,54 @@ fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], reverse: bo
     return left.Order < right.Order;
 }
 
-fn work_paths_sift_down(paths: WorkPath[>..]&, path_data: u8[:], root_start: i64, end: i64, reverse: bool) {
+fn work_paths_sift_down(paths: WorkPath[>..]&, path_data: u8[:], root_start: i64, end: i64, accessed: bool, reverse: bool) {
     var root = root_start;
     loop {
         let left = root * 2 + 1;
         if left >= end { break; }
         var largest = left;
         let right = left + 1;
-        if right < end && work_path_less(paths[largest], paths[right], path_data, reverse) { largest = right; }
-        if !work_path_less(paths[root], paths[largest], path_data, reverse) { break; }
+        if right < end && work_path_less(paths[largest], paths[right], path_data, accessed, reverse) { largest = right; }
+        if !work_path_less(paths[root], paths[largest], path_data, accessed, reverse) { break; }
         swap(paths[root], paths[largest]);
         root = largest;
     }
 }
 
-fn work_paths_heap_sort(paths: WorkPath[>..]&, path_data: u8[:], reverse: bool) {
+fn work_paths_heap_sort(paths: WorkPath[>..]&, path_data: u8[:], accessed: bool, reverse: bool) {
     var start = paths.len / 2;
     while start > 0 {
         start -= 1;
-        work_paths_sift_down(paths, path_data, start, paths.len, reverse);
+        work_paths_sift_down(paths, path_data, start, paths.len, accessed, reverse);
     }
     var end = paths.len;
     while end > 1 {
         end -= 1;
         swap(paths[0], paths[end]);
-        work_paths_sift_down(paths, path_data, 0, end, reverse);
+        work_paths_sift_down(paths, path_data, 0, end, accessed, reverse);
     }
 }
 
 fn set_path_sort(value: const u8[:], reverse: bool, options: SearchOptions&) -> bool {
     if value == "path" {
         options.SortPaths = true;
+        options.SortAccessed = false;
+        options.SortReverse = reverse;
+        return true;
+    }
+    if value == "accessed" {
+        options.SortPaths = true;
+        options.SortAccessed = true;
         options.SortReverse = reverse;
         return true;
     }
     if value == "none" && !reverse {
         options.SortPaths = false;
+        options.SortAccessed = false;
         options.SortReverse = false;
         return true;
     }
-    report_error(str("unsupported sort type: ", value, " (supported: path)"));
+    report_error(str("unsupported sort type: ", value, " (supported: path, accessed)"));
     return false;
 }
 
@@ -3883,7 +3918,7 @@ fn main() {
         pending_index = path_end + 1;
 
         if path == "-" {
-            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, sorted_path_order); }
+            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortAccessed, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
@@ -3913,7 +3948,7 @@ fn main() {
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed {
-                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, sorted_path_order); }
+                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortAccessed, sorted_path_order); }
                 else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }
         } else {
@@ -3922,7 +3957,7 @@ fn main() {
         }
     }
     if options.SortPaths {
-        work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortReverse);
+        work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortAccessed, options.SortReverse);
         for path_index in sorted_paths.len {
             let entry = sorted_paths[path_index];
             let file_path = sorted_path_data[entry.PathStart..entry.PathStart + entry.PathLength];

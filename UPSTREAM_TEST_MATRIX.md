@@ -102,7 +102,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f20_no_filename` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f2288_context_partial_override` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f2361_sort_nested_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f2361_sort_nested_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f243_column_line` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f263_sort_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f263_sort_files_reverse` | CLI integration | ported | pass | pass |  |
@@ -281,9 +281,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::replace_named_groups` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::replace_with_only_matching` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::single_file` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::sort_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::sort_accessed` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::sort_files` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::sortr_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::sortr_accessed` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
