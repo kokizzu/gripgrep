@@ -183,6 +183,8 @@ printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
 printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/data/dfa-size-limit.txt"
 printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
+printf 'tEsT\ntesting\nnot-test\n' > "$TASK_TMP/data/regex-word-boundary.txt"
+printf "peshwaship 're seminomata\n" > "$TASK_TMP/data/regex-word-boundary-space.txt"
 printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/pass"
@@ -1341,6 +1343,14 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --smart-case Word smart-case.txt > "$TASK_TMP/actual"
 printf 'Word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --smart-case '\btest\b' regex-word-boundary.txt > "$TASK_TMP/actual"
+printf 'tEsT\nnot-test\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o "\b 're \b" regex-word-boundary-space.txt > "$TASK_TMP/actual"
+printf " 're \n" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -S word smart-case.txt > "$TASK_TMP/actual"

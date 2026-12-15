@@ -143,8 +143,9 @@ ignore support does not read global Git exclude files or expand brace
 alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
-unsupported. Goose's regex library does not implement `\b`; `-w` adds ASCII
-byte-based word boundaries for CLI matches.
+unsupported. Goose's regex library does not implement general `\b` assertions;
+the port maps leading and trailing boundary assertions to ASCII byte-based
+checks on the matched text; interior assertions remain unsupported.
 Encoding conversion supports UTF-8, UTF-16LE/BE, Shift-JIS, and EUC-JP for
 files and stdin; other labels remain pending.
 Case folding is ASCII-only. Binary detection scans throughout each file. A
