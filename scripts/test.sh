@@ -13,6 +13,7 @@ else
 fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
+mkdir -p "$TASK_TMP/ignore-case/.git"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -38,6 +39,8 @@ printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gi
 printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
 printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
+printf 'myfile\n' > "$TASK_TMP/ignore-case/.gitignore"
+printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
 printf 'needle visible\n' > "$TASK_TMP/ignore-tree/visible.txt"
 printf 'needle hidden but selected by an explicit glob\n' > "$TASK_TMP/ignore-tree/.hidden.txt"
@@ -1884,6 +1887,27 @@ fi
 (
     cd "$TASK_TMP/rgignore-parent/foo/bar"
     expect_exit 1 --no-heading Sherlock .
+)
+
+(
+    cd "$TASK_TMP/ignore-case"
+    "$TASK_TMP/gg" test > "$TASK_TMP/actual"
+    printf 'MYFILE:test\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    if "$TASK_TMP/gg" --ignore-file-case-insensitive test > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -ne 0 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected case-insensitive ignore matching to exclude MYFILE, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    if "$TASK_TMP/gg" --no-ignore-file-case-insensitive --ignore-file-case-insensitive test > "$TASK_TMP/actual"; then status=0; else status=$?; fi
+    [[ "$status" -ne 0 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected the later case-insensitive option to take effect, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    "$TASK_TMP/gg" --ignore-file-case-insensitive test --no-ignore-file-case-insensitive > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
 expect_exit 1 --encoding auto -a '\x00' encoding-utf16le.txt

@@ -107,7 +107,10 @@ that executable when the command exits.
   rules inside the searched directory; `--ignore-parent` restores parent rules.
 - `--ignore-file PATH` adds patterns from an explicit ignore file relative to the
   current working directory. `--no-ignore-files` disables ignore files,
-  including explicit files, and `--ignore-files` re-enables them. `-u`, `-uu`,
+  including explicit files, and `--ignore-files` re-enables them.
+  `--ignore-file-case-insensitive` matches ASCII letters in ignore rules without
+  case sensitivity; `--no-ignore-file-case-insensitive` restores case-sensitive
+  matching. `-u`, `-uu`,
   and `-uuu` progressively disable VCS/dot ignore files, include hidden paths,
   and report matching binary files.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,

@@ -315,7 +315,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1159_exit_status` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1159_invalid_flag` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1163` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1164` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1164` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1173` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1174` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1176_line_regex` | CLI integration | ported | pass | pass |  |
@@ -1329,7 +1329,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_iglob` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_case` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_file` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_file_case_insensitive` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_file_case_insensitive` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_in_in0` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_include_zero` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_invert_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

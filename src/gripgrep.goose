@@ -152,17 +152,18 @@ struct WorkPath {
 }
 
 struct IgnoreRule {
-    Include:       bool = false,
-    DirectoryOnly: bool = false,
-    Anchored:      bool = false,
-    HasSlash:      bool = false,
-    BaseStart:     i64  = 0,
-    BaseEnd:       i64  = 0,
-    PatternStart:  i64  = 0,
-    PatternEnd:    i64  = 0,
-    TypeRank:      i64  = 0,
-    Depth:         i64  = 0,
-    Sequence:      i64  = 0,
+    Include:         bool = false,
+    DirectoryOnly:   bool = false,
+    Anchored:        bool = false,
+    HasSlash:        bool = false,
+    CaseInsensitive: bool = false,
+    BaseStart:       i64  = 0,
+    BaseEnd:         i64  = 0,
+    PatternStart:    i64  = 0,
+    PatternEnd:      i64  = 0,
+    TypeRank:        i64  = 0,
+    Depth:           i64  = 0,
+    Sequence:        i64  = 0,
 }
 
 struct CaptureName { Name: const u8[:], Index: i64 }
@@ -250,6 +251,7 @@ root struct SearchOptions {
     NoIgnoreDot:              bool,
     NoIgnoreParent:           bool,
     NoIgnoreFiles:            bool,
+    IgnoreCaseInsensitive:    bool,
     UnrestrictedLevel:        i64,
     ForceFilename:            bool,
     SuppressFilename:         bool,
@@ -300,6 +302,7 @@ root struct SearchState {
     NoIgnoreVCS:            bool,
     NoIgnoreDot:            bool,
     NoIgnoreFiles:          bool,
+    IgnoreCaseInsensitive:  bool,
     IgnoreText:             u8[>..],
     IgnoreRules:            IgnoreRule[>..],
     IgnoreSequence:         i64,
@@ -427,6 +430,7 @@ fn usage() {
     write_stdout("      --no-ignore-dot  Do not read .ignore or .rgignore files\n");
     write_stdout("      --ignore-file P   Add ignore patterns from P\n");
     write_stdout("      --no-ignore-files / --ignore-files  Disable / enable ignore files\n");
+    write_stdout("      --ignore-file-case-insensitive / --no-ignore-file-case-insensitive  Match ignore rules without case\n");
     write_stdout("  -u, --unrestricted  Relax ignore, hidden, and binary filtering\n");
     write_stdout("  -H                   Always print file names\n");
     write_stdout("      --no-filename    Suppress file names\n");
@@ -590,6 +594,14 @@ fn glob_matches_path(pattern: const u8[:], path: const u8[:], anchored: bool, ha
         start = end + 1;
     }
     return false;
+}
+
+fn glob_matches_path_case(pattern: const u8[:], path: const u8[:], anchored: bool, has_slash: bool) -> bool {
+    var folded_pattern: u8[>..] = [];
+    var folded_path:    u8[>..] = [];
+    for byte in pattern { folded_pattern.push(lower_ascii(byte)); }
+    for byte in path { folded_path.push(lower_ascii(byte)); }
+    return glob_matches_path(folded_pattern, folded_path, anchored, has_slash);
 }
 
 fn add_file_type_rule(options: SearchOptions&, name: const u8[:], pattern: const u8[:]) {
@@ -799,6 +811,7 @@ fn ignore_rule_matches_one(
     rule: const IgnoreRule&, pattern: const u8[:], relative: const u8[:], is_directory: bool,
 ) -> bool {
     if rule.DirectoryOnly && !is_directory { return false; }
+    if rule.CaseInsensitive { return glob_matches_path_case(pattern, relative, rule.Anchored, rule.HasSlash); }
     return glob_matches_path(pattern, relative, rule.Anchored, rule.HasSlash);
 }
 
@@ -3377,6 +3390,7 @@ fn ignore_file_line(
     rule.DirectoryOnly = directory_only;
     rule.Anchored = anchored;
     rule.HasSlash = inherited_all || find(line, "/") >= 0;
+    rule.CaseInsensitive = state.IgnoreCaseInsensitive;
     rule.TypeRank = type_rank;
     rule.Depth = depth;
     state.IgnoreSequence += 1;
@@ -4426,6 +4440,10 @@ fn main() {
             options.NoIgnoreVCS = true;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
+        } else if !after_double_dash && argument == "--ignore-file-case-insensitive" {
+            options.IgnoreCaseInsensitive = true;
+        } else if !after_double_dash && argument == "--no-ignore-file-case-insensitive" {
+            options.IgnoreCaseInsensitive = false;
         } else if !after_double_dash && argument == "--no-ignore-parent" {
             options.NoIgnoreParent = true;
         } else if !after_double_dash && argument == "--ignore-parent" {
@@ -4671,6 +4689,7 @@ fn main() {
     state.NoIgnoreVCS = options.NoIgnoreVCS;
     state.NoIgnoreDot = options.NoIgnoreDot;
     state.NoIgnoreFiles = options.NoIgnoreFiles;
+    state.IgnoreCaseInsensitive = options.IgnoreCaseInsensitive;
     plain_stats_enabled = options.Stats && !options.Json;
     plain_stats_bytes_printed = 0;
     var output:           u8[>..]       = [];
