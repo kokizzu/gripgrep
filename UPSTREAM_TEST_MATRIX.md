@@ -104,8 +104,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f2288_context_partial_override_rev` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f2361_sort_nested_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f243_column_line` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f263_sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f263_sort_files_reverse` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f263_sort_files` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f263_sort_files_reverse` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f275_pathsep` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | ported | pass | pass |  |
@@ -282,7 +282,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::replace_with_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::single_file` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::sort_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::sort_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::sort_files` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::sortr_accessed` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -412,7 +412,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r64` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r65` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r67` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r807` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r829_2731` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r829_2747` | CLI integration | ported | pass | pass |  |

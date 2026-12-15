@@ -50,6 +50,10 @@ printf 'Sherlock\nHolmes\nSherlock\n' > "$TASK_TMP/null-files/sherlock"
 printf 'Sherlock\n' > "$TASK_TMP/null-match/sherlock"
 printf 'foo\n' > "$TASK_TMP/null-no-match/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/null-no-match/matched.txt"
+mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
+printf 'needle nested a\n' > "$TASK_TMP/sort-order/a-dir/child.txt"
+printf 'needle root b\n' > "$TASK_TMP/sort-order/b.txt"
+printf 'needle nested c\n' > "$TASK_TMP/sort-order/c-dir/child.txt"
 
 (
     cd "$TASK_TMP/null-files"
@@ -71,6 +75,33 @@ printf 'Sherlock\n' > "$TASK_TMP/null-no-match/matched.txt"
     printf 'file.py\0' > "$TASK_TMP/expected"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+"$TASK_TMP/gg" --sort path needle "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<EOF
+$TASK_TMP/sort-order/a-dir/child.txt:needle nested a
+$TASK_TMP/sort-order/b.txt:needle root b
+$TASK_TMP/sort-order/c-dir/child.txt:needle nested c
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort=path needle "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sortr=path needle "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<EOF
+$TASK_TMP/sort-order/c-dir/child.txt:needle nested c
+$TASK_TMP/sort-order/b.txt:needle root b
+$TASK_TMP/sort-order/a-dir/child.txt:needle nested a
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --sort-files --files "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<EOF
+$TASK_TMP/sort-order/a-dir/child.txt
+$TASK_TMP/sort-order/b.txt
+$TASK_TMP/sort-order/c-dir/child.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (
     cd "$TASK_TMP/null-files"

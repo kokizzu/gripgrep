@@ -42,6 +42,8 @@ that executable when the command exits.
   take precedence. Nested `.ignore` rules take precedence over `.gitignore`.
 - Recursive directory traversal, sorted directory entries, and exit statuses
   `0` for a match, `1` for no matches, and `2` for an error.
+- Path ordering with `--sort path`, `--sortr path`, or `--sort-files`. Timestamp
+  sort keys (`accessed`, `modified`, and `created`) are not implemented yet.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search multiline or compressed

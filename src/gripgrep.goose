@@ -18,6 +18,13 @@ struct GlobRule {
     PatternEnd:    i64  = 0,
 }
 
+struct WorkPath {
+    ShowFilename: bool,
+    Order:        i64,
+    PathStart:    i64,
+    PathLength:   i64,
+}
+
 struct IgnoreRule {
     Include:       bool = false,
     DirectoryOnly: bool = false,
@@ -55,6 +62,8 @@ root struct SearchOptions {
     AfterContext:      i64,
     PathSeparator:     u8,
     PathSeparatorSet:  bool,
+    SortPaths:         bool,
+    SortReverse:       bool,
     ImplicitPath:      bool,
     SkipTable:         i64[>..],
     GlobText:          u8[>..],
@@ -96,6 +105,9 @@ fn usage() {
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
     write_stdout("  -g, --glob GLOB        Include or exclude paths with a glob\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
+    write_stdout("      --sort path       Sort files by path\n");
+    write_stdout("      --sortr path      Sort files by path in reverse order\n");
+    write_stdout("      --sort-files      Alias for --sort path\n");
     write_stdout("  -a, --text           Search binary files as text\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
@@ -764,6 +776,87 @@ fn search_stdin(
     finish_search_path(path, show_filename, options, file_matches, state, output);
 }
 
+fn process_file_path(
+    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
+) {
+    if options.Files {
+        var row: u8[>..] = [];
+        append_display_path(row, path, options);
+        row.push(if options.Null { 0 } else { '\n' });
+        append_output(output, row);
+        flush_output(output);
+        state.AnyMatch = true;
+    } else {
+        search_file(path, show_filename, options, expression, state, output);
+    }
+}
+
+fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, order: i64&) {
+    let path_start = path_data.len;
+    path_data.append(path);
+    path_data.push(0);
+    paths.push(WorkPath { ShowFilename: show_filename, Order: order, PathStart: path_start, PathLength: path.len });
+    order += 1;
+}
+
+fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], reverse: bool) -> bool {
+    let left_path = path_data[left.PathStart..left.PathStart + left.PathLength];
+    let right_path = path_data[right.PathStart..right.PathStart + right.PathLength];
+    let shared_length = min(left_path.len, right_path.len);
+    for index in shared_length {
+        if left_path[index] == right_path[index] { continue; }
+        return if reverse { left_path[index] > right_path[index] } else { left_path[index] < right_path[index] };
+    }
+    if left_path.len != right_path.len {
+        return if reverse { left_path.len > right_path.len } else { left_path.len < right_path.len };
+    }
+    return left.Order < right.Order;
+}
+
+fn work_paths_sift_down(paths: WorkPath[>..]&, path_data: u8[:], root_start: i64, end: i64, reverse: bool) {
+    var root = root_start;
+    loop {
+        let left = root * 2 + 1;
+        if left >= end { break; }
+        var largest = left;
+        let right = left + 1;
+        if right < end && work_path_less(paths[largest], paths[right], path_data, reverse) { largest = right; }
+        if !work_path_less(paths[root], paths[largest], path_data, reverse) { break; }
+        swap(paths[root], paths[largest]);
+        root = largest;
+    }
+}
+
+fn work_paths_heap_sort(paths: WorkPath[>..]&, path_data: u8[:], reverse: bool) {
+    var start = paths.len / 2;
+    while start > 0 {
+        start -= 1;
+        work_paths_sift_down(paths, path_data, start, paths.len, reverse);
+    }
+    var end = paths.len;
+    while end > 1 {
+        end -= 1;
+        swap(paths[0], paths[end]);
+        work_paths_sift_down(paths, path_data, 0, end, reverse);
+    }
+}
+
+fn set_path_sort(value: const u8[:], reverse: bool, options: SearchOptions&) -> bool {
+    if value == "path" {
+        options.SortPaths = true;
+        options.SortReverse = reverse;
+        return true;
+    }
+    if value == "none" && !reverse {
+        options.SortPaths = false;
+        options.SortReverse = false;
+        return true;
+    }
+    report_error(str("unsupported sort type: ", value, " (supported: path)"));
+    return false;
+}
+
 fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
     var child: u8[>..] = [];
     child.append(parent);
@@ -1212,6 +1305,16 @@ fn main() {
             if !set_path_separator(argv[index], options) { exit(2); }
         } else if !after_double_dash && argument.len >= 17 && argument[..17] == "--path-separator=" {
             if !set_path_separator(argument[17..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--sort-files" {
+            if !set_path_sort("path", false, options) { exit(2); }
+        } else if !after_double_dash && (argument == "--sort" || argument == "--sortr") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a sort type")); exit(2); }
+            if !set_path_sort(argv[index], argument == "--sortr", options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 7 && argument[..7] == "--sort=" {
+            if !set_path_sort(argument[7..], false, options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 8 && argument[..8] == "--sortr=" {
+            if !set_path_sort(argument[8..], true, options) { exit(2); }
         } else if !after_double_dash && (argument == "-F" || argument == "--fixed-strings") {
             options.FixedStrings = true;
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
@@ -1365,8 +1468,11 @@ fn main() {
     }
 
     var state = SearchState { .. };
-    var output:  u8[>..] = [];
-    var pending: u8[>..] = [];
+    var output:           u8[>..]       = [];
+    var pending:          u8[>..]       = [];
+    var sorted_paths:     WorkPath[>..] = [];
+    var sorted_path_data: u8[>..]       = [];
+    var sorted_path_order = 0;
     var has_relative_root = false;
     for path_index in paths.len {
         let path = paths[path_index];
@@ -1395,7 +1501,8 @@ fn main() {
         pending_index = path_end + 1;
 
         if path == "-" {
-            search_stdin(path, show_filename, options, expression, state, output);
+            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, sorted_path_order); }
+            else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH { continue; }
             load_directory_ignores(path, state);
@@ -1423,20 +1530,21 @@ fn main() {
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed {
-                if options.Files {
-                    var row: u8[>..] = [];
-                    append_display_path(row, path, options);
-                    row.push(if options.Null { 0 } else { '\n' });
-                    append_output(output, row);
-                    flush_output(output);
-                    state.AnyMatch = true;
-                } else {
-                    search_file(path, show_filename, options, expression, state, output);
-                }
+                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, sorted_path_order); }
+                else { process_file_path(path, show_filename, options, expression, state, output); }
             }
         } else {
             report_error(str("path does not exist: ", path));
             state.HadError = true;
+        }
+    }
+    if options.SortPaths {
+        work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortReverse);
+        for path_index in sorted_paths.len {
+            let entry = sorted_paths[path_index];
+            let file_path = sorted_path_data[entry.PathStart..entry.PathStart + entry.PathLength];
+            if file_path == "-" { search_stdin(file_path, entry.ShowFilename, options, expression, state, output); }
+            else { process_file_path(file_path, entry.ShowFilename, options, expression, state, output); }
         }
     }
     flush_output(output);
