@@ -1728,6 +1728,22 @@ fn group_multiline_matches(matches: const MultiLineMatch[:], groups: MultiLineGr
     }
 }
 
+fn limit_multiline_matches(matches: const MultiLineMatch[:], max_count: i64) -> MultiLineMatch[>..] {
+    var limited: MultiLineMatch[>..] = [];
+    if max_count < 0 { limited.append(matches); return limited; }
+    var selected_lines = 0;
+    var previous_start_line = -1;
+    for matched in matches {
+        if matched.StartLine != previous_start_line {
+            if selected_lines >= max_count { break; }
+            selected_lines += 1;
+            previous_start_line = matched.StartLine;
+        }
+        limited.push(matched);
+    }
+    return limited;
+}
+
 fn emit_json_multiline_group(
     path:  const u8[:], data: const u8[:], records: const MultiLineRecord[:], matches: const MultiLineMatch[:],
     group: MultiLineGroup, options: const SearchOptions&, expression: regex::Regex&,
@@ -1790,6 +1806,8 @@ fn search_multiline_json(
     var groups:  MultiLineGroup[>..]  = [];
     collect_multiline_records(data, options, records);
     collect_multiline_matches(data, records, options, expression, matches);
+    let limited_matches = limit_multiline_matches(matches, options.MaxCount);
+    matches = copy(limited_matches);
     group_multiline_matches(matches, groups);
     file_matches = matches.len;
     if matches.len > 0 { state.AnyMatch = true; }
@@ -1930,6 +1948,8 @@ fn search_multiline_standard(
     var groups:  MultiLineGroup[>..]  = [];
     collect_multiline_records(data, options, records);
     collect_multiline_matches(data, records, options, expression, matches);
+    let limited_matches = limit_multiline_matches(matches, options.MaxCount);
+    matches = copy(limited_matches);
     group_multiline_matches(matches, groups);
     file_matches = matches.len;
     if matches.len > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
@@ -1949,6 +1969,11 @@ fn search_multiline_standard(
         }
         if options.AfterContext > 0 {
             for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
+        }
+    }
+    if options.Passthru {
+        for line_index in records.len {
+            if !is_match[line_index] { is_context[line_index] = true; }
         }
     }
     if options.Stats && !options.Json {
@@ -4322,8 +4347,8 @@ fn main() {
             let count, valid = parse_context_count(argv[index], argument);
             if !valid { exit(2); }
             options.MaxCount = count;
-        } else if !after_double_dash && argument.len >= 13 && argument[..13] == "--max-count=" {
-            let count, valid = parse_context_count(argument[13..], "--max-count");
+        } else if !after_double_dash && argument.len >= 12 && argument[..12] == "--max-count=" {
+            let count, valid = parse_context_count(argument[12..], "--max-count");
             if !valid { exit(2); }
             options.MaxCount = count;
         } else if !after_double_dash && (argument == "-r" || argument == "--replace") {

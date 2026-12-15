@@ -216,6 +216,7 @@ printf 'line1\nline2\n' > "$TASK_TMP/data/stop-on-nonmatch-multiline.txt"
 printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats.txt"
 printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats-two.txt"
 printf 'foo1\nfoo2\nfoo3\nfoo4\nfoo5\n' > "$TASK_TMP/data/stats-max-count.txt"
+printf 'a\nb\nc\na\nb\nc' > "$TASK_TMP/data/max-count-multiline.txt"
 printf 'foo1\nctx\nfoo2\n' > "$TASK_TMP/data/stats-context.txt"
 printf '     0123456789abcdefghijklmnopqrstuvwxyz\n' > "$TASK_TMP/data/trim-max-columns-preview.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
@@ -1148,6 +1149,26 @@ set -e
 
 "$TASK_TMP/gg" --max-count 1 -A1 -n hit context.txt > "$TASK_TMP/actual"
 rg --no-heading --max-count 1 --after-context 1 -n -- hit context.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --count --max-count 5 hit context.txt > "$TASK_TMP/actual"
+printf '3\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --count -m 5 hit context.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --count -m 5 --max-count=1 hit context.txt > "$TASK_TMP/actual"
+printf '1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-line-number --no-filename --multiline --max-count=1 --passthru --replace=B b max-count-multiline.txt > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+a
+B
+c
+a
+b
+c
+EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -m1 -c hit context.txt > "$TASK_TMP/actual"
