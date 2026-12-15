@@ -21,7 +21,7 @@ goose:
 build:
 	@bash scripts/gripgrep.sh build "$(OUT)"
 
-GOOSE_STACK_RESERVE_32 ?= 64M
+GOOSE_STACK_RESERVE_32 ?= 32M
 
 build-32:
 	@GOOSE_STACK_RESERVE_32="$(GOOSE_STACK_RESERVE_32)" bash scripts/gripgrep.sh build-32 "$(OUT)"

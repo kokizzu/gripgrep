@@ -62,7 +62,7 @@ case "${1:-}" in
         ;;
     build-32)
         output="${2:-build/gg-i686}"
-        stack_reserve="${GOOSE_STACK_RESERVE_32:-64M}"
+        stack_reserve="${GOOSE_STACK_RESERVE_32:-32M}"
         [[ -n "$output" ]] || output=build/gg-i686
         [[ "$output" = /* ]] || output="$ROOT/$output"
         compiler=$(find_goose)
