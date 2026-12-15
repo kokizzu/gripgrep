@@ -50,6 +50,10 @@ printf 'Sherlock\nHolmes\nSherlock\n' > "$TASK_TMP/null-files/sherlock"
 printf 'Sherlock\n' > "$TASK_TMP/null-match/sherlock"
 printf 'foo\n' > "$TASK_TMP/null-no-match/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/null-no-match/matched.txt"
+mkdir -p "$TASK_TMP/quiet"
+printf 'needle here\n' > "$TASK_TMP/quiet/matched.txt"
+printf 'other text\n' > "$TASK_TMP/quiet/non-match.txt"
+printf 'needle source\n' > "$TASK_TMP/quiet/source.py"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
@@ -78,6 +82,42 @@ printf 'needle nested c\n' > "$TASK_TMP/sort-order/c-dir/child.txt"
     printf 'file.py\0' > "$TASK_TMP/expected"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+set +e
+"$TASK_TMP/gg" -q needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected quiet match to exit 0 with no output, got %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+"$TASK_TMP/gg" --quiet --files -g '*.py' "$TASK_TMP/quiet" > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected quiet file listing to exit 0 with no output, got %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+"$TASK_TMP/gg" --quiet --files-without-match needle "$TASK_TMP/quiet/non-match.txt" > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected quiet non-match file listing to exit 0 with no output, got %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+"$TASK_TMP/gg" --quiet --files-without-match needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected quiet matching file listing to exit 1 with no output, got %s\n' "$status" >&2
+    exit 1
+}
 
 "$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

@@ -48,6 +48,7 @@ root struct SearchOptions {
     Column:            bool,
     Vimgrep:           bool,
     Count:             bool,
+    Quiet:             bool,
     Files:             bool,
     FilesWithMatches:  bool,
     FilesWithoutMatch: bool,
@@ -99,6 +100,7 @@ fn usage() {
     write_stdout("      --column         Print one-based match columns\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
+    write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
     write_stdout("      --files-without-match Print non-matching file names\n");
@@ -701,8 +703,9 @@ fn process_line(
     var remembered_text: u8[>..] = [];
     if context_enabled(options) && !summaries_only { remembered_text.append(text); }
     if selected {
-        state.AnyMatch = true;
+        if !options.FilesWithoutMatch { state.AnyMatch = true; }
         file_matches += 1;
+        if options.Quiet && !options.FilesWithoutMatch { exit(0); }
         if !summaries_only {
             if context_enabled(options) {
                 if !context.PrintedAny && state.PreviousContextOutput { append_output(output, "--\n"); }
@@ -761,19 +764,23 @@ fn finish_search_path(
     file_matches: i64, state: SearchState&, output: u8[>..]&,
 ) {
     if options.FilesWithMatches && file_matches > 0 {
-        var row: u8[>..] = [];
-        append_display_path(row, path, options);
-        row.push(if options.Null { 0 } else { '\n' });
-        append_output(output, row);
-        flush_output(output);
+        if !options.Quiet {
+            var row: u8[>..] = [];
+            append_display_path(row, path, options);
+            row.push(if options.Null { 0 } else { '\n' });
+            append_output(output, row);
+            flush_output(output);
+        }
     } else if options.FilesWithoutMatch && file_matches == 0 {
-        var row: u8[>..] = [];
-        append_display_path(row, path, options);
-        row.push(if options.Null { 0 } else { '\n' });
-        append_output(output, row);
-        flush_output(output);
+        if !options.Quiet {
+            var row: u8[>..] = [];
+            append_display_path(row, path, options);
+            row.push(if options.Null { 0 } else { '\n' });
+            append_output(output, row);
+            flush_output(output);
+        }
         state.AnyMatch = true;
-    } else if options.Count {
+    } else if options.Count && !options.Quiet {
         var row: u8[>..] = [];
         if show_filename && !options.SuppressFilename {
             append_display_path(row, path, options);
@@ -854,11 +861,13 @@ fn process_file_path(
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
     if options.Files {
-        var row: u8[>..] = [];
-        append_display_path(row, path, options);
-        row.push(if options.Null { 0 } else { '\n' });
-        append_output(output, row);
-        flush_output(output);
+        if !options.Quiet {
+            var row: u8[>..] = [];
+            append_display_path(row, path, options);
+            row.push(if options.Null { 0 } else { '\n' });
+            append_output(output, row);
+            flush_output(output);
+        }
         state.AnyMatch = true;
     } else {
         search_file(path, show_filename, options, expression, state, output);
@@ -1405,6 +1414,8 @@ fn main() {
             options.Vimgrep = true;
             options.Column = true;
             options.LineNumber = true;
+        } else if !after_double_dash && (argument == "-q" || argument == "--quiet") {
+            options.Quiet = true;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
         } else if !after_double_dash && argument == "--files" {
