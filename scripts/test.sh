@@ -597,6 +597,31 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading -A2 -B=1 -n -- hit context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+"$TASK_TMP/gg" -m1 hit context.txt > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+alpha hit omega
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+"$TASK_TMP/gg" -m0 hit context.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected -m0 to produce no matches and exit 1, got status %s\n' "$status" >&2
+    exit 1
+}
+
+"$TASK_TMP/gg" --max-count 1 -A1 -n hit context.txt > "$TASK_TMP/actual"
+rg --no-heading --max-count 1 --after-context 1 -n -- hit context.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -m1 -c hit context.txt > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+1
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
 rg --threads 1 --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

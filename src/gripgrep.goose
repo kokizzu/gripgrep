@@ -69,6 +69,7 @@ root struct SearchOptions {
     SuppressFilename:  bool,
     BeforeContext:     i64,
     AfterContext:      i64,
+    MaxCount:          i64 = -1,
     PathSeparator:     u8,
     PathSeparatorSet:  bool,
     SortPaths:         bool,
@@ -111,6 +112,7 @@ fn usage() {
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
+    write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
     write_stdout("      --files-without-match Print non-matching file names\n");
@@ -678,6 +680,10 @@ fn context_enabled(options: const SearchOptions&) -> bool {
     return options.BeforeContext > 0 || options.AfterContext > 0;
 }
 
+fn max_count_reached(options: const SearchOptions&, file_matches: i64) -> bool {
+    return options.MaxCount >= 0 && file_matches >= options.MaxCount;
+}
+
 fn separate_context_group(context: ContextState&, line_number: i64, output: u8[>..]&) {
     if context.LastPrinted > 0 && line_number > context.LastPrinted + 1 {
         append_output(output, "--\n");
@@ -728,7 +734,8 @@ fn process_line(
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
-    let selected = matches_line(text, options, expression);
+    var selected = matches_line(text, options, expression);
+    if selected && max_count_reached(options, file_matches) { selected = false; }
     let summaries_only = options.Count || options.FilesWithMatches || options.FilesWithoutMatch;
     var remembered_text: u8[>..] = [];
     if context_enabled(options) && !summaries_only { remembered_text.append(text); }
@@ -802,7 +809,7 @@ fn count_binary_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline]);
-        if matches_line(line, options, expression) { file_matches += 1; }
+        if matches_line(line, options, expression) && !max_count_reached(options, file_matches) { file_matches += 1; }
         line = [];
         start = newline + 1;
     }
@@ -827,7 +834,7 @@ fn search_binary_file(
         offset += count;
         count_binary_chunk(chunk, line, file_matches, options, expression);
     }
-    if line.len > 0 && matches_line(line, options, expression) { file_matches += 1; }
+    if line.len > 0 && matches_line(line, options, expression) && !max_count_reached(options, file_matches) { file_matches += 1; }
     if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
     if file_matches > 0 && !options.Quiet && !options.Count
@@ -912,6 +919,8 @@ fn search_file(
         if count == 0 { break; }
         offset += count;
         process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
@@ -938,6 +947,8 @@ fn search_stdin(
             checked_binary_prefix = true;
         }
         process_chunk(path, show_filename, chunk, line, next_line, options, expression, file_matches, state, context, output);
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
     }
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
@@ -1558,6 +1569,20 @@ fn main() {
             if !valid { exit(2); }
             options.BeforeContext = count;
             options.AfterContext = count;
+        } else if !after_double_dash && (argument == "-m" || argument == "--max-count") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a match count")); exit(2); }
+            let count, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.MaxCount = count;
+        } else if !after_double_dash && argument.len >= 13 && argument[..13] == "--max-count=" {
+            let count, valid = parse_context_count(argument[13..], "--max-count");
+            if !valid { exit(2); }
+            options.MaxCount = count;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-m" {
+            let count, valid = parse_attached_context_count(argument, "-m");
+            if !valid { exit(2); }
+            options.MaxCount = count;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-A" {
             let count, valid = parse_attached_context_count(argument, "-A");
             if !valid { exit(2); }

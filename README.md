@@ -37,6 +37,8 @@ that executable when the command exits.
   output (`--vimgrep`, `-N`, `--no-column`).
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
+- Per-file match limits with `-m N` / `--max-count N`, including count and
+  context output.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input

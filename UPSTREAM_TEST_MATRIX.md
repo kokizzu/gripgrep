@@ -88,7 +88,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1414_no_require_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1466_no_ignore_files` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f159_max_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f159_max_count` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count_zero` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1842_field_context_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1842_field_match_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -331,7 +331,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1334_crazy_literals` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1334_invert_empty_patterns` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r137` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1380` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1380` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1389_bad_symlinks_no_biscuit` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1401_look_ahead_only_matching_1` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1401_look_ahead_only_matching_2` | CLI integration | ported | pass | pass |  |
