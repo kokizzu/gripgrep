@@ -103,6 +103,8 @@ that executable when the command exits.
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
   disables `.ignore` rules.
+- `--no-ignore-parent` skips ignore files above each search root while retaining
+  rules inside the searched directory; `--ignore-parent` restores parent rules.
 - `--ignore-file PATH` adds patterns from an explicit ignore file relative to the
   current working directory. `--no-ignore-files` disables ignore files,
   including explicit files, and `--ignore-files` re-enables them. `-u`, `-uu`,

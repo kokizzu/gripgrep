@@ -232,6 +232,7 @@ root struct SearchOptions {
     NoIgnore:                 bool,
     NoIgnoreVCS:              bool,
     NoIgnoreDot:              bool,
+    NoIgnoreParent:           bool,
     NoIgnoreFiles:            bool,
     UnrestrictedLevel:        i64,
     ForceFilename:            bool,
@@ -402,6 +403,7 @@ fn usage() {
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
+    write_stdout("      --no-ignore-parent  Do not read ignore files from parent directories\n");
     write_stdout("      --no-ignore-exclude / --ignore-exclude  Disable / enable local exclude rules\n");
     write_stdout("      --no-ignore-dot  Do not read .ignore files\n");
     write_stdout("      --ignore-file P   Add ignore patterns from P\n");
@@ -4383,6 +4385,10 @@ fn main() {
             options.NoIgnoreVCS = true;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
+        } else if !after_double_dash && argument == "--no-ignore-parent" {
+            options.NoIgnoreParent = true;
+        } else if !after_double_dash && argument == "--ignore-parent" {
+            options.NoIgnoreParent = false;
         } else if !after_double_dash && (
             (argument.len == 19 && argument == "--no-ignore-exclude")
             || (argument.len == 16 && argument == "--ignore-exclude")
@@ -4641,10 +4647,14 @@ fn main() {
             load_ignore_file(".", options.IgnoreFiles[ignore_index], 3, 0, no_require_git_enabled, state);
         }
     }
-    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles { load_ancestor_ignores(no_require_git_enabled, state); }
+    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles && !options.NoIgnoreParent {
+        load_ancestor_ignores(no_require_git_enabled, state);
+    }
     for path_index in paths.len {
         let path = paths[path_index];
-        if !options.NoIgnore && !options.NoIgnoreFiles { load_parent_ignores(path, no_require_git_enabled, state); }
+        if !options.NoIgnore && !options.NoIgnoreFiles && !options.NoIgnoreParent {
+            load_parent_ignores(path, no_require_git_enabled, state);
+        }
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);

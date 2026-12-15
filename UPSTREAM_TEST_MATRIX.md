@@ -272,7 +272,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::max_filesize_suffix_overflow` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_ignore` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_ignore_hidden` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::no_parent_ignore_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::no_parent_ignore_git` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::preprocessing` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::preprocessing_glob` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::quiet` | CLI integration | ported | pass | pass |  |

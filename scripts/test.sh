@@ -94,6 +94,11 @@ printf 'needle hidden\n' > "$TASK_TMP/no-ignore/.hidden.txt"
 printf 'needle generic\n' > "$TASK_TMP/no-ignore/generic.txt"
 printf 'needle ignored\n' > "$TASK_TMP/no-ignore/ignored.txt"
 printf 'needle visible\n' > "$TASK_TMP/no-ignore/visible.txt"
+mkdir -p "$TASK_TMP/no-ignore-parent/.git" "$TASK_TMP/no-ignore-parent/foo"
+printf 'sherlock\n' > "$TASK_TMP/no-ignore-parent/.gitignore"
+printf 'watson\n' > "$TASK_TMP/no-ignore-parent/foo/.gitignore"
+printf 'Sherlock from sherlock\n' > "$TASK_TMP/no-ignore-parent/foo/sherlock"
+printf 'Sherlock from watson\n' > "$TASK_TMP/no-ignore-parent/foo/watson"
 mkdir -p "$TASK_TMP/ignore-controls/.git"
 printf 'foo.txt\n' > "$TASK_TMP/ignore-controls/.gitignore"
 printf 'bar.txt\n' > "$TASK_TMP/ignore-controls/.ignore"
@@ -1778,6 +1783,32 @@ expect_exit 2 --encoding cp932 A encoding-label-ascii.txt
 expect_exit 2 --encoding euc_jp A encoding-label-ascii.txt
 expect_exit 2 --encoding utf16le A encoding-label-ascii.txt
 expect_exit 2 --encoding utf16be A encoding-label-ascii.txt
+printf './sherlock:Sherlock from sherlock\n' > "$TASK_TMP/no-ignore-parent-expected"
+(
+    cd "$TASK_TMP/no-ignore-parent/foo"
+    rg --no-heading --no-ignore-parent Sherlock . > "$TASK_TMP/no-ignore-parent-reference"
+    "$TASK_TMP/gg" --no-heading --no-ignore-parent Sherlock . > "$TASK_TMP/no-ignore-parent-actual"
+)
+diff -u "$TASK_TMP/no-ignore-parent-expected" "$TASK_TMP/no-ignore-parent-reference"
+diff -u "$TASK_TMP/no-ignore-parent-expected" "$TASK_TMP/no-ignore-parent-actual"
+set +e
+(
+    cd "$TASK_TMP/no-ignore-parent/foo"
+    rg --no-heading --no-ignore-parent --ignore-parent Sherlock . > "$TASK_TMP/no-ignore-parent-reference-reset"
+)
+no_ignore_parent_reference_status=$?
+(
+    cd "$TASK_TMP/no-ignore-parent/foo"
+    "$TASK_TMP/gg" --no-heading --no-ignore-parent --ignore-parent Sherlock . > "$TASK_TMP/no-ignore-parent-actual-reset"
+)
+no_ignore_parent_actual_status=$?
+set -e
+[[ "$no_ignore_parent_reference_status" -eq 1 && "$no_ignore_parent_actual_status" -eq 1 ]] || {
+    printf 'expected --ignore-parent to restore inherited ignores (rg=%s, gg=%s)\n' \
+        "$no_ignore_parent_reference_status" "$no_ignore_parent_actual_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/no-ignore-parent-reference-reset" "$TASK_TMP/no-ignore-parent-actual-reset"
 rg --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
