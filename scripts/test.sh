@@ -83,6 +83,9 @@ printf 'bar.txt\n' > "$TASK_TMP/ignore-controls/.ignore"
 : > "$TASK_TMP/ignore-controls/foo.txt"
 : > "$TASK_TMP/ignore-controls/bar.txt"
 : > "$TASK_TMP/ignore-controls/quux.txt"
+mkdir -p "$TASK_TMP/nothing-searched/ignored-dir"
+printf 'ignored-dir/**\n' > "$TASK_TMP/nothing-searched/.ignore"
+printf 'needle\n' > "$TASK_TMP/nothing-searched/ignored-dir/foo"
 mkdir -p "$TASK_TMP/ignore-exclude/.git/info"
 printf 'foo\n' > "$TASK_TMP/ignore-exclude/.git/info/exclude"
 : > "$TASK_TMP/ignore-exclude/foo"
@@ -292,6 +295,75 @@ ignore-controls/bar.txt
 ignore-controls/quux.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+(
+    cd "$TASK_TMP/nothing-searched"
+    "$TASK_TMP/gg" needle > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+)
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected an ignored-only implicit search to exit 2 without stdout, got %s\n' "$status" >&2
+    exit 1
+}
+cat > "$TASK_TMP/expected-error" <<'EOF'
+rg: No files were searched, which means ripgrep probably applied a filter you didn't expect.
+Running with --debug will show why files are being skipped.
+EOF
+diff -u "$TASK_TMP/expected-error" "$TASK_TMP/error"
+
+set +e
+"$TASK_TMP/gg" needle "$TASK_TMP/nothing-searched" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" && ! -s "$TASK_TMP/error" ]] || {
+    printf 'expected an explicit ignored-only search to exit 1 without output, got %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+(
+    cd "$TASK_TMP/nothing-searched"
+    "$TASK_TMP/gg" --no-messages needle > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+)
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" && ! -s "$TASK_TMP/error" ]] || {
+    printf 'expected --no-messages to suppress the ignored-only warning, got status %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+(
+    cd "$TASK_TMP/nothing-searched"
+    "$TASK_TMP/gg" --no-messages --messages needle > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+)
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected --messages to restore the warning with exit 2, got %s\n' "$status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/expected-error" "$TASK_TMP/error"
+
+set +e
+"$TASK_TMP/gg" --no-messages needle "$TASK_TMP/nothing-searched/missing" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" && ! -s "$TASK_TMP/error" ]] || {
+    printf 'expected --no-messages to suppress a missing-path error without changing exit status, got %s\n' "$status" >&2
+    exit 1
+}
+
+set +e
+"$TASK_TMP/gg" --no-messages '[' "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 && -s "$TASK_TMP/error" ]] || {
+    printf 'expected --no-messages to preserve regex syntax errors, got status %s\n' "$status" >&2
+    exit 1
+}
 
 (
     cd "$TASK_TMP"

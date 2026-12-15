@@ -57,6 +57,7 @@ var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
 var no_require_git_enabled:    bool = false;
 var no_ignore_exclude_enabled: bool = false;
+var no_messages_enabled:       bool = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -227,6 +228,7 @@ root struct SearchOptions {
 root struct SearchState {
     AnyMatch:               bool,
     HadError:               bool,
+    SearchedAny:            bool,
     PreviousContextOutput:  bool,
     PreviousHeadingOutput:  bool,
     NoIgnoreVCS:            bool,
@@ -295,6 +297,7 @@ fn usage() {
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --count-matches  Print total matches per file\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
+    write_stdout("      --no-messages / --messages  Suppress / show some error messages\n");
     write_stdout("      --json          Print search results as JSON Lines\n");
     write_stdout("      --stats         Print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
@@ -355,6 +358,14 @@ fn usage() {
 
 fn report_error(message: const u8[:]) {
     write_stderr(str("grip/gg: ", message, "\n"));
+}
+
+fn report_io_error(message: const u8[:]) {
+    if !no_messages_enabled { report_error(message); }
+}
+
+fn report_nothing_searched_warning() {
+    write_stderr("rg: No files were searched, which means ripgrep probably applied a filter you didn't expect.\nRunning with --debug will show why files are being skipped.\n");
 }
 
 fn lower_ascii(byte: u8) -> u8 {
@@ -2358,7 +2369,7 @@ fn search_binary_file(
             read_file(path, offset, request_size, chunk)
         };
         if count < 0 {
-            report_error(str("cannot read ", path));
+            report_io_error(str("cannot read ", path));
             state.HadError = true;
             return;
         }
@@ -2447,6 +2458,7 @@ fn search_file(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    state.SearchedAny = true;
     state.MatchCount = 0;
     if options.Json {
         state.JsonBeginPrinted = false;
@@ -2467,7 +2479,7 @@ fn search_file(
             if request_size == 0 { 0 } else { read_file(path, 0, request_size, prefix) }
         };
         if prefix_size < 0 {
-            report_error(str("cannot read ", path));
+            report_io_error(str("cannot read ", path));
             state.HadError = true;
             return;
         }
@@ -2493,7 +2505,7 @@ fn search_file(
                 read_file(path, offset, request_size, chunk)
             };
             if count < 0 {
-                report_error(str("cannot read ", path));
+                report_io_error(str("cannot read ", path));
                 state.HadError = true;
                 return;
             }
@@ -2532,7 +2544,7 @@ fn search_file(
             read_file(path, offset, request_size, chunk)
         };
         if count < 0 {
-            report_error(str("cannot read ", path));
+            report_io_error(str("cannot read ", path));
             state.HadError = true;
             return;
         }
@@ -2577,6 +2589,7 @@ fn search_stdin(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    state.SearchedAny = true;
     state.MatchCount = 0;
     if options.Stats && !options.Json { state.StatsSearches += 1; }
     if options.Json {
@@ -2684,7 +2697,7 @@ fn process_file_path(
     if options.MaxFilesizeSet {
         let size, ok = file_size(path);
         if !ok {
-            report_error(str("cannot get file size of ", path));
+            report_io_error(str("cannot get file size of ", path));
             state.HadError = true;
             return;
         }
@@ -2994,7 +3007,7 @@ fn load_ignore_file(
         var chunk: u8[>..] = [];
         let count = read_file(path, offset, CHUNK_BYTES, chunk);
         if count < 0 {
-            report_error(str("cannot read ignore file ", path));
+            report_io_error(str("cannot read ignore file ", path));
             state.HadError = true;
             return;
         }
@@ -3065,7 +3078,7 @@ fn load_ancestor_ignore_file(
         var chunk: u8[>..] = [];
         let count = read_file(path, offset, CHUNK_BYTES, chunk);
         if count < 0 {
-            report_error(str("cannot read ignore file ", path));
+            report_io_error(str("cannot read ignore file ", path));
             state.HadError = true;
             return;
         }
@@ -3480,7 +3493,7 @@ fn append_input_list(
         stdin_consumed = true;
         read_stdin(contents);
     } else if !read_file(source, contents) {
-        report_error(str(source_flag, ": cannot read ", source));
+        report_io_error(str(source_flag, ": cannot read ", source));
         input_had_error = true;
         return true;
     }
@@ -3523,7 +3536,7 @@ fn append_pattern_file(
         stdin_consumed = true;
         read_stdin(contents);
     } else if !read_file(source, contents) {
-        report_error(str("cannot read pattern file ", source));
+        report_io_error(str("cannot read pattern file ", source));
         return false;
     }
     var start = 0;
@@ -3652,6 +3665,10 @@ fn main() {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-q" || argument == "--quiet") {
             options.Quiet = true;
+        } else if !after_double_dash && (
+            argument == "--no-messages" || argument == "--messages"
+        ) {
+            no_messages_enabled = argument == "--no-messages";
         } else if !after_double_dash && argument == "--color" {
             index += 1;
             if index >= argv.len { report_error("--color requires a mode"); exit(2); }
@@ -4269,7 +4286,7 @@ fn main() {
             if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {
-                report_error(str("cannot list ", path));
+                report_io_error(str("cannot list ", path));
                 state.HadError = true;
                 continue;
             }
@@ -4296,7 +4313,7 @@ fn main() {
                 else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }
         } else {
-            report_error(str("path does not exist: ", path));
+            report_io_error(str("path does not exist: ", path));
             state.HadError = true;
         }
     }
@@ -4308,6 +4325,10 @@ fn main() {
             if file_path == "-" { search_stdin(file_path, entry.ShowFilename, options, expression, state, output); }
             else { process_file_path(file_path, entry.ShowFilename, entry.Implicit, options, expression, state, output); }
         }
+    }
+    if options.ImplicitPath && !options.Files && !state.SearchedAny {
+        state.HadError = true;
+        if !no_messages_enabled { report_nothing_searched_warning(); }
     }
     emit_json_summary(options, state, output);
     flush_output(output);

@@ -49,6 +49,10 @@ that executable when the command exits.
   regex engine has no DFA size cap to tune.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
+- An implicit directory search with no files searched reports ripgrep's filter
+  warning and error status; `--no-messages` suppresses that warning and file
+  I/O error text while preserving the error status. Pattern syntax diagnostics
+  remain visible, and `--messages` restores suppressed messages.
 - `--stats` prints match, line, file, byte, and elapsed-time statistics; it
   continues collecting them with `--quiet` and respects `--max-count` when
   accounting for searched bytes.

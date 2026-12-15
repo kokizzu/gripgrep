@@ -83,8 +83,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f129_context` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_matches` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_replace` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1414_no_require_git` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1466_no_ignore_files` | CLI integration | ported | pass | pass |  |
@@ -1356,7 +1356,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_parent` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_vcs` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_line_number` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_messages` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_messages` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_pcre2_unicode` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_require_git` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_unicode` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
