@@ -76,7 +76,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f109_case_sensitive_part2` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f109_max_depth` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1138_no_ignore_dot` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1207_ignore_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -87,7 +87,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1414_no_require_git` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1466_no_ignore_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1466_no_ignore_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f159_max_count_zero` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1842_field_context_separator` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -123,9 +123,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f416_crlf_multiline` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f416_crlf_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f419_zero_as_shortcut_for_null` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f45_precedence_internal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f45_precedence_internal` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f45_precedence_with_others` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f45_relative_cwd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f45_relative_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f68_no_ignore_vcs` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f7` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f70_smart_case` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -287,9 +287,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::symlink_nofollow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::type_list` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::unrestricted3` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::unrestricted1` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::unrestricted2` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::unrestricted3` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::vimgrep` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::vimgrep_no_line` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::vimgrep_no_line_no_column` | CLI integration | ported | pass | pass |  |

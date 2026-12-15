@@ -45,6 +45,11 @@ that executable when the command exits.
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
   disables `.ignore` rules.
+- `--ignore-file PATH` adds patterns from an explicit ignore file relative to the
+  current working directory. `--no-ignore-files` disables ignore files,
+  including explicit files, and `--ignore-files` re-enables them. `-u`, `-uu`,
+  and `-uuu` progressively disable VCS/dot ignore files, include hidden paths,
+  and report matching binary files.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
   trailing `/` directory rules, and `!` exclusions; later matching `-g` rules
   take precedence. Nested `.ignore` rules take precedence over `.gitignore`.
@@ -57,13 +62,14 @@ This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search multiline or compressed
 input, or provide parallel search, JSON, PCRE2, or Unicode case folding. The
 ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
-exclude files or expand brace alternatives. Line anchors are supported at the
+exclude files, or expand brace alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement word-boundary assertions.
-Case folding is ASCII-only. Files with a NUL byte in the first 4096 bytes are
-skipped, and paths containing newline characters are not supported by the
-current directory queue.
+Case folding is ASCII-only. By default, files with a NUL byte in the first
+4096 bytes are skipped; `-uuu` reports matching binary files with the first NUL
+offset. Paths containing newline characters are not supported by the current
+directory queue.
 
 `make benchmark` compares fixed-string and regular-expression searches against
 the installed `rg` and GNU `grep` using the same generated fixture, checks

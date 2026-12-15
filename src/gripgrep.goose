@@ -62,6 +62,9 @@ root struct SearchOptions {
     NoIgnore:          bool,
     NoIgnoreVCS:       bool,
     NoIgnoreDot:       bool,
+    NoIgnoreFiles:     bool,
+    UnrestrictedLevel: i64,
+    BinaryReport:      bool,
     ForceFilename:     bool,
     SuppressFilename:  bool,
     BeforeContext:     i64,
@@ -74,6 +77,7 @@ root struct SearchOptions {
     SkipTable:         i64[>..],
     GlobText:          u8[>..],
     GlobRules:         GlobRule[>..],
+    IgnoreFiles:       const u8[:][>..],
 }
 
 root struct SearchState {
@@ -82,6 +86,7 @@ root struct SearchState {
     PreviousContextOutput: bool,
     NoIgnoreVCS:           bool,
     NoIgnoreDot:           bool,
+    NoIgnoreFiles:         bool,
     IgnoreText:            u8[>..],
     IgnoreRules:           IgnoreRule[>..],
     IgnoreSequence:        i64,
@@ -126,6 +131,9 @@ fn usage() {
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
     write_stdout("      --no-ignore-dot  Do not read .ignore files\n");
+    write_stdout("      --ignore-file P   Add ignore patterns from P\n");
+    write_stdout("      --no-ignore-files / --ignore-files  Disable / enable ignore files\n");
+    write_stdout("  -u, --unrestricted  Relax ignore, hidden, and binary filtering\n");
     write_stdout("  -H                   Always print file names\n");
     write_stdout("      --no-filename    Suppress file names\n");
     write_stdout("  -h, --help           Show this help\n");
@@ -278,6 +286,20 @@ fn relative_to_base(path: const u8[:], base: const u8[:]) -> const u8[:], bool {
         if path == "." { return "", true; }
         if path.len >= 2 && path[..2] == "./" { return path[2..], true; }
         if path == ".." || (path.len >= 3 && path[..3] == "../") { return "", false; }
+        if path.len > 0 && path[0] == '/' {
+            var cwd_buffer: u8[4096] = [0; 4096];
+            getcwd(cwd_buffer, 4096);
+            var cwd_length = 0;
+            while cwd_length < cwd_buffer.len && cwd_buffer[cwd_length] != 0 { cwd_length += 1; }
+            if cwd_length == 0 || cwd_length == cwd_buffer.len { return "", false; }
+            let cwd = cwd_buffer[..cwd_length];
+            if path == cwd { return "", true; }
+            if cwd == "/" && path[0] == '/' { return path[1..], true; }
+            if path.len > cwd.len && path[..cwd.len] == cwd && path[cwd.len] == '/' {
+                return path[cwd.len + 1..], true;
+            }
+            return "", false;
+        }
         return path, true;
     }
     if base == "/" {
@@ -767,6 +789,62 @@ fn process_chunk(
     }
 }
 
+fn count_binary_chunk(
+    chunk:   const u8[:], line: u8[>..]&, file_matches: i64&,
+    options: const SearchOptions&, expression: regex::Regex&,
+) {
+    var start = 0;
+    while start < chunk.len {
+        let relative_newline = find(chunk[start..], "\n");
+        if relative_newline < 0 {
+            line.append(chunk[start..]);
+            break;
+        }
+        let newline = start + relative_newline;
+        line.append(chunk[start..newline]);
+        if matches_line(line, options, expression) { file_matches += 1; }
+        line = [];
+        start = newline + 1;
+    }
+}
+
+fn search_binary_file(
+    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    expression: regex::Regex&, state: SearchState&, output: u8[>..]&, nul_offset: i64,
+) {
+    var offset = 0;
+    var line: u8[>..] = [];
+    var file_matches = 0;
+    while true {
+        var chunk: u8[>..] = [];
+        let count = read_file(path, offset, CHUNK_BYTES, chunk);
+        if count < 0 {
+            report_error(str("cannot read ", path));
+            state.HadError = true;
+            return;
+        }
+        if count == 0 { break; }
+        offset += count;
+        count_binary_chunk(chunk, line, file_matches, options, expression);
+    }
+    if line.len > 0 && matches_line(line, options, expression) { file_matches += 1; }
+    if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
+    finish_search_path(path, show_filename, options, file_matches, state, output);
+    if file_matches > 0 && !options.Quiet && !options.Count
+        && !options.FilesWithMatches && !options.FilesWithoutMatch {
+        var row: u8[>..] = [];
+        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+            append_display_path(row, path, options);
+            row.append(": ");
+        }
+        row.append("binary file matches (found \"\\0\" byte around offset ");
+        format_int(row, nul_offset);
+        row.append(")\n");
+        append_output(output, row);
+        flush_output(output);
+    }
+}
+
 fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
     file_matches: i64, state: SearchState&, output: u8[>..]&,
@@ -812,7 +890,11 @@ fn search_file(
         state.HadError = true;
         return;
     }
-    if !options.Text && find(probe, "\x00") >= 0 { return; }
+    let nul_offset = if options.Text { -1 } else { find(probe, "\x00") };
+    if nul_offset >= 0 {
+        if options.BinaryReport { search_binary_file(path, show_filename, options, expression, state, output, nul_offset); }
+        return;
+    }
 
     var offset = 0;
     var next_line = 1;
@@ -1118,7 +1200,9 @@ fn ignore_file_line(
 }
 
 fn load_ignore_file(base: const u8[:], filename: const u8[:], type_rank: i64, depth: i64, state: SearchState&) {
-    let path = append_child_path(base, filename);
+    var path: u8[>..] = [];
+    if filename.len > 0 && filename[0] == '/' { path.append(filename); }
+    else { path.append(append_child_path(base, filename)); }
     if !file_exists(path) { return; }
     var contents: u8[>..] = [];
     var offset = 0;
@@ -1197,8 +1281,8 @@ fn load_ancestor_ignores(state: SearchState&) {
         }
         if slash < 0 || slash + 1 >= cursor { break; }
         let cwd_prefix = cwd[slash + 1..cwd_end];
-        if !state.NoIgnoreVCS { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state); }
-        if !state.NoIgnoreDot { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state); }
+        if !state.NoIgnoreFiles && !state.NoIgnoreVCS { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state); }
+        if !state.NoIgnoreFiles && !state.NoIgnoreDot { load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state); }
         let git_marker = append_child_path(ancestor_path, ".git");
         if is_dir(git_marker) || file_exists(git_marker) { break; }
         cursor = slash;
@@ -1226,6 +1310,7 @@ fn directory_depth(path: const u8[:]) -> i64 {
 }
 
 fn load_directory_ignores(path: const u8[:], state: SearchState&) {
+    if state.NoIgnoreFiles { return; }
     let depth = directory_depth(path);
     if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", 1, depth, state); }
     if !state.NoIgnoreDot { load_ignore_file(path, ".ignore", 2, depth, state); }
@@ -1507,6 +1592,22 @@ fn main() {
             options.NoIgnoreVCS = true;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
+        } else if !after_double_dash && argument == "--ignore-file" {
+            index += 1;
+            if index >= argv.len { report_error("--ignore-file requires a path"); exit(2); }
+            options.IgnoreFiles.push(argv[index]);
+        } else if !after_double_dash && argument.len >= 14 && argument[..14] == "--ignore-file=" {
+            options.IgnoreFiles.push(argument[14..]);
+        } else if !after_double_dash && argument == "--no-ignore-files" {
+            options.NoIgnoreFiles = true;
+        } else if !after_double_dash && argument == "--ignore-files" {
+            options.NoIgnoreFiles = false;
+        } else if !after_double_dash && (argument == "-u" || argument == "--unrestricted") {
+            options.UnrestrictedLevel += 1;
+        } else if !after_double_dash && argument == "-uu" {
+            options.UnrestrictedLevel += 2;
+        } else if !after_double_dash && argument == "-uuu" {
+            options.UnrestrictedLevel += 3;
         } else if !after_double_dash && argument == "-H" {
             options.ForceFilename = true;
         } else if !after_double_dash && argument == "--no-filename" {
@@ -1531,6 +1632,13 @@ fn main() {
         }
         index += 1;
     }
+
+    if options.UnrestrictedLevel >= 1 {
+        options.NoIgnoreVCS = true;
+        options.NoIgnoreDot = true;
+    }
+    if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
+    if options.UnrestrictedLevel >= 3 { options.BinaryReport = true; }
 
     if options.Files {
         for path_index in positionals.len { paths.push(positionals[path_index]); }
@@ -1583,6 +1691,7 @@ fn main() {
     var state = SearchState { .. };
     state.NoIgnoreVCS = options.NoIgnoreVCS;
     state.NoIgnoreDot = options.NoIgnoreDot;
+    state.NoIgnoreFiles = options.NoIgnoreFiles;
     var output:           u8[>..]       = [];
     var pending:          u8[>..]       = [];
     var sorted_paths:     WorkPath[>..] = [];
@@ -1593,10 +1702,15 @@ fn main() {
         let path = paths[path_index];
         if path != "-" && (path.len == 0 || path[0] != '/') { has_relative_root = true; }
     }
-    if has_relative_root && !options.NoIgnore { load_ancestor_ignores(state); }
+    if !options.NoIgnore && !options.NoIgnoreFiles {
+        for ignore_index in options.IgnoreFiles.len {
+            load_ignore_file(".", options.IgnoreFiles[ignore_index], 3, 0, state);
+        }
+    }
+    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles { load_ancestor_ignores(state); }
     for path_index in paths.len {
         let path = paths[path_index];
-        if !options.NoIgnore { load_parent_ignores(path, state); }
+        if !options.NoIgnore && !options.NoIgnoreFiles { load_parent_ignores(path, state); }
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
@@ -1620,7 +1734,7 @@ fn main() {
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH { continue; }
-            if !options.NoIgnore { load_directory_ignores(path, state); }
+            if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {
                 report_error(str("cannot list ", path));

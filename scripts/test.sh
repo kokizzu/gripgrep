@@ -67,6 +67,15 @@ printf 'bar.txt\n' > "$TASK_TMP/ignore-controls/.ignore"
 : > "$TASK_TMP/ignore-controls/foo.txt"
 : > "$TASK_TMP/ignore-controls/bar.txt"
 : > "$TASK_TMP/ignore-controls/quux.txt"
+mkdir -p "$TASK_TMP/explicit-ignore"
+printf 'explicit-ignore/bar.txt\n' > "$TASK_TMP/explicit-ignore/.myignore"
+: > "$TASK_TMP/explicit-ignore/foo.txt"
+: > "$TASK_TMP/explicit-ignore/bar.txt"
+mkdir -p "$TASK_TMP/ignore-file-cwd/a/b/c"
+printf '/haystack\n' > "$TASK_TMP/ignore-file-cwd/.test.gitignore"
+: > "$TASK_TMP/ignore-file-cwd/a/b/c/haystack"
+mkdir -p "$TASK_TMP/binary-report"
+printf 'foo\000bar\nfoo\000baz\n' > "$TASK_TMP/binary-report/hay"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
@@ -174,6 +183,56 @@ ignore-controls/bar.txt
 ignore-controls/quux.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --ignore-file explicit-ignore/.myignore explicit-ignore > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+explicit-ignore/foo.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --ignore-file explicit-ignore/.myignore --no-ignore-files explicit-ignore > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+explicit-ignore/bar.txt
+explicit-ignore/foo.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --sort path --files --no-ignore-files --ignore-files --ignore-file explicit-ignore/.myignore explicit-ignore > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+explicit-ignore/foo.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/ignore-file-cwd/a/b/c"
+    set +e
+    "$TASK_TMP/gg" --files --ignore-file "$TASK_TMP/ignore-file-cwd/.test.gitignore" "$TASK_TMP/ignore-file-cwd" > "$TASK_TMP/actual"
+    status=$?
+    set -e
+    [[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected cwd-relative explicit ignore to exclude the absolute-root haystack, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+)
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" -uuu foo binary-report > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+binary-report/hay: binary file matches (found "\0" byte around offset 3)
+EOF
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
