@@ -207,7 +207,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::binary_quit_mmap` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::binary_search_mmap` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::binary_search_no_mmap` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::byte_offset_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::byte_offset_only_matching` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::case_insensitive` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::columns` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::compressed_brotli` | CLI integration | ported | pass | pass |  |

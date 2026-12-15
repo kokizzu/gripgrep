@@ -91,6 +91,7 @@ root struct SearchOptions {
     StopOnNonmatch:           bool,
     LineNumber:               bool,
     Column:                   bool,
+    ByteOffset:               bool,
     Vimgrep:                  bool,
     Count:                    bool,
     CountMatches:             bool,
@@ -214,6 +215,7 @@ fn usage() {
     write_stdout("      --multiline-dotall  Also let . match line terminators\n");
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
+    write_stdout("  -b, --byte-offset    Print 0-based byte offsets\n");
     write_stdout("      --column         Print one-based match columns\n");
     write_stdout("      --context-separator TEXT  Set the context group separator\n");
     write_stdout("      --no-context-separator    Do not separate context groups\n");
@@ -1619,13 +1621,13 @@ fn search_multiline_standard(
                         break;
                     }
                 }
-                print_line_marked(path, show_filename, line_number, data[record.Start..record.End], false, column,
+                print_line_marked(path, show_filename, line_number, record.Start, data[record.Start..record.End], false, column,
                     options, expression, output);
             }
             context.PrintedAny = true;
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
-            print_line_marked(path, show_filename, line_number, data[record.Start..record.End], true, 0,
+            print_line_marked(path, show_filename, line_number, record.Start, data[record.Start..record.End], true, 0,
                 options, expression, output);
         }
         context.LastPrinted = line_number;
@@ -1671,9 +1673,9 @@ fn first_match_start(text: const u8[:], options: const SearchOptions&, expressio
 }
 
 fn print_line_marked(
-    path:     const u8[:], show_filename: bool, line_number: i64,
-    raw_line: const u8[:], context_line: bool, column_number: i64,
-    options:  const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
+    path:            const u8[:], show_filename: bool, line_number: i64,
+    absolute_offset: i64, raw_line: const u8[:], context_line: bool, column_number: i64,
+    options:         const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
@@ -1694,6 +1696,10 @@ fn print_line_marked(
     if options.Column && !context_line {
         format_int(row, display_column);
         row.push(':');
+    }
+    if options.ByteOffset {
+        format_int(row, absolute_offset);
+        append_line_field_separator(row, options, context_line);
     }
     let display_text = text[leading..];
     if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
@@ -1721,9 +1727,9 @@ fn print_line_marked(
 }
 
 fn print_only_matching(
-    path:       const u8[:], show_filename: bool, line_number: i64,
-    text:       const u8[:], options: const SearchOptions&,
-    expression: regex::Regex&, output: u8[>..]&, context_line: bool, crlf_terminated: bool,
+    path:            const u8[:], show_filename: bool, line_number: i64,
+    absolute_offset: i64, text: const u8[:], options: const SearchOptions&,
+    expression:      regex::Regex&, output: u8[>..]&, context_line: bool, crlf_terminated: bool,
 ) {
     var offset = 0;
     var last_end = -1;
@@ -1750,6 +1756,10 @@ fn print_only_matching(
             format_int(row, match_start + 1);
             row.push(':');
         }
+        if options.ByteOffset {
+            format_int(row, absolute_offset + match_start);
+            append_line_field_separator(row, options, context_line);
+        }
         let matched_text = text[match_start..match_end];
         let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
         if options.ReplacementSet { append_replacement_for_match(row, matched_text, options, expression); }
@@ -1766,7 +1776,7 @@ fn print_only_matching(
 }
 
 fn print_vimgrep_line(
-    path:    const u8[:], show_filename: bool, line_number: i64, text: const u8[:],
+    path:    const u8[:], show_filename: bool, line_number: i64, absolute_offset: i64, text: const u8[:],
     options: const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
 ) {
     let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
@@ -1792,6 +1802,10 @@ fn print_vimgrep_line(
         if options.Column {
             format_int(row, max(1, match_start - leading + 1));
             row.push(':');
+        }
+        if options.ByteOffset {
+            format_int(row, absolute_offset + match_start);
+            append_line_field_separator(row, options, false);
         }
         if options.ReplacementSet { append_replaced_text(row, text[leading..], options, expression); }
         else { row.append(text[leading..]); }
@@ -1880,7 +1894,7 @@ fn emit_before_context(
                 emit_json_line(path, raw, number, context.BeforeOffsets[number_index], true, options, expression, state, output);
             } else {
                 separate_context_group(context, number, options, output);
-                print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, expression, output);
+                print_line_marked(path, show_filename, number, context.BeforeOffsets[number_index], context.BeforeText[start..end], true, 0, options, expression, output);
             }
             context.LastPrinted = number;
         }
@@ -1957,14 +1971,14 @@ fn process_line(
             if options.Json {
                 emit_json_line(path, raw_line, line_number, absolute_offset, false, options, expression, state, output);
             } else if options.OnlyMatching && !options.InvertMatch {
-                print_only_matching(path, show_filename, line_number, text, options, expression, output, false, crlf_terminated);
+                print_only_matching(path, show_filename, line_number, absolute_offset, text, options, expression, output, false, crlf_terminated);
             } else {
                 if options.Vimgrep && !options.InvertMatch {
-                    print_vimgrep_line(path, show_filename, line_number, text, options, expression, output);
+                    print_vimgrep_line(path, show_filename, line_number, absolute_offset, text, options, expression, output);
                 } else {
                     let match_start = first_match_start(text, options, expression);
                     let column_number = if match_start < 0 { 0 } else { match_start + 1 };
-                    print_line_marked(path, show_filename, line_number, raw_line, false, column_number, options, expression, output);
+                    print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, false, column_number, options, expression, output);
                 }
             }
             if context_enabled(options) {
@@ -1978,7 +1992,7 @@ fn process_line(
             emit_json_line(path, raw_line, line_number, absolute_offset, true, options, expression, state, output);
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
-            print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, expression, output);
+            print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, true, 0, options, expression, output);
         }
         context.LastPrinted = line_number;
         context.PrintedAny = true;
@@ -1989,7 +2003,7 @@ fn process_line(
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
             separate_context_group(context, line_number, options, output);
-            print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, expression, output);
+            print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, true, 0, options, expression, output);
         }
         context.LastPrinted = line_number;
     }
@@ -3206,6 +3220,8 @@ fn main() {
             options.SmartCase = false;
         } else if !after_double_dash && (argument == "-n" || argument == "--line-number") {
             options.LineNumber = true;
+        } else if !after_double_dash && (argument == "-b" || argument == "--byte-offset") {
+            options.ByteOffset = true;
         } else if !after_double_dash && (argument == "-N" || argument == "--no-line-number") {
             options.LineNumber = false;
         } else if !after_double_dash && argument == "--column" {

@@ -86,6 +86,8 @@ printf '\000match after\n' >> "$TASK_TMP/data/binary-late.txt"
 cp "$TASK_TMP/data/binary-late.txt" "$TASK_TMP/binary-late/hay"
 printf 'prefix abcdef\000suffix\n' > "$TASK_TMP/data/binary-mmap-near-nul.txt"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
+mkdir -p "$TASK_TMP/data/byte-offset"
+printf 'before Sherlock\nnot match\nSherlock after\n' > "$TASK_TMP/data/byte-offset/sherlock"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
 mkdir -p "$TASK_TMP/data/heading"
@@ -364,6 +366,37 @@ cat > "$TASK_TMP/expected" <<'EOF'
 2:7:Watson
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/data/byte-offset"
+    "$TASK_TMP/gg" -b -o Sherlock > "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --byte-offset -o Sherlock > "$TASK_TMP/long-option-actual"
+    "$TASK_TMP/gg" -b Sherlock > "$TASK_TMP/line-actual"
+    "$TASK_TMP/gg" -b -B1 Sherlock > "$TASK_TMP/context-actual"
+    "$TASK_TMP/gg" -b -n --column -o Sherlock > "$TASK_TMP/column-actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+sherlock:7:Sherlock
+sherlock:26:Sherlock
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/long-option-actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+sherlock:0:before Sherlock
+sherlock:26:Sherlock after
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/line-actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+sherlock:0:before Sherlock
+sherlock-16-not match
+sherlock:26:Sherlock after
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/context-actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+sherlock:1:8:7:Sherlock
+sherlock:3:1:26:Sherlock
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/column-actual"
 
 "$TASK_TMP/gg" --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

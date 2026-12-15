@@ -44,8 +44,9 @@ that executable when the command exits.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
-- Line and one-based match columns (`-n`, `--column`) and per-match full-line
-  output (`--vimgrep`, `-N`, `--no-column`).
+- Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
+  columns (`--column`); `--vimgrep` emits the full line for each match, while
+  `-N` and `--no-column` suppress line numbers and columns.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
 - `--stats` prints match, line, file, byte, and elapsed-time statistics; it
