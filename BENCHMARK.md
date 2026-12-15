@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
-Measured: 2026-12-16 04:16 +08
-Source commit: working tree based on ac8794b
+Measured: 2026-12-16 04:28 +08
+Source commit: working tree based on dc6c5d8
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -23,29 +23,29 @@ suite.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
-| Fixed string: grip/gg | 34.936 | 33.529–37.312 | 327.3 |
-| Fixed string: rg | 6.980 | 6.324–7.637 | 1638.3 |
-| Fixed string: GNU grep | 3.450 | 2.844–3.704 | 3314.9 |
-| Regex: grip/gg | 42.293 | 40.448–43.222 | 270.4 |
-| Regex: rg | 7.356 | 7.074–8.475 | 1554.6 |
-| Regex: GNU grep | 3.506 | 3.120–3.921 | 3261.8 |
+| Fixed string: grip/gg | 34.782 | 34.095–36.295 | 328.8 |
+| Fixed string: rg | 7.418 | 6.157–7.845 | 1541.5 |
+| Fixed string: GNU grep | 3.385 | 3.254–3.660 | 3378.0 |
+| Regex: grip/gg | 42.014 | 41.284–43.207 | 272.2 |
+| Regex: rg | 7.057 | 6.558–7.935 | 1620.5 |
+| Regex: GNU grep | 3.355 | 3.195–3.473 | 3408.4 |
 
-For fixed-string search, grip/gg was 5.01x the rg median and 10.13x
-the GNU grep median. For regex search, it was 5.75x the rg median and
-12.06x the GNU grep median. These measurements identify optimization
+For fixed-string search, grip/gg was 4.69x the rg median and 10.27x
+the GNU grep median. For regex search, it was 5.95x the rg median and
+12.52x the GNU grep median. These measurements identify optimization
 opportunities for the Goose implementation.
 
 Raw samples in nanoseconds (run order):
 
-- grip/gg: 34935638 37312033 35873223 33528800 34019333 34530087 35196815
-- rg: 6730993 7637247 7217996 6979659 6443345 6323912 7594126
-- grep: 3637668 3451903 3449613 3370112 3388732 3704111 2843667
+- grip/gg: 34502426 36294964 34667180 34781744 34094855 35541964 35792071
+- rg: 7595426 7845263 6682431 6157257 7418001 7063712 7631667
+- grep: 3585927 3530766 3253789 3375902 3385152 3659639 3307740
 
 Raw regex samples in nanoseconds (run order):
 
-- grip/gg: 43222203 42293177 42956035 40447688 41082815 42423941 42279007
-- rg: 7355690 7202235 8475300 8026828 7073662 7312768 7389851
-- grep: 3429053 3921047 3657829 3254558 3505776 3718061 3120205
+- grip/gg: 42014080 43163421 41481456 42002610 42415370 41283510 43207073
+- rg: 7056682 7120623 7934545 6558388 7242647 6955799 6855896
+- grep: 3472514 3400812 3351361 3354961 3469074 3213527 3194617
 
 This port has partial ignore support; `.rgignore`, global Git excludes, and
 some ignore syntax remain unimplemented. It also lacks parallel search, true
@@ -54,14 +54,14 @@ a baseline for the implemented workloads only.
 
 ## Comparison with pre-change Goose build
 
-Baseline source commit: ac8794b. Each table value is the median of seven warm-cache samples; the order alternated across three rounds.
+Baseline source commit: dc6c5d8. Each table value is the median of seven warm-cache samples; the order alternated across three rounds.
 
 | Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 35.555 | 35.027 | -1.5% | 45.912 | 42.233 | -8.0% |
-| 2 | 35.511 | 34.831 | -1.9% | 44.212 | 42.551 | -3.8% |
-| 3 | 36.090 | 34.936 | -3.2% | 44.603 | 42.293 | -5.2% |
-| Median of rounds | 35.555 | 34.936 | -1.7% | 44.603 | 42.293 | -5.2% |
+| 1 | 35.000 | 35.117 | +0.3% | 41.748 | 42.390 | +1.5% |
+| 2 | 35.673 | 35.449 | -0.6% | 42.150 | 42.206 | +0.1% |
+| 3 | 35.459 | 34.782 | -1.9% | 42.378 | 42.014 | -0.9% |
+| Median of rounds | 35.459 | 35.117 | -1.0% | 42.150 | 42.206 | +0.1% |
 
 The comparison uses default fixed-string and regex modes on generated plain text. It checks the default search path and does not measure capped-file throughput for `--max-bytes` or binary-input performance.
 

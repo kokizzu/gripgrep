@@ -160,6 +160,7 @@ root struct SearchOptions {
     CountMatches:             bool,
     Quiet:                    bool,
     ColorAlways:              bool,
+    ColorMatchBackground:     bool,
     BinarySearchAndSuppress:  bool,
     Mmap:                     bool,
     Json:                     bool,
@@ -1998,6 +1999,10 @@ fn print_line_marked(
     } else {
         row.append(display_text);
     }
+    if options.ColorAlways && options.ColorMatchBackground && !context_line {
+        let match_start, _ = find_search_match(text, 0, options, expression);
+        if match_start >= 0 { row.append("\x1b[K"); }
+    }
     row.push(record_terminator(options));
     append_output(output, row);
 }
@@ -2815,10 +2820,14 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
     return false;
 }
 
-fn set_color_spec(value: const u8[:]) -> bool {
-    if value.len > 0 { return true; }
-    report_error("--colors requires a non-empty style specification");
-    return false;
+fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
+    if value.len == 0 {
+        report_error("--colors requires a non-empty style specification");
+        return false;
+    }
+    if value == "match:none" { options.ColorMatchBackground = false; }
+    else if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
+    return true;
 }
 
 fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
@@ -3678,9 +3687,9 @@ fn main() {
         } else if !after_double_dash && argument == "--colors" {
             index += 1;
             if index >= argv.len { report_error("--colors requires a style specification"); exit(2); }
-            if !set_color_spec(argv[index]) { exit(2); }
+            if !set_color_spec(argv[index], options) { exit(2); }
         } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--colors=" {
-            if !set_color_spec(argument[9..]) { exit(2); }
+            if !set_color_spec(argument[9..], options) { exit(2); }
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
         } else if !after_double_dash && argument == "--stats" {

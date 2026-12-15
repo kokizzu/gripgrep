@@ -133,7 +133,8 @@ Use `-a` / `--text` to bypass binary detection. Smart case treats non-ASCII
 patterns as case-sensitive because the current regex engine does not support
 Unicode case properties or folding.
 ANSI color styling is not implemented yet; `--color` and `--colors` are parsed,
-but output remains uncolored.
+but output remains uncolored. Forced ANSI mode with a `match:bg:*` style does
+emit ripgrep's erase-to-end-of-line cleanup marker after matching lines.
 Paths containing newline characters are not supported by the current directory
 queue.
 

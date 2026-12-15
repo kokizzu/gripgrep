@@ -70,6 +70,9 @@ mkdir -p "$TASK_TMP/quiet"
 printf 'needle here\n' > "$TASK_TMP/quiet/matched.txt"
 printf 'other text\n' > "$TASK_TMP/quiet/non-match.txt"
 printf 'needle source\n' > "$TASK_TMP/quiet/source.py"
+mkdir -p "$TASK_TMP/color-background"
+printf 'before me after\n' > "$TASK_TMP/color-background/one"
+printf 'before me after\n' > "$TASK_TMP/color-background/two"
 mkdir -p "$TASK_TMP/no-ignore"
 printf 'ignored.txt\n' > "$TASK_TMP/no-ignore/.gitignore"
 printf 'generic.txt\n' > "$TASK_TMP/no-ignore/.ignore"
@@ -1352,6 +1355,25 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename abc trim-max-columns-preview.txt > "$TASK_TMP/actual"
 printf '01234567 [... 1 more match]\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for threads in 1 2; do
+    for color_and_spec in 'ansi match:bg:blue true' 'ansi match:fg:white false' 'never match:bg:blue false'; do
+        read -r color spec should_clear <<< "$color_and_spec"
+        "$TASK_TMP/gg" --threads "$threads" --color "$color" --colors=match:none \
+            --colors "$spec" me "$TASK_TMP/color-background" > "$TASK_TMP/actual"
+        if rg -F -q $'\x1b[K' "$TASK_TMP/actual"; then
+            has_clear=true
+        else
+            has_clear=false
+        fi
+        [[ "$has_clear" == "$should_clear" ]] || {
+            printf 'expected color=%s spec=%s threads=%s clear=%s, got %s\n' \
+                "$color" "$spec" "$threads" "$should_clear" "$has_clear" >&2
+            exit 1
+        }
+    done
+done
+
 "$TASK_TMP/gg" --multiline --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename 'a\n?bc' trim-max-columns-preview.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --multiline --trim --max-columns-preview -M8 --only-matching --no-filename '.*a\n?bc.*' trim-max-columns-preview.txt > "$TASK_TMP/actual"

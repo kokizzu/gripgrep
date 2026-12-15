@@ -67,7 +67,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/binary.rs::mmap_match_multiple` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_match_near_nul` | CLI integration | ported | pass | pass |  |
 | `tests/binary.rs::mmap_text_flag` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::color_background_cleanup` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::color_background_cleanup` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep_default` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep_empty` | CLI integration | ported | pass | pass |  |
