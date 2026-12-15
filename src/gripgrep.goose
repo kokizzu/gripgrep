@@ -41,6 +41,8 @@ struct IgnoreRule {
     Sequence:      i64  = 0,
 }
 
+struct CaptureName { Name: const u8[:], Index: i64 }
+
 root struct SearchOptions {
     Pattern:                  const u8[:],
     FixedStrings:             bool,
@@ -88,6 +90,8 @@ root struct SearchOptions {
     MaxCount:                 i64 = -1,
     MaxColumns:               i64,
     MaxDepth:                 i64 = -1,
+    Replacement:              const u8[:],
+    ReplacementSet:           bool,
     ThreadCount:              i64,
     ThreadsSet:               bool,
     PathSeparator:            u8,
@@ -99,6 +103,7 @@ root struct SearchOptions {
     GlobText:                 u8[>..],
     GlobRules:                GlobRule[>..],
     IgnoreFiles:              const u8[:][>..],
+    CaptureNames:             CaptureName[>..],
 }
 
 root struct SearchState {
@@ -150,6 +155,7 @@ fn usage() {
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("  -M NUM, --max-columns NUM Omit lines longer than NUM bytes\n");
     write_stdout("      --max-columns-preview  Show a prefix of long lines\n");
+    write_stdout("  -r TEXT, --replace TEXT  Replace each match with TEXT\n");
     write_stdout("  -d NUM, --max-depth NUM Descend at most NUM directories\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --heading       Print each file name as a heading\n");
@@ -647,6 +653,187 @@ fn count_line_matches(
     return count;
 }
 
+fn collect_capture_names(pattern: const u8[:], names: CaptureName[>..]&) {
+    var index = 0;
+    var group_index = 0;
+    var in_class = false;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if byte == '\\' { index += 2; continue; }
+        if in_class {
+            if byte == ']' { in_class = false; }
+            index += 1;
+            continue;
+        }
+        if byte == '[' { in_class = true; index += 1; continue; }
+        if byte != '(' { index += 1; continue; }
+        if index + 4 <= pattern.len && pattern[index..index + 4] == "(?P<" {
+            group_index += 1;
+            var name_end = index + 4;
+            while name_end < pattern.len && pattern[name_end] != '>' { name_end += 1; }
+            if name_end < pattern.len {
+                names.push(CaptureName { Name: pattern[index + 4..name_end], Index: group_index });
+                index = name_end + 1;
+                continue;
+            }
+        } else if index + 3 <= pattern.len && pattern[index..index + 3] == "(?<" {
+            if index + 3 < pattern.len && (pattern[index + 3] == '=' || pattern[index + 3] == '!') {
+                index += 3;
+                continue;
+            }
+            group_index += 1;
+            var name_end = index + 3;
+            while name_end < pattern.len && pattern[name_end] != '>' { name_end += 1; }
+            if name_end < pattern.len {
+                names.push(CaptureName { Name: pattern[index + 3..name_end], Index: group_index });
+                index = name_end + 1;
+                continue;
+            }
+        } else if index + 1 < pattern.len && pattern[index + 1] == '?' {
+            // Non-capturing groups and inline flags do not consume an index.
+        } else {
+            group_index += 1;
+        }
+        index += 1;
+    }
+}
+
+fn capture_name_index(name: const u8[:], options: const SearchOptions&) -> i64 {
+    for capture in options.CaptureNames {
+        if capture.Name == name { return capture.Index; }
+    }
+    return -1;
+}
+
+fn append_replacement_template(
+    output: u8[>..]&, template: const u8[:], captures: regex::Captures, options: const SearchOptions&,
+) {
+    var index = 0;
+    while index < template.len {
+        if template[index] != '$' { output.push(template[index]); index += 1; continue; }
+        if index + 1 < template.len && template[index + 1] == '$' {
+            output.push('$');
+            index += 2;
+            continue;
+        }
+        var token_start = index + 1;
+        var braced = false;
+        if token_start < template.len && template[token_start] == '{' {
+            braced = true;
+            token_start += 1;
+        }
+        var token_end = token_start;
+        while token_end < template.len {
+            let byte = template[token_end];
+            if !((byte >= '0' && byte <= '9') || (byte >= 'a' && byte <= 'z')
+                || (byte >= 'A' && byte <= 'Z') || byte == '_') { break; }
+            token_end += 1;
+        }
+        if token_end == token_start || (braced && (token_end >= template.len || template[token_end] != '}')) {
+            output.push('$');
+            index += 1;
+            continue;
+        }
+        let token = template[token_start..token_end];
+        var numeric = true;
+        var group_index = 0;
+        var numeric_valid = true;
+        for token_index in token.len {
+            let byte = token[token_index];
+            if byte < '0' || byte > '9' {
+                numeric = false;
+                break;
+            }
+            if group_index > 1000000 { numeric_valid = false; }
+            else { group_index = group_index * 10 + byte - '0'; }
+        }
+        if !numeric { group_index = capture_name_index(token, options); }
+        else if !numeric_valid { group_index = -1; }
+        if group_index >= 0 && group_index * 2 + 1 < captures.slots.len {
+            output.append(regex::group(captures, group_index));
+        }
+        index = if braced { token_end + 1 } else { token_end };
+    }
+}
+
+fn append_replacement_for_match(
+    output: u8[>..]&, matched_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) {
+    var captures_found = false;
+    if !options.FixedStrings {
+        regex::each_captures(expression, matched_text) { captures =>
+            if !captures_found && captures.slots[0] == 0 && captures.slots[1] == matched_text.len {
+                append_replacement_template(output, options.Replacement, captures, options);
+                captures_found = true;
+            }
+        };
+    }
+    if !captures_found {
+        let slots: i64[2] = [0, matched_text.len];
+        let fallback = regex::Captures { text: matched_text, slots: slots };
+        append_replacement_template(output, options.Replacement, fallback, options);
+    }
+}
+
+fn append_replaced_text(
+    output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) {
+    var offset = 0;
+    var output_start = 0;
+    var last_end = -1;
+    while offset <= text.len {
+        var match_start, match_end = find_search_match(text, offset, options, expression);
+        if match_start < 0 { break; }
+        if match_start == match_end && match_end == last_end {
+            if offset == text.len { break; }
+            match_start, match_end = find_search_match(text, offset + 1, options, expression);
+            if match_start < 0 { break; }
+        }
+        output.append(text[output_start..match_start]);
+        append_replacement_for_match(output, text[match_start..match_end], options, expression);
+        output_start = match_end;
+        offset = match_end;
+        last_end = match_end;
+    }
+    output.append(text[output_start..]);
+}
+
+fn append_replaced_preview(
+    output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) {
+    let limit = min(text.len, options.MaxColumns);
+    var replaced: u8[>..] = [];
+    var offset = 0;
+    var output_start = 0;
+    var last_end = -1;
+    var remaining = 0;
+    while offset <= text.len {
+        var match_start, match_end = find_search_match(text, offset, options, expression);
+        if match_start < 0 { break; }
+        if match_start == match_end && match_end == last_end {
+            if offset == text.len { break; }
+            match_start, match_end = find_search_match(text, offset + 1, options, expression);
+            if match_start < 0 { break; }
+        }
+        replaced.append(text[output_start..match_start]);
+        if replaced.len >= limit { remaining += 1; }
+        append_replacement_for_match(replaced, text[match_start..match_end], options, expression);
+        output_start = match_end;
+        offset = match_end;
+        last_end = match_end;
+    }
+    replaced.append(text[output_start..]);
+    let preview_length = min(replaced.len, limit);
+    output.append(replaced[..preview_length]);
+    if replaced.len > limit {
+        var marker: u8[>..] = [];
+        marker.append(" [... ");
+        format_int(marker, remaining);
+        marker.append(if remaining == 1 { " more match]" } else { " more matches]" });
+        output.append(marker);
+    }
+}
+
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
     let start, _ = find_search_match(text, 0, options, expression);
     var found = start >= 0;
@@ -713,7 +900,7 @@ fn first_match_start(text: const u8[:], options: const SearchOptions&, expressio
 fn print_line_marked(
     path:     const u8[:], show_filename: bool, line_number: i64,
     raw_line: const u8[:], context_line: bool, column_number: i64,
-    options:  const SearchOptions&, output: u8[>..]&,
+    options:  const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
@@ -738,11 +925,19 @@ fn print_line_marked(
     let display_text = text[leading..];
     if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
         if options.MaxColumnsPreview {
-            row.append(display_text[..options.MaxColumns]);
-            row.append(" [... omitted end of long line]");
+            if options.ReplacementSet && !context_line {
+                append_replaced_preview(row, display_text, options, expression);
+            } else {
+                row.append(display_text[..options.MaxColumns]);
+                row.append(" [... omitted end of long line]");
+            }
+        } else if options.ReplacementSet && !context_line {
+            row.append(str("[Omitted long line with ", count_line_matches(display_text, options, expression), " matches]"));
         } else {
             row.append(if context_line { "[Omitted long context line]" } else { "[Omitted long matching line]" });
         }
+    } else if options.ReplacementSet && !context_line {
+        append_replaced_text(row, display_text, options, expression);
     } else {
         row.append(display_text);
     }
@@ -782,7 +977,8 @@ fn print_only_matching(
         }
         let matched_text = text[match_start..match_end];
         let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
-        row.append(matched_text[leading..]);
+        if options.ReplacementSet { append_replacement_for_match(row, matched_text, options, expression); }
+        else { row.append(matched_text[leading..]); }
         row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
@@ -818,7 +1014,8 @@ fn print_vimgrep_line(
             format_int(row, max(1, match_start - leading + 1));
             row.push(':');
         }
-        row.append(text[leading..]);
+        if options.ReplacementSet { append_replaced_text(row, text[leading..], options, expression); }
+        else { row.append(text[leading..]); }
         row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
@@ -881,8 +1078,8 @@ fn remember_context_line(
 }
 
 fn emit_before_context(
-    path:    const u8[:], show_filename: bool, options: const SearchOptions&,
-    context: ContextState&, output: u8[>..]&,
+    path:       const u8[:], show_filename: bool, options: const SearchOptions&,
+    expression: regex::Regex&, context: ContextState&, output: u8[>..]&,
 ) {
     var start = context.BeforeTextStart;
     var number_index = context.BeforeNumberStart;
@@ -893,7 +1090,7 @@ fn emit_before_context(
         let number = context.BeforeNumbers[number_index];
         if number > context.LastPrinted {
             separate_context_group(context, number, options, output);
-            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, output);
+            print_line_marked(path, show_filename, number, context.BeforeText[start..end], true, 0, options, expression, output);
             context.LastPrinted = number;
         }
         number_index += 1;
@@ -938,7 +1135,7 @@ fn process_line(
                 if !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
                     append_context_separator(options, output);
                 }
-                emit_before_context(path, show_filename, options, context, output);
+                emit_before_context(path, show_filename, options, expression, context, output);
                 separate_context_group(context, line_number, options, output);
             }
             if options.OnlyMatching && !options.InvertMatch {
@@ -949,7 +1146,7 @@ fn process_line(
                 } else {
                     let match_start = first_match_start(text, options, expression);
                     let column_number = if match_start < 0 { 0 } else { match_start + 1 };
-                    print_line_marked(path, show_filename, line_number, raw_line, false, column_number, options, output);
+                    print_line_marked(path, show_filename, line_number, raw_line, false, column_number, options, expression, output);
                 }
             }
             if context_enabled(options) {
@@ -961,7 +1158,7 @@ fn process_line(
     } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
         ensure_heading(path, show_filename, options, state, context, output);
         separate_context_group(context, line_number, options, output);
-        print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, output);
+        print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, expression, output);
         context.LastPrinted = line_number;
     }
     if context_enabled(options) && !summaries_only { remember_context_line(remembered_text, line_number, options, context); }
@@ -1955,6 +2152,19 @@ fn main() {
             let count, valid = parse_context_count(argument[13..], "--max-count");
             if !valid { exit(2); }
             options.MaxCount = count;
+        } else if !after_double_dash && (argument == "-r" || argument == "--replace") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires replacement text")); exit(2); }
+            options.Replacement = argv[index];
+            options.ReplacementSet = true;
+        } else if !after_double_dash && argument.len >= 10 && argument[..10] == "--replace=" {
+            options.Replacement = argument[10..];
+            options.ReplacementSet = true;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-r" {
+            var replacement = argument[2..];
+            if replacement.len > 0 && replacement[0] == '=' { replacement = replacement[1..]; }
+            options.Replacement = replacement;
+            options.ReplacementSet = true;
         } else if !after_double_dash && (argument == "-M" || argument == "--max-columns") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a byte limit")); exit(2); }
@@ -2139,6 +2349,7 @@ fn main() {
         usage();
         exit(2);
     }
+    if options.ReplacementSet { collect_capture_names(options.Pattern, options.CaptureNames); }
     if paths.len == 0 {
         paths.push(".");
         options.ImplicitPath = true;

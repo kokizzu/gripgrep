@@ -50,6 +50,8 @@ that executable when the command exits.
   context output.
 - `-M NUM` / `--max-columns NUM` omit overlong printed lines;
   `--max-columns-preview` prints the configured byte prefix with a marker.
+- `-r TEXT` / `--replace TEXT` replace matched text in output, with `$0`,
+  numbered and named capture references, and `$$` for a literal dollar sign.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.

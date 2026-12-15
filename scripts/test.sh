@@ -97,6 +97,9 @@ printf 'far\n' > "$TASK_TMP/data/max-depth/one/too/many"
 printf 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n' > "$TASK_TMP/data/trim.txt"
 printf 'test\ntest abcdefghijklmnopqrstuvwxyz test\n' > "$TASK_TMP/data/max-columns-matches.txt"
 printf 'test\nabcdefghijklmnopqrstuvwxyz\n' > "$TASK_TMP/data/max-columns-context.txt"
+printf 'Sherlock met Sherlock\nDoctor Watson\nof this and of luck\nfoo foo foo\n' > "$TASK_TMP/data/replace.txt"
+printf 'xxx\n' > "$TASK_TMP/data/replace-interpolation.txt"
+printf 'yyyxxx\n' > "$TASK_TMP/data/replace-adjacent.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -915,6 +918,70 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --no-filename --trim --max-columns-preview -M8 Holmeses trim.txt > "$TASK_TMP/actual"
 printf 'Holmeses [... omitted end of long line]\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r FooBar Sherlock replace.txt > "$TASK_TMP/actual"
+printf 'FooBar met FooBar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --replace=FooBar Sherlock replace.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -rFooBar Sherlock replace.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r '$2, $1' '([A-Z][a-z]+) ([A-Z][a-z]+)' replace.txt > "$TASK_TMP/actual"
+printf 'Watson, Doctor\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r '$last, $first' '(?P<first>[A-Z][a-z]+) (?P<last>[A-Z][a-z]+)' replace.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -o -r '$1' 'of (\w+)' replace.txt > "$TASK_TMP/actual"
+printf 'this\nluck\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -F -r xxx foo replace.txt > "$TASK_TMP/actual"
+printf 'xxx xxx xxx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --with-filename -M26 -rfoo test max-columns-matches.txt > "$TASK_TMP/actual"
+printf 'max-columns-matches.txt:foo\nmax-columns-matches.txt:[Omitted long line with 2 matches]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r -foo foo replace.txt > "$TASK_TMP/actual"
+printf '%s\n' '-foo -foo -foo' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r first -rsecond foo replace.txt > "$TASK_TMP/actual"
+printf 'second second second\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -r '' foo replace.txt > "$TASK_TMP/actual"
+printf '  \n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+run_replace_case() {
+    local path="$1" pattern="$2" replacement="$3" expected="$4"
+    "$TASK_TMP/gg" --no-filename --replace "$replacement" "$pattern" "$path" > "$TASK_TMP/actual"
+    printf '%s' "$expected" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+}
+
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test $foo test' $'test xxx test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test$footest' $'test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test${foo}test' $'testxxxtest\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test$2test' $'test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test${2}test' $'testtest\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test $$foo test' $'test $foo test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test $foo' $'test xxx\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' '$foo test' $'xxx test\n'
+run_replace_case replace-adjacent.txt '(?P<bar>yyy)(?P<foo>xxx)' 'test $bar$foo' $'test yyyxxx\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test $ test' $'test $ test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${} test' $'test ${} test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${ } test' $'test ${ } test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${a b} test' $'test ${a b} test\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo' $'test ${foo\n'
+run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo} test' $'test xxx test\n'
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
