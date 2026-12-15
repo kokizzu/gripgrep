@@ -63,6 +63,8 @@ that executable when the command exits.
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search multiline or compressed
 input, or provide parallel search, JSON, PCRE2, or Unicode case folding. The
+`-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
+CLI compatibility, but the Goose backend currently searches sequentially. The
 ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
 exclude files, or expand brace alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside

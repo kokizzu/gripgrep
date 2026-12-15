@@ -70,6 +70,8 @@ root struct SearchOptions {
     BeforeContext:     i64,
     AfterContext:      i64,
     MaxCount:          i64 = -1,
+    ThreadCount:       i64,
+    ThreadsSet:        bool,
     PathSeparator:     u8,
     PathSeparatorSet:  bool,
     SortPaths:         bool,
@@ -113,6 +115,7 @@ fn usage() {
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
+    write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
     write_stdout("      --files-without-match Print non-matching file names\n");
@@ -1583,6 +1586,32 @@ fn main() {
             let count, valid = parse_attached_context_count(argument, "-m");
             if !valid { exit(2); }
             options.MaxCount = count;
+        } else if !after_double_dash && (argument == "-j" || argument == "--threads") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a thread count")); exit(2); }
+            let count, valid = parse_context_count(argv[index], argument);
+            if !valid || count <= 0 {
+                if valid { report_error(str(argument, " requires a positive thread count")); }
+                exit(2);
+            }
+            options.ThreadCount = count;
+            options.ThreadsSet = true;
+        } else if !after_double_dash && argument.len >= 10 && argument[..10] == "--threads=" {
+            let count, valid = parse_context_count(argument[10..], "--threads");
+            if !valid || count <= 0 {
+                if valid { report_error("--threads requires a positive thread count"); }
+                exit(2);
+            }
+            options.ThreadCount = count;
+            options.ThreadsSet = true;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-j" {
+            let count, valid = parse_attached_context_count(argument, "-j");
+            if !valid || count <= 0 {
+                if valid { report_error("-j requires a positive thread count"); }
+                exit(2);
+            }
+            options.ThreadCount = count;
+            options.ThreadsSet = true;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-A" {
             let count, valid = parse_attached_context_count(argument, "-A");
             if !valid { exit(2); }
@@ -1656,6 +1685,18 @@ fn main() {
             positionals.push(argument);
         }
         index += 1;
+    }
+
+    if !options.ThreadsSet {
+        var environment_threads: u8[>..] = [];
+        if env("RIPGREP_THREADS", environment_threads) {
+            let count, valid = parse_context_count(environment_threads, "RIPGREP_THREADS");
+            if !valid || count <= 0 {
+                if valid { report_error("RIPGREP_THREADS requires a positive thread count"); }
+                exit(2);
+            }
+            options.ThreadCount = count;
+        }
     }
 
     if options.UnrestrictedLevel >= 1 {

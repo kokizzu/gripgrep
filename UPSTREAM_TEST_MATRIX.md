@@ -107,9 +107,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f263_sort_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f263_sort_files_reverse` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f275_pathsep` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f3317_ripgrep_threads_env` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f3317_ripgrep_threads_env_invalid` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f34_only_matching` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f34_only_matching_line_column` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_dfa_size_limit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -368,7 +368,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r256` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r256_j1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r256_j1` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r270` | CLI integration | ported | pass | pass |  |

@@ -603,6 +603,27 @@ alpha hit omega
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+"$TASK_TMP/gg" -j1 needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+needle here
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+RIPGREP_THREADS=1 "$TASK_TMP/gg" needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+RIPGREP_THREADS=nope "$TASK_TMP/gg" needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected invalid RIPGREP_THREADS to exit 2, got status %s\n' "$status" >&2
+    exit 1
+}
+
+RIPGREP_THREADS=nope "$TASK_TMP/gg" --threads 1 needle "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 set +e
 "$TASK_TMP/gg" -m0 hit context.txt > "$TASK_TMP/actual"
 status=$?
