@@ -41,6 +41,8 @@ that executable when the command exits.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input
   when `-` is given as a path.
+- `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
+  `--hidden`.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
   trailing `/` directory rules, and `!` exclusions; later matching `-g` rules
   take precedence. Nested `.ignore` rules take precedence over `.gitignore`.

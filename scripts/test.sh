@@ -54,6 +54,13 @@ mkdir -p "$TASK_TMP/quiet"
 printf 'needle here\n' > "$TASK_TMP/quiet/matched.txt"
 printf 'other text\n' > "$TASK_TMP/quiet/non-match.txt"
 printf 'needle source\n' > "$TASK_TMP/quiet/source.py"
+mkdir -p "$TASK_TMP/no-ignore"
+printf 'ignored.txt\n' > "$TASK_TMP/no-ignore/.gitignore"
+printf 'generic.txt\n' > "$TASK_TMP/no-ignore/.ignore"
+printf 'needle hidden\n' > "$TASK_TMP/no-ignore/.hidden.txt"
+printf 'needle generic\n' > "$TASK_TMP/no-ignore/generic.txt"
+printf 'needle ignored\n' > "$TASK_TMP/no-ignore/ignored.txt"
+printf 'needle visible\n' > "$TASK_TMP/no-ignore/visible.txt"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
@@ -118,6 +125,29 @@ set -e
     printf 'expected quiet matching file listing to exit 1 with no output, got %s\n' "$status" >&2
     exit 1
 }
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --no-ignore -F needle no-ignore > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+no-ignore/generic.txt:needle generic
+no-ignore/ignored.txt:needle ignored
+no-ignore/visible.txt:needle visible
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    "$TASK_TMP/gg" --no-ignore --hidden --files-with-matches -F needle no-ignore > "$TASK_TMP/actual"
+)
+cat > "$TASK_TMP/expected" <<'EOF'
+no-ignore/.hidden.txt
+no-ignore/generic.txt
+no-ignore/ignored.txt
+no-ignore/visible.txt
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --column 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

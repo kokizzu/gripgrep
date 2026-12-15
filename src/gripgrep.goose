@@ -59,6 +59,7 @@ root struct SearchOptions {
     EndAnchor:         bool,
     BoundaryMarker:    u8[>..],
     Hidden:            bool,
+    NoIgnore:          bool,
     ForceFilename:     bool,
     SuppressFilename:  bool,
     BeforeContext:     i64,
@@ -118,6 +119,7 @@ fn usage() {
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
     write_stdout("      --hidden         Search hidden files and directories\n");
+    write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("  -H                   Always print file names\n");
     write_stdout("      --no-filename    Suppress file names\n");
     write_stdout("  -h, --help           Show this help\n");
@@ -1276,8 +1278,12 @@ fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchO
     let glob_allowed, glob_matched = command_glob_decision(path, is_directory, options);
     if !glob_allowed { return false; }
     if glob_matched { return true; }
-    let ignore_matched, ignore_whitelisted = ignored_path(path, is_directory, state);
-    if ignore_matched && !ignore_whitelisted { return false; }
+    var ignore_whitelisted = false;
+    if !options.NoIgnore {
+        let ignore_matched, whitelisted = ignored_path(path, is_directory, state);
+        ignore_whitelisted = whitelisted;
+        if ignore_matched && !ignore_whitelisted { return false; }
+    }
     if !options.Hidden && path_is_hidden(path) && !ignore_whitelisted { return false; }
     return true;
 }
@@ -1489,6 +1495,8 @@ fn main() {
             options.AfterContext = count;
         } else if !after_double_dash && argument == "--hidden" {
             options.Hidden = true;
+        } else if !after_double_dash && argument == "--no-ignore" {
+            options.NoIgnore = true;
         } else if !after_double_dash && argument == "-H" {
             options.ForceFilename = true;
         } else if !after_double_dash && argument == "--no-filename" {
@@ -1573,10 +1581,10 @@ fn main() {
         let path = paths[path_index];
         if path != "-" && (path.len == 0 || path[0] != '/') { has_relative_root = true; }
     }
-    if has_relative_root { load_ancestor_ignores(state); }
+    if has_relative_root && !options.NoIgnore { load_ancestor_ignores(state); }
     for path_index in paths.len {
         let path = paths[path_index];
-        load_parent_ignores(path, state);
+        if !options.NoIgnore { load_parent_ignores(path, state); }
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
@@ -1600,7 +1608,7 @@ fn main() {
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if depth >= MAX_DEPTH { continue; }
-            load_directory_ignores(path, state);
+            if !options.NoIgnore { load_directory_ignores(path, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {
                 report_error(str("cannot list ", path));
