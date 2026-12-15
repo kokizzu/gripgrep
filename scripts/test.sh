@@ -95,6 +95,8 @@ mkdir -p "$TASK_TMP/data/max-depth/one/too"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/pass"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/too/many"
 printf 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n' > "$TASK_TMP/data/trim.txt"
+printf 'test\ntest abcdefghijklmnopqrstuvwxyz test\n' > "$TASK_TMP/data/max-columns-matches.txt"
+printf 'test\nabcdefghijklmnopqrstuvwxyz\n' > "$TASK_TMP/data/max-columns-context.txt"
 for index in {1..10000}; do printf 'filler\n'; done > "$TASK_TMP/data/context-compact.txt"
 printf 'target\n' >> "$TASK_TMP/data/context-compact.txt"
 printf 'minimum min amin\nmaximum max amax\n' > "$TASK_TMP/data/word"
@@ -878,6 +880,40 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --trim --vimgrep --no-filename Holmeses trim.txt > "$TASK_TMP/actual"
 printf '3:1:Holmeses, success in the province of detective work must always\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --with-filename -M26 test max-columns-matches.txt > "$TASK_TMP/actual"
+printf 'max-columns-matches.txt:test\nmax-columns-matches.txt:[Omitted long matching line]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --max-columns 26 test max-columns-matches.txt > "$TASK_TMP/actual"
+printf 'test\n[Omitted long matching line]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --max-columns=26 test max-columns-matches.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -M 26 test max-columns-matches.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename -M0 test max-columns-matches.txt > "$TASK_TMP/actual"
+printf 'test\ntest abcdefghijklmnopqrstuvwxyz test\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --with-filename -M20 -C1 test max-columns-context.txt > "$TASK_TMP/actual"
+printf 'max-columns-context.txt:test\nmax-columns-context.txt-[Omitted long context line]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --max-columns-preview -M8 test max-columns-matches.txt > "$TASK_TMP/actual"
+printf 'test\ntest abc [... omitted end of long line]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --max-columns-preview -M8 -C1 test max-columns-context.txt > "$TASK_TMP/actual"
+printf 'test\nabcdefgh [... omitted end of long line]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --trim --max-columns-preview -M8 Holmeses trim.txt > "$TASK_TMP/actual"
+printf 'Holmeses [... omitted end of long line]\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"

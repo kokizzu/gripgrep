@@ -71,7 +71,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::context_sep` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep_default` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::context_sep_empty` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1078_max_columns_preview1` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1078_max_columns_preview2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f109_case_sensitive_part1` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f109_case_sensitive_part2` | CLI integration | ported | pass | pass |  |
@@ -80,8 +80,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1155_auto_hybrid_regex` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1207_auto_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1207_ignore_encoding` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f129_context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f129_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f129_context` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f129_matches` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f129_replace` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -142,7 +142,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f917_trim_max_columns_multi_only_matching` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_max_columns_multi_per_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_max_columns_multi_standard` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f917_trim_max_columns_normal` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f917_trim_max_columns_normal` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f917_trim_multi_standard` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f948_exit_code_error` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f948_exit_code_match` | CLI integration | ported | pass | pass |  |

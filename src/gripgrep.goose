@@ -62,6 +62,7 @@ root struct SearchOptions {
     NullData:                 bool,
     OnlyMatching:             bool,
     Trim:                     bool,
+    MaxColumnsPreview:        bool,
     Text:                     bool,
     StartAnchor:              bool,
     EndAnchor:                bool,
@@ -85,6 +86,7 @@ root struct SearchOptions {
     BeforeContext:            i64,
     AfterContext:             i64,
     MaxCount:                 i64 = -1,
+    MaxColumns:               i64,
     MaxDepth:                 i64 = -1,
     ThreadCount:              i64,
     ThreadsSet:               bool,
@@ -146,6 +148,8 @@ fn usage() {
     write_stdout("      --count-matches  Print total matches per file\n");
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
+    write_stdout("  -M NUM, --max-columns NUM Omit lines longer than NUM bytes\n");
+    write_stdout("      --max-columns-preview  Show a prefix of long lines\n");
     write_stdout("  -d NUM, --max-depth NUM Descend at most NUM directories\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --heading       Print each file name as a heading\n");
@@ -731,7 +735,17 @@ fn print_line_marked(
         format_int(row, display_column);
         row.push(':');
     }
-    row.append(text[leading..]);
+    let display_text = text[leading..];
+    if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
+        if options.MaxColumnsPreview {
+            row.append(display_text[..options.MaxColumns]);
+            row.append(" [... omitted end of long line]");
+        } else {
+            row.append(if context_line { "[Omitted long context line]" } else { "[Omitted long matching line]" });
+        }
+    } else {
+        row.append(display_text);
+    }
     row.push(record_terminator(options));
     append_output(output, row);
 }
@@ -1941,6 +1955,24 @@ fn main() {
             let count, valid = parse_context_count(argument[13..], "--max-count");
             if !valid { exit(2); }
             options.MaxCount = count;
+        } else if !after_double_dash && (argument == "-M" || argument == "--max-columns") {
+            index += 1;
+            if index >= argv.len { report_error(str(argument, " requires a byte limit")); exit(2); }
+            let limit, valid = parse_context_count(argv[index], argument);
+            if !valid { exit(2); }
+            options.MaxColumns = limit;
+        } else if !after_double_dash && argument == "--max-columns-preview" {
+            options.MaxColumnsPreview = true;
+        } else if !after_double_dash && argument == "--no-max-columns-preview" {
+            options.MaxColumnsPreview = false;
+        } else if !after_double_dash && argument.len >= 14 && argument[..14] == "--max-columns=" {
+            let limit, valid = parse_context_count(argument[14..], "--max-columns");
+            if !valid { exit(2); }
+            options.MaxColumns = limit;
+        } else if !after_double_dash && argument.len > 2 && argument[..2] == "-M" {
+            let limit, valid = parse_attached_context_count(argument, "-M");
+            if !valid { exit(2); }
+            options.MaxColumns = limit;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-m" {
             let count, valid = parse_attached_context_count(argument, "-m");
             if !valid { exit(2); }
