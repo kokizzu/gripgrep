@@ -38,6 +38,9 @@ root struct SearchOptions {
     Count:            bool,
     FilesWithMatches: bool,
     OnlyMatching:     bool,
+    StartAnchor:      bool,
+    EndAnchor:        bool,
+    BoundaryMarker:   u8[>..],
     Hidden:           bool,
     ForceFilename:    bool,
     SuppressFilename: bool,
@@ -266,10 +269,189 @@ fn ignore_rule_matches(
     return false;
 }
 
+fn analyze_line_anchors(pattern: const u8[:]) -> bool, bool, bool {
+    var start_anchor = false;
+    var end_anchor = false;
+    var valid = true;
+    var escaped = false;
+    var in_class = false;
+    var depth = 0;
+    var top_level_alternation = false;
+    var index = 0;
+    while index < pattern.len {
+        let current = pattern[index];
+        if escaped {
+            escaped = false;
+            index += 1;
+            continue;
+        }
+        if current == '\\' {
+            escaped = true;
+            index += 1;
+            continue;
+        }
+        if in_class {
+            if current == ']' { in_class = false; }
+            index += 1;
+            continue;
+        }
+        if current == '[' { in_class = true; }
+        else if current == '(' { depth += 1; }
+        else if current == ')' { depth -= 1; }
+        else if current == '|' && depth == 0 { top_level_alternation = true; }
+        else if current == '^' {
+            if index == 0 { start_anchor = true; }
+            else { valid = false; }
+        } else if current == '$' {
+            if index + 1 == pattern.len { end_anchor = true; }
+            else { valid = false; }
+        }
+        index += 1;
+    }
+    if (start_anchor || end_anchor) && top_level_alternation { valid = false; }
+    return start_anchor, end_anchor, valid;
+}
+
+fn marker_for_attempt(attempt: i64) -> u8[>..] {
+    var marker: u8[>..] = [];
+    var value = attempt;
+    for index in 8 {
+        marker.push(((value % 255) + 1) as u8);
+        value /= 255;
+    }
+    return marker;
+}
+
+fn marker_has_overlap(marker: const u8[:]) -> bool {
+    var overlap = 1;
+    while overlap < marker.len {
+        if marker[..overlap] == marker[marker.len - overlap..] { return true; }
+        overlap += 1;
+    }
+    return false;
+}
+
+fn marker_is_boundary_unique(text: const u8[:], marker: const u8[:], prefix: bool, suffix: bool) -> bool {
+    if marker_has_overlap(marker) { return false; }
+    var padded: u8[>..] = [];
+    if prefix { padded.append(marker); }
+    padded.append(text);
+    if suffix { padded.append(marker); }
+    let suffix_start = (if prefix { marker.len } else { 0 }) + text.len;
+    let expected_count = (if prefix { 1 } else { 0 }) + (if suffix { 1 } else { 0 });
+    var seen_count = 0;
+    var offset = 0;
+    while offset + marker.len <= padded.len {
+        let relative = find(padded[offset..], marker);
+        if relative < 0 { break; }
+        let position = offset + relative;
+        if (prefix && position == 0) || (suffix && position == suffix_start) { seen_count += 1; }
+        else { return false; }
+        offset = position + 1;
+    }
+    return seen_count == expected_count;
+}
+
+fn default_boundary_marker(prefix: bool, suffix: bool) -> u8[>..] {
+    var attempt = 0;
+    while true {
+        let marker = marker_for_attempt(attempt);
+        if marker_is_boundary_unique("", marker, prefix, suffix) { return marker; }
+        attempt += 1;
+    }
+    return marker_for_attempt(0);
+}
+
+fn append_marker_pattern(pattern: u8[>..]&, marker: const u8[:]) {
+    let hex = "0123456789ABCDEF";
+    for index in marker.len {
+        let byte = marker[index] as i64;
+        pattern.append("\\x");
+        pattern.push(hex[byte / 16]);
+        pattern.push(hex[byte % 16]);
+    }
+}
+
+fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const u8[:]) -> u8[>..] {
+    var pattern: u8[>..] = [];
+    if options.IgnoreCase { pattern.append("(?i)"); }
+    if options.StartAnchor { append_marker_pattern(pattern, marker); }
+    pattern.append("(?:");
+    var body = options.Pattern;
+    if options.StartAnchor { body = body[1..]; }
+    if options.EndAnchor { body = body[..body.len - 1]; }
+    pattern.append(body);
+    pattern.push(')');
+    if options.EndAnchor { append_marker_pattern(pattern, marker); }
+    return pattern;
+}
+
+fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
+    if options.FixedStrings { return regex::nothing(); }
+    var pattern: u8[>..] = [];
+    if options.StartAnchor || options.EndAnchor {
+        pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
+    } else {
+        if options.IgnoreCase { pattern.append("(?i)"); }
+        pattern.append(options.Pattern);
+    }
+    return regex::compile(pattern, compile_error);
+}
+
+fn find_marker_match(
+    text:   const u8[:], offset: i64, prefix: bool, suffix: bool,
+    marker: const u8[:], expression: regex::Regex&,
+) -> i64, i64 {
+    var padded: u8[>..] = [];
+    if prefix { padded.append(marker); }
+    padded.append(text);
+    if suffix { padded.append(marker); }
+    let data_start = if prefix { marker.len } else { 0 };
+    let search_start = if prefix { 0 } else { offset };
+    let relative_start, relative_end = regex::find(expression, padded[search_start..]);
+    if relative_start < 0 { return -1, -1; }
+    let raw_start = search_start + relative_start;
+    let raw_end = search_start + relative_end;
+    let start = max(0, min(text.len, raw_start - data_start));
+    let end = max(0, min(text.len, raw_end - data_start));
+    return start, end;
+}
+
+fn find_line_regex_match(
+    text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
+) -> i64, i64 {
+    if !options.StartAnchor && !options.EndAnchor {
+        let relative_start, relative_end = regex::find(expression, text[offset..]);
+        if relative_start < 0 { return -1, -1; }
+        return offset + relative_start, offset + relative_end;
+    }
+    if options.StartAnchor && offset > 0 { return -1, -1; }
+    var marker: u8[>..] = [];
+    marker.append(options.BoundaryMarker);
+    if !marker_is_boundary_unique(text, marker, options.StartAnchor, options.EndAnchor) {
+        var attempt = 1;
+        while true {
+            marker = marker_for_attempt(attempt);
+            if marker_is_boundary_unique(text, marker, options.StartAnchor, options.EndAnchor) { break; }
+            attempt += 1;
+        }
+        let alternate_pattern = regex_pattern_with_line_anchors(options, marker);
+        var compile_error: u8[>..] = [];
+        let alternate = regex::compile(alternate_pattern, compile_error);
+        if compile_error.len > 0 { return -1, -1; }
+        return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, alternate);
+    }
+    return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, expression);
+}
+
 fn matches_line(text: const u8[:], options: const SearchOptions&, expression: regex::Regex&) -> bool {
     var found = false;
     if options.FixedStrings { found = fixed_matches(text, options); }
-    else { found = regex::matches(expression, text); }
+    else if !options.StartAnchor && !options.EndAnchor { found = regex::matches(expression, text); }
+    else {
+        let start, _ = find_line_regex_match(text, 0, options, expression);
+        found = start >= 0;
+    }
     if options.InvertMatch { return !found; }
     return found;
 }
@@ -323,10 +505,8 @@ fn print_only_matching(
             if match_start < 0 { break; }
             match_end = match_start + options.Pattern.len;
         } else {
-            let relative_start, relative_end = regex::find(expression, text[search_from..]);
-            if relative_start < 0 { break; }
-            match_start = search_from + relative_start;
-            match_end = search_from + relative_end;
+            match_start, match_end = find_line_regex_match(text, search_from, options, expression);
+            if match_start < 0 { break; }
         }
         if match_start == match_end && match_end == last_end {
             if offset == text.len { break; }
@@ -336,10 +516,8 @@ fn print_only_matching(
                 if match_start < 0 { break; }
                 match_end = match_start + options.Pattern.len;
             } else {
-                let relative_start, relative_end = regex::find(expression, text[search_from..]);
-                if relative_start < 0 { break; }
-                match_start = search_from + relative_start;
-                match_end = search_from + relative_end;
+                match_start, match_end = find_line_regex_match(text, search_from, options, expression);
+                if match_start < 0 { break; }
             }
         }
         var row: u8[>..] = [];
@@ -940,11 +1118,21 @@ fn main() {
     if paths.len == 0 { paths.push("."); }
     if options.FilesWithMatches { options.Count = false; }
 
-    var compile_pattern: u8[>..] = [];
-    if options.IgnoreCase && !options.FixedStrings { compile_pattern.append("(?i)"); }
-    compile_pattern.append(options.Pattern);
+    if !options.FixedStrings {
+        let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(options.Pattern);
+        if !valid_anchors {
+            report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
+            exit(2);
+        }
+        options.StartAnchor = start_anchor;
+        options.EndAnchor = end_anchor;
+        if options.StartAnchor || options.EndAnchor {
+            options.BoundaryMarker = default_boundary_marker(options.StartAnchor, options.EndAnchor);
+        }
+    }
+
     var compile_error: u8[>..] = [];
-    let expression = if options.FixedStrings { regex::nothing() } else { regex::compile(compile_pattern, compile_error) };
+    let expression = compile_search_expression(options, compile_error);
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
     if options.FixedStrings {
         // Build Horspool skips once per invocation, not once per input line.

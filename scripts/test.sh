@@ -50,6 +50,10 @@ cat > "$TASK_TMP/expected" <<'EOF'
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+printf 'needle prefix\nmiddle needle\nneedle\nplain needle tail\n' > anchors.txt
+printf 'prefix \002\001\001\001\001\001\001\001needle\n' >> anchors.txt
+printf '\n^needle$\nNEEDLE\n' >> anchors.txt
+
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
 printf 'needle ignored by parent rule\n' > parent-tree/parent-ignored.txt
@@ -68,6 +72,50 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -n abcab search-edges.txt > "$TASK_TMP/actual"
 printf '2:abcacabcab\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+"$TASK_TMP/gg" -n '^needle' anchors.txt > "$TASK_TMP/actual"
+status=$?
+set -e
+[[ "$status" -eq 0 ]] || { printf 'expected start-anchor search exit 0, got %s\n' "$status" >&2; exit 1; }
+rg --no-heading -n -- '^needle' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n 'needle$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -n -- 'needle$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n '^needle$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -n -- '^needle$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -i -n '^needle$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -i -n -- '^needle$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n '^$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -n -- '^$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n '\$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -n -- '\$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -F '^needle$' anchors.txt > "$TASK_TMP/actual"
+printf '^needle$\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o -n '^needle' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -o -n -- '^needle' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o -n 'needle$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -o -n -- 'needle$' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -o -n '^needle$' anchors.txt > "$TASK_TMP/actual"
+rg --no-heading -o -n -- '^needle$' anchors.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -i NEEDLE alpha.txt > "$TASK_TMP/actual"
@@ -90,6 +138,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -F -l needle . > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
 ./alpha.txt
+./anchors.txt
 ./parent-tree/visible.txt
 ./sub/beta.txt
 EOF

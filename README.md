@@ -44,11 +44,13 @@ This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions, search multiline or compressed
 input, or provide parallel search, JSON, PCRE2, or Unicode case folding. The
 ignore support does not read `.rgignore`, `.git/info/exclude`, or global Git
-exclude files or expand brace alternatives. Goose's regex
-library does not implement anchors or word-boundary assertions. Case folding
-is ASCII-only. Files with a NUL byte in the first 4096 bytes are skipped, and
-paths containing newline characters are not supported by the current directory
-queue.
+exclude files or expand brace alternatives. Line anchors are supported at the
+outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
+the expression and top-level alternatives with anchored branches remain
+unsupported. Goose's regex library does not implement word-boundary assertions.
+Case folding is ASCII-only. Files with a NUL byte in the first 4096 bytes are
+skipped, and paths containing newline characters are not supported by the
+current directory queue.
 
 `make benchmark` compares fixed-string and regular-expression searches against
 the installed `rg` and GNU `grep` using the same generated fixture, checks
