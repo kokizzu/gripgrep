@@ -28,7 +28,10 @@ that executable when the command exits.
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
 - ASCII case-insensitive search with `-i` / `--ignore-case`.
 - Line numbers (`-n`), per-file matching line counts (`-c`), and matching file
-  names (`-l`), or just matched substrings (`-o`).
+  names (`-l`), non-matching file names (`--files-without-match`), or just
+  matched substrings (`-o`).
+- File enumeration without a pattern (`--files`) and NUL-separated file names
+  or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths

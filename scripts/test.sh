@@ -45,6 +45,91 @@ printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
 
 cd "$TASK_TMP/data"
 
+mkdir -p "$TASK_TMP/null-files" "$TASK_TMP/null-match" "$TASK_TMP/null-no-match"
+printf 'Sherlock\nHolmes\nSherlock\n' > "$TASK_TMP/null-files/sherlock"
+printf 'Sherlock\n' > "$TASK_TMP/null-match/sherlock"
+printf 'foo\n' > "$TASK_TMP/null-no-match/file.py"
+printf 'Sherlock\n' > "$TASK_TMP/null-no-match/matched.txt"
+
+(
+    cd "$TASK_TMP/null-files"
+    "$TASK_TMP/gg" --null --files > "$TASK_TMP/actual"
+    printf 'sherlock\0' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP/null-match"
+    "$TASK_TMP/gg" --null --files-with-matches Sherlock > "$TASK_TMP/actual"
+    printf 'sherlock\0' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP/null-no-match"
+    "$TASK_TMP/gg" --null --files-without-match Sherlock > "$TASK_TMP/actual"
+    printf 'file.py\0' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP/null-files"
+    "$TASK_TMP/gg" --null --count Sherlock > "$TASK_TMP/actual"
+    printf 'sherlock\0%s\n' '2' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --null -C1 Sherlock > "$TASK_TMP/actual"
+    printf 'sherlock\0Sherlock\nsherlock\0Holmes\nsherlock\0Sherlock\n' > "$TASK_TMP/expected"
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+mkdir -p "$TASK_TMP/parent-ignore/testdir/sub/sub2" "$TASK_TMP/git-boundary/foo/.git" \
+    "$TASK_TMP/git-boundary/foo/bar" "$TASK_TMP/git-file-boundary/foo/bar" "$TASK_TMP/invalid-glob"
+printf '/testdir/sub/sub2/\n' > "$TASK_TMP/parent-ignore/.ignore"
+: > "$TASK_TMP/parent-ignore/testdir/sub/sub2/hidden.txt"
+printf 'sherlock\n' > "$TASK_TMP/git-boundary/.gitignore"
+printf 'Sherlock\n' > "$TASK_TMP/git-boundary/foo/bar/sherlock"
+printf 'sherlock\n' > "$TASK_TMP/git-file-boundary/.gitignore"
+: > "$TASK_TMP/git-file-boundary/foo/.git"
+printf 'Sherlock\n' > "$TASK_TMP/git-file-boundary/foo/bar/sherlock"
+: > "$TASK_TMP/invalid-glob/[abc"
+: > "$TASK_TMP/invalid-glob/visible.txt"
+(
+    cd "$TASK_TMP/parent-ignore/testdir"
+    if "$TASK_TMP/gg" --files > "$TASK_TMP/actual"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected parent ignore to exclude every file, got exit %s\n' "$status" >&2
+        exit 1
+    }
+)
+(
+    cd "$TASK_TMP/git-boundary/foo/bar"
+    "$TASK_TMP/gg" Sherlock > "$TASK_TMP/actual"
+    printf 'sherlock:Sherlock\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/git-file-boundary/foo/bar"
+    "$TASK_TMP/gg" Sherlock > "$TASK_TMP/actual"
+    printf 'sherlock:Sherlock\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/invalid-glob"
+    if "$TASK_TMP/gg" --files -g '[abc' > "$TASK_TMP/actual" 2>&1; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 2 ]] || {
+        printf 'expected an unclosed glob class to exit 2, got %s\n' "$status" >&2
+        exit 1
+    }
+)
+
 "$TASK_TMP/gg" --no-mmap -F Needle alpha.txt > "$TASK_TMP/actual"
 printf 'Needle three\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

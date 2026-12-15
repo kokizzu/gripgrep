@@ -131,11 +131,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f70_smart_case` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f740_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f7_stdin` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_count` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files_with_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_files_without_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f89_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f89_count` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f89_files` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f89_files_with_matches` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f89_files_without_match` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f89_match` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f917_trim` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f917_trim_max_columns_matches` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -236,9 +236,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::file_types_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_types_negate` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::file_types_negate_all` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::files` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::files` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::files_with_matches` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::files_without_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::files_without_match` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::glob` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::glob_always_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::glob_case_insensitive` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -250,7 +250,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::ignore_generic` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git_multi_root_order` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::ignore_git_parent` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::ignore_git_parent` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git_parent_stop` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_git_parent_stop_file` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::ignore_hidden` | CLI integration | ported | pass | pass |  |
@@ -311,7 +311,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r105_part2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1064` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1098` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1130` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1130` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1159_exit_status` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1159_invalid_flag` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1163` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -344,7 +344,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r16` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1638` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1739_replacement_lineterm_match` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1764_glob_matches_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1765` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r1838_nul_error_with_binary_detection` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r184` | CLI integration | ported | pass | pass |  |
@@ -372,25 +372,25 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r2574` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2658_null_data_line_regexp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r270` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r2711` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2711` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2770_gitignore_error` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r279` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2832_null_data_fast_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r2944_incorrect_bytes_searched` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r2990_trip_over_trailing_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r30` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3067_gitignore_error` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3108_files_without_match_quiet_exit` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3127_gitignore_allow_unclosed_class` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3127_gitignore_allow_unclosed_class` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3275_git_global_config_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3382_truncated_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3503` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r3527` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3527` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r391` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -409,17 +409,17 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r553_switch` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r599` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r64` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r64` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r65` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r67` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r693_context_in_contextless_mode` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r807` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r829_2731` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r829_2747` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_2778` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_2747` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r829_2778` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r829_2836` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r829_2933` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r829_original` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r829_2933` | CLI integration | ported | pass | pass |  |
+| `tests/regression.rs::r829_original` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r87` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r90` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r900` | CLI integration | ported | pass | pass |  |

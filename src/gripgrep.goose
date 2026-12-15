@@ -2,6 +2,9 @@ import std;
 import os;
 import regex;
 
+// Query the process CWD directly; launchers do not always refresh PWD.
+extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
+
 let VERSION: const u8[:] = "0.1.0";
 let CHUNK_BYTES = 1048576;
 let MAX_DEPTH = 64;
@@ -30,29 +33,32 @@ struct IgnoreRule {
 }
 
 root struct SearchOptions {
-    Pattern:          const u8[:],
-    FixedStrings:     bool,
-    IgnoreCase:       bool,
-    InvertMatch:      bool,
-    LineNumber:       bool,
-    Count:            bool,
-    FilesWithMatches: bool,
-    OnlyMatching:     bool,
-    Text:             bool,
-    StartAnchor:      bool,
-    EndAnchor:        bool,
-    BoundaryMarker:   u8[>..],
-    Hidden:           bool,
-    ForceFilename:    bool,
-    SuppressFilename: bool,
-    BeforeContext:    i64,
-    AfterContext:     i64,
-    PathSeparator:    u8,
-    PathSeparatorSet: bool,
-    ImplicitPath:     bool,
-    SkipTable:        i64[>..],
-    GlobText:         u8[>..],
-    GlobRules:        GlobRule[>..],
+    Pattern:           const u8[:],
+    FixedStrings:      bool,
+    IgnoreCase:        bool,
+    InvertMatch:       bool,
+    LineNumber:        bool,
+    Count:             bool,
+    Files:             bool,
+    FilesWithMatches:  bool,
+    FilesWithoutMatch: bool,
+    Null:              bool,
+    OnlyMatching:      bool,
+    Text:              bool,
+    StartAnchor:       bool,
+    EndAnchor:         bool,
+    BoundaryMarker:    u8[>..],
+    Hidden:            bool,
+    ForceFilename:     bool,
+    SuppressFilename:  bool,
+    BeforeContext:     i64,
+    AfterContext:      i64,
+    PathSeparator:     u8,
+    PathSeparatorSet:  bool,
+    ImplicitPath:      bool,
+    SkipTable:         i64[>..],
+    GlobText:          u8[>..],
+    GlobRules:         GlobRule[>..],
 }
 
 root struct SearchState {
@@ -80,7 +86,10 @@ fn usage() {
     write_stdout("  -i, --ignore-case    Ignore ASCII case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("  -c, --count          Print matching line counts\n");
+    write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
+    write_stdout("      --files-without-match Print non-matching file names\n");
+    write_stdout("      --null           Print a NUL after file names\n");
     write_stdout("  -o, --only-matching  Print only matched parts of lines\n");
     write_stdout("  -A, --after-context N  Print N lines after each match\n");
     write_stdout("  -B, --before-context N Print N lines before each match\n");
@@ -495,7 +504,7 @@ fn print_line_marked(
     var row: u8[>..] = [];
     if show_filename && !options.SuppressFilename {
         append_display_path(row, path, options);
-        row.push(if context_line { '-' } else { ':' });
+        row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
     }
     if options.LineNumber {
         format_int(row, line_number);
@@ -538,7 +547,10 @@ fn print_only_matching(
             }
         }
         var row: u8[>..] = [];
-        if show_filename && !options.SuppressFilename { append_display_path(row, path, options); row.push(':'); }
+        if show_filename && !options.SuppressFilename {
+            append_display_path(row, path, options);
+            row.push(if options.Null { 0 } else { ':' });
+        }
         if options.LineNumber {
             format_int(row, line_number);
             row.push(if context_line { '-' } else { ':' });
@@ -606,7 +618,9 @@ fn process_line(
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
     let selected = matches_line(text, options, expression);
-    let summaries_only = options.Count || options.FilesWithMatches;
+    let summaries_only = options.Count || options.FilesWithMatches || options.FilesWithoutMatch;
+    var remembered_text: u8[>..] = [];
+    if context_enabled(options) && !summaries_only { remembered_text.append(text); }
     if selected {
         state.AnyMatch = true;
         file_matches += 1;
@@ -632,7 +646,7 @@ fn process_line(
         print_line_marked(path, show_filename, line_number, raw_line, true, options, output);
         context.LastPrinted = line_number;
     }
-    if context_enabled(options) && !summaries_only { remember_context_line(text, line_number, options, context); }
+    if context_enabled(options) && !summaries_only { remember_context_line(remembered_text, line_number, options, context); }
 }
 
 fn process_chunk(
@@ -659,19 +673,26 @@ fn process_chunk(
 
 fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
-    file_matches: i64, output: u8[>..]&,
+    file_matches: i64, state: SearchState&, output: u8[>..]&,
 ) {
     if options.FilesWithMatches && file_matches > 0 {
         var row: u8[>..] = [];
         append_display_path(row, path, options);
-        row.push('\n');
+        row.push(if options.Null { 0 } else { '\n' });
         append_output(output, row);
         flush_output(output);
+    } else if options.FilesWithoutMatch && file_matches == 0 {
+        var row: u8[>..] = [];
+        append_display_path(row, path, options);
+        row.push(if options.Null { 0 } else { '\n' });
+        append_output(output, row);
+        flush_output(output);
+        state.AnyMatch = true;
     } else if options.Count {
         var row: u8[>..] = [];
         if show_filename && !options.SuppressFilename {
             append_display_path(row, path, options);
-            row.push(':');
+            row.push(if options.Null { 0 } else { ':' });
         }
         format_int(row, file_matches);
         row.push('\n');
@@ -714,7 +735,7 @@ fn search_file(
         process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
-    finish_search_path(path, show_filename, options, file_matches, output);
+    finish_search_path(path, show_filename, options, file_matches, state, output);
 }
 
 fn search_stdin(
@@ -740,7 +761,7 @@ fn search_stdin(
         process_line(path, show_filename, line, next_line, options, expression, file_matches, state, context, output);
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
-    finish_search_path(path, show_filename, options, file_matches, output);
+    finish_search_path(path, show_filename, options, file_matches, state, output);
 }
 
 fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
@@ -770,6 +791,19 @@ fn add_command_glob(value: const u8[:], options: SearchOptions&) -> bool {
     }
     if pattern.len == 0 {
         report_error("glob must not be empty");
+        return false;
+    }
+    var in_class = false;
+    var escaped = false;
+    for index in pattern.len {
+        let byte = pattern[index];
+        if escaped { escaped = false; continue; }
+        if byte == '\\' { escaped = true; continue; }
+        if byte == '[' && !in_class { in_class = true; }
+        else if byte == ']' && in_class { in_class = false; }
+    }
+    if in_class {
+        report_error("invalid glob pattern: unclosed character class");
         return false;
     }
     var rule = GlobRule { .. };
@@ -843,7 +877,7 @@ fn trim_ignore_trailing_spaces(raw_line: const u8[:]) -> const u8[:] {
 
 fn ignore_file_line(
     raw_line: const u8[:], base: const u8[:], type_rank: i64,
-    depth:    i64, state: SearchState&,
+    depth:    i64, state: SearchState&, inherited_prefix: const u8[:],
 ) {
     var line = raw_line;
     if line.len > 0 && line[line.len - 1] == '\r' { line = line[..line.len - 1]; }
@@ -864,12 +898,28 @@ fn ignore_file_line(
         directory_only = true;
         line = line[..line.len - 1];
     }
+    var inherited_all = false;
+    if inherited_prefix.len > 0 && (anchored || find(line, "/") >= 0) {
+        if line == inherited_prefix {
+            if !directory_only { return; }
+            inherited_all = true;
+            anchored = true;
+            directory_only = false;
+        } else if line.len > inherited_prefix.len
+            && line[..inherited_prefix.len] == inherited_prefix
+            && line[inherited_prefix.len] == '/' {
+            line = line[inherited_prefix.len + 1..];
+            anchored = true;
+        } else {
+            return;
+        }
+    }
     if line.len == 0 { return; }
     var rule = IgnoreRule { .. };
     rule.Include = include;
     rule.DirectoryOnly = directory_only;
     rule.Anchored = anchored;
-    rule.HasSlash = find(line, "/") >= 0;
+    rule.HasSlash = inherited_all || find(line, "/") >= 0;
     rule.TypeRank = type_rank;
     rule.Depth = depth;
     state.IgnoreSequence += 1;
@@ -878,7 +928,8 @@ fn ignore_file_line(
     state.IgnoreText.append(base);
     rule.BaseEnd = state.IgnoreText.len;
     rule.PatternStart = state.IgnoreText.len;
-    state.IgnoreText.append(line);
+    if inherited_all { state.IgnoreText.append("**"); }
+    else { state.IgnoreText.append(line); }
     rule.PatternEnd = state.IgnoreText.len;
     state.IgnoreRules.push(rule);
 }
@@ -904,9 +955,75 @@ fn load_ignore_file(base: const u8[:], filename: const u8[:], type_rank: i64, de
     while start < contents.len {
         let relative_newline = find(contents[start..], "\n");
         let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
-        ignore_file_line(contents[start..end], base, type_rank, depth, state);
+        ignore_file_line(contents[start..end], base, type_rank, depth, state, "");
         if relative_newline < 0 { break; }
         start = end + 1;
+    }
+}
+
+fn load_ancestor_ignore_file(
+    ancestor_path: const u8[:], cwd_prefix: const u8[:], filename: const u8[:],
+    type_rank:     i64, depth: i64, state: SearchState&,
+) {
+    let path = append_child_path(ancestor_path, filename);
+    if !file_exists(path) { return; }
+    var contents: u8[>..] = [];
+    var offset = 0;
+    while true {
+        var chunk: u8[>..] = [];
+        let count = read_file(path, offset, CHUNK_BYTES, chunk);
+        if count < 0 {
+            report_error(str("cannot read ignore file ", path));
+            state.HadError = true;
+            return;
+        }
+        if count == 0 { break; }
+        contents.append(chunk);
+        offset += count;
+    }
+    var start = 0;
+    while start < contents.len {
+        let relative_newline = find(contents[start..], "\n");
+        let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
+        ignore_file_line(contents[start..end], ".", type_rank, depth, state, cwd_prefix);
+        if relative_newline < 0 { break; }
+        start = end + 1;
+    }
+}
+
+fn load_ancestor_ignores(state: SearchState&) {
+    var cwd_buffer: u8[4096] = [0; 4096];
+    getcwd(cwd_buffer, 4096);
+    var cwd: u8[>..] = [];
+    var cwd_at = 0;
+    while cwd_at < cwd_buffer.len && cwd_buffer[cwd_at] != 0 {
+        cwd.push(cwd_buffer[cwd_at]);
+        cwd_at += 1;
+    }
+    if cwd_at == 0 || cwd_at == cwd_buffer.len || cwd[0] != '/' { return; }
+    if is_dir(".git") || file_exists(".git") { return; }
+    let cwd_end = cwd.len;
+
+    var ancestor_path: u8[>..] = "..";
+    var depth = -1;
+    var cursor = cwd_end;
+    while cursor > 1 {
+        var slash = -1;
+        for index in cursor {
+            if cwd[index] == '/' { slash = index; }
+        }
+        if slash < 0 || slash + 1 >= cursor { break; }
+        let cwd_prefix = cwd[slash + 1..cwd_end];
+        load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", 1, depth, state);
+        load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", 2, depth, state);
+        let git_marker = append_child_path(ancestor_path, ".git");
+        if is_dir(git_marker) || file_exists(git_marker) { break; }
+        cursor = slash;
+        var next_ancestor_path: u8[>..] = [];
+        next_ancestor_path.append(ancestor_path);
+        next_ancestor_path.append("/..");
+        ancestor_path = copy(next_ancestor_path);
+        depth -= 1;
     }
 }
 
@@ -1060,7 +1177,8 @@ fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:])
 fn main() {
     let argv = args();
     var options = SearchOptions { .. };
-    var paths: const u8[:][>..] = [];
+    var paths:       const u8[:][>..] = [];
+    var positionals: const u8[:][>..] = [];
     var has_pattern = false;
     var after_double_dash = false;
     var index = 1;
@@ -1102,8 +1220,16 @@ fn main() {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
+        } else if !after_double_dash && argument == "--files" {
+            options.Files = true;
         } else if !after_double_dash && (argument == "-l" || argument == "--files-with-matches") {
             options.FilesWithMatches = true;
+            options.FilesWithoutMatch = false;
+        } else if !after_double_dash && argument == "--files-without-match" {
+            options.FilesWithoutMatch = true;
+            options.FilesWithMatches = false;
+        } else if !after_double_dash && argument == "--null" {
+            options.Null = true;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
@@ -1175,7 +1301,7 @@ fn main() {
                 report_error("-e requires a pattern");
                 exit(2);
             }
-            if has_pattern {
+            if has_pattern || (!options.Files && positionals.len > 0) {
                 report_error("only one pattern is supported");
                 exit(2);
             }
@@ -1184,13 +1310,21 @@ fn main() {
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
             report_error(str("unsupported option: ", argument));
             exit(2);
-        } else if !has_pattern {
-            options.Pattern = argument;
-            has_pattern = true;
         } else {
-            paths.push(argument);
+            positionals.push(argument);
         }
         index += 1;
+    }
+
+    if options.Files {
+        for path_index in positionals.len { paths.push(positionals[path_index]); }
+        if !has_pattern { options.Pattern = ""; has_pattern = true; }
+    } else if !has_pattern && positionals.len > 0 {
+        options.Pattern = positionals[0];
+        has_pattern = true;
+        for path_index in 1..positionals.len { paths.push(positionals[path_index]); }
+    } else {
+        for path_index in positionals.len { paths.push(positionals[path_index]); }
     }
 
     if !has_pattern {
@@ -1202,7 +1336,7 @@ fn main() {
         paths.push(".");
         options.ImplicitPath = true;
     }
-    if options.FilesWithMatches { options.Count = false; }
+    if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
 
     if !options.FixedStrings {
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(options.Pattern);
@@ -1233,6 +1367,12 @@ fn main() {
     var state = SearchState { .. };
     var output:  u8[>..] = [];
     var pending: u8[>..] = [];
+    var has_relative_root = false;
+    for path_index in paths.len {
+        let path = paths[path_index];
+        if path != "-" && (path.len == 0 || path[0] != '/') { has_relative_root = true; }
+    }
+    if has_relative_root { load_ancestor_ignores(state); }
     for path_index in paths.len {
         let path = paths[path_index];
         load_parent_ignores(path, state);
@@ -1282,7 +1422,18 @@ fn main() {
             }
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
-            if glob_allowed { search_file(path, show_filename, options, expression, state, output); }
+            if glob_allowed {
+                if options.Files {
+                    var row: u8[>..] = [];
+                    append_display_path(row, path, options);
+                    row.push(if options.Null { 0 } else { '\n' });
+                    append_output(output, row);
+                    flush_output(output);
+                    state.AnyMatch = true;
+                } else {
+                    search_file(path, show_filename, options, expression, state, output);
+                }
+            }
         } else {
             report_error(str("path does not exist: ", path));
             state.HadError = true;
