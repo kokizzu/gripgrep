@@ -67,6 +67,7 @@ root struct SearchOptions {
     BinaryReport:      bool,
     ForceFilename:     bool,
     SuppressFilename:  bool,
+    Heading:           bool,
     BeforeContext:     i64,
     AfterContext:      i64,
     MaxCount:          i64 = -1,
@@ -87,6 +88,7 @@ root struct SearchState {
     AnyMatch:              bool,
     HadError:              bool,
     PreviousContextOutput: bool,
+    PreviousHeadingOutput: bool,
     NoIgnoreVCS:           bool,
     NoIgnoreDot:           bool,
     NoIgnoreFiles:         bool,
@@ -96,11 +98,12 @@ root struct SearchState {
 }
 
 root struct ContextState {
-    BeforeText:    u8[>..]  = [],
-    BeforeNumbers: i64[>..] = [],
-    AfterUntil:    i64      = 0,
-    LastPrinted:   i64      = 0,
-    PrintedAny:    bool     = false,
+    BeforeText:     u8[>..]  = [],
+    BeforeNumbers:  i64[>..] = [],
+    AfterUntil:     i64      = 0,
+    LastPrinted:    i64      = 0,
+    PrintedAny:     bool     = false,
+    HeadingPrinted: bool     = false,
 }
 
 fn usage() {
@@ -116,6 +119,7 @@ fn usage() {
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
+    write_stdout("      --heading       Print each file name as a heading\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("  -l, --files-with-matches  Print matching file names\n");
     write_stdout("      --files-without-match Print non-matching file names\n");
@@ -561,7 +565,7 @@ fn print_line_marked(
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == '\n' { text = text[..text.len - 1]; }
     var row: u8[>..] = [];
-    if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+    if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path(row, path, options);
         row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
     }
@@ -610,7 +614,7 @@ fn print_only_matching(
             }
         }
         var row: u8[>..] = [];
-        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+        if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path(row, path, options);
             row.push(if options.Null { 0 } else { ':' });
         }
@@ -659,7 +663,7 @@ fn print_vimgrep_line(
             }
         }
         var row: u8[>..] = [];
-        if (show_filename || options.Vimgrep) && !options.SuppressFilename {
+        if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path(row, path, options);
             row.push(':');
         }
@@ -730,6 +734,18 @@ fn emit_before_context(
     }
 }
 
+fn ensure_heading(
+    path:  const u8[:], show_filename: bool, options: const SearchOptions&,
+    state: SearchState&, context: ContextState&, output: u8[>..]&,
+) {
+    if !options.Heading || !(show_filename || options.Vimgrep) || options.SuppressFilename || context.HeadingPrinted { return; }
+    if state.PreviousHeadingOutput { append_output(output, "\n"); }
+    append_display_path(output, path, options);
+    append_output(output, "\n");
+    context.HeadingPrinted = true;
+    state.PreviousHeadingOutput = true;
+}
+
 fn process_line(
     path:    const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64,
     options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
@@ -747,8 +763,9 @@ fn process_line(
         file_matches += 1;
         if options.Quiet && !options.FilesWithoutMatch { exit(0); }
         if !summaries_only {
+            ensure_heading(path, show_filename, options, state, context, output);
             if context_enabled(options) {
-                if !context.PrintedAny && state.PreviousContextOutput { append_output(output, "--\n"); }
+                if !options.Heading && !context.PrintedAny && state.PreviousContextOutput { append_output(output, "--\n"); }
                 emit_before_context(path, show_filename, options, context, output);
                 separate_context_group(context, line_number, output);
             }
@@ -770,6 +787,7 @@ fn process_line(
             }
         }
     } else if context_enabled(options) && !summaries_only && line_number <= context.AfterUntil && line_number > context.LastPrinted {
+        ensure_heading(path, show_filename, options, state, context, output);
         separate_context_group(context, line_number, output);
         print_line_marked(path, show_filename, line_number, raw_line, true, 0, options, output);
         context.LastPrinted = line_number;
@@ -1664,6 +1682,14 @@ fn main() {
             options.UnrestrictedLevel += 3;
         } else if !after_double_dash && argument == "-H" {
             options.ForceFilename = true;
+            options.SuppressFilename = false;
+        } else if !after_double_dash && argument == "--with-filename" {
+            options.ForceFilename = true;
+            options.SuppressFilename = false;
+        } else if !after_double_dash && argument == "--heading" {
+            options.Heading = true;
+        } else if !after_double_dash && argument == "--no-heading" {
+            options.Heading = false;
         } else if !after_double_dash && argument == "--no-filename" {
             options.SuppressFilename = true;
         } else if !after_double_dash && (argument == "-e" || argument == "--regexp") {

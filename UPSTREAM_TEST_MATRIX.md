@@ -294,8 +294,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::vimgrep_no_line` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::vimgrep_no_line_no_column` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::with_filename` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::with_heading` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::with_heading_default` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::with_heading` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::with_heading_default` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::word` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/misc.rs::word_period` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/multiline.rs::context` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
@@ -424,7 +424,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r90` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r900` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r93` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r99` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r99` | CLI integration | ported | pass | pass |  |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |

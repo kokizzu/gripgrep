@@ -79,6 +79,9 @@ printf 'foo\000bar\nfoo\000baz\n' > "$TASK_TMP/binary-report/hay"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
 mkdir -p "$TASK_TMP/data/vimgrep"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/vimgrep/sherlock.txt"
+mkdir -p "$TASK_TMP/data/heading"
+printf 'Sherlock Holmes lives on Baker Street.\nSherlock again\n' > "$TASK_TMP/data/heading/foo"
+printf 'A second Sherlock story.\n' > "$TASK_TMP/data/heading/bar"
 mkdir -p "$TASK_TMP/sort-order/a-dir" "$TASK_TMP/sort-order/c-dir"
 printf 'needle nested a\n' > "$TASK_TMP/sort-order/a-dir/child.txt"
 printf 'needle root b\n' > "$TASK_TMP/sort-order/b.txt"
@@ -641,6 +644,29 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
 1
 EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --with-filename --heading Sherlock heading/foo > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+heading/foo
+Sherlock Holmes lives on Baker Street.
+Sherlock again
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -j1 --heading Sherlock heading > "$TASK_TMP/actual"
+cat > "$TASK_TMP/expected" <<'EOF'
+heading/bar
+A second Sherlock story.
+
+heading/foo
+Sherlock Holmes lives on Baker Street.
+Sherlock again
+EOF
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-heading Sherlock heading > "$TASK_TMP/actual"
+rg --no-heading --sort path Sherlock heading > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"

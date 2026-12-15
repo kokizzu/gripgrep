@@ -41,8 +41,9 @@ that executable when the command exits.
   context output.
 - Include/exclude path globs (`-g`) and nested `.gitignore` / `.ignore` rules.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
-  (`--hidden`), filename controls (`-H`, `--no-filename`), and standard input
-  when `-` is given as a path.
+  (`--hidden`), filename controls (`-H`, `--with-filename`,
+  `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
+  standard input when `-` is given as a path.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
