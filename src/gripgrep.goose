@@ -950,6 +950,55 @@ fn append_regex_pattern(output: u8[>..]&, pattern: const u8[:]) {
     }
 }
 
+fn regex_hex_escape_is_zero(pattern: const u8[:], start: i64) -> bool {
+    let digits_start = start + 2;
+    if digits_start >= pattern.len { return false; }
+    if pattern[digits_start] == '{' {
+        var cursor = digits_start + 1;
+        var has_digit = false;
+        while cursor < pattern.len && pattern[cursor] != '}' {
+            let digit = hex_digit(pattern[cursor]);
+            if digit < 0 || digit != 0 { return false; }
+            has_digit = true;
+            cursor += 1;
+        }
+        return has_digit && cursor < pattern.len && pattern[cursor] == '}';
+    }
+    if pattern[start + 1] != 'x' || digits_start + 1 >= pattern.len { return false; }
+    return hex_digit(pattern[digits_start]) == 0 && hex_digit(pattern[digits_start + 1]) == 0;
+}
+
+fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
+    var index = 0;
+    var in_class = false;
+    var negated_class = false;
+    while index < pattern.len {
+        if pattern[index] == '\\' && index + 1 < pattern.len {
+            let escaped = pattern[index + 1];
+            let is_zero_hex = (escaped == 'x' || escaped == 'u') && regex_hex_escape_is_zero(pattern, index);
+            let is_zero_unicode = escaped == 'u' && index + 2 < pattern.len
+                && pattern[index + 2] == '{' && regex_hex_escape_is_zero(pattern, index);
+            if (!in_class || !negated_class)
+                && (is_zero_hex || is_zero_unicode || escaped == '0') { return true; }
+            index += 2;
+            continue;
+        }
+        if in_class {
+            if pattern[index] == ']' { in_class = false; negated_class = false; }
+            index += 1;
+            continue;
+        }
+        if pattern[index] == '[' {
+            in_class = true;
+            negated_class = index + 1 < pattern.len && pattern[index + 1] == '^';
+            index += if negated_class { 2 } else { 1 };
+            continue;
+        }
+        index += 1;
+    }
+    return false;
+}
+
 fn regex_has_prefix_anchor(pattern: const u8[:]) -> bool {
     let body = regex_pattern_body(pattern);
     return body.len > 0 && body[0] == '^';
@@ -4700,6 +4749,10 @@ fn main() {
     var compile_error: u8[>..] = [];
     let expression = compile_search_expression(options, compile_error);
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
+    if !options.Text && !options.FixedStrings && regex_pattern_contains_nul_escape(options.Pattern) {
+        report_error("regex can match a NUL byte; use --text (-a) to search binary data");
+        exit(2);
+    }
     if options.FixedStrings {
         // Build Horspool skips once per invocation, not once per input line.
         for byte in 256 { options.SkipTable.push(options.Pattern.len); }

@@ -64,6 +64,7 @@ printf 'needle feature x\n' > "$TASK_TMP/ignore-tree/feature-x.txt"
 mkdir -p "$TASK_TMP/data/pathsep-root/foo"
 printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
 printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
+printf 'foo\n' > "$TASK_TMP/data/nul-pattern.txt"
 printf '\xff\xfe\x00\x62' > "$TASK_TMP/data/encoding-utf16le.txt"
 printf '\xff\xfeA\x00B\x00' > "$TASK_TMP/data/encoding-offset-utf16le.txt"
 printf '\xff\xfe\x28\x04\x35\x04\x40\x04\x3b\x04\x3e\x04\x3a\x04\x20\x00\x25\x04\x3e\x04\x3b\x04\x3c\x04\x41\x04' > "$TASK_TMP/data/encoding-russian-utf16le.txt"
@@ -867,6 +868,21 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --mmap --text -n -F Needle binary-with-match.txt > "$TASK_TMP/actual"
 printf '1:prefix\000Needle after nul\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/data"
+    if "$TASK_TMP/gg" --with-filename 'foo\x00?' nul-pattern.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then status=0; else status=$?; fi
+    [[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected binary-mode NUL regex to fail, got status %s\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
+        exit 1
+    }
+    "$TASK_TMP/gg" --with-filename -a 'foo\x00?' nul-pattern.txt > "$TASK_TMP/actual"
+    printf 'nul-pattern.txt:foo\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --with-filename '[^\x00]' nul-pattern.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
 
 "$TASK_TMP/gg" -F separator --path-separator Z pathsep-root > "$TASK_TMP/actual"
 printf 'pathsep-rootZfooZbar:separator hit\n' > "$TASK_TMP/expected"
