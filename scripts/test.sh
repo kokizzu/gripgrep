@@ -59,7 +59,12 @@ mkdir -p "$TASK_TMP/data/pathsep-root/foo"
 printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
 printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
 printf '\xff\xfe\x00\x62' > "$TASK_TMP/data/encoding-utf16le.txt"
+printf '\xff\xfeA\x00B\x00' > "$TASK_TMP/data/encoding-offset-utf16le.txt"
 printf '\xff\xfe\x28\x04\x35\x04\x40\x04\x3b\x04\x3e\x04\x3a\x04\x20\x00\x25\x04\x3e\x04\x3b\x04\x3c\x04\x41\x04' > "$TASK_TMP/data/encoding-russian-utf16le.txt"
+printf '\x84\x59\x84\x75\x84\x82\x84\x7c\x84\x80\x84\x7b\x20\x84\x56\x84\x80\x84\x7c\x84\x7d\x84\x83' > "$TASK_TMP/data/encoding-russian-sjis.txt"
+head -c 1048575 /dev/zero | tr '\0' 'A' > "$TASK_TMP/data/encoding-sjis-boundary.txt"
+printf '\x84\x59\n' >> "$TASK_TMP/data/encoding-sjis-boundary.txt"
+printf '\xa7\xba\xa7\xd6\xa7\xe2\xa7\xdd\xa7\xe0\xa7\xdc\x20\xa7\xb7\xa7\xe0\xa7\xdd\xa7\xde\xa7\xe3' > "$TASK_TMP/data/encoding-russian-eucjp.txt"
 
 cd "$TASK_TMP/data"
 
@@ -1762,5 +1767,17 @@ expect_exit 0 --no-encoding -E none -a '\x00' encoding-utf16le.txt
 expect_exit 0 -E utf-16 'Шерлок Холмс' encoding-russian-utf16le.txt
 expect_exit 0 -E utf-16 --no-encoding 'Шерлок Холмс' encoding-russian-utf16le.txt
 expect_exit 2 -E foo
+rg --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --byte-offset --only-matching --encoding utf-16le B encoding-offset-utf16le.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --with-filename -Esjis 'Шерлок Холмс' encoding-russian-sjis.txt > "$TASK_TMP/actual"
+printf 'encoding-russian-sjis.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --with-filename -Eeuc-jp 'Шерлок Холмс' encoding-russian-eucjp.txt > "$TASK_TMP/actual"
+printf 'encoding-russian-eucjp.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 printf '%s\n' 'All gripgrep CLI regression checks passed.'

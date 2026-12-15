@@ -93,9 +93,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1842_field_context_separator` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1842_field_match_separator` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f196_persistent_config` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/feature.rs::f1_eucjp` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_eucjp` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1_replacement_encoding` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1_sjis` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1_sjis` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1_unknown_encoding` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1_utf16_auto` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1_utf16_explicit` | CLI integration | ported | pass | pass |  |

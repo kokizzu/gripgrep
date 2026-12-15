@@ -11,6 +11,10 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
+extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
+extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
+extern fn gripgrep_iconv_finish(handle: i64, output: u8[>..]&) -> i32;
+extern fn gripgrep_iconv_close(handle: i64);
 
 fn stdin_is_readable() -> bool {
     if isatty(0) != 0 { return false; }
@@ -58,6 +62,8 @@ let ENCODING_UTF8 = 2;
 let ENCODING_UTF16LE = 3;
 let ENCODING_UTF16BE = 4;
 let ENCODING_RAW = 5;
+let ENCODING_SJIS = 6;
+let ENCODING_EUCJP = 7;
 // Plain --stats accounts for bytes written through the shared output buffer.
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
@@ -354,7 +360,7 @@ fn usage() {
     write_stdout("      --sortr accessed Sort files by last access time in reverse order\n");
     write_stdout("      --sort-files      Alias for --sort path\n");
     write_stdout("  -a, --text           Search binary files as text\n");
-    write_stdout("  -E, --encoding TYPE  Decode UTF-8/UTF-16; auto detects a BOM\n");
+    write_stdout("  -E, --encoding TYPE  Decode text encodings; auto detects a BOM\n");
     write_stdout("      --no-encoding    Reset encoding detection to auto\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
@@ -2542,6 +2548,18 @@ fn utf16_finish(decoder: Utf16Decoder&, output: u8[>..]&) {
     if decoder.PendingByte >= 0 { push_utf8(output, 0xFFFD); decoder.PendingByte = -1; }
 }
 
+fn iconv_decode_chunk(handle: i64, input: const u8[:], output: u8[>..]&) -> bool {
+    return gripgrep_iconv_decode(handle, input, output) == 0;
+}
+
+fn iconv_finish(handle: i64, output: u8[>..]&) -> bool {
+    return gripgrep_iconv_finish(handle, output) == 0;
+}
+
+fn iconv_close(handle: i64) {
+    if handle != 0 { gripgrep_iconv_close(handle); }
+}
+
 fn search_file(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
@@ -2564,6 +2582,15 @@ fn search_file(
         report_io_error(str("cannot read ", path));
         state.HadError = true;
         return;
+    }
+    var iconv_handle = 0;
+    if encoding_kind == ENCODING_SJIS || encoding_kind == ENCODING_EUCJP {
+        iconv_handle = gripgrep_iconv_open(encoding_kind);
+        if iconv_handle == 0 {
+            report_error(str("encoding conversion is unavailable for ", path));
+            state.HadError = true;
+            return;
+        }
     }
 
     if encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData {
@@ -2602,6 +2629,7 @@ fn search_file(
                 read_file(path, raw_offset, request_size, chunk)
             };
             if count < 0 {
+                iconv_close(iconv_handle);
                 report_io_error(str("cannot read ", path));
                 state.HadError = true;
                 return;
@@ -2612,10 +2640,20 @@ fn search_file(
                 var decoded: u8[>..] = [];
                 utf16_decode_chunk(chunk, decoder, decoded);
                 chunk = copy(decoded);
+            } else if iconv_handle != 0 {
+                var decoded: u8[>..] = [];
+                if !iconv_decode_chunk(iconv_handle, chunk, decoded) {
+                    iconv_close(iconv_handle);
+                    report_error(str("cannot decode ", path));
+                    state.HadError = true;
+                    return;
+                }
+                chunk = copy(decoded);
             }
             if !options.Text && !options.NullData {
                 let relative_nul = find_any(chunk, BINARY_BYTE_SET);
                 if relative_nul >= 0 {
+                    iconv_close(iconv_handle);
                     if !implicit || options.BinarySearchAndSuppress {
                         search_binary_file(path, show_filename, options, expression, state, output,
                             data.len + relative_nul);
@@ -2630,6 +2668,16 @@ fn search_file(
             var final_chunk: u8[>..] = [];
             utf16_finish(decoder, final_chunk);
             data.append(final_chunk);
+        } else if iconv_handle != 0 {
+            var final_chunk: u8[>..] = [];
+            if !iconv_finish(iconv_handle, final_chunk) {
+                iconv_close(iconv_handle);
+                report_error(str("cannot finish decoding ", path));
+                state.HadError = true;
+                return;
+            }
+            data.append(final_chunk);
+            iconv_close(iconv_handle);
         }
         search_multiline(path, show_filename, data, options, expression, state, output);
         return;
@@ -2654,6 +2702,7 @@ fn search_file(
             read_file(path, raw_offset, request_size, chunk)
         };
         if count < 0 {
+            iconv_close(iconv_handle);
             report_io_error(str("cannot read ", path));
             state.HadError = true;
             return;
@@ -2663,6 +2712,15 @@ fn search_file(
         if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
             var decoded: u8[>..] = [];
             utf16_decode_chunk(chunk, decoder, decoded);
+            chunk = copy(decoded);
+        } else if iconv_handle != 0 {
+            var decoded: u8[>..] = [];
+            if !iconv_decode_chunk(iconv_handle, chunk, decoded) {
+                iconv_close(iconv_handle);
+                report_error(str("cannot decode ", path));
+                state.HadError = true;
+                return;
+            }
             chunk = copy(decoded);
         }
         let chunk_start = offset;
@@ -2678,6 +2736,7 @@ fn search_file(
             }
             if context.Stopped || (max_count_reached(options, file_matches)
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
+            iconv_close(iconv_handle);
             if !implicit || options.BinarySearchAndSuppress {
                 search_binary_file(path, show_filename, options, expression, state, output,
                     chunk_start + relative_nul);
@@ -2700,7 +2759,20 @@ fn search_file(
             process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
                 options, expression, file_matches, state, context, output);
         }
+    } else if reached_end && iconv_handle != 0 {
+        var final_chunk: u8[>..] = [];
+        if !iconv_finish(iconv_handle, final_chunk) {
+            iconv_close(iconv_handle);
+            report_error(str("cannot finish decoding ", path));
+            state.HadError = true;
+            return;
+        }
+        if final_chunk.len > 0 {
+            process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
+                options, expression, file_matches, state, context, output);
+        }
     }
+    iconv_close(iconv_handle);
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, next_offset, false,
             options, expression, file_matches, state, context, output);
@@ -2945,6 +3017,8 @@ fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     else if value == "utf-8" || value == "utf8" { options.EncodingMode = ENCODING_UTF8; }
     else if value == "utf-16" || value == "utf-16le" || value == "utf16le" { options.EncodingMode = ENCODING_UTF16LE; }
     else if value == "utf-16be" || value == "utf16be" { options.EncodingMode = ENCODING_UTF16BE; }
+    else if value == "sjis" || value == "shift-jis" || value == "shift_jis" || value == "windows-31j" || value == "cp932" || value == "ms932" || value == "x-sjis" { options.EncodingMode = ENCODING_SJIS; }
+    else if value == "euc-jp" || value == "euc_jp" || value == "x-euc-jp" { options.EncodingMode = ENCODING_EUCJP; }
     else { report_error(str("unsupported encoding: ", value)); return false; }
     return true;
 }
