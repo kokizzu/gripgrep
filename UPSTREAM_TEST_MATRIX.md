@@ -86,7 +86,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f1404_nothing_searched_ignored` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1404_nothing_searched_warning` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/feature.rs::f1414_no_require_git` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/feature.rs::f1420_no_ignore_exclude` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f1466_no_ignore_files` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f159_max_count_zero` | CLI integration | ported | pass | pass |  |
@@ -1349,7 +1349,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_config` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_dot` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_exclude` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_exclude` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_files` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_global` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_no_ignore_messages` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

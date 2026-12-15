@@ -56,6 +56,7 @@ let OUTPUT_FLUSH_BYTES = 65536;
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
 var no_require_git_enabled:    bool = false;
+var no_ignore_exclude_enabled: bool = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -341,6 +342,7 @@ fn usage() {
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
+    write_stdout("      --no-ignore-exclude / --ignore-exclude  Disable / enable local exclude rules\n");
     write_stdout("      --no-ignore-dot  Do not read .ignore files\n");
     write_stdout("      --ignore-file P   Add ignore patterns from P\n");
     write_stdout("      --no-ignore-files / --ignore-files  Disable / enable ignore files\n");
@@ -3135,6 +3137,10 @@ fn directory_depth(path: const u8[:]) -> i64 {
 fn load_directory_ignores(path: const u8[:], no_require_git: bool, state: SearchState&) {
     if state.NoIgnoreFiles { return; }
     let depth = directory_depth(path);
+    let git_marker = append_child_path(path, ".git");
+    if !state.NoIgnoreVCS && !no_ignore_exclude_enabled && (is_dir(git_marker) || file_exists(git_marker)) {
+        load_ignore_file(path, ".git/info/exclude", 0, depth, no_require_git, state);
+    }
     if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", 1, depth, no_require_git, state); }
     if !state.NoIgnoreDot { load_ignore_file(path, ".ignore", 2, depth, no_require_git, state); }
 }
@@ -3965,10 +3971,18 @@ fn main() {
             options.Hidden = true;
         } else if !after_double_dash && argument == "--no-ignore" {
             options.NoIgnore = true;
+            options.NoIgnoreVCS = true;
+            options.NoIgnoreDot = true;
+            no_ignore_exclude_enabled = true;
         } else if !after_double_dash && argument == "--no-ignore-vcs" {
             options.NoIgnoreVCS = true;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
+        } else if !after_double_dash && (
+            (argument.len == 19 && argument == "--no-ignore-exclude")
+            || (argument.len == 16 && argument == "--ignore-exclude")
+        ) {
+            no_ignore_exclude_enabled = argument.len == 19;
         } else if !after_double_dash && (
             (argument.len == 16 && argument == "--no-require-git")
             || (argument.len == 13 && argument == "--require-git")
@@ -4092,6 +4106,7 @@ fn main() {
     if options.UnrestrictedLevel >= 1 {
         options.NoIgnoreVCS = true;
         options.NoIgnoreDot = true;
+        no_ignore_exclude_enabled = true;
     }
     if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
 

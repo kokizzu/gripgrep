@@ -73,9 +73,10 @@ that executable when the command exits.
   disables it.
 - Include/exclude path globs (`-g`, `-G`, `--glob-not`), case-insensitive
   globs (`--iglob`, `--glob-case-insensitive`), and nested `.gitignore` /
-  `.ignore` rules. `.gitignore` applies only inside a Git repository by default;
-  `--no-require-git` also applies it outside, and `--require-git` restores the
-  default.
+  `.ignore` rules. `.git/info/exclude` is also honored; `--no-ignore-exclude`
+  disables it and `--ignore-exclude` restores it. `.gitignore` applies only
+  inside a Git repository by default; `--no-require-git` also applies it outside,
+  and `--require-git` restores the default.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--with-filename`,
   `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
