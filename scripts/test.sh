@@ -5,7 +5,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-test.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
-bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
+if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
+    [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
+    cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
+else
+    bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
+fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
@@ -19,6 +24,13 @@ printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\nga
 printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in detective work.\n' > "$TASK_TMP/data/max-bytes.txt"
+mkdir -p "$TASK_TMP/max-filesize/bytes" "$TASK_TMP/max-filesize/kib" "$TASK_TMP/max-filesize/mib"
+printf 'needle%034d' 0 > "$TASK_TMP/max-filesize/bytes/foo"
+printf 'needle%054d' 0 > "$TASK_TMP/max-filesize/bytes/bar"
+head -c 3048 /dev/zero > "$TASK_TMP/max-filesize/kib/foo"
+head -c 4100 /dev/zero > "$TASK_TMP/max-filesize/kib/bar"
+head -c 1000000 /dev/zero > "$TASK_TMP/max-filesize/mib/foo"
+head -c 1400000 /dev/zero > "$TASK_TMP/max-filesize/mib/bar"
 printf 'HEADER Sherlock\n' > "$TASK_TMP/data/max-bytes-binary.txt"
 for index in {1..1024}; do printf '\000'; done >> "$TASK_TMP/data/max-bytes-binary.txt"
 printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gitignore"
@@ -397,6 +409,50 @@ sherlock:1:8:7:Sherlock
 sherlock:3:1:26:Sherlock
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/column-actual"
+
+(
+    cd "$TASK_TMP/max-filesize/bytes"
+    "$TASK_TMP/gg" --max-filesize 50 --files > "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --max-filesize=50 --files > "$TASK_TMP/equals-actual"
+    "$TASK_TMP/gg" --max-filesize 50 --count needle . > "$TASK_TMP/search-actual"
+)
+printf 'foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/equals-actual"
+printf './foo:1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/search-actual"
+printf 'foo\n' > "$TASK_TMP/expected"
+(
+    cd "$TASK_TMP/max-filesize/kib"
+    "$TASK_TMP/gg" --max-filesize 4K --files > "$TASK_TMP/actual"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+(
+    cd "$TASK_TMP/max-filesize/mib"
+    "$TASK_TMP/gg" --max-filesize 1M --files > "$TASK_TMP/actual"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+"$TASK_TMP/gg" --max-filesize 44444444444444444444 --files > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected an oversized --max-filesize integer to fail, got %s\n' "$status" >&2; exit 1; }
+rg -q 'number too large to fit in target type' "$TASK_TMP/error" || { printf 'expected a numeric overflow diagnostic for --max-filesize\n' >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" --max-filesize 45k --files > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected an invalid --max-filesize suffix to fail, got %s\n' "$status" >&2; exit 1; }
+rg -q 'invalid format for size' "$TASK_TMP/error" || { printf 'expected a format diagnostic for --max-filesize\n' >&2; exit 1; }
+
+set +e
+"$TASK_TMP/gg" --max-filesize 34359738368G --files > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected an overflowing --max-filesize suffix to fail, got %s\n' "$status" >&2; exit 1; }
+rg -q 'size too big' "$TASK_TMP/error" || { printf 'expected a size overflow diagnostic for --max-filesize\n' >&2; exit 1; }
 
 "$TASK_TMP/gg" --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
@@ -1302,11 +1358,24 @@ fi
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-"$TASK_TMP/gg" --dfa-size-limit=9G 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
+    "$TASK_TMP/gg" --dfa-size-limit=3G 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+else
+    "$TASK_TMP/gg" --dfa-size-limit=9G 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+fi
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-# This size fits a 64-bit usize but must be rejected by the 32-bit integration case.
-"$TASK_TMP/gg" --dfa-size-limit=34359738368M --files > /dev/null
+# This size fits a 64-bit usize but must be rejected on a 32-bit target.
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
+    set +e
+    "$TASK_TMP/gg" --dfa-size-limit=34359738368M --files > /dev/null 2> "$TASK_TMP/error"
+    status=$?
+    set -e
+    [[ "$status" -eq 2 ]] || { printf 'expected the 32-bit DFA size limit to overflow, got %s\n' "$status" >&2; exit 1; }
+    rg -q 'size is too big' "$TASK_TMP/error" || { printf 'expected the 32-bit DFA overflow diagnostic\n' >&2; exit 1; }
+else
+    "$TASK_TMP/gg" --dfa-size-limit=34359738368M --files > /dev/null
+fi
 
 "$TASK_TMP/gg" -n -C 1 hit context.txt alpha.txt > "$TASK_TMP/actual"
 rg --threads 1 --no-heading -n -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"

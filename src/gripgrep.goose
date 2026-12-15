@@ -10,6 +10,7 @@ extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
 extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
+extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
 
 fn stdin_is_readable() -> bool {
     if isatty(0) != 0 { return false; }
@@ -25,6 +26,15 @@ fn stdin_is_readable() -> bool {
 
 fn monotonic_ns() -> i64 {
     return clock_ns();
+}
+
+fn file_size(path: const u8[:]) -> u64, bool {
+    if path.len >= 4096 { return 0, false; }
+    var c_path: u8[4096] = [0; 4096];
+    for index in path.len { c_path[index] = path[index]; }
+    var info = Statx { .. };
+    if statx(-100, c_path, 0, 0x200, info) != 0 { return 0, false; }
+    return info.Size, true;
 }
 
 let VERSION: const u8[:] = "0.1.0";
@@ -75,6 +85,32 @@ struct InputArg { Kind: i64, Position: i64, Value: const u8[:] }
 struct PathRef { Start: i64, Length: i64 }
 struct PatternArg { Kind: i64, Value: const u8[:] }
 struct PatternRef { Start: i64, Length: i64 }
+struct Statx {
+    Mask:           u32,
+    BlockSize:      u32,
+    Attributes:     u64,
+    LinkCount:      u32,
+    Uid:            u32,
+    Gid:            u32,
+    Mode:           u16,
+    Spare0:         u16,
+    Inode:          u64,
+    Size:           u64,
+    Blocks:         u64,
+    AttributesMask: u64,
+    Atime:          u64[2],
+    Btime:          u64[2],
+    Ctime:          u64[2],
+    Mtime:          u64[2],
+    RdevMajor:      u32,
+    RdevMinor:      u32,
+    DeviceMajor:    u32,
+    DeviceMinor:    u32,
+    MountID:        u64,
+    DioMemoryAlign: u32,
+    DioOffsetAlign: u32,
+    Reserved:       u64[12],
+}
 
 root struct SearchOptions {
     Pattern:                  const u8[:],
@@ -135,6 +171,8 @@ root struct SearchOptions {
     AfterContext:             i64,
     MaxCount:                 i64 = -1,
     MaxBytes:                 i64 = -1,
+    MaxFilesize:              u64,
+    MaxFilesizeSet:           bool,
     MaxColumns:               i64,
     MaxDepth:                 i64 = -1,
     Replacement:              const u8[:],
@@ -228,6 +266,7 @@ fn usage() {
     write_stdout("      --stats         Print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("      --max-bytes NUM  Search at most NUM bytes from each file or stdin\n");
+    write_stdout("      --max-filesize SIZE  Skip files larger than SIZE (K, M, or G suffixes)\n");
     write_stdout("  -M NUM, --max-columns NUM Omit lines longer than NUM bytes\n");
     write_stdout("      --max-columns-preview  Show a prefix of long lines\n");
     write_stdout("  -r TEXT, --replace TEXT  Replace each match with TEXT\n");
@@ -2416,6 +2455,15 @@ fn process_file_path(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    if options.MaxFilesizeSet {
+        let size, ok = file_size(path);
+        if !ok {
+            report_error(str("cannot get file size of ", path));
+            state.HadError = true;
+            return;
+        }
+        if size > options.MaxFilesize { return; }
+    }
     if options.Files {
         if !options.Quiet {
             var row: u8[>..] = [];
@@ -3026,6 +3074,51 @@ fn parse_dfa_size_limit(value: const u8[:]) -> u64, bool, bool {
     return size, true, false;
 }
 
+fn parse_max_filesize(value: const u8[:]) -> u64, i64 {
+    if value.len == 0 { return 0, 1; }
+    var number_text = value;
+    var multiplier: u64 = 1;
+    let suffix = value[value.len - 1];
+    if suffix == 'K' {
+        number_text = value[..value.len - 1];
+        multiplier = 1024;
+    } else if suffix == 'M' {
+        number_text = value[..value.len - 1];
+        multiplier = 1048576;
+    } else if suffix == 'G' {
+        number_text = value[..value.len - 1];
+        multiplier = 1073741824;
+    }
+    if number_text.len == 0 { return 0, 1; }
+    for index in number_text.len {
+        if number_text[index] < '0' || number_text[index] > '9' { return 0, 1; }
+    }
+    let number, valid = parse_uint(number_text, 10);
+    if !valid { return 0, 2; }
+    if number > 18446744073709551615 / multiplier { return 0, 3; }
+    return number * multiplier, 0;
+}
+
+fn set_max_filesize(value: const u8[:], options: SearchOptions&) -> bool {
+    let size, error_kind = parse_max_filesize(value);
+    if error_kind == 1 {
+        report_error(str("error parsing flag --max-filesize: invalid size: invalid format for size '", value, "'"));
+        return false;
+    }
+    if error_kind == 2 {
+        report_error(str("error parsing flag --max-filesize: invalid size: invalid integer found in size '", value,
+            "': number too large to fit in target type"));
+        return false;
+    }
+    if error_kind == 3 {
+        report_error(str("error parsing flag --max-filesize: invalid size: size too big in '", value, "'"));
+        return false;
+    }
+    options.MaxFilesize = size;
+    options.MaxFilesizeSet = true;
+    return true;
+}
+
 fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:]) -> i64, bool {
     var value = argument[2..];
     if value.len > 0 && value[0] == '=' { value = value[1..]; }
@@ -3389,6 +3482,12 @@ fn main() {
             let limit, valid = parse_context_count(argument[12..], "--max-bytes");
             if !valid { exit(2); }
             options.MaxBytes = limit;
+        } else if !after_double_dash && argument == "--max-filesize" {
+            index += 1;
+            if index >= argv.len { report_error("--max-filesize requires a size"); exit(2); }
+            if !set_max_filesize(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 15 && argument[..15] == "--max-filesize=" {
+            if !set_max_filesize(argument[15..], options) { exit(2); }
         } else if !after_double_dash && (argument == "-m" || argument == "--max-count") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a match count")); exit(2); }

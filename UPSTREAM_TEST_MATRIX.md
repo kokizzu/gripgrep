@@ -266,9 +266,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::literal` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_error_length` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::max_filesize_parse_error_suffix` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::max_filesize_parse_k_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::max_filesize_parse_m_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::max_filesize_parse_no_suffix` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::max_filesize_parse_k_suffix` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::max_filesize_parse_m_suffix` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::max_filesize_parse_no_suffix` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::max_filesize_suffix_overflow` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_ignore` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_ignore_hidden` | CLI integration | ported | pass | pass |  |

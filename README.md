@@ -32,10 +32,12 @@ that executable when the command exits.
 - ASCII case-insensitive search with `-i` / `--ignore-case`, case-sensitive
   search with `-s` / `--case-sensitive`, and ASCII smart case with `-S` /
   `--smart-case`.
-- Line numbers (`-n`), per-file matching line counts (`-c`) or total match
-  counts (`--count-matches`), and matching file names (`-l`), non-matching file
-  names (`--files-without-match`), or just
-  matched substrings (`-o`).
+- Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
+  columns (`--column`). `--vimgrep` emits the full line for each match; `-N`
+  and `--no-column` suppress line numbers and columns.
+- Per-file matching line counts (`-c`) or total match counts (`--count-matches`),
+  matching file names (`-l`), non-matching file names
+  (`--files-without-match`), or just matched substrings (`-o`).
 - File enumeration without a pattern (`--files`) and NUL-separated file names
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms).
@@ -44,9 +46,6 @@ that executable when the command exits.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
-- Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
-  columns (`--column`); `--vimgrep` emits the full line for each match, while
-  `-N` and `--no-column` suppress line numbers and columns.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
 - `--stats` prints match, line, file, byte, and elapsed-time statistics; it
@@ -56,6 +55,8 @@ that executable when the command exits.
   context output.
 - `--max-bytes NUM` stops reading each file or stdin after the configured byte
   limit, including when checking binary input.
+- `--max-filesize SIZE` skips files larger than a byte limit with optional
+  uppercase `K`, `M`, or `G` suffixes.
 - `-M NUM` / `--max-columns NUM` omit overlong printed lines;
   `--max-columns-preview` prints the configured byte prefix with a marker.
 - `-r TEXT` / `--replace TEXT` replace matched text in output, with `$0`,
