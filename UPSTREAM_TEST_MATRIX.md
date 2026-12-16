@@ -387,11 +387,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3275_git_global_config_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3275_git_global_config_env` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3382_truncated_zstd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3503` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3527` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r391` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r405` | CLI integration | ported | pass | pass |  |
@@ -1169,12 +1169,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot8` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot9` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::invalid_utf8_preserves_later_patterns` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file1` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file2` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file3` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file4` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file5` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file6` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file1` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file2` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file3` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file4` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file5` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file6` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::regression_106` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::root_directory` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::test_issue_2745` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |

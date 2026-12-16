@@ -69,6 +69,7 @@ let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let MAX_DEPTH = 64;
 let IGNORE_RANK_EXPLICIT = 0;
+let IGNORE_RANK_GLOBAL_GITIGNORE = -1;
 let IGNORE_RANK_GIT_EXCLUDE = 1;
 let IGNORE_RANK_GITIGNORE = 2;
 let IGNORE_RANK_IGNORE = 3;
@@ -3726,6 +3727,123 @@ fn load_ignore_file(
     }
 }
 
+fn is_git_config_whitespace(byte: u8) -> bool {
+    return byte == ' ' || byte == '\t' || byte == '\r' || byte == '\n' || byte == 12 || byte == 11;
+}
+
+fn is_terminal_config_quote(line: const u8[:], cursor: i64) -> bool {
+    if line[cursor] != '"' { return false; }
+    var after = cursor + 1;
+    while after < line.len && is_git_config_whitespace(line[after]) { after += 1; }
+    return after == line.len;
+}
+
+fn ascii_equal_ignore_case(left: const u8[:], right: const u8[:]) -> bool {
+    if left.len != right.len { return false; }
+    for index in left.len { if lower_ascii(left[index]) != lower_ascii(right[index]) { return false; } }
+    return true;
+}
+
+fn parse_git_excludes_config(contents: const u8[:], home: const u8[:], path: u8[>..]&) -> bool {
+    var line_start = 0;
+    while line_start < contents.len {
+        let newline = find(contents[line_start..], "\n");
+        let line_end = if newline < 0 { contents.len } else { line_start + newline };
+        let line = contents[line_start..line_end];
+        line_start = if newline < 0 { contents.len } else { line_end + 1 };
+        var cursor = 0;
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        if cursor + 12 > line.len || !ascii_equal_ignore_case(line[cursor..cursor + 12], "excludesfile") { continue; }
+        cursor += 12;
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        if cursor >= line.len || line[cursor] != '=' { continue; }
+        cursor += 1;
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        if cursor < line.len && line[cursor] == '"' { cursor += 1; }
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        let candidate_start = cursor;
+        while cursor < line.len && !is_git_config_whitespace(line[cursor]) && !is_terminal_config_quote(line, cursor) { cursor += 1; }
+        if cursor == candidate_start { continue; }
+        let candidate = line[candidate_start..cursor];
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        if cursor < line.len && line[cursor] == '"' { cursor += 1; }
+        while cursor < line.len && is_git_config_whitespace(line[cursor]) { cursor += 1; }
+        if cursor != line.len || !valid_utf8(candidate) { continue; }
+        if home.len > 0 && candidate[0] == '~' && (candidate.len == 1 || candidate[1] == '/') {
+            path.append(home);
+            if candidate.len > 1 { path.append(candidate[1..]); }
+        } else {
+            path.append(candidate);
+        }
+        return path.len > 0;
+    }
+    return false;
+}
+
+fn read_git_excludes_config(config_path: const u8[:], home: const u8[:], excludes_path: u8[>..]&) -> bool {
+    if config_path.len == 0 { return false; }
+    var contents: u8[>..] = [];
+    if !read_file(config_path, contents) { return false; }
+    return parse_git_excludes_config(contents, home, excludes_path);
+}
+
+fn load_global_gitignore(state: SearchState&) {
+    var home: u8[>..] = [];
+    env("HOME", home);
+    var config_path:   u8[>..] = [];
+    var excludes_path: u8[>..] = [];
+    if env("GIT_CONFIG_GLOBAL", config_path)
+        && read_git_excludes_config(config_path, home, excludes_path) {
+        load_ignore_file(".", excludes_path, IGNORE_RANK_GLOBAL_GITIGNORE, 0, true, state);
+        return;
+    }
+
+    config_path = [];
+    excludes_path = [];
+    if home.len > 0 {
+        config_path = append_child_path(home, ".gitconfig");
+        if read_git_excludes_config(config_path, home, excludes_path) {
+            load_ignore_file(".", excludes_path, IGNORE_RANK_GLOBAL_GITIGNORE, 0, true, state);
+            return;
+        }
+    }
+
+    var xdg_config_home: u8[>..] = [];
+    let has_xdg_config_home = env("XDG_CONFIG_HOME", xdg_config_home) && xdg_config_home.len > 0;
+    config_path = [];
+    excludes_path = [];
+    var xdg_git_config: u8[>..] = [];
+    if has_xdg_config_home {
+        xdg_git_config = append_child_path(append_child_path(xdg_config_home, "git"), "config");
+    } else if home.len > 0 {
+        xdg_git_config = append_child_path(append_child_path(append_child_path(home, ".config"), "git"), "config");
+    }
+    if read_git_excludes_config(xdg_git_config, home, excludes_path) {
+        load_ignore_file(".", excludes_path, IGNORE_RANK_GLOBAL_GITIGNORE, 0, true, state);
+        return;
+    }
+
+    config_path = [];
+    excludes_path = [];
+    var system_config: u8[>..] = [];
+    if !env("GIT_CONFIG_SYSTEM", system_config) || system_config.len == 0 {
+        system_config.append("/etc/gitconfig");
+    }
+    if read_git_excludes_config(system_config, home, excludes_path) {
+        load_ignore_file(".", excludes_path, IGNORE_RANK_GLOBAL_GITIGNORE, 0, true, state);
+        return;
+    }
+
+    if has_xdg_config_home {
+        excludes_path = append_child_path(append_child_path(xdg_config_home, "git"), "ignore");
+    } else if home.len > 0 {
+        excludes_path = append_child_path(append_child_path(append_child_path(home, ".config"), "git"), "ignore");
+    }
+    if excludes_path.len > 0 {
+        load_ignore_file(".", excludes_path, IGNORE_RANK_GLOBAL_GITIGNORE, 0, true, state);
+    }
+}
+
 fn git_marker_exists_at(path: const u8[:]) -> bool {
     let marker = append_child_path(path, ".git");
     let _, exists = file_size(marker);
@@ -5065,6 +5183,7 @@ fn main() {
         if path != "-" && (path.len == 0 || path[0] != '/') { has_relative_root = true; }
     }
     if !options.NoIgnore && !options.NoIgnoreFiles {
+        if !options.NoIgnoreVCS { load_global_gitignore(state); }
         for ignore_index in options.IgnoreFiles.len {
             load_ignore_file(".", options.IgnoreFiles[ignore_index], IGNORE_RANK_EXPLICIT, 0, no_require_git_enabled, state);
         }

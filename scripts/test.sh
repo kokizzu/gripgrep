@@ -163,6 +163,42 @@ mkdir -p "$TASK_TMP/ignore-exclude/.git/info"
 printf 'foo\n' > "$TASK_TMP/ignore-exclude/.git/info/exclude"
 : > "$TASK_TMP/ignore-exclude/foo"
 : > "$TASK_TMP/ignore-exclude/bar"
+mkdir -p "$TASK_TMP/global-config-home" "$TASK_TMP/global-config-xdg"
+mkdir -p "$TASK_TMP/global-excludes/.git" "$TASK_TMP/global-excludes/foo"
+printf 'foo2\n' > "$TASK_TMP/global-excludes/excludes"
+printf '[core]\n\texcludesFile = %s\n' "$TASK_TMP/global-excludes/excludes" > "$TASK_TMP/global-excludes/config"
+: > "$TASK_TMP/global-excludes/foo/foo1"
+: > "$TASK_TMP/global-excludes/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-inner/.git" "$TASK_TMP/global-excludes-inner/foo" "$TASK_TMP/global-excludes-inner/bar~1"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-inner/bar~1/excludes"
+printf '[core]\n\texcludesFile = %s\n' "$TASK_TMP/global-excludes-inner/bar~1/excludes" > "$TASK_TMP/global-excludes-inner/config"
+: > "$TASK_TMP/global-excludes-inner/foo/foo1"
+: > "$TASK_TMP/global-excludes-inner/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-quoted/.git" "$TASK_TMP/global-excludes-quoted/foo"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-quoted/excludes"
+printf '[core]\n\texcludesFile = "%s"\n' "$TASK_TMP/global-excludes-quoted/excludes" > "$TASK_TMP/global-excludes-quoted/config"
+: > "$TASK_TMP/global-excludes-quoted/foo/foo1"
+: > "$TASK_TMP/global-excludes-quoted/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-wrong-key/.git" "$TASK_TMP/global-excludes-wrong-key/foo"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-wrong-key/excludes"
+printf '[core]\n\texcludeFile = %s\n' "$TASK_TMP/global-excludes-wrong-key/excludes" > "$TASK_TMP/global-excludes-wrong-key/config"
+: > "$TASK_TMP/global-excludes-wrong-key/foo/foo1"
+: > "$TASK_TMP/global-excludes-wrong-key/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-malformed/.git" "$TASK_TMP/global-excludes-malformed/foo"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-malformed/excludes"
+printf '[core]\n\texcludesFile = " "%s " "\n' "$TASK_TMP/global-excludes-malformed/excludes" > "$TASK_TMP/global-excludes-malformed/config"
+: > "$TASK_TMP/global-excludes-malformed/foo/foo1"
+: > "$TASK_TMP/global-excludes-malformed/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-spaces/.git" "$TASK_TMP/global-excludes-spaces/foo"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-spaces/excludes file"
+printf '[core]\n\texcludesFile = "%s"\n' "$TASK_TMP/global-excludes-spaces/excludes file" > "$TASK_TMP/global-excludes-spaces/config"
+: > "$TASK_TMP/global-excludes-spaces/foo/foo1"
+: > "$TASK_TMP/global-excludes-spaces/foo/foo2"
+mkdir -p "$TASK_TMP/global-excludes-home/.git" "$TASK_TMP/global-excludes-home/foo" "$TASK_TMP/global-excludes-home-dir"
+printf 'foo2\n' > "$TASK_TMP/global-excludes-home-dir/excludes"
+printf '[core]\n\texcludesFile = ~/excludes\n' > "$TASK_TMP/global-excludes-home-dir/config"
+: > "$TASK_TMP/global-excludes-home/foo/foo1"
+: > "$TASK_TMP/global-excludes-home/foo/foo2"
 mkdir -p "$TASK_TMP/ignore-require-git"
 printf 'foo\n' > "$TASK_TMP/ignore-require-git/.gitignore"
 : > "$TASK_TMP/ignore-require-git/foo"
@@ -447,6 +483,69 @@ set -e
     "$TASK_TMP/gg" --sort path --files ignore-exclude > "$TASK_TMP/actual"
 )
 printf 'ignore-exclude/bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-quoted/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-quoted/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-quoted/foo/foo1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-wrong-key/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-wrong-key/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-wrong-key/foo/foo1\nglobal-excludes-wrong-key/foo/foo2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-malformed/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-malformed/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-malformed/foo/foo1\nglobal-excludes-malformed/foo/foo2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" \
+        GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-spaces/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-spaces/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-spaces/foo/foo1\nglobal-excludes-spaces/foo/foo2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-inner/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-inner/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-inner/foo/foo1\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-excludes-home-dir" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes-home-dir/config" \
+        "$TASK_TMP/gg" --sort path --files global-excludes-home/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes-home/foo/foo1\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (
