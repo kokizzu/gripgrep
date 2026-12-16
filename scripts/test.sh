@@ -418,6 +418,16 @@ expect_printer_file_parity() {
     diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
 }
 
+expect_context_option_output() {
+    local label="$1"
+    local expected="$2"
+    shift 2
+    expect_printer_file_parity "$label" "$TASK_TMP/data/context-override.txt" "$@"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_two_context_search_output() {
     local label="$1"
     local expected="$2"
@@ -3659,6 +3669,80 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -A2 -B=1 -n hit context.txt > "$TASK_TMP/actual"
 rg --no-heading -A2 -B=1 -n -- hit context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_after_context and test_before_context.
+for option in '--after-context 5' '--after-context=5' '-A 5' '-A5'; do
+    read -r -a context_args <<< "$option"
+    expect_context_option_output "upstream-after-context-${context_args[0]}-${#context_args[@]}" \
+        $'5\n6\n7\n8\n9\n' "${context_args[@]}" 5
+done
+for option in '--before-context 5' '--before-context=5' '-B 5' '-B5'; do
+    read -r -a context_args <<< "$option"
+    expect_context_option_output "upstream-before-context-${context_args[0]}-${#context_args[@]}" \
+        $'1\n2\n3\n4\n5\n' "${context_args[@]}" 5
+done
+expect_context_option_output upstream-after-context-repeat-last-wins \
+    $'2\n3\n4\n5\n6\n7\n8\n9\n' -A5 -A10 2
+expect_context_option_output upstream-after-context-repeat-zero \
+    $'5\n' -A5 -A0 5
+expect_context_option_output upstream-before-context-repeat-last-wins \
+    $'1\n2\n3\n4\n5\n6\n7\n8\n' -B5 -B10 8
+expect_context_option_output upstream-before-context-repeat-zero \
+    $'8\n' -B5 -B0 8
+expect_context_option_output upstream-after-context-passthru-after-context \
+    $'1\n2\n3\n4\n5\n6\n7\n8\n9\n' -A5 --passthru 5
+expect_context_option_output upstream-after-context-after-passthru \
+    $'5\n6\n7\n8\n9\n' --passthru -A5 5
+expect_context_option_output upstream-before-context-passthru-after-context \
+    $'1\n2\n3\n4\n5\n6\n7\n8\n9\n' -B5 --passthru 5
+expect_context_option_output upstream-before-context-after-passthru \
+    $'1\n2\n3\n4\n5\n' --passthru -B5 5
+
+context_usize_max=18446744073709551615
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
+    context_usize_max=4294967295
+fi
+expect_context_option_output upstream-after-context-usize-max \
+    $'5\n6\n7\n8\n9\n' --after-context "$context_usize_max" 5
+expect_context_option_output upstream-before-context-usize-max \
+    $'1\n2\n3\n4\n5\n' --before-context "$context_usize_max" 5
+
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 64 ]]; then
+    for context_flag in --after-context --before-context; do
+        context_flag_name=${context_flag#--}
+        rg_status=0
+        gg_status=0
+        if run_isolated_rg "${context_flag}=18446744073709551616" --files \
+            > "$TASK_TMP/upstream-context-overflow-$context_flag_name-rg" \
+            2> "$TASK_TMP/upstream-context-overflow-$context_flag_name-rg-error"; then
+            rg_status=0
+        else
+            rg_status=$?
+        fi
+        if run_isolated_gg "${context_flag}=18446744073709551616" --files \
+            > "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg" \
+            2> "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg-error"; then
+            gg_status=0
+        else
+            gg_status=$?
+        fi
+        [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+            printf 'expected both tools to reject %s above usize::MAX; got rg=%s gg=%s\n' \
+                "$context_flag" "$rg_status" "$gg_status" >&2
+            exit 1
+        }
+        sed -E 's/^[^:]+: //' \
+            "$TASK_TMP/upstream-context-overflow-$context_flag_name-rg-error" \
+            > "$TASK_TMP/upstream-context-overflow-$context_flag_name-rg-normalized"
+        sed -E 's/^[^:]+: //' \
+            "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg-error" \
+            > "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg-normalized"
+        diff -u "$TASK_TMP/upstream-context-overflow-$context_flag_name-rg-normalized" \
+            "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg-normalized"
+        rg -Fq 'number too large to fit in target type' \
+            "$TASK_TMP/upstream-context-overflow-$context_flag_name-gg-error"
+    done
+fi
 
 "$TASK_TMP/gg" -m1 hit context.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

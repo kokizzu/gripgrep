@@ -3319,7 +3319,7 @@ fn search_multiline_json(
         for line_index in records.len {
             if !is_match[line_index] { continue; }
             let before_start = max(0, line_index - options.BeforeContext);
-            let after_end = min(records.len - 1, line_index + options.AfterContext);
+            let after_end = min(records.len - 1, saturating_context_add(line_index, options.AfterContext));
             if options.BeforeContext > 0 {
                 for context_index in before_start..line_index {
                     if !is_match[context_index] { is_context[context_index] = true; }
@@ -3354,7 +3354,7 @@ fn search_multiline_json(
         state.JsonFileMatchedLines += group.EndLine - group.StartLine + 1;
         for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
         let before_start = max(0, group.StartLine - options.BeforeContext);
-        let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
+        let after_end = min(records.len - 1, saturating_context_add(group.EndLine, options.AfterContext));
         if options.BeforeContext > 0 {
             for line_index in before_start..group.StartLine { is_context[line_index] = true; }
         }
@@ -3559,7 +3559,7 @@ fn search_multiline_standard(
         for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
         if !options.InvertMatch {
             let before_start = max(0, group.StartLine - options.BeforeContext);
-            let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
+            let after_end = min(records.len - 1, saturating_context_add(group.EndLine, options.AfterContext));
             if options.BeforeContext > 0 {
                 for line_index in before_start..group.StartLine { is_context[line_index] = true; }
             }
@@ -3584,7 +3584,7 @@ fn search_multiline_standard(
         for line_index in records.len {
             if !is_match[line_index] { continue; }
             let before_start = max(0, line_index - options.BeforeContext);
-            let after_end = min(records.len - 1, line_index + options.AfterContext);
+            let after_end = min(records.len - 1, saturating_context_add(line_index, options.AfterContext));
             if options.BeforeContext > 0 {
                 for context_index in before_start..line_index {
                     if !is_match[context_index] { is_context[context_index] = true; }
@@ -3936,6 +3936,14 @@ fn context_enabled(options: const SearchOptions&) -> bool {
     return options.BeforeContext > 0 || options.AfterContext > 0;
 }
 
+fn saturating_context_add(line_number: i64, context_lines: i64) -> i64 {
+    // Context counts are platform-sized, but scan line numbers use signed 64-bit storage.
+    if context_lines > 9223372036854775807 - line_number {
+        return 9223372036854775807;
+    }
+    return line_number + context_lines;
+}
+
 fn max_count_reached(options: const SearchOptions&, file_matches: i64) -> bool {
     return options.MaxCount >= 0 && file_matches >= options.MaxCount;
 }
@@ -4102,7 +4110,7 @@ fn process_line(
             }
             if context_enabled(options) {
                 context.LastPrinted = line_number;
-                context.AfterUntil = max(context.AfterUntil, line_number + options.AfterContext);
+                context.AfterUntil = max(context.AfterUntil, saturating_context_add(line_number, options.AfterContext));
                 context.PrintedAny = true;
             }
         }
@@ -6221,6 +6229,58 @@ fn parse_context_count(value: const u8[:], option_name: const u8[:]) -> i64, boo
     return count, true;
 }
 
+fn report_context_count_overflow(option_name: const u8[:]) {
+    report_error(str("error parsing flag ", option_name,
+        ": value is not a valid number: number too large to fit in target type"));
+}
+
+fn parse_context_lines(value: const u8[:], option_name: const u8[:]) -> i64, bool {
+    // ripgrep accepts platform usize values; internal line counters are signed 64-bit.
+    let pointer_bits = sysconf(106);
+    let signed_count, signed_valid = parse_int(value);
+    if signed_valid && signed_count >= 0 {
+        if pointer_bits == 32 && signed_count > 4294967295 {
+            report_context_count_overflow(option_name);
+            return 0, false;
+        }
+        return signed_count, true;
+    }
+    if signed_valid {
+        report_error(str(option_name, " requires a non-negative integer"));
+        return 0, false;
+    }
+
+    var unsigned_value = value;
+    if unsigned_value.len > 0 && unsigned_value[0] == '+' {
+        unsigned_value = unsigned_value[1..];
+    }
+    let unsigned_count, unsigned_valid = parse_uint(unsigned_value, 10);
+    if unsigned_valid {
+        if pointer_bits == 32 && unsigned_count > 4294967295 {
+            report_context_count_overflow(option_name);
+            return 0, false;
+        }
+        if unsigned_count > 9223372036854775807 {
+            return 9223372036854775807, true;
+        }
+        return unsigned_count as i64, true;
+    }
+
+    var all_digits = unsigned_value.len > 0;
+    for index in unsigned_value.len {
+        if unsigned_value[index] < '0' || unsigned_value[index] > '9' {
+            all_digits = false;
+            break;
+        }
+    }
+    if all_digits {
+        report_context_count_overflow(option_name);
+        return 0, false;
+    }
+    report_error(str(option_name, " requires a non-negative integer"));
+    return 0, false;
+}
+
 fn set_before_context(options: SearchOptions&, count: i64) {
     options.Passthru = false;
     options.BeforeContext = count;
@@ -6405,6 +6465,12 @@ fn parse_attached_context_count(argument: const u8[:], option_name: const u8[:])
     var value = argument[2..];
     if value.len > 0 && value[0] == '=' { value = value[1..]; }
     return parse_context_count(value, option_name);
+}
+
+fn parse_attached_context_lines(argument: const u8[:], option_name: const u8[:]) -> i64, bool {
+    var value = argument[2..];
+    if value.len > 0 && value[0] == '=' { value = value[1..]; }
+    return parse_context_lines(value, option_name);
 }
 
 fn append_input_path(
@@ -6855,19 +6921,19 @@ fn main() {
         } else if !after_double_dash && (argument == "-A" || argument == "--after-context") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
-            let count, valid = parse_context_count(argv[index], argument);
+            let count, valid = parse_context_lines(argv[index], argument);
             if !valid { exit(2); }
             set_after_context(options, count);
         } else if !after_double_dash && (argument == "-B" || argument == "--before-context") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
-            let count, valid = parse_context_count(argv[index], argument);
+            let count, valid = parse_context_lines(argv[index], argument);
             if !valid { exit(2); }
             set_before_context(options, count);
         } else if !after_double_dash && (argument == "-C" || argument == "--context") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a line count")); exit(2); }
-            let count, valid = parse_context_count(argv[index], argument);
+            let count, valid = parse_context_lines(argv[index], argument);
             if !valid { exit(2); }
             set_both_context(options, count);
         } else if !after_double_dash && argument == "--context-separator" {
@@ -7016,27 +7082,27 @@ fn main() {
             options.ThreadCount = count;
             options.ThreadsSet = true;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-A" {
-            let count, valid = parse_attached_context_count(argument, "-A");
+            let count, valid = parse_attached_context_lines(argument, "-A");
             if !valid { exit(2); }
             set_after_context(options, count);
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-B" {
-            let count, valid = parse_attached_context_count(argument, "-B");
+            let count, valid = parse_attached_context_lines(argument, "-B");
             if !valid { exit(2); }
             set_before_context(options, count);
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-C" {
-            let count, valid = parse_attached_context_count(argument, "-C");
+            let count, valid = parse_attached_context_lines(argument, "-C");
             if !valid { exit(2); }
             set_both_context(options, count);
         } else if !after_double_dash && argument.len >= 16 && argument[..16] == "--after-context=" {
-            let count, valid = parse_context_count(argument[16..], "--after-context");
+            let count, valid = parse_context_lines(argument[16..], "--after-context");
             if !valid { exit(2); }
             set_after_context(options, count);
         } else if !after_double_dash && argument.len >= 17 && argument[..17] == "--before-context=" {
-            let count, valid = parse_context_count(argument[17..], "--before-context");
+            let count, valid = parse_context_lines(argument[17..], "--before-context");
             if !valid { exit(2); }
             set_before_context(options, count);
         } else if !after_double_dash && argument.len >= 10 && argument[..10] == "--context=" {
-            let count, valid = parse_context_count(argument[10..], "--context");
+            let count, valid = parse_context_lines(argument[10..], "--context");
             if !valid { exit(2); }
             set_both_context(options, count);
         } else if !after_double_dash && argument == "--hidden" {
