@@ -26,7 +26,7 @@ RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 COVERAGE_DESCRIPTIONS = {
     "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
     "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases.",
-    "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
+    "glob-internals": "Internal-only: Rust Glob APIs for literal, basename-token/literal, extension, required-extension, prefix, suffix extraction, and GlobSet prefilter metadata are not exposed by the Goose CLI. These are implementation optimizations; their user-visible matching semantics are covered by glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, and global excludesFile tilde-expansion fixtures.",
     "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
@@ -100,6 +100,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "path-helpers"
         if name.startswith("glob::tests::") and name.rsplit("::", 1)[-1] in GLOB_API_INTERNAL_TESTS:
             return "glob-api-internals"
+        if name.startswith("glob::tests::extract_"):
+            return "glob-internals"
         if any(token in name for token in ("debug_impl", "literal_length_filter", "matches_all_")):
             return "glob-internals"
         return "glob-filtering"
@@ -513,8 +515,12 @@ def check_matrix(ref: str, output: Path, scratch: Path) -> None:
             raise ValueError(f"Rust-only test must be marked internal-only: {identifier}")
         coverage_keys.add(key)
     for key in coverage_keys:
-        if f"| `{key}` |" not in text:
+        coverage_row = next((line for line in text.splitlines() if line.startswith(f"| `{key}` |")), None)
+        if coverage_row is None:
             raise ValueError(f"coverage map has no explanation row for {key}")
+        description = coverage_row.split("|", 2)[2].rsplit("|", 1)[0].strip()
+        if description != COVERAGE_DESCRIPTIONS[key]:
+            raise ValueError(f"coverage map description differs from the generator: {key}")
     print(f"Verified {len(expected_cli)} CLI, {len(pcre2)} PCRE2, and {len(expected_other)} Cargo unit/doc test IDs.")
 
 
