@@ -3,7 +3,7 @@
 Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`
 
 Default upstream tests: 387 CLI integration source cases (386 built on this Linux host) + 1006 compiled non-integration cases = 1393 source/listed cases.
-Optional PCRE2 variants: 387 additional integration executions. Every variant is listed; Goose has no PCRE2 backend, so these remain an explicit compatibility difference until implemented.
+Optional PCRE2 variants: 387 additional integration executions. Every variant is listed and run separately against the pinned upstream and Goose engines.
 Rust unit and doc tests are listed individually because they target ripgrep's internal Rust APIs. Map each to a Goose CLI behavior test where applicable; mark only truly implementation-specific cases `internal-only` with a reason.
 Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every source case remains listed.
 
