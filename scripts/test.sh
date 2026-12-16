@@ -235,6 +235,23 @@ expect_printer_input_result() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_json_input_lines() {
+    local label="$1"
+    local input="$2"
+    local expected="$3"
+    shift 3
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --json "$@" "$TASK_TMP/$label-input" > "$TASK_TMP/$label-rg-json"
+    run_isolated_gg --json "$@" "$TASK_TMP/$label-input" > "$TASK_TMP/$label-gg-json"
+    jq -s -c '[.[] | select(.type == "match") | .data.lines.text]' \
+        "$TASK_TMP/$label-rg-json" > "$TASK_TMP/$label-rg-lines"
+    jq -s -c '[.[] | select(.type == "match") | .data.lines.text]' \
+        "$TASK_TMP/$label-gg-json" > "$TASK_TMP/$label-gg-lines"
+    printf '%s\n' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg-lines"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg-lines"
+}
+
 expect_printer_path_output() {
     local label="$1"
     local expected="$2"
@@ -3050,6 +3067,18 @@ expect_printer_input_result upstream-regex-matcher-smart-case \
     $'ABC\n' 0 $'ABC\n' --smart-case abc
 expect_printer_input_result upstream-regex-matcher-smart-case-mixed \
     $'ABC\n' 1 '' --smart-case aBc
+
+# Ported from grep_searcher::line_buffer tests through normal line searching.
+expect_printer_json_input_lines upstream-line-buffer-basics1 \
+    $'homer\nlisa\nmaggie' '["homer\n","lisa\n","maggie"]' '.'
+expect_printer_json_input_lines upstream-line-buffer-basics2 \
+    $'homer\nlisa\nmaggie\n' '["homer\n","lisa\n","maggie\n"]' '.'
+expect_printer_json_input_lines upstream-line-buffer-basics3 \
+    $'\n' '["\n"]' '^$'
+expect_printer_json_input_lines upstream-line-buffer-basics4 \
+    $'\n\n' '["\n","\n"]' '^$'
+expect_printer_input_result upstream-line-buffer-empty \
+    '' 1 '' '.'
 
 (
     cd "$TASK_TMP/config-test"
