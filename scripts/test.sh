@@ -1227,6 +1227,9 @@ printf 'input-one.txt\r\ninput-two.txt' > "$TASK_TMP/data/input-list-crlf.txt"
 printf 'input-two.txt\0input-one.txt\0' > "$TASK_TMP/data/input-list-nul.txt"
 printf 'input-one.txt\0' > "$TASK_TMP/data/input-list-bad.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/data/pattern-file.txt"
+printf 'foo\n' > "$TASK_TMP/data/-pattern-file.txt"
+invalid_pattern_file_path=$'pattern-\xff-file.txt'
+printf 'foo\n' > "$TASK_TMP/data/$invalid_pattern_file_path"
 printf 'foo\nbar\\s+foo\n[a-z]{3}\n' > "$TASK_TMP/data/pattern-reader.txt"
 printf 'foo\nbar foo\nabc\n123\n' > "$TASK_TMP/data/pattern-reader-input.txt"
 printf 'foo\nabc\xffxyz\n' > "$TASK_TMP/data/pattern-file-invalid-utf8.txt"
@@ -1344,6 +1347,22 @@ printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.html"
     "$TASK_TMP/gg" --null --files-without-match Sherlock > "$TASK_TMP/actual"
     printf 'file.py\0' > "$TASK_TMP/expected"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP/null-match"
+    if "$TASK_TMP/gg" --files-with-matches --files-without-match Sherlock > "$TASK_TMP/actual"; then
+        mode_status=0
+    else
+        mode_status=$?
+    fi
+    [[ "$mode_status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
+        printf 'expected --files-without-match to override earlier --files-with-matches\n' >&2
+        exit 1
+    }
+    rg --files-without-match --files-with-matches Sherlock > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --files-without-match --files-with-matches Sherlock > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
 set +e
@@ -4217,6 +4236,33 @@ sed -E 's/^[^:]+: //' "$TASK_TMP/context-separator-invalid-gg-error" \
 diff -u "$TASK_TMP/context-separator-invalid-rg-normalized" \
     "$TASK_TMP/context-separator-invalid-gg-normalized"
 
+invalid_separator=$'\xff'
+for field_option in --field-context-separator --field-match-separator; do
+    if rg "$field_option=$invalid_separator" --files > "$TASK_TMP/field-separator-invalid-rg" \
+        2> "$TASK_TMP/field-separator-invalid-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$TASK_TMP/gg" "$field_option=$invalid_separator" --files > "$TASK_TMP/field-separator-invalid-gg" \
+        2> "$TASK_TMP/field-separator-invalid-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected raw invalid UTF-8 %s to exit 2; got rg=%s gg=%s\n' \
+            "$field_option" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    sed -E 's/^[^:]+: //' "$TASK_TMP/field-separator-invalid-rg-error" \
+        > "$TASK_TMP/field-separator-invalid-rg-normalized"
+    sed -E 's/^[^:]+: //' "$TASK_TMP/field-separator-invalid-gg-error" \
+        > "$TASK_TMP/field-separator-invalid-gg-normalized"
+    diff -u "$TASK_TMP/field-separator-invalid-rg-normalized" \
+        "$TASK_TMP/field-separator-invalid-gg-normalized"
+done
+
 "$TASK_TMP/gg" -n -A1 --field-context-separator '!!' hit field-separators.txt > "$TASK_TMP/actual"
 printf '2:hit\n3!!after\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -4227,6 +4273,36 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -n --field-match-separator '' hit field-separators.txt > "$TASK_TMP/actual"
 printf '2hit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -n -A1 --field-context-separator='\t' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3\tafter\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n -A1 --field-context-separator='\x00' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3\000after\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n -A1 --field-context-separator='\xFF' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3\377after\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n -A1 --field-context-separator=XYZ --field-context-separator=ABC \
+    hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3ABCafter\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n --field-match-separator=XYZ hit field-separators.txt > "$TASK_TMP/actual"
+printf '2XYZhit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n --field-match-separator=XYZ --field-match-separator=ABC \
+    hit field-separators.txt > "$TASK_TMP/actual"
+printf '2ABChit\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n --field-match-separator='\x00' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2\000hit\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n --field-match-separator='\xFF' hit field-separators.txt > "$TASK_TMP/actual"
+printf '2\377hit\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -n -A1 --field-context-separator=!! hit field-separators.txt > "$TASK_TMP/actual"
+printf '2:hit\n3!!after\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --count-matches --with-filename the count-matches.txt > "$TASK_TMP/actual"
@@ -5188,6 +5264,23 @@ printf 'foo\nbar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --no-filename -f pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename --file=pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -fpattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename --file=-pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+printf 'foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename --file -pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --no-filename -f pattern-file.txt -f pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
+printf 'foo\nbar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg --no-filename -f "$invalid_pattern_file_path" --only-matching \
+    pattern-multiple.txt > "$TASK_TMP/pattern-file-path-rg"
+run_isolated_gg --no-filename -f "$invalid_pattern_file_path" --only-matching \
+    pattern-multiple.txt > "$TASK_TMP/pattern-file-path-gg"
+diff -u "$TASK_TMP/pattern-file-path-rg" "$TASK_TMP/pattern-file-path-gg"
 run_isolated_rg --no-filename -f "$TASK_TMP/data/pattern-reader.txt" \
     "$TASK_TMP/data/pattern-reader-input.txt" > "$TASK_TMP/pattern-reader-rg"
 run_isolated_gg --no-filename -f "$TASK_TMP/data/pattern-reader.txt" \
@@ -5341,6 +5434,33 @@ fi
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
+    "$TASK_TMP/gg" --dfa-size-limit=3G --dfa-size-limit=0 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+else
+    "$TASK_TMP/gg" --dfa-size-limit=9G --dfa-size-limit=0 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+fi
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+for dfa_zero in 0K 0M 0G; do
+    "$TASK_TMP/gg" --dfa-size-limit "$dfa_zero" 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+rg --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/expected" 2> "$TASK_TMP/upstream-debug-log"
+"$TASK_TMP/gg" --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/debug-log"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg -q 'DEBUG' "$TASK_TMP/debug-log" || { printf 'expected --debug to emit a debug diagnostic\n' >&2; exit 1; }
+"$TASK_TMP/gg" --trace --debug -F Sherlock dfa-size-limit.txt > /dev/null 2> "$TASK_TMP/debug-precedence-log"
+rg -q 'DEBUG' "$TASK_TMP/debug-precedence-log" || { printf 'expected --debug to override an earlier --trace\n' >&2; exit 1; }
+if rg -q 'TRACE' "$TASK_TMP/debug-precedence-log"; then
+    printf 'expected --debug to clear trace logging\n' >&2
+    exit 1
+fi
+"$TASK_TMP/gg" --debug --trace -F Sherlock dfa-size-limit.txt > /dev/null 2> "$TASK_TMP/trace-precedence-log"
+rg -q 'TRACE' "$TASK_TMP/trace-precedence-log" || { printf 'expected --trace to override an earlier --debug\n' >&2; exit 1; }
+if rg -q 'DEBUG' "$TASK_TMP/trace-precedence-log"; then
+    printf 'expected --trace to clear debug logging\n' >&2
+    exit 1
+fi
 
 if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
     "$TASK_TMP/gg" --dfa-size-limit=3G 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"

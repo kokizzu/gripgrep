@@ -92,6 +92,8 @@ that executable when the command exits.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. The selected engine applies to all patterns.
+- `--debug` and `--trace` write per-path diagnostics to stderr; the last logging
+  flag on the command line selects the mode.
 - `--stop-on-nonmatch` stops each file after its first non-matching line that
   follows a match; it overrides multiline mode according to option order.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`

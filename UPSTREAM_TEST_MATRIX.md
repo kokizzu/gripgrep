@@ -15,7 +15,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 
 | Coverage key | Goose CLI cases or internal-only reason |
 | --- | --- |
-| `cli-options` | Goose CLI behavior: option parsing and precedence, automatic/line/block output buffering and option ordering, binary auto/search/text mode and option ordering, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, regex engine selection and option precedence, and automatic PCRE2 fallback; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh. |
+| `cli-options` | Goose CLI behavior: option parsing and precedence, debug/trace logging modes and ordering, DFA size-limit validation, field separators including escaped arbitrary bytes, pattern-file forms and repeated sources, `--files`/`--files-with-matches`/`--files-without-match`, automatic/line/block output buffering, binary auto/search/text mode, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, regex engine selection and automatic PCRE2 fallback; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh. |
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files. |
 | `decompression-matcher-internals` | Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
@@ -1318,16 +1318,16 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_count` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_count_matches` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_crlf` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_debug` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_dfa_size_limit` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_debug` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_dfa_size_limit` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_encoding` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_engine` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_context_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_match_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_file` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files_with_matches` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files_without_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_context_separator` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_match_separator` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_file` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files_with_matches` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_files_without_match` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_fixed_strings` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_follow` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_generate` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

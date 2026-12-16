@@ -87,6 +87,9 @@ let VERSION: const u8[:] = "0.1.0";
 const REGEX_ENGINE_DEFAULT = 0;
 const REGEX_ENGINE_PCRE2 = 1;
 const REGEX_ENGINE_AUTO = 2;
+const LOGGING_MODE_NONE = 0;
+const LOGGING_MODE_DEBUG = 1;
+const LOGGING_MODE_TRACE = 2;
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -754,6 +757,7 @@ root struct SearchOptions {
     PatternSet:                  bool,
     RegexEngine:                 i64 = REGEX_ENGINE_DEFAULT,
     Pcre2Handle:                 i64,
+    LoggingMode:                 i64 = LOGGING_MODE_NONE,
     NoPatterns:                  bool,
     FixedStrings:                bool,
     IgnoreCase:                  bool,
@@ -954,6 +958,8 @@ fn usage() {
     write_stdout("      --no-context-separator    Do not separate context groups\n");
     write_stdout("      --line-buffered / --no-line-buffered  Force / reset line buffering\n");
     write_stdout("      --block-buffered / --no-block-buffered  Force / reset block buffering\n");
+    write_stdout("      --debug          Show debug messages\n");
+    write_stdout("      --trace          Show trace messages\n");
     write_stdout("      --dfa-size-limit SIZE     Validate the regex DFA size limit\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
@@ -6345,6 +6351,24 @@ fn set_context_separator(value: const u8[:], options: SearchOptions&) -> bool {
     return true;
 }
 
+fn set_field_separator(value: const u8[:], options: SearchOptions&, is_context: bool) -> bool {
+    if !valid_utf8(value) {
+        let option_name = if is_context { "--field-context-separator" } else { "--field-match-separator" };
+        report_error(str("error parsing flag ", option_name,
+            ": separator must be valid UTF-8 (use escape sequences to provide a separator that is not valid UTF-8)"));
+        return false;
+    }
+    let separator = decode_path_separator(value);
+    if is_context {
+        options.FieldContextSeparator = copy(separator);
+        options.FieldContextSeparatorSet = true;
+    } else {
+        options.FieldMatchSeparator = copy(separator);
+        options.FieldMatchSeparatorSet = true;
+    }
+    return true;
+}
+
 fn set_path_separator(value: const u8[:], options: SearchOptions&) -> bool {
     let separator = decode_path_separator(value);
     if separator.len > 1 {
@@ -7013,6 +7037,10 @@ fn main() {
             options.HostnameBin.append(argument[15..]);
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
+        } else if !after_double_dash && argument == "--debug" {
+            options.LoggingMode = LOGGING_MODE_DEBUG;
+        } else if !after_double_dash && argument == "--trace" {
+            options.LoggingMode = LOGGING_MODE_TRACE;
         } else if !after_double_dash && argument == "--stats" {
             options.Stats = true;
         } else if !after_double_dash && argument == "--include-zero" {
@@ -7179,19 +7207,15 @@ fn main() {
         } else if !after_double_dash && argument == "--field-match-separator" {
             index += 1;
             if index >= argv.len { report_error("--field-match-separator requires text"); exit(2); }
-            options.FieldMatchSeparator = decode_path_separator(argv[index]);
-            options.FieldMatchSeparatorSet = true;
+            if !set_field_separator(argv[index], options, false) { exit(2); }
         } else if !after_double_dash && argument.len >= 24 && argument[..24] == "--field-match-separator=" {
-            options.FieldMatchSeparator = decode_path_separator(argument[24..]);
-            options.FieldMatchSeparatorSet = true;
+            if !set_field_separator(argument[24..], options, false) { exit(2); }
         } else if !after_double_dash && argument == "--field-context-separator" {
             index += 1;
             if index >= argv.len { report_error("--field-context-separator requires text"); exit(2); }
-            options.FieldContextSeparator = decode_path_separator(argv[index]);
-            options.FieldContextSeparatorSet = true;
+            if !set_field_separator(argv[index], options, true) { exit(2); }
         } else if !after_double_dash && argument.len >= 26 && argument[..26] == "--field-context-separator=" {
-            options.FieldContextSeparator = decode_path_separator(argument[26..]);
-            options.FieldContextSeparatorSet = true;
+            if !set_field_separator(argument[26..], options, true) { exit(2); }
         } else if !after_double_dash && argument == "--max-bytes" {
             index += 1;
             if index >= argv.len { report_error("--max-bytes requires a byte limit"); exit(2); }
@@ -7697,6 +7721,11 @@ fn main() {
         let path_end = path_start + path_end_offset;
         path.append(pending[path_start..path_end]);
         pending_index = path_end + 1;
+        let log_level = if options.LoggingMode == LOGGING_MODE_DEBUG { "DEBUG" }
+            else if options.LoggingMode == LOGGING_MODE_TRACE { "TRACE" } else { "" };
+        if log_level.len > 0 {
+            write_stderr(str("gg: ", log_level, "|gripgrep|search path: ", path, "\n"));
+        }
 
         if path == "-" {
             if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortAccessed, sorted_path_order); }
