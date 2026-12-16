@@ -1383,17 +1383,35 @@ fn append_replacement_template(
     }
 }
 
+fn append_replacement_from_capture_text(
+    output: u8[>..]&, capture_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+) -> bool {
+    var captures_found = false;
+    regex::each_captures(expression, capture_text) { captures =>
+        if !captures_found && captures.slots[0] == 0 && captures.slots[1] == capture_text.len {
+            append_replacement_template(output, options.Replacement, captures, options);
+            captures_found = true;
+        }
+    };
+    return captures_found;
+}
+
 fn append_replacement_for_match(
     output: u8[>..]&, matched_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
 ) {
     var captures_found = false;
     if !options.FixedStrings {
-        regex::each_captures(expression, matched_text) { captures =>
-            if !captures_found && captures.slots[0] == 0 && captures.slots[1] == matched_text.len {
-                append_replacement_template(output, options.Replacement, captures, options);
-                captures_found = true;
-            }
-        };
+        if options.StartAnchor || options.EndAnchor {
+            var padded_capture_text: u8[>..] = [];
+            if options.StartAnchor { padded_capture_text.append(options.BoundaryMarker); }
+            padded_capture_text.append(matched_text);
+            if options.EndAnchor { padded_capture_text.append(options.BoundaryMarker); }
+            captures_found = append_replacement_from_capture_text(
+                output, padded_capture_text, options, expression);
+        } else {
+            captures_found = append_replacement_from_capture_text(
+                output, matched_text, options, expression);
+        }
     }
     if !captures_found {
         let slots: i64[2] = [0, matched_text.len];

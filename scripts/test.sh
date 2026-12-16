@@ -1939,6 +1939,30 @@ run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${a b} test' $'t
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo' $'test ${foo\n'
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo} test' $'test xxx test\n'
 
+cat > "$TASK_TMP/data/regression-r2208.txt" <<'EOF'
+# Compile requirements.txt files from all found or specified requirements.in files (compile).
+# Use -h to include hashes, -u dep1,dep2... to upgrade specific dependencies, and -U to upgrade all.
+pipc () {  # [-h] [-U|-u <pkgspec>[,<pkgspec>...]] [<reqs-in>...] [-- <pip-compile-arg>...]
+    emulate -L zsh
+    unset REPLY
+    if [[ $1 == --help ]] { zpy $0; return }
+    [[ $ZPY_PROCS ]] || return
+
+    local gen_hashes upgrade upgrade_csv
+    while [[ $1 == -[hUu] ]] {
+        if [[ $1 == -h ]] { gen_hashes=--generate-hashes; shift   }
+        if [[ $1 == -U ]] { upgrade=1;                    shift   }
+        if [[ $1 == -u ]] { upgrade=1; upgrade_csv=$2;    shift 2 }
+    }
+}
+EOF
+r2208_pattern='^(?P<predoc>\n?(# .*\n)*)(alias (?P<aname>pipc)="[^"]+"|(?P<fname>pipc) \(\) \{)(  #(?P<usage> .+))?'
+"$TASK_TMP/gg" -N -U -r '$usage' \
+    "$r2208_pattern" \
+    regression-r2208.txt > "$TASK_TMP/actual"
+printf ' [-h] [-U|-u <pkgspec>[,<pkgspec>...]] [<reqs-in>...] [-- <pip-compile-arg>...]\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 "$TASK_TMP/gg" --json -B1 hit json.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 5 and .[0].type == "begin" and .[0].data.path.text == "json.txt" and .[1].type == "context" and .[1].data.lines.text == "before\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == "hit \"quoted\"\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 7 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 3 and .[3].type == "end" and .[4].type == "summary"' "$TASK_TMP/actual" > /dev/null
 
