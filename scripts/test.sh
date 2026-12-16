@@ -51,11 +51,20 @@ printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
 printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
 printf 'myfile\n*.html\n' > "$TASK_TMP/ignore-case/.gitignore"
-mkdir -p "$JJ_TMP/repo/.jj"
-printf 'foo\n' > "$JJ_TMP/repo/.gitignore"
+mkdir -p "$JJ_TMP/git-repo/.git" "$JJ_TMP/jj-repo/.jj" "$JJ_TMP/no-git"
+printf 'foo\n!bar\n' > "$JJ_TMP/git-repo/.gitignore"
+printf 'foo\n!bar\n' > "$JJ_TMP/jj-repo/.gitignore"
+printf 'foo\n!bar\n' > "$JJ_TMP/no-git/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
-: > "$JJ_TMP/repo/foo"
-: > "$JJ_TMP/repo/bar"
+: > "$JJ_TMP/jj-repo/foo"
+: > "$JJ_TMP/jj-repo/bar"
+: > "$JJ_TMP/jj-repo/baz"
+: > "$JJ_TMP/git-repo/foo"
+: > "$JJ_TMP/git-repo/bar"
+: > "$JJ_TMP/git-repo/baz"
+: > "$JJ_TMP/no-git/foo"
+: > "$JJ_TMP/no-git/bar"
+: > "$JJ_TMP/no-git/baz"
 : > "$TASK_TMP/ignore-case/foo.html"
 : > "$TASK_TMP/ignore-case/foo.HTML"
 : > "$TASK_TMP/ignore-case/foo.htm"
@@ -289,10 +298,6 @@ printf 'foo2\n' > "$TASK_TMP/global-excludes-home-dir/excludes"
 printf '[core]\n\texcludesFile = ~/excludes\n' > "$TASK_TMP/global-excludes-home-dir/config"
 : > "$TASK_TMP/global-excludes-home/foo/foo1"
 : > "$TASK_TMP/global-excludes-home/foo/foo2"
-mkdir -p "$TASK_TMP/ignore-require-git"
-printf 'foo\n' > "$TASK_TMP/ignore-require-git/.gitignore"
-: > "$TASK_TMP/ignore-require-git/foo"
-: > "$TASK_TMP/ignore-require-git/bar"
 mkdir -p "$TASK_TMP/explicit-ignore"
 printf 'explicit-ignore/bar.txt\n' > "$TASK_TMP/explicit-ignore/.myignore"
 : > "$TASK_TMP/explicit-ignore/foo.txt"
@@ -738,20 +743,6 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'ignore-exclude/bar\nignore-exclude/foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-(
-    cd "$TASK_TMP"
-    "$TASK_TMP/gg" --sort path --files ignore-require-git > "$TASK_TMP/actual"
-    rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
-)
-diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
-
-(
-    cd "$TASK_TMP"
-    "$TASK_TMP/gg" --sort path --files --no-require-git ignore-require-git > "$TASK_TMP/actual"
-)
-printf 'ignore-require-git/bar\n' > "$TASK_TMP/expected"
-diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
-
 set +e
 (
     cd "$TASK_TMP/ignore-recursive"
@@ -777,16 +768,33 @@ set -e
 }
 
 (
-    cd "$TASK_TMP"
-    "$TASK_TMP/gg" --sort path --files --no-require-git --require-git ignore-require-git > "$TASK_TMP/actual"
-    rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
-)
-diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
-
-(
     cd "$JJ_TMP"
-    rg --sort path --files repo > "$TASK_TMP/expected"
-    "$TASK_TMP/gg" --sort path --files repo > "$TASK_TMP/actual"
+    printf 'git-repo/bar\ngit-repo/baz\n' > "$TASK_TMP/expected-known"
+    rg --sort path --files git-repo > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files git-repo > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    printf 'jj-repo/bar\njj-repo/baz\n' > "$TASK_TMP/expected-known"
+    rg --sort path --files jj-repo > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files jj-repo > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    printf 'no-git/bar\nno-git/baz\nno-git/foo\n' > "$TASK_TMP/expected-known"
+    rg --sort path --files no-git > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files no-git > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    printf 'no-git/bar\nno-git/baz\n' > "$TASK_TMP/expected-known"
+    rg --no-require-git --sort path --files no-git > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --no-require-git --sort path --files no-git > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    rg --sort path --files no-git > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --no-require-git --require-git --sort path --files no-git > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

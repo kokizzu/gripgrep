@@ -1087,9 +1087,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::explicit_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_exclude` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_info_exclude_in_linked_worktree` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_allowed_no_git` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_no_git` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_allowed_no_git` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_no_git` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_with_jj` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::ignore_over_gitignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
