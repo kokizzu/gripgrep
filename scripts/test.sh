@@ -958,6 +958,17 @@ printf 'inside-rule\n' \
 : > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/inside-rule"
 : > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/tool-rule"
 : > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/ok.rs"
+mkdir -p "$TASK_TMP/walk-incremental-empty-repository-boundaries/.git" \
+    "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/.git" \
+    "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c"
+printf 'git-blocked\n' \
+    > "$TASK_TMP/walk-incremental-empty-repository-boundaries/.gitignore"
+printf 'tool-blocked\n!allowed\n' \
+    > "$TASK_TMP/walk-incremental-empty-repository-boundaries/.ignore"
+: > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/git-blocked"
+: > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/git-blocked"
+: > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/tool-blocked"
+: > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/allowed"
 mkdir -p "$TASK_TMP/walk-incremental-multiple-roots/.git" \
     "$TASK_TMP/walk-incremental-multiple-roots/a" \
     "$TASK_TMP/walk-incremental-multiple-roots/b"
@@ -1958,6 +1969,28 @@ done
         "$TASK_TMP/upstream-incremental-no-require-git-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-no-require-git-gg"
+)
+
+# Ported from incremental::tests::empty_directories_preserve_repository_boundaries.
+(
+    cd "$TASK_TMP/walk-incremental-empty-repository-boundaries"
+    printf 'a/b/c/allowed\na/b/c/git-blocked\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-empty-repository-boundaries 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-empty-repository-boundaries-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-empty-repository-boundaries-gg"
+
+    printf 'git-blocked\n' \
+        > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/.ignore"
+    printf 'a/b/c/allowed\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-empty-repository-boundaries-rebuilt 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-empty-repository-boundaries-rebuilt-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-empty-repository-boundaries-rebuilt-gg"
 )
 
 # Ported from incremental::tests::multiple_roots_keep_their_own_context.
