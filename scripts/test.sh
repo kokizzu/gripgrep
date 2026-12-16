@@ -3117,6 +3117,62 @@ expect_printer_input_output upstream-lines-preceding-empty1 \
 expect_printer_input_output upstream-lines-preceding-empty2 \
     $'a\n\n\nd\ne\nf\n' $'a\n\n\nd\ne\nf\n' --before-context=5 f
 
+# Ported from grep_searcher::searcher::glue basic and empty-line tests.
+expect_printer_path_output upstream-searcher-glue-basic1 \
+    $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n129:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --byte-offset --no-line-number Sherlock
+for runner in run_isolated_rg run_isolated_gg; do
+    status=0
+    if "$runner" --byte-offset --no-line-number NADA "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/upstream-searcher-glue-basic2-$runner"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 1 && ! -s "$TASK_TMP/upstream-searcher-glue-basic2-$runner" ]] || {
+        printf 'expected %s no-match search to exit 1 without output, got %s\n' "$runner" "$status" >&2
+        exit 1
+    }
+done
+expect_printer_path_output upstream-searcher-glue-basic3 \
+    $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n65:Holmeses, success in the province of detective work must always\n129:be, to a very large extent, the result of luck. Sherlock Holmes\n193:can extract a clew from a wisp of straw or a flake of cigar ash;\n258:but Doctor Watson has to have it taken out for him and dusted,\n321:and exhibited clearly, with a label attached.\n' \
+    --byte-offset --no-line-number a
+expect_printer_input_output upstream-searcher-glue-basic4 \
+    $'a\nb\n\nc\n\n\nd\n' $'0:a\n' --byte-offset --no-line-number a
+expect_printer_path_output upstream-searcher-glue-invert1 \
+    $'65:Holmeses, success in the province of detective work must always\n193:can extract a clew from a wisp of straw or a flake of cigar ash;\n258:but Doctor Watson has to have it taken out for him and dusted,\n321:and exhibited clearly, with a label attached.\n' \
+    --byte-offset --no-line-number --invert-match Sherlock
+expect_printer_path_output upstream-searcher-glue-line-number1 \
+    $'1:0:For the Doctor Watsons of this world, as opposed to the Sherlock\n3:129:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --line-number --byte-offset Sherlock
+expect_printer_path_output upstream-searcher-glue-line-number-invert1 \
+    $'2:65:Holmeses, success in the province of detective work must always\n4:193:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:258:but Doctor Watson has to have it taken out for him and dusted,\n6:321:and exhibited clearly, with a label attached.\n' \
+    --line-number --byte-offset --invert-match Sherlock
+
+# Ported from grep_searcher::searcher::glue empty_line1-6.
+expect_printer_input_result upstream-searcher-glue-empty-line1 \
+    '' 1 '' --line-number --byte-offset '^$'
+expect_printer_input_result upstream-searcher-glue-empty-line2 \
+    $'\n' 0 $'1:0:\n' --line-number --byte-offset '^$'
+expect_printer_input_result upstream-searcher-glue-empty-line3 \
+    $'\n\n' 0 $'1:0:\n2:1:\n' --line-number --byte-offset '^$'
+expect_printer_input_output upstream-searcher-glue-empty-line4 \
+    $'a\nb\n\nc\n\n\nd\n' $'3:4:\n5:7:\n6:8:\n' --line-number --byte-offset '^$'
+expect_printer_input_output upstream-searcher-glue-empty-line5 \
+    $'a\nb\n\nc\n\n\nd' $'3:4:\n5:7:\n6:8:\n' --line-number --byte-offset '^$'
+expect_printer_input_output upstream-searcher-glue-empty-line6 \
+    $'a\nb\n\nc\n\n\nd\n\n' $'3:4:\n5:7:\n6:8:\n8:11:\n' --line-number --byte-offset '^$'
+
+# Ported from grep_searcher::searcher::glue multiline-overlap tests.
+expect_printer_input_output upstream-searcher-glue-multiline-overlap1 \
+    $'xxx\nabc\ndefxxxabc\ndefxxx\nxxx' $'4:abc\n8:defxxxabc\n18:defxxx\n' \
+    --multiline --byte-offset --no-line-number $'abc\ndef'
+expect_printer_input_output upstream-searcher-glue-multiline-overlap2 \
+    $'xxx\nabc\ndefabc\ndefxxx\nxxx' $'4:abc\n8:defabc\n15:defxxx\n' \
+    --multiline --byte-offset --no-line-number $'abc\ndef'
+expect_printer_input_result upstream-searcher-glue-regression-2260 \
+    $'GATC\n' 0 $'GATC\n' '^\w+$'
+
 (
     cd "$TASK_TMP/config-test"
     RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" sherlock sherlock > "$TASK_TMP/actual"
