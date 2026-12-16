@@ -20,6 +20,7 @@ mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
 mkdir -p "$TASK_TMP/ignore-bom/.git"
 mkdir -p "$TASK_TMP/ignore-path-parent-matrix/.git" "$TASK_TMP/ignore-path-parent-matrix/parent_dir"
+mkdir -p "$TASK_TMP/sort-path-prefix/escaped"
 mkdir -p "$TASK_TMP/ignore-bare-negation/after/a" "$TASK_TMP/ignore-bare-negation/cancels/a" "$TASK_TMP/ignore-bare-negation/before/a" "$TASK_TMP/ignore-bare-negation/only/a"
 mkdir -p "$TASK_TMP/ignore-trailing-space/escaped-after" "$TASK_TMP/ignore-trailing-space/unescaped" "$TASK_TMP/ignore-trailing-space/escaped"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
@@ -70,6 +71,8 @@ for first in 0 1 2 3; do
         : > "$TASK_TMP/ignore-path-parent-matrix/parent_dir/dir_deep_${suffix}/child_dir/file"
     done
 done
+: > "$TASK_TMP/sort-path-prefix/escaped/child"
+: > "$TASK_TMP/sort-path-prefix/escaped-after"
 printf '.venv\n!\n' > "$TASK_TMP/ignore-bare-negation/after/.gitignore"
 printf '*.tmp\n!\n' > "$TASK_TMP/ignore-bare-negation/cancels/.gitignore"
 printf '!\n*.tmp\n' > "$TASK_TMP/ignore-bare-negation/before/.gitignore"
@@ -809,6 +812,20 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
         cat "$TASK_TMP/actual" >&2
         exit 1
     }
+)
+
+(
+    cd "$TASK_TMP"
+    rg --sort path --files sort-path-prefix > "$TASK_TMP/expected"
+    printf 'sort-path-prefix/escaped/child\nsort-path-prefix/escaped-after\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files sort-path-prefix > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    rg --sortr path --files sort-path-prefix > "$TASK_TMP/expected"
+    printf 'sort-path-prefix/escaped-after\nsort-path-prefix/escaped/child\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sortr path --files sort-path-prefix > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
 (

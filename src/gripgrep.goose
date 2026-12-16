@@ -4439,6 +4439,8 @@ fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], accessed: b
     let shared_length = min(left_path.len, right_path.len);
     for index in shared_length {
         if left_path[index] == right_path[index] { continue; }
+        if left_path[index] == '/' { return !reverse; }
+        if right_path[index] == '/' { return reverse; }
         return if reverse { left_path[index] > right_path[index] } else { left_path[index] < right_path[index] };
     }
     if left_path.len != right_path.len {
