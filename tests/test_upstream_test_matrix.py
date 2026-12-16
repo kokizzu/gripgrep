@@ -160,12 +160,19 @@ class UnitDocResultTests(unittest.TestCase):
             unit_doc_coverage_key(prefix + "alternation"), "regex-literal-internals"
         )
 
-    def test_regex_matcher_private_cases_map_to_internal_coverage(self) -> None:
+    def test_regex_private_helper_cases_map_to_internal_coverage(self) -> None:
         prefix = (
-            "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
-            "::matcher::tests::"
+            "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::"
         )
-        for name in ("candidate_lines", "line_terminator_error"):
+        names = (
+            "matcher::tests::candidate_lines",
+            "matcher::tests::line_terminator_error",
+            "non_matching::tests::anchor",
+            "non_matching::tests::dot",
+            "non_matching::tests::literal",
+            "strip::tests::various",
+        )
+        for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "regex-matcher-internals"

@@ -3042,6 +3042,10 @@ expect_printer_input_result upstream-regex-matcher-crlf-enabled \
     $'abc\r\n' 0 $'abc\r\n' --crlf --multiline 'abc$'
 expect_printer_input_output_nul_escaped upstream-regex-matcher-nul-terminator \
     'x\0abc\0y\0' abc --null-data '^abc$'
+expect_printer_input_result upstream-regex-strip-newline-class \
+    $'a\n' 0 $'a\n' -o '[a\n]'
+expect_printer_input_result upstream-regex-strip-lf-class-keeps-cr \
+    $'a\r\n' 0 $'\r\n' -o '[\r\n]'
 expect_printer_input_result upstream-regex-matcher-smart-case \
     $'ABC\n' 0 $'ABC\n' --smart-case abc
 expect_printer_input_result upstream-regex-matcher-smart-case-mixed \
