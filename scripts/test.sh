@@ -897,6 +897,15 @@ printf '!keep.rs\n' \
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/keep.rs"
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/other.rs"
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/open/keep.rs"
+mkdir -p "$TASK_TMP/walk-incremental-glob-overrides" \
+    "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked"
+printf 'keep.rs\n!drop.rs\n' \
+    > "$TASK_TMP/walk-incremental-glob-overrides/.ignore"
+: > "$TASK_TMP/walk-incremental-glob-overrides/keep.rs"
+: > "$TASK_TMP/walk-incremental-glob-overrides/drop.rs"
+printf '!keep.rs\n' \
+    > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/.ignore"
+: > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/keep.rs"
 mkdir -p "$TASK_TMP/walk-dot-dash-root/-"
 : > "$TASK_TMP/walk-dot-dash-root/-/file"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
@@ -1759,6 +1768,30 @@ done
         "$TASK_TMP/upstream-dot-dash-root-is-not-stdin-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-dot-dash-root-is-not-stdin-gg"
+)
+
+# Ported from incremental::tests::glob_overrides_are_applied.
+(
+    cd "$TASK_TMP/walk-incremental-glob-overrides"
+    printf 'keep.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-glob-overrides 0 \
+        --sort path --files --glob keep.rs --glob '!drop.rs'
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-glob-overrides-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-glob-overrides-gg"
+)
+
+# Ported from incremental::tests::glob_overrides_apply_to_ancestors.
+(
+    cd "$TASK_TMP/walk-incremental-glob-overrides-ancestor"
+    : > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-glob-overrides-ancestor 1 \
+        --sort path --files --glob '!blocked/'
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-glob-overrides-ancestor-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-glob-overrides-ancestor-gg"
 )
 
 # Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.
