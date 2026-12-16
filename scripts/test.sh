@@ -31,6 +31,18 @@ count_ignore_parse_warnings() {
     fi
 }
 
+compare_file_list_set() {
+    local label="$1"
+    local expected="$2"
+    local actual="$3"
+    local known="$4"
+    LC_ALL=C sort "$expected" > "$TASK_TMP/$label-rg.sorted"
+    LC_ALL=C sort "$actual" > "$TASK_TMP/$label-gg.sorted"
+    LC_ALL=C sort "$known" > "$TASK_TMP/$label-known.sorted"
+    diff -u "$TASK_TMP/$label-known.sorted" "$TASK_TMP/$label-rg.sorted"
+    diff -u "$TASK_TMP/$label-known.sorted" "$TASK_TMP/$label-gg.sorted"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -502,6 +514,9 @@ touch -a -d '2001-01-02 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/c"
 touch -a -d '2001-01-03 00:00:00 UTC' "$TASK_TMP/sort-accessed/b"
 touch -a -d '2001-01-04 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/d"
 mkdir -p "$TASK_TMP/filetypes-basic" "$TASK_TMP/filetypes-lang" "$TASK_TMP/filetypes-custom"
+mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
+    "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-prefix/foo" \
+    "$TASK_TMP/pathutil-prefix/foobar" "$TASK_TMP/pathutil-ext"
 mkdir -p "$TASK_TMP/glob-case"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/plain"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.py"
@@ -512,6 +527,27 @@ printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/plain"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.rs"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.wat"
+: > "$TASK_TMP/pathutil-names/single"
+: > "$TASK_TMP/pathutil-names/foo/bar"
+: > "$TASK_TMP/pathutil-names/foo\bar/baz"
+: > "$TASK_TMP/pathutil-hidden/.foo"
+: > "$TASK_TMP/pathutil-hidden/.foo."
+: > "$TASK_TMP/pathutil-hidden/.foo.."
+: > "$TASK_TMP/pathutil-hidden/..."
+: > "$TASK_TMP/pathutil-hidden/foo."
+: > "$TASK_TMP/pathutil-hidden/visible"
+: > "$TASK_TMP/pathutil-hidden/dir/.foo."
+: > "$TASK_TMP/pathutil-hidden/dir/..."
+: > "$TASK_TMP/pathutil-hidden/dir/..b.."
+: > "$TASK_TMP/pathutil-hidden/dir/foo."
+printf 'secret\n' > "$TASK_TMP/pathutil-prefix/foo/.gitignore"
+: > "$TASK_TMP/pathutil-prefix/foo/secret"
+: > "$TASK_TMP/pathutil-prefix/foo/visible"
+: > "$TASK_TMP/pathutil-prefix/foobar/secret"
+: > "$TASK_TMP/pathutil-ext/foo.rs"
+: > "$TASK_TMP/pathutil-ext/.rs"
+: > "$TASK_TMP/pathutil-ext/..rs"
+: > "$TASK_TMP/pathutil-ext/plain"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.HTML"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.html"
 
@@ -1416,6 +1452,102 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' --type-add 'combo:include:wat,py' -t combo Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
 printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/pathutil-names"
+    run_isolated_rg --sort path --files --hidden > "$TASK_TMP/pathutil-names-expected"
+    run_isolated_gg --sort path --files --hidden > "$TASK_TMP/pathutil-names-actual"
+    printf '%s\n' 'foo/bar' 'foo\bar/baz' 'single' > "$TASK_TMP/pathutil-names-known"
+    compare_file_list_set pathutil-names-all "$TASK_TMP/pathutil-names-expected" \
+        "$TASK_TMP/pathutil-names-actual" "$TASK_TMP/pathutil-names-known"
+
+    run_isolated_rg --sort path --files --glob bar > "$TASK_TMP/pathutil-names-expected"
+    run_isolated_gg --sort path --files --glob bar > "$TASK_TMP/pathutil-names-actual"
+    printf 'foo/bar\n' > "$TASK_TMP/pathutil-names-known"
+    compare_file_list_set pathutil-names-basename "$TASK_TMP/pathutil-names-expected" \
+        "$TASK_TMP/pathutil-names-actual" "$TASK_TMP/pathutil-names-known"
+
+    run_isolated_rg --sort path --files --glob single > "$TASK_TMP/pathutil-names-expected"
+    run_isolated_gg --sort path --files --glob single > "$TASK_TMP/pathutil-names-actual"
+    printf 'single\n' > "$TASK_TMP/pathutil-names-known"
+    compare_file_list_set pathutil-names-single "$TASK_TMP/pathutil-names-expected" \
+        "$TASK_TMP/pathutil-names-actual" "$TASK_TMP/pathutil-names-known"
+
+    run_isolated_rg --sort path --files --hidden --path-separator Z > "$TASK_TMP/pathutil-names-expected"
+    run_isolated_gg --sort path --files --hidden --path-separator Z > "$TASK_TMP/pathutil-names-actual"
+    printf '%s\n' 'fooZbar' 'foo\barZbaz' 'single' > "$TASK_TMP/pathutil-names-known"
+    compare_file_list_set pathutil-names-separators "$TASK_TMP/pathutil-names-expected" \
+        "$TASK_TMP/pathutil-names-actual" "$TASK_TMP/pathutil-names-known"
+)
+
+(
+    cd "$TASK_TMP/pathutil-ext"
+    run_isolated_rg --sort path --files --hidden --type-add 'extensions:*.rs' -t extensions \
+        > "$TASK_TMP/pathutil-ext-expected"
+    run_isolated_gg --sort path --files --hidden --type-add 'extensions:*.rs' -t extensions \
+        > "$TASK_TMP/pathutil-ext-actual"
+    printf '%s\n' '..rs' '.rs' 'foo.rs' > "$TASK_TMP/pathutil-ext-known"
+    compare_file_list_set pathutil-ext "$TASK_TMP/pathutil-ext-expected" \
+        "$TASK_TMP/pathutil-ext-actual" "$TASK_TMP/pathutil-ext-known"
+)
+
+(
+    cd "$TASK_TMP/pathutil-hidden"
+    run_isolated_rg --sort path --files > "$TASK_TMP/pathutil-hidden-expected"
+    run_isolated_gg --sort path --files > "$TASK_TMP/pathutil-hidden-actual"
+    printf '%s\n' 'dir/foo.' 'foo.' 'visible' > "$TASK_TMP/pathutil-hidden-known"
+    compare_file_list_set pathutil-hidden-default "$TASK_TMP/pathutil-hidden-expected" \
+        "$TASK_TMP/pathutil-hidden-actual" "$TASK_TMP/pathutil-hidden-known"
+
+    run_isolated_rg --sort path --files --hidden > "$TASK_TMP/pathutil-hidden-expected"
+    run_isolated_gg --sort path --files --hidden > "$TASK_TMP/pathutil-hidden-actual"
+    printf '%s\n' '...' '.foo' '.foo.' '.foo..' 'dir/...' 'dir/..b..' \
+        'dir/.foo.' 'dir/foo.' 'foo.' 'visible' > "$TASK_TMP/pathutil-hidden-known"
+    compare_file_list_set pathutil-hidden-all "$TASK_TMP/pathutil-hidden-expected" \
+        "$TASK_TMP/pathutil-hidden-actual" "$TASK_TMP/pathutil-hidden-known"
+)
+
+(
+    cd "$TASK_TMP/pathutil-hidden/dir"
+    run_isolated_rg --sort path --files . > "$TASK_TMP/pathutil-dot-root-expected"
+    run_isolated_gg --sort path --files . > "$TASK_TMP/pathutil-dot-root-actual"
+    printf './foo.\n' > "$TASK_TMP/pathutil-dot-root-known"
+    compare_file_list_set pathutil-dot-root "$TASK_TMP/pathutil-dot-root-expected" \
+        "$TASK_TMP/pathutil-dot-root-actual" "$TASK_TMP/pathutil-dot-root-known"
+
+    run_isolated_rg --sort path --files .. > "$TASK_TMP/pathutil-parent-root-expected"
+    run_isolated_gg --sort path --files .. > "$TASK_TMP/pathutil-parent-root-actual"
+    printf '%s\n' '../dir/foo.' '../foo.' '../visible' > "$TASK_TMP/pathutil-parent-root-known"
+    compare_file_list_set pathutil-parent-root "$TASK_TMP/pathutil-parent-root-expected" \
+        "$TASK_TMP/pathutil-parent-root-actual" "$TASK_TMP/pathutil-parent-root-known"
+)
+
+(
+    cd "$TASK_TMP/pathutil-prefix/foo"
+    run_isolated_rg --no-require-git --sort path --files ../foobar \
+        > "$TASK_TMP/pathutil-prefix-sibling-expected"
+    run_isolated_gg --no-require-git --sort path --files ../foobar \
+        > "$TASK_TMP/pathutil-prefix-sibling-actual"
+    printf '../foobar/secret\n' > "$TASK_TMP/pathutil-prefix-sibling-known"
+    compare_file_list_set pathutil-prefix-sibling "$TASK_TMP/pathutil-prefix-sibling-expected" \
+        "$TASK_TMP/pathutil-prefix-sibling-actual" "$TASK_TMP/pathutil-prefix-sibling-known"
+
+    run_isolated_rg --no-require-git --sort path --files . \
+        > "$TASK_TMP/pathutil-prefix-self-expected"
+    run_isolated_gg --no-require-git --sort path --files . \
+        > "$TASK_TMP/pathutil-prefix-self-actual"
+    printf './visible\n' > "$TASK_TMP/pathutil-prefix-self-known"
+    compare_file_list_set pathutil-prefix-self "$TASK_TMP/pathutil-prefix-self-expected" \
+        "$TASK_TMP/pathutil-prefix-self-actual" "$TASK_TMP/pathutil-prefix-self-known"
+
+    run_isolated_rg --no-require-git --sort path --files ../foobar/ \
+        > "$TASK_TMP/pathutil-prefix-trailing-expected"
+    run_isolated_gg --no-require-git --sort path --files ../foobar/ \
+        > "$TASK_TMP/pathutil-prefix-trailing-actual"
+    printf '../foobar/secret\n' > "$TASK_TMP/pathutil-prefix-trailing-known"
+    compare_file_list_set pathutil-prefix-trailing "$TASK_TMP/pathutil-prefix-trailing-expected" \
+        "$TASK_TMP/pathutil-prefix-trailing-actual" "$TASK_TMP/pathutil-prefix-trailing-known"
+)
 
 "$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"
 rg -q '^python: \*\.py$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Python type\n' >&2; exit 1; }

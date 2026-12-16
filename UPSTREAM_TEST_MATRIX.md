@@ -31,7 +31,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows. |
 | `matcher-api` | Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases. |
-| `path-helpers` | Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows. |
+| `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
 | `printer-output` | Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows. |
@@ -749,19 +749,19 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext1` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext2` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext3` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext4` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext5` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name1` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name2` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name3` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name4` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal1` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal2` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal3` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal4` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext1` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext2` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext3` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext4` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext5` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name1` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name2` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name3` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::name4` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal1` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal2` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal3` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal4` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_literal_length_filter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_regex_parent_component` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_regex_with_path_rules` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -1229,11 +1229,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::overrides::tests::precedence` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::overrides::tests::root_directory` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::overrides::tests::simple` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_basic` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_dot_components` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_trailing_dot` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::hidden_trailing_dot` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::strip_prefix_component_boundary` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_basic` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_dot_components` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_trailing_dot` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::hidden_trailing_dot` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::strip_prefix_component_boundary` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match1` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match10` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match11` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
