@@ -7188,7 +7188,7 @@ fn main() {
             pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
-            report_error(str("unsupported option: ", argument));
+            report_error(str("unrecognized flag ", argument));
             exit(2);
         } else {
             positionals.push(argument);

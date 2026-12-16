@@ -672,6 +672,14 @@ printf 'A\n' > "$TASK_TMP/data/encoding-label-ascii.txt"
 printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/config-test/sherlock"
 printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/config-test/config-value"
 printf '# persistent options\n--ignore-case\n' > "$TASK_TMP/config-test/.ripgreprc"
+printf '# Test\n--context=0\n   --smart-case\n-u\n\n\n   # --bar\n--foo\n' \
+    > "$TASK_TMP/config-test/config-parser-basic"
+printf '# Test\n   --smart-case   \n--hidden\n-u\n\n\n   # --bar\n' \
+    > "$TASK_TMP/config-test/config-parser-behavior"
+printf 'Sherlock hidden\n' > "$TASK_TMP/config-test/.hidden"
+: > "$TASK_TMP/config-test/foo"$'\xff''bar'
+printf '%s\n' '--files' $'foo\xffbar' \
+    > "$TASK_TMP/config-test/config-parser-invalid-utf8"
 cat "$ROOT/tests/data/sherlock.gz" > "$TASK_TMP/compressed/sherlock.gz"
 cat "$ROOT/tests/data/sherlock.gz" > "$TASK_TMP/compressed/sherlock"
 cat "$ROOT/tests/data/sherlock.gz" > "$TASK_TMP/compressed/archive.tar.gz"
@@ -4143,6 +4151,33 @@ expect_printer_input_output upstream-searcher-utf8-bom-sniffing \
 )
 printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=config-parser-basic \
+        expect_upstream_walk_result upstream-config-parser-basic 2 Sherlock sherlock
+)
+
+(
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=config-parser-behavior \
+        expect_upstream_walk_result upstream-config-parser-behavior 0 \
+        --sort path --files-with-matches sherlock .
+)
+printf './.hidden\n./sherlock\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-config-parser-behavior-rg"
+
+(
+    cd "$TASK_TMP/config-test"
+    RIPGREP_CONFIG_PATH=config-parser-invalid-utf8 \
+        expect_upstream_walk_result upstream-config-parser-invalid-utf8 0
+)
+printf 'foo\xffbar\n' \
+    > "$TASK_TMP/upstream-config-parser-invalid-utf8-known"
+compare_file_list_set upstream-config-parser-invalid-utf8 \
+    "$TASK_TMP/upstream-config-parser-invalid-utf8-rg" \
+    "$TASK_TMP/upstream-config-parser-invalid-utf8-gg" \
+    "$TASK_TMP/upstream-config-parser-invalid-utf8-known"
 
 (
     cd "$TASK_TMP/config-test"
