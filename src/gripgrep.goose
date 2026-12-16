@@ -603,6 +603,9 @@ let IGNORE_RANK_GITIGNORE = 2;
 let IGNORE_RANK_IGNORE = 3;
 let IGNORE_RANK_RGIGNORE = 4;
 let OUTPUT_FLUSH_BYTES = 65536;
+let BUFFER_AUTO = 0;
+let BUFFER_LINE = 1;
+let BUFFER_BLOCK = 2;
 let ENCODING_AUTO = 0;
 let ENCODING_NONE = 1;
 let ENCODING_UTF8 = 2;
@@ -648,6 +651,7 @@ let ENCODING_XUSERDEFINED = 41;
 // Plain --stats accounts for bytes written through the shared output buffer.
 var plain_stats_enabled:       bool = false;
 var plain_stats_bytes_printed: i64  = 0;
+var stdout_line_buffered:      bool = false;
 var no_require_git_enabled:    bool = false;
 var no_ignore_exclude_enabled: bool = false;
 var no_messages_enabled:       bool = false;
@@ -771,6 +775,7 @@ root struct SearchOptions {
     ColorMatchDisabled:          bool,
     ColorLineNone:               bool,
     BinarySearchAndSuppress:     bool,
+    BufferMode:                  i64 = BUFFER_AUTO,
     Mmap:                        bool,
     SearchZip:                   bool,
     Preprocessor:                const u8[:],
@@ -933,6 +938,8 @@ fn usage() {
     write_stdout("      --hostname-bin COMMAND  Run a program to determine the hostname\n");
     write_stdout("      --context-separator TEXT  Set the context group separator\n");
     write_stdout("      --no-context-separator    Do not separate context groups\n");
+    write_stdout("      --line-buffered / --no-line-buffered  Force / reset line buffering\n");
+    write_stdout("      --block-buffered / --no-block-buffered  Force / reset block buffering\n");
     write_stdout("      --dfa-size-limit SIZE     Validate the regex DFA size limit\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
@@ -2617,6 +2624,13 @@ fn matches_line(text: const u8[:], options: const SearchOptions&, expression: re
 }
 
 fn flush_output(output: u8[>..]&) {
+    if output.len > 0 && (stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES) {
+        write_stdout(output);
+        output = [];
+    }
+}
+
+fn finish_output(output: u8[>..]&) {
     if output.len > 0 {
         write_stdout(output);
         output = [];
@@ -2822,7 +2836,7 @@ fn append_line_number(row: u8[>..]&, line_number: i64, options: const SearchOpti
 fn append_output(output: u8[>..]&, value: const u8[:]) {
     if plain_stats_enabled { plain_stats_bytes_printed += value.len; }
     output.append(value);
-    if output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
+    if stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
 
 fn valid_utf8(text: const u8[:]) -> bool {
@@ -6760,6 +6774,14 @@ fn main() {
             options.ByteOffset = true;
         } else if !after_double_dash && argument == "--no-byte-offset" {
             options.ByteOffset = false;
+        } else if !after_double_dash && argument == "--line-buffered" {
+            options.BufferMode = BUFFER_LINE;
+        } else if !after_double_dash && argument == "--no-line-buffered" {
+            options.BufferMode = BUFFER_AUTO;
+        } else if !after_double_dash && argument == "--block-buffered" {
+            options.BufferMode = BUFFER_BLOCK;
+        } else if !after_double_dash && argument == "--no-block-buffered" {
+            options.BufferMode = BUFFER_AUTO;
         } else if !after_double_dash && (argument == "-N" || argument == "--no-line-number") {
             options.LineNumber = false;
         } else if !after_double_dash && argument == "--column" {
@@ -7363,6 +7385,8 @@ fn main() {
     }
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
     if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
+    stdout_line_buffered = options.BufferMode == BUFFER_LINE
+        || (options.BufferMode == BUFFER_AUTO && isatty(1) != 0);
     if options.LineRegexp {
         if !options.FixedStrings && !options.PatternSet {
             let _, _, valid_anchors = analyze_line_anchors(options.Pattern);
@@ -7595,7 +7619,7 @@ fn main() {
         if !no_messages_enabled { report_nothing_searched_warning(); }
     }
     emit_json_summary(options, state, output);
-    flush_output(output);
+    finish_output(output);
     if options.Stats && !options.Json {
         let finished_ns = monotonic_ns();
         plain_stats_enabled = false;

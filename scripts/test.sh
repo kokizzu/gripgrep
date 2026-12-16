@@ -121,6 +121,53 @@ expect_upstream_walk_result() {
     diff -u "$TASK_TMP/$label-rg-error-normalized" "$TASK_TMP/$label-gg-error-normalized"
 }
 
+expect_stream_buffering() {
+    local label="$1"
+    local expected_early="$2"
+    shift 2
+
+    for tool in rg gg; do
+        local input="$TASK_TMP/$label-$tool.input"
+        local output="$TASK_TMP/$label-$tool.output"
+        local early=0
+        local search_status=0
+        local feeder_status=0
+
+        mkfifo "$input"
+        {
+            printf 'hit\n'
+            sleep 0.25
+            printf 'tail\n'
+        } > "$input" &
+        local feeder=$!
+        if [[ "$tool" == rg ]]; then
+            run_isolated_rg "$@" -n hit < "$input" > "$output" &
+        else
+            run_isolated_gg "$@" -n hit < "$input" > "$output" &
+        fi
+        local search=$!
+
+        sleep 0.1
+        if [[ -s "$output" ]]; then early=1; fi
+        if wait "$search"; then search_status=0; else search_status=$?; fi
+        if wait "$feeder"; then feeder_status=0; else feeder_status=$?; fi
+        rm -f -- "$input"
+
+        [[ "$search_status" -eq 0 && "$feeder_status" -eq 0 ]] || {
+            printf '%s %s failed: search=%s feeder=%s\n' \
+                "$label" "$tool" "$search_status" "$feeder_status" >&2
+            return 1
+        }
+        [[ "$early" -eq "$expected_early" ]] || {
+            printf '%s %s flushed early=%s; expected %s\n' \
+                "$label" "$tool" "$early" "$expected_early" >&2
+            return 1
+        }
+        printf '1:hit\n' > "$TASK_TMP/$label-$tool.expected"
+        diff -u "$TASK_TMP/$label-$tool.expected" "$output"
+    done
+}
+
 expect_bad_max_filesize() {
     local size="$1"
     local message="$2"
@@ -3663,6 +3710,12 @@ fi
 "$TASK_TMP/gg" --help > "$TASK_TMP/actual"
 rg -Fq -- '--pre COMMAND' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre' >&2; exit 1; }
 rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre-glob' >&2; exit 1; }
+for buffer_option in --line-buffered --no-line-buffered --block-buffered --no-block-buffered; do
+    rg -Fq -- "$buffer_option" "$TASK_TMP/actual" || {
+        printf '%s\n' "--help does not list $buffer_option" >&2
+        exit 1
+    }
+done
 
 "$TASK_TMP/gg" -C1 -A2 5 context-override.txt > "$TASK_TMP/actual"
 printf '4\n5\n6\n7\n' > "$TASK_TMP/expected"
@@ -3744,6 +3797,30 @@ diff -u "$TASK_TMP/expected" \
     "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-rg"
 diff -u "$TASK_TMP/expected" \
     "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-gg"
+
+# Ported from flags::defs::test_block_buffered and test_line_buffered.
+expect_context_option_output upstream-block-buffered \
+    $'5\n' --block-buffered 5
+expect_context_option_output upstream-block-buffered-reset \
+    $'5\n' --block-buffered --no-block-buffered 5
+expect_context_option_output upstream-block-then-line-buffered \
+    $'5\n' --block-buffered --line-buffered 5
+expect_context_option_output upstream-line-buffered \
+    $'5\n' --line-buffered 5
+expect_context_option_output upstream-line-buffered-reset \
+    $'5\n' --line-buffered --no-line-buffered 5
+expect_context_option_output upstream-line-then-block-buffered \
+    $'5\n' --line-buffered --block-buffered 5
+expect_stream_buffering upstream-line-buffered-flushes 1 --line-buffered
+expect_stream_buffering upstream-block-buffered-batches 0 --block-buffered
+expect_stream_buffering upstream-block-then-line-buffered 1 \
+    --block-buffered --line-buffered
+expect_stream_buffering upstream-line-then-block-buffered 0 \
+    --line-buffered --block-buffered
+expect_stream_buffering upstream-line-buffered-reset 0 \
+    --line-buffered --no-line-buffered
+expect_stream_buffering upstream-block-buffered-reset 0 \
+    --block-buffered --no-block-buffered
 
 context_usize_max=18446744073709551615
 if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
