@@ -906,6 +906,29 @@ printf 'keep.rs\n!drop.rs\n' \
 printf '!keep.rs\n' \
     > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/.ignore"
 : > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/keep.rs"
+mkdir -p "$JJ_TMP/overrides-api-patterns" \
+    "$JJ_TMP/overrides-api-gitignore/bar/wat" \
+    "$JJ_TMP/overrides-api-gitignore/wat/bar" \
+    "$JJ_TMP/overrides-api-gitignore/baz/nested" \
+    "$JJ_TMP/overrides-api-directories/foo" \
+    "$JJ_TMP/overrides-api-directories/src/foo"
+: > "$JJ_TMP/overrides-api-patterns/a.foo"
+: > "$JJ_TMP/overrides-api-patterns/a.rs"
+: > "$JJ_TMP/overrides-api-patterns/a.bar"
+: > "$JJ_TMP/overrides-api-patterns/a.bar.foo"
+: > "$JJ_TMP/overrides-api-gitignore/foo"
+: > "$JJ_TMP/overrides-api-gitignore/wat/foo"
+: > "$JJ_TMP/overrides-api-gitignore/bar/lib.rs"
+: > "$JJ_TMP/overrides-api-gitignore/bar/wat/lib.rs"
+: > "$JJ_TMP/overrides-api-gitignore/wat/bar/lib.rs"
+: > "$JJ_TMP/overrides-api-gitignore/baz/a"
+: > "$JJ_TMP/overrides-api-gitignore/baz/nested/b"
+: > "$JJ_TMP/overrides-api-directories/foo.rs"
+: > "$JJ_TMP/overrides-api-directories/foo.c"
+: > "$JJ_TMP/overrides-api-directories/foo/child.rs"
+: > "$JJ_TMP/overrides-api-directories/src/foo.rs"
+: > "$JJ_TMP/overrides-api-directories/src/foo.c"
+: > "$JJ_TMP/overrides-api-directories/src/foo/child.rs"
 mkdir -p "$TASK_TMP/walk-incremental-file-types/src"
 : > "$TASK_TMP/walk-incremental-file-types/src/lib.rs"
 : > "$TASK_TMP/walk-incremental-file-types/README.md"
@@ -2905,6 +2928,78 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --sort path --glob-case-insensitive --glob '*.html' Sherlock "$TASK_TMP/glob-case" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from ignore::overrides::tests::{empty, simple, only_ignores,
+# precedence, gitignore, allow_directories, case_insensitive,
+# default_case_sensitive} through the public CLI.
+(
+    cd "$JJ_TMP/overrides-api-patterns"
+    printf 'a.bar\na.bar.foo\na.foo\na.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-empty 0 --sort path --files
+    compare_file_list_set upstream-overrides-empty \
+        "$TASK_TMP/upstream-overrides-empty-rg" \
+        "$TASK_TMP/upstream-overrides-empty-gg" "$TASK_TMP/expected-known"
+
+    printf 'a.bar.foo\na.foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-simple 0 \
+        --sort path --files --glob '*.foo' --glob '!*.bar'
+    compare_file_list_set upstream-overrides-simple \
+        "$TASK_TMP/upstream-overrides-simple-rg" \
+        "$TASK_TMP/upstream-overrides-simple-gg" "$TASK_TMP/expected-known"
+
+    printf 'a.bar.foo\na.foo\na.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-only-ignores 0 \
+        --sort path --files --glob '!*.bar'
+    compare_file_list_set upstream-overrides-only-ignores \
+        "$TASK_TMP/upstream-overrides-only-ignores-rg" \
+        "$TASK_TMP/upstream-overrides-only-ignores-gg" "$TASK_TMP/expected-known"
+
+    printf 'a.foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-precedence 0 \
+        --sort path --files --glob '*.foo' --glob '!*.bar.foo'
+    compare_file_list_set upstream-overrides-precedence \
+        "$TASK_TMP/upstream-overrides-precedence-rg" \
+        "$TASK_TMP/upstream-overrides-precedence-gg" "$TASK_TMP/expected-known"
+)
+
+(
+    cd "$JJ_TMP/overrides-api-gitignore"
+    printf 'bar/lib.rs\nbaz/a\nbaz/nested/b\nfoo\n' \
+        > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-gitignore 0 \
+        --sort path --files --glob '/foo' --glob 'bar/*.rs' --glob 'baz/**'
+    compare_file_list_set upstream-overrides-gitignore \
+        "$TASK_TMP/upstream-overrides-gitignore-rg" \
+        "$TASK_TMP/upstream-overrides-gitignore-gg" "$TASK_TMP/expected-known"
+)
+
+(
+    cd "$JJ_TMP/overrides-api-directories"
+    printf 'foo.rs\nfoo/child.rs\nsrc/foo.rs\nsrc/foo/child.rs\n' \
+        > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-allow-directories 0 \
+        --sort path --files --glob '*.rs'
+    compare_file_list_set upstream-overrides-allow-directories \
+        "$TASK_TMP/upstream-overrides-allow-directories-rg" \
+        "$TASK_TMP/upstream-overrides-allow-directories-gg" "$TASK_TMP/expected-known"
+)
+
+(
+    cd "$TASK_TMP/glob-case"
+    printf 'file.html\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-default-case-sensitive 0 \
+        --no-ignore-parent --sort path --files --glob '*.html'
+    compare_file_list_set upstream-overrides-default-case-sensitive \
+        "$TASK_TMP/upstream-overrides-default-case-sensitive-rg" \
+        "$TASK_TMP/upstream-overrides-default-case-sensitive-gg" "$TASK_TMP/expected-known"
+
+    printf 'file.HTML\nfile.html\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-overrides-case-insensitive 0 \
+        --no-ignore-parent --sort path --files --glob-case-insensitive --glob '*.html'
+    compare_file_list_set upstream-overrides-case-insensitive \
+        "$TASK_TMP/upstream-overrides-case-insensitive-rg" \
+        "$TASK_TMP/upstream-overrides-case-insensitive-gg" "$TASK_TMP/expected-known"
+)
 
 "$TASK_TMP/gg" --sort accessed --files "$TASK_TMP/sort-accessed" > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<EOF
