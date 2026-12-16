@@ -9,27 +9,38 @@ import re
 from pathlib import Path
 
 
-INVOCATION = re.compile(r"\b(matches|nmatches|syntaxerr)!\s*\(")
+INVOCATION = re.compile(r"\b(matches|nmatches|syntaxerr|syntax)!\s*\(")
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+CHAR_LITERAL = r"'(?:\\.|[^'\\])*'"
+TOKEN = re.compile(
+    rf"Literal\((?P<literal>{CHAR_LITERAL})\)"
+    r"|(?P<any>\bAny\b)"
+    r"|(?P<zero>\bZeroOrMore\b)"
+    r"|(?P<recursive_prefix>\bRecursivePrefix\b)"
+    r"|(?P<recursive_suffix>\bRecursiveSuffix\b)"
+    r"|(?P<recursive_zero>\bRecursiveZeroOrMore\b)"
+    r"|(?P<class_call>\b(?P<class_name>rclassn?|classn?)\s*\()"
+)
+CHAR_RANGE = re.compile(rf"\(\s*({CHAR_LITERAL})\s*,\s*({CHAR_LITERAL})\s*\)")
 
 
 def split_arguments(source: str) -> list[str]:
     result: list[str] = []
     start = 0
     depth = 0
-    in_string = False
+    quote: str | None = None
     escaped = False
     for index, char in enumerate(source):
-        if in_string:
+        if quote is not None:
             if escaped:
                 escaped = False
             elif char == "\\":
                 escaped = True
-            elif char == '"':
-                in_string = False
+            elif char == quote:
+                quote = None
             continue
-        if char == '"':
-            in_string = True
+        if char in {'"', "'"}:
+            quote = char
         elif char in "([{":
             depth += 1
         elif char in ")]}":
@@ -81,22 +92,70 @@ def rust_string(expression: str) -> str:
     return "".join(decoded)
 
 
+def rust_char(expression: str) -> str:
+    body = expression[1:-1].replace('"', '\\"')
+    decoded = rust_string('"' + body + '"')
+    if len(decoded) != 1:
+        raise ValueError(f"expected one Rust character, got {expression!r}")
+    return decoded
+
+
+def class_witness(name: str, arguments: list[str]) -> str:
+    if name.startswith("r"):
+        ranges = [
+            (rust_char(start), rust_char(end))
+            for start, end in CHAR_RANGE.findall(arguments[0])
+        ]
+    else:
+        ranges = [(rust_char(arguments[0]), rust_char(arguments[1]))]
+    if not ranges:
+        raise ValueError(f"no ranges found in glob class expression {arguments!r}")
+    if name.endswith("n"):
+        for candidate in "x0A!_ " + "z9":
+            if not any(start <= candidate <= end for start, end in ranges):
+                return candidate
+        raise ValueError(f"could not choose a witness outside glob class {ranges!r}")
+    return ranges[0][0]
+
+
+def syntax_witness(pattern: str, expected_tokens: str) -> str:
+    witness: list[str] = []
+    for match in TOKEN.finditer(expected_tokens):
+        if match.group("literal") is not None:
+            witness.append(rust_char(match.group("literal")))
+        elif match.group("any") is not None or match.group("zero") is not None:
+            witness.append("x")
+        elif match.group("recursive_prefix") is not None:
+            witness.append("x/" if pattern.endswith("/") else "x")
+        elif match.group("recursive_suffix") is not None:
+            witness.append("/x")
+        elif match.group("recursive_zero") is not None:
+            witness.append("/x/" if not witness else "/")
+        elif match.group("class_call") is not None:
+            end = invocation_end(expected_tokens, match.end() - 1)
+            arguments = split_arguments(expected_tokens[match.end():end])
+            witness.append(class_witness(match.group("class_name"), arguments))
+    if not witness:
+        raise ValueError(f"no glob token witnesses found for {pattern!r}: {expected_tokens!r}")
+    return "".join(witness)
+
+
 def invocation_end(source: str, open_paren: int) -> int:
     depth = 1
-    in_string = False
+    quote: str | None = None
     escaped = False
     index = open_paren + 1
     while index < len(source) and depth:
         char = source[index]
-        if in_string:
+        if quote is not None:
             if escaped:
                 escaped = False
             elif char == "\\":
                 escaped = True
-            elif char == '"':
-                in_string = False
-        elif char == '"':
-            in_string = True
+            elif char == quote:
+                quote = None
+        elif char in {'"', "'"}:
+            quote = char
         elif char == "(":
             depth += 1
         elif char == ")":
@@ -126,16 +185,19 @@ def extract(source_path: Path) -> list[dict[str, object]]:
         if option_name == "default()":
             option_name = "default"
         is_syntax_error = match.group(1) == "syntaxerr"
+        is_syntax = match.group(1) == "syntax"
         case = {
             "id": name,
-            "kind": "syntax-error" if is_syntax_error else match.group(1),
+            "kind": "syntax-error" if is_syntax_error else "syntax-match" if is_syntax else match.group(1),
             "pattern": rust_string(arguments[1]),
-            "path": "" if is_syntax_error else rust_string(arguments[2]),
+            "path": "" if is_syntax_error else syntax_witness(rust_string(arguments[1]), arguments[2]) if is_syntax else rust_string(arguments[2]),
             "options": option_name,
             "source_line": source.count("\n", 0, match.start()) + 1,
         }
         if is_syntax_error:
             case["expected_error"] = arguments[2]
+        if is_syntax:
+            case["expected_tokens"] = arguments[2]
         cases.append(case)
     depth_test = re.search(r"(?m)^\s*fn nested_alternates_depth_limit\(\)\s*\{", source)
     if depth_test:

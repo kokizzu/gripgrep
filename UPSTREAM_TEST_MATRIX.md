@@ -19,8 +19,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; see tests/feature.rs::*invalid* and tests/regression.rs::*error* rows. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
-| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, literal leading slashes, separator-crossing wildcard defaults, or builder-only options). All 183 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 159 have equivalent CLI cases. |
-| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 159 pinned globset match, syntax-error, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
+| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 223 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 197 have equivalent CLI cases. |
+| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 197 pinned globset match, syntax-error, token-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
@@ -435,8 +435,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_unclosed` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_single` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::basename_class` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::basename_class_miss` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::basename_empty` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
@@ -448,27 +448,27 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_includes_separator` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_literal_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_separator_range` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls10` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls11` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls12` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls13` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls14` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls15` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls16` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls17` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls18` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls19` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls20` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls21` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls4` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls5` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls6` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls7` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls8` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls9` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls10` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls11` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls12` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls13` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls14` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls15` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls16` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls17` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls18` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls19` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls20` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls21` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls4` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls5` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls6` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls7` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls8` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls9` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::err_alt1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::err_alt2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::err_alt3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -525,8 +525,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::extract_suffix5` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::extract_suffix6` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::extract_suffix7` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::literal1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::literal2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::literal1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::literal2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::match1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::match10` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::match2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -653,13 +653,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::matchslash4` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::matchslash5` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::nested_alternates_depth_limit` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix4` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix5` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix6` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix7` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix4` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix5` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix6` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix7` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_dash1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_dash2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_dash3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -738,14 +738,14 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq4` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq5` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq2` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq4` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq5` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::seq3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext1` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext2` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::ext3` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |

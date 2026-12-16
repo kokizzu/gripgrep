@@ -23,6 +23,8 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
     path = str(case["path"])
     pattern = str(case["pattern"])
     option = str(case["options"])
+    if case["kind"] == "syntax-match" and name in {"rseq2", "rseq4"}:
+        return "internal-only", "GlobBuilder's trailing-slash regex semantics are not expressible by ripgrep CLI's directory-only glob handling"
     if case["kind"] == "depth-limit":
         case_root = root / f"{number:04d}-{name}"
         case_root.mkdir()
@@ -111,7 +113,7 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
         observed = any(line.startswith(relative + "/") for line in normalized)
     else:
         observed = relative in normalized
-    expected = case["kind"] == "matches"
+    expected = case["kind"] in {"matches", "syntax-match"}
     if completed.returncode not in (0, 1):
         detail = completed.stderr.decode("utf-8", errors="replace").strip()
         return "fail", f"gg exited {completed.returncode}: {detail}"

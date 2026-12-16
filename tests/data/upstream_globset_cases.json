@@ -2,6 +2,366 @@
   "upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
   "cases": [
     {
+      "id": "literal1",
+      "kind": "syntax-match",
+      "pattern": "a",
+      "path": "a",
+      "options": "default",
+      "source_line": 1356,
+      "expected_tokens": "vec![Literal('a')]"
+    },
+    {
+      "id": "literal2",
+      "kind": "syntax-match",
+      "pattern": "ab",
+      "path": "ab",
+      "options": "default",
+      "source_line": 1357,
+      "expected_tokens": "vec![Literal('a'), Literal('b')]"
+    },
+    {
+      "id": "any1",
+      "kind": "syntax-match",
+      "pattern": "?",
+      "path": "x",
+      "options": "default",
+      "source_line": 1358,
+      "expected_tokens": "vec![Any]"
+    },
+    {
+      "id": "any2",
+      "kind": "syntax-match",
+      "pattern": "a?b",
+      "path": "axb",
+      "options": "default",
+      "source_line": 1359,
+      "expected_tokens": "vec![Literal('a'), Any, Literal('b')]"
+    },
+    {
+      "id": "seq1",
+      "kind": "syntax-match",
+      "pattern": "*",
+      "path": "x",
+      "options": "default",
+      "source_line": 1360,
+      "expected_tokens": "vec![ZeroOrMore]"
+    },
+    {
+      "id": "seq2",
+      "kind": "syntax-match",
+      "pattern": "a*b",
+      "path": "axb",
+      "options": "default",
+      "source_line": 1361,
+      "expected_tokens": "vec![Literal('a'), ZeroOrMore, Literal('b')]"
+    },
+    {
+      "id": "seq3",
+      "kind": "syntax-match",
+      "pattern": "*a*b*",
+      "path": "xaxbx",
+      "options": "default",
+      "source_line": 1362,
+      "expected_tokens": "vec![ZeroOrMore, Literal('a'), ZeroOrMore, Literal('b'), ZeroOrMore,]"
+    },
+    {
+      "id": "rseq1",
+      "kind": "syntax-match",
+      "pattern": "**",
+      "path": "x",
+      "options": "default",
+      "source_line": 1367,
+      "expected_tokens": "vec![RecursivePrefix]"
+    },
+    {
+      "id": "rseq2",
+      "kind": "syntax-match",
+      "pattern": "**/",
+      "path": "x/",
+      "options": "default",
+      "source_line": 1368,
+      "expected_tokens": "vec![RecursivePrefix]"
+    },
+    {
+      "id": "rseq3",
+      "kind": "syntax-match",
+      "pattern": "/**",
+      "path": "/x",
+      "options": "default",
+      "source_line": 1369,
+      "expected_tokens": "vec![RecursiveSuffix]"
+    },
+    {
+      "id": "rseq4",
+      "kind": "syntax-match",
+      "pattern": "/**/",
+      "path": "/x/",
+      "options": "default",
+      "source_line": 1370,
+      "expected_tokens": "vec![RecursiveZeroOrMore]"
+    },
+    {
+      "id": "rseq5",
+      "kind": "syntax-match",
+      "pattern": "a/**/b",
+      "path": "a/b",
+      "options": "default",
+      "source_line": 1371,
+      "expected_tokens": "vec![Literal('a'), RecursiveZeroOrMore, Literal('b'),]"
+    },
+    {
+      "id": "cls1",
+      "kind": "syntax-match",
+      "pattern": "[a]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1376,
+      "expected_tokens": "vec![class('a', 'a')]"
+    },
+    {
+      "id": "cls2",
+      "kind": "syntax-match",
+      "pattern": "[!a]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1377,
+      "expected_tokens": "vec![classn('a', 'a')]"
+    },
+    {
+      "id": "cls3",
+      "kind": "syntax-match",
+      "pattern": "[a-z]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1378,
+      "expected_tokens": "vec![class('a', 'z')]"
+    },
+    {
+      "id": "cls4",
+      "kind": "syntax-match",
+      "pattern": "[!a-z]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1379,
+      "expected_tokens": "vec![classn('a', 'z')]"
+    },
+    {
+      "id": "cls5",
+      "kind": "syntax-match",
+      "pattern": "[-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1380,
+      "expected_tokens": "vec![class('-', '-')]"
+    },
+    {
+      "id": "cls6",
+      "kind": "syntax-match",
+      "pattern": "[]]",
+      "path": "]",
+      "options": "default",
+      "source_line": 1381,
+      "expected_tokens": "vec![class(']', ']')]"
+    },
+    {
+      "id": "cls7",
+      "kind": "syntax-match",
+      "pattern": "[*]",
+      "path": "*",
+      "options": "default",
+      "source_line": 1382,
+      "expected_tokens": "vec![class('*', '*')]"
+    },
+    {
+      "id": "cls8",
+      "kind": "syntax-match",
+      "pattern": "[!!]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1383,
+      "expected_tokens": "vec![classn('!', '!')]"
+    },
+    {
+      "id": "cls9",
+      "kind": "syntax-match",
+      "pattern": "[a-]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1384,
+      "expected_tokens": "vec![rclass(&[('a', 'a'), ('-', '-')])]"
+    },
+    {
+      "id": "cls10",
+      "kind": "syntax-match",
+      "pattern": "[-a-z]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1385,
+      "expected_tokens": "vec![rclass(&[('-', '-'), ('a', 'z')])]"
+    },
+    {
+      "id": "cls11",
+      "kind": "syntax-match",
+      "pattern": "[a-z-]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1386,
+      "expected_tokens": "vec![rclass(&[('a', 'z'), ('-', '-')])]"
+    },
+    {
+      "id": "cls12",
+      "kind": "syntax-match",
+      "pattern": "[-a-z-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1387,
+      "expected_tokens": "vec![rclass(&[('-', '-'), ('a', 'z'), ('-', '-')]),]"
+    },
+    {
+      "id": "cls13",
+      "kind": "syntax-match",
+      "pattern": "[]-z]",
+      "path": "]",
+      "options": "default",
+      "source_line": 1392,
+      "expected_tokens": "vec![class(']', 'z')]"
+    },
+    {
+      "id": "cls14",
+      "kind": "syntax-match",
+      "pattern": "[--z]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1393,
+      "expected_tokens": "vec![class('-', 'z')]"
+    },
+    {
+      "id": "cls15",
+      "kind": "syntax-match",
+      "pattern": "[ --]",
+      "path": " ",
+      "options": "default",
+      "source_line": 1394,
+      "expected_tokens": "vec![class(' ', '-')]"
+    },
+    {
+      "id": "cls16",
+      "kind": "syntax-match",
+      "pattern": "[0-9a-z]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1395,
+      "expected_tokens": "vec![rclass(&[('0', '9'), ('a', 'z')])]"
+    },
+    {
+      "id": "cls17",
+      "kind": "syntax-match",
+      "pattern": "[a-z0-9]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1396,
+      "expected_tokens": "vec![rclass(&[('a', 'z'), ('0', '9')])]"
+    },
+    {
+      "id": "cls18",
+      "kind": "syntax-match",
+      "pattern": "[!0-9a-z]",
+      "path": "A",
+      "options": "default",
+      "source_line": 1397,
+      "expected_tokens": "vec![rclassn(&[('0', '9'), ('a', 'z')])]"
+    },
+    {
+      "id": "cls19",
+      "kind": "syntax-match",
+      "pattern": "[!a-z0-9]",
+      "path": "A",
+      "options": "default",
+      "source_line": 1398,
+      "expected_tokens": "vec![rclassn(&[('a', 'z'), ('0', '9')])]"
+    },
+    {
+      "id": "cls20",
+      "kind": "syntax-match",
+      "pattern": "[^a]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1399,
+      "expected_tokens": "vec![classn('a', 'a')]"
+    },
+    {
+      "id": "cls21",
+      "kind": "syntax-match",
+      "pattern": "[^a-z]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1400,
+      "expected_tokens": "vec![classn('a', 'z')]"
+    },
+    {
+      "id": "posix1",
+      "kind": "syntax-match",
+      "pattern": "[[:digit:]]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1403,
+      "expected_tokens": "vec![rclass(&[('0', '9')])]"
+    },
+    {
+      "id": "posix2",
+      "kind": "syntax-match",
+      "pattern": "[[:alpha:]]",
+      "path": "A",
+      "options": "default",
+      "source_line": 1404,
+      "expected_tokens": "vec![rclass(&[('A', 'Z'), ('a', 'z')])]"
+    },
+    {
+      "id": "posix3",
+      "kind": "syntax-match",
+      "pattern": "[[:space:]]",
+      "path": "\t",
+      "options": "default",
+      "source_line": 1405,
+      "expected_tokens": "vec![rclass(&[('\\t', '\\r'), (' ', ' ')])]"
+    },
+    {
+      "id": "posix4",
+      "kind": "syntax-match",
+      "pattern": "[^[:digit:]]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1407,
+      "expected_tokens": "vec![rclassn(&[('0', '9')])]"
+    },
+    {
+      "id": "posix5",
+      "kind": "syntax-match",
+      "pattern": "[a-f[:digit:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1409,
+      "expected_tokens": "vec![rclass(&[('a', 'f'), ('0', '9')])]"
+    },
+    {
+      "id": "posix6",
+      "kind": "syntax-match",
+      "pattern": "[[:digit:][:alpha:]]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1411,
+      "expected_tokens": "vec![rclass(&[('0', '9'), ('A', 'Z'), ('a', 'z')])]"
+    },
+    {
+      "id": "posix7",
+      "kind": "syntax-match",
+      "pattern": "[[:bogus:]]",
+      "path": "[",
+      "options": "default",
+      "source_line": 1418,
+      "expected_tokens": "vec![rclass(&[('[', '[')])]"
+    },
+    {
       "id": "err_unclosed1",
       "kind": "syntax-error",
       "pattern": "[",
