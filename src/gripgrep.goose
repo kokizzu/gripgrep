@@ -836,6 +836,8 @@ root struct SearchState {
     IgnoreCaseInsensitive:  bool,
     IgnoreText:             u8[>..],
     IgnoreRules:            IgnoreRule[>..],
+    VcsMarkerText:          u8[>..],
+    VcsMarkerPaths:         PathRef[>..],
     IgnoreSequence:         i64,
     MatchCount:             i64,
     JsonBeginPrinted:       bool,
@@ -1416,31 +1418,67 @@ fn ignore_rule_matches_one(
     return glob_matches_path(pattern, relative, rule.Anchored, rule.HasSlash);
 }
 
+fn remember_vcs_marker(path: const u8[:], state: SearchState&) {
+    var marker_path = path;
+    while marker_path.len > 1 && marker_path[marker_path.len - 1] == '/' {
+        marker_path = marker_path[..marker_path.len - 1];
+    }
+    for marker in state.VcsMarkerPaths {
+        if state.VcsMarkerText[marker.Start..marker.Start + marker.Length] == marker_path { return; }
+    }
+    let start = state.VcsMarkerText.len;
+    state.VcsMarkerText.append(marker_path);
+    state.VcsMarkerPaths.push(PathRef { Start: start, Length: marker_path.len });
+}
+
+fn has_nested_vcs_marker(base: const u8[:], path: const u8[:], state: const SearchState&) -> bool {
+    let relative, inside = relative_to_base(path, base);
+    if !inside || relative.len == 0 { return false; }
+    for marker in state.VcsMarkerPaths {
+        let marker_path = state.VcsMarkerText[marker.Start..marker.Start + marker.Length];
+        let marker_relative, marker_inside = relative_to_base(marker_path, base);
+        if !marker_inside || marker_relative.len == 0 { continue; }
+        if path.len > marker_path.len && path[..marker_path.len] == marker_path && path[marker_path.len] == '/' {
+            return true;
+        }
+    }
+    return false;
+}
+
 fn ignore_rule_matches(
-    rule: const IgnoreRule&, path: const u8[:], is_directory: bool, rules_text: const u8[:],
+    rule:  const IgnoreRule&, path: const u8[:], is_directory: bool, rules_text: const u8[:],
+    state: const SearchState&,
 ) -> bool {
     let relative, inside = relative_to_base(path, rules_text[rule.BaseStart..rule.BaseEnd]);
     if !inside || relative.len == 0 { return false; }
     let pattern = rules_text[rule.PatternStart..rule.PatternEnd];
     let prefix = rules_text[rule.MatchPrefixStart..rule.MatchPrefixEnd];
+    var matched = false;
     if prefix.len > 0 {
         var match_path: u8[>..] = [];
         match_path.append(prefix);
         match_path.push('/');
         match_path.append(relative);
-        if ignore_rule_matches_one(rule, pattern, match_path, is_directory) { return true; }
+        matched = ignore_rule_matches_one(rule, pattern, match_path, is_directory);
         for slash in match_path.len {
-            if match_path[slash] == '/' && ignore_rule_matches_one(rule, pattern, match_path[..slash], true) {
-                return true;
+            if !matched && match_path[slash] == '/' {
+                matched = ignore_rule_matches_one(rule, pattern, match_path[..slash], true);
             }
         }
+    } else {
+        matched = ignore_rule_matches_one(rule, pattern, relative, is_directory);
+        for slash in relative.len {
+            if !matched && relative[slash] == '/' {
+                matched = ignore_rule_matches_one(rule, pattern, relative[..slash], true);
+            }
+        }
+    }
+    if !matched { return false; }
+    if (rule.TypeRank == IGNORE_RANK_GIT_EXCLUDE || rule.TypeRank == IGNORE_RANK_GITIGNORE)
+        && has_nested_vcs_marker(rules_text[rule.BaseStart..rule.BaseEnd], path, state) {
         return false;
     }
-    if ignore_rule_matches_one(rule, pattern, relative, is_directory) { return true; }
-    for slash in relative.len {
-        if relative[slash] == '/' && ignore_rule_matches_one(rule, pattern, relative[..slash], true) { return true; }
-    }
-    return false;
+    return true;
 }
 
 fn analyze_line_anchors(pattern: const u8[:]) -> bool, bool, bool {
@@ -5359,8 +5397,16 @@ fn resolve_git_exclude_path(repo_path: const u8[:], exclude_path: u8[>..]&) -> b
 fn load_directory_ignores(path: const u8[:], no_require_git: bool, state: SearchState&) {
     if state.NoIgnoreFiles { return; }
     let depth = directory_depth(path);
-    let git_marker = append_child_path(path, ".git");
-    if !state.NoIgnoreVCS && !no_ignore_exclude_enabled && (is_dir(git_marker) || file_exists(git_marker)) {
+    var has_git_marker = false;
+    if !state.NoIgnoreVCS {
+        let git_marker = append_child_path(path, ".git");
+        has_git_marker = is_dir(git_marker) || file_exists(git_marker);
+        let jj_marker = append_child_path(path, ".jj");
+        let has_jj_marker = is_dir(jj_marker) || file_exists(jj_marker);
+        if has_git_marker || has_jj_marker { remember_vcs_marker(path, state); }
+    }
+    if !state.NoIgnoreVCS && !no_ignore_exclude_enabled && has_git_marker {
+        let git_marker = append_child_path(path, ".git");
         var exclude_path: u8[>..] = [];
         if resolve_git_exclude_path(path, exclude_path) {
             load_ignore_file(path, exclude_path, IGNORE_RANK_GIT_EXCLUDE, depth, no_require_git, state);
@@ -5395,7 +5441,7 @@ fn ignored_path(path: const u8[:], is_directory: bool, state: const SearchState&
     var best_sequence = -1;
     for index in state.IgnoreRules.len {
         let rule = state.IgnoreRules[index];
-        if !ignore_rule_matches(rule, path, is_directory, state.IgnoreText) { continue; }
+        if !ignore_rule_matches(rule, path, is_directory, state.IgnoreText, state) { continue; }
         let more_precedent = rule.TypeRank > best_type
             || (rule.TypeRank == best_type && rule.Depth > best_depth)
             || (rule.TypeRank == best_type && rule.Depth == best_depth && rule.Sequence > best_sequence);

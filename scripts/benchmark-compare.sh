@@ -17,6 +17,80 @@ git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline"
 make -C "$ROOT" build OUT="$TASK_TMP/gg-current"
 
+# Exercise ignore matching too: the default text corpus below has no ignore
+# files and cannot reveal costs in the file-walking path.
+IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
+IGNORE_FILES=5000
+mkdir -p "$IGNORE_FIXTURE/.git" "$IGNORE_FIXTURE/data/deep"
+printf '*.tmp\n' > "$IGNORE_FIXTURE/.gitignore"
+for ((index = 1; index <= IGNORE_FILES; index++)); do
+    printf -v filename 'ignored-%05d.tmp' "$index"
+    : > "$IGNORE_FIXTURE/data/deep/$filename"
+    printf -v filename 'visible-%05d.txt' "$index"
+    : > "$IGNORE_FIXTURE/data/deep/$filename"
+done
+
+list_ignore_files() {
+    local label="$1"; shift
+    (cd "$IGNORE_FIXTURE" && "$@") > "$TASK_TMP/$label.files"
+}
+list_ignore_files baseline "$TASK_TMP/gg-baseline" --files --sort path data
+list_ignore_files current "$TASK_TMP/gg-current" --files --sort path data
+list_ignore_files rg rg --files --sort path data
+diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/current.files"
+diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/rg.files"
+ignore_listed_files=$(wc -l < "$TASK_TMP/current.files")
+[[ "$ignore_listed_files" -eq "$IGNORE_FILES" ]] || {
+    printf 'ignore benchmark listed %s files; expected %s\n' "$ignore_listed_files" "$IGNORE_FILES" >&2
+    exit 2
+}
+
+measure_ignore_walk() {
+    local label="$1"; shift
+    local started finished
+    started=$(date +%s%N)
+    (cd "$IGNORE_FIXTURE" && "$@") > /dev/null
+    finished=$(date +%s%N)
+    printf '%s\n' "$((finished - started))" >> "$TASK_TMP/ignore-$label.times"
+}
+measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
+measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+measure_ignore_walk rg rg --files --sort path data
+for round in 1 2 3 4 5 6 7; do
+    case $((round % 3)) in
+        1)
+            measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
+            measure_ignore_walk rg rg --files --sort path data
+            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            ;;
+        2)
+            measure_ignore_walk rg rg --files --sort path data
+            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
+            ;;
+        0)
+            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
+            measure_ignore_walk rg rg --files --sort path data
+            ;;
+    esac
+done
+ignore_median_ns() { LC_ALL=C sort -n "$TASK_TMP/ignore-$1.times" | sed -n '4p'; }
+ignore_min_ns() { LC_ALL=C sort -n "$TASK_TMP/ignore-$1.times" | sed -n '1p'; }
+ignore_max_ns() { LC_ALL=C sort -n "$TASK_TMP/ignore-$1.times" | sed -n '7p'; }
+format_ignore_ms() { awk -v ns="$1" 'BEGIN { printf "%.3f", ns / 1000000 }'; }
+baseline_ignore_median=$(ignore_median_ns baseline)
+current_ignore_median=$(ignore_median_ns current)
+rg_ignore_median=$(ignore_median_ns rg)
+baseline_ignore_ms=$(format_ignore_ms "$baseline_ignore_median")
+current_ignore_ms=$(format_ignore_ms "$current_ignore_median")
+rg_ignore_ms=$(format_ignore_ms "$rg_ignore_median")
+baseline_ignore_range="$(format_ignore_ms "$(ignore_min_ns baseline)")–$(format_ignore_ms "$(ignore_max_ns baseline)")"
+current_ignore_range="$(format_ignore_ms "$(ignore_min_ns current)")–$(format_ignore_ms "$(ignore_max_ns current)")"
+rg_ignore_range="$(format_ignore_ms "$(ignore_min_ns rg)")–$(format_ignore_ms "$(ignore_max_ns rg)")"
+ignore_delta_pct=$(awk -v baseline="$baseline_ignore_median" -v current="$current_ignore_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+
 run_benchmark() {
     local label="$1" binary="$2" source="$3" report="$4"
     local log="$TASK_TMP/$label.log"
@@ -95,6 +169,20 @@ current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]
     printf 'or binary-input performance.\n'
 } >> "$ROOT/BENCHMARK.md"
 
+{
+    printf '\n## Ignore-walk comparison\n\n'
+    printf 'The generated Git repository has %s ignored `.tmp` files and %s visible `.txt` files under `data/deep`. ' \
+        "$IGNORE_FILES" "$IGNORE_FILES"
+    printf 'All three file lists were compared byte-for-byte and contained %s visible paths. ' "$ignore_listed_files"
+    printf 'One warm-up preceded seven alternating wall-clock runs; each timing includes process startup and path traversal.\n\n'
+    printf '| Tool | Median (ms) | Range (ms) |\n| --- | ---: | ---: |\n'
+    printf '| Goose baseline `%s` | %s | %s |\n' "$BASELINE_LABEL" "$baseline_ignore_ms" "$baseline_ignore_range"
+    printf '| Goose working tree | %s | %s |\n' "$current_ignore_ms" "$current_ignore_range"
+    printf '| ripgrep | %s | %s |\n' "$rg_ignore_ms" "$rg_ignore_range"
+    printf '\nThe Goose working-tree change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string and regex search comparisons above.\n' \
+        "$ignore_delta_pct"
+} >> "$ROOT/BENCHMARK.md"
+
 if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
     printf '\n' >> "$ROOT/BENCHMARK.md"
     cat "$TASK_TMP/earlier-performance.md" >> "$ROOT/BENCHMARK.md"
@@ -107,4 +195,6 @@ printf '  fixed: baseline %s / %s / %s; current %s / %s / %s\n' \
 printf '  regex: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}" \
     "${current_regex[1]}" "${current_regex[2]}" "${current_regex[3]}"
+printf '  ignore walk: Goose baseline %s ms; working tree %s ms (%s); rg %s ms\n' \
+    "$baseline_ignore_ms" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
 printf 'Benchmark report written to %s\n' "$ROOT/BENCHMARK.md"
