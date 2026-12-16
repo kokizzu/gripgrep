@@ -18,6 +18,7 @@ mkdir -p "$TASK_TMP/glob-brace/.git"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
+mkdir -p "$TASK_TMP/ignore-bom/.git"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -45,6 +46,9 @@ printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
 printf 'myfile\n' > "$TASK_TMP/ignore-case/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
+printf '\357\273\277ignored.txt\n' > "$TASK_TMP/ignore-bom/.gitignore"
+: > "$TASK_TMP/ignore-bom/ignored.txt"
+: > "$TASK_TMP/ignore-bom/visible.txt"
 printf 'foo\\/\n' > "$TASK_TMP/ignore-escaped-slash/.ignore"
 printf 'test\n' > "$TASK_TMP/ignore-escaped-slash/foo/bar"
 printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
@@ -708,6 +712,13 @@ set -e
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --sort path --files --no-require-git --require-git ignore-require-git > "$TASK_TMP/actual"
     rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    rg --sort path --files ignore-bom > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files ignore-bom > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

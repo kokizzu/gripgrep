@@ -1290,7 +1290,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_deep` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_path_should_be_under_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_skip_bom.rs [gitignore_skip_bom-76c43f072d7a5989]::gitignore_skip_bom` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `tests/gitignore_skip_bom.rs [gitignore_skip_bom-76c43f072d7a5989]::gitignore_skip_bom` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::basic` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::error` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_after_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

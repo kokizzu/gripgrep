@@ -5030,6 +5030,9 @@ fn load_ignore_file(
         offset += count;
     }
     var start = 0;
+    if contents.len >= 3 && contents[0] == 0xEF && contents[1] == 0xBB && contents[2] == 0xBF {
+        start = 3;
+    }
     while start < contents.len {
         let relative_newline = find(contents[start..], "\n");
         let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
