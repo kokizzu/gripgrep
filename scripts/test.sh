@@ -2905,6 +2905,30 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+for summary_runner in run_isolated_rg run_isolated_gg; do
+    "$summary_runner" --count Watson < sherlock > "$TASK_TMP/summary-count-no-path-$summary_runner"
+done
+printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/summary-count-no-path-run_isolated_rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/summary-count-no-path-run_isolated_gg"
+
+expect_printer_path_output summary-count-no-filename \
+    $'2\n' --count --no-filename Watson
+
+for summary_runner in run_isolated_rg run_isolated_gg; do
+    if "$summary_runner" --quiet 'Watson|Sherlock' sherlock \
+        > "$TASK_TMP/summary-quiet-$summary_runner"; then
+        summary_status=0
+    else
+        summary_status=$?
+    fi
+    [[ "$summary_status" -eq 0 && ! -s "$TASK_TMP/summary-quiet-$summary_runner" ]] || {
+        printf 'expected %s quiet match to exit 0 without output, got status %s\n' \
+            "$summary_runner" "$summary_status" >&2
+        exit 1
+    }
+done
+
 "$TASK_TMP/gg" -S word smart-case.txt > "$TASK_TMP/actual"
 printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

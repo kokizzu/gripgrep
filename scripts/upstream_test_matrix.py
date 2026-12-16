@@ -42,7 +42,7 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
-    "printer-api-internals": "Internal-only: Rust StandardBuilder tests here exercise private sink configuration and accessors that ripgrep's CLI does not expose: the `stats` flag for omitted-match counts and per-sink statistics snapshots/aggregation (including elapsed time, byte counts, and match counters), an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes.",
+    "printer-api-internals": "Internal-only: Rust StandardBuilder/SummaryBuilder tests here exercise private sink behaviors that ripgrep's CLI cannot invoke or inspect: per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows.",
@@ -183,6 +183,10 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "standard::tests::per_match_multi_line2_only_first_line",
             "standard::tests::per_match_multi_line3",
             "standard::tests::per_match_multi_line3_only_first_line",
+            "summary::tests::count_path_field_separator",
+            "summary::tests::path_with_match_error",
+            "summary::tests::path_without_match_error",
+            "summary::tests::quiet_with_stats",
         }:
             return "printer-api-internals"
         if name.startswith(("json::", "jsont::")):
