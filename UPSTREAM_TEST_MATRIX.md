@@ -35,7 +35,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
-| `printer-output` | Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows. |
+| `printer-output` | Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs. |
 | `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows. |
 | `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh. |
 | `statistics` | Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows. |
@@ -872,10 +872,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_no_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_no_heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading_multiple` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading_multiple` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_context_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
@@ -900,7 +900,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_matches_multi_line3` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_matches_multi_line4` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading_multiple` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading_multiple` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::only_matching` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::only_matching_max_columns` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::only_matching_max_columns_multi_line1` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |

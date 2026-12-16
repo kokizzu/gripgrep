@@ -160,6 +160,49 @@ expect_printer_path_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_two_context_search_output() {
+    local label="$1"
+    local expected="$2"
+    local heading_option="$3"
+    local -a options=(
+        "$heading_option" --no-filename --before-context=1 --after-context=1
+        --context-separator=--abc--
+    )
+    (
+        run_isolated_rg "${options[@]}" Watson "$TASK_TMP/printer-sherlock.txt"
+        printf '%s\n' --xyz--
+        run_isolated_rg "${options[@]}" Watson "$TASK_TMP/printer-sherlock.txt"
+    ) > "$TASK_TMP/$label-rg"
+    (
+        run_isolated_gg "${options[@]}" Watson "$TASK_TMP/printer-sherlock.txt"
+        printf '%s\n' --xyz--
+        run_isolated_gg "${options[@]}" Watson "$TASK_TMP/printer-sherlock.txt"
+    ) > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
+expect_printer_two_path_search_output() {
+    local label="$1"
+    local expected="$2"
+    local heading_option="$3"
+    local -a options=(--with-filename "$heading_option" --no-line-number)
+    (
+        cd "$TASK_TMP/data"
+        run_isolated_rg "${options[@]}" Watson sherlock
+        run_isolated_rg "${options[@]}" Sherlock sherlock
+    ) > "$TASK_TMP/$label-rg"
+    (
+        cd "$TASK_TMP/data"
+        run_isolated_gg "${options[@]}" Watson sherlock
+        run_isolated_gg "${options[@]}" Sherlock sherlock
+    ) > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -1464,6 +1507,18 @@ expect_printer_path_output printer-heading \
 expect_printer_path_output printer-no-heading \
     $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --with-filename --no-heading --no-line-number Watson
+expect_printer_two_context_search_output printer-context-break-multiple-no-heading \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n--xyz--\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --no-heading
+expect_printer_two_context_search_output printer-context-break-multiple-heading \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n--xyz--\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --heading
+expect_printer_two_path_search_output printer-heading-multiple \
+    $'sherlock\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nbut Doctor Watson has to have it taken out for him and dusted,\nsherlock\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nbe, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --heading
+expect_printer_two_path_search_output printer-no-heading-multiple \
+    $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\nsherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --no-heading
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
