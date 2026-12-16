@@ -24,8 +24,8 @@ LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
 RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
-    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 236 pinned globset match, syntax-error, token-witness, regex-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
-    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 273 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 236 have equivalent CLI cases.",
+    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
+    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases.",
     "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
     "ignore-walking": "Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows.",
@@ -639,7 +639,15 @@ def update_glob_port_results(output: Path, report: Path, expected_ids: set[str] 
     ported = internal = failed = 0
     for line in lines:
         identifier = row_id(line)
-        if identifier is None or "[globset-" not in identifier or "]::glob::tests::" not in identifier:
+        is_globset_test = (
+            identifier is not None
+            and "[globset-" in identifier
+            and (
+                "]::glob::tests::" in identifier
+                or "]::tests::" in identifier
+            )
+        )
+        if not is_globset_test:
             changed.append(line)
             continue
         test_name = identifier.rsplit("::", 1)[-1]

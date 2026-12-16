@@ -286,7 +286,7 @@ def invocation_end(source: str, open_paren: int) -> int:
     return index - 1
 
 
-def extract(source_path: Path) -> list[dict[str, object]]:
+def extract(source_path: Path, library_path: Path | None = None) -> list[dict[str, object]]:
     source = source_path.read_text(encoding="utf-8")
     cases: list[dict[str, object]] = []
     for match in INVOCATION.finditer(source):
@@ -343,6 +343,41 @@ def extract(source_path: Path) -> list[dict[str, object]]:
             "options": "default",
             "source_line": source.count("\n", 0, depth_test.start()) + 1,
         })
+    separator_test = re.search(r"(?m)^\s*fn class_literal_separator\(\)\s*\{", source)
+    if separator_test:
+        cases.append({
+            "id": "class_literal_separator",
+            "kind": "scenario-set",
+            "scenarios": [
+                {"pattern": "*[/]*", "path": "a/b", "matches": False},
+                {"pattern": "[ -~]", "path": "a", "matches": True},
+            ],
+            "unrepresented_assertions": [
+                "The API-only assertions use '/' as a candidate byte in '[^a]*' and '[ -~]'; filesystem traversal cannot produce that absolute-style path as a relative file."
+            ],
+            "source_line": source.count("\n", 0, separator_test.start()) + 1,
+        })
+    if library_path is not None:
+        library_source = library_path.read_text(encoding="utf-8")
+        basename_test = re.search(r"(?m)^\s*fn basename_regex_with_path_rules\(\)\s*\{", library_source)
+        if basename_test:
+            scenarios = []
+            for pattern, expected_paths in (
+                ("**/.venv*", {"src/.venv-new", "src/.venv.pyc", "src/nested/.venv.pyc"}),
+                ("**/*.py[cod]", {"src/module.pyc", "src/nested/module.pyc", "src/.venv.pyc", "src/nested/.venv.pyc"}),
+                ("src/*", {"src/module.pyc", "src/.venv-new", "src/.venv.pyc"}),
+            ):
+                for path in (
+                    "src/module.pyc", "src/nested/module.pyc", "src/.venv-new",
+                    "src/.venv.pyc", "src/nested/.venv.pyc",
+                ):
+                    scenarios.append({"pattern": pattern, "path": path, "matches": path in expected_paths})
+            cases.append({
+                "id": "basename_regex_with_path_rules",
+                "kind": "scenario-set",
+                "scenarios": scenarios,
+                "source_line": library_source.count("\n", 0, basename_test.start()) + 1,
+            })
     if not cases:
         raise ValueError(f"no glob match examples found in {source_path}")
     return cases
@@ -351,9 +386,10 @@ def extract(source_path: Path) -> list[dict[str, object]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--library-input", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    cases = extract(args.input)
+    cases = extract(args.input, args.library_input)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(
         json.dumps({"upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f", "cases": cases}, ensure_ascii=False, indent=2) + "\n",

@@ -2284,6 +2284,108 @@
       "path": "a",
       "options": "default",
       "source_line": 1432
+    },
+    {
+      "id": "class_literal_separator",
+      "kind": "scenario-set",
+      "scenarios": [
+        {
+          "pattern": "*[/]*",
+          "path": "a/b",
+          "matches": false
+        },
+        {
+          "pattern": "[ -~]",
+          "path": "a",
+          "matches": true
+        }
+      ],
+      "unrepresented_assertions": [
+        "The API-only assertions use '/' as a candidate byte in '[^a]*' and '[ -~]'; filesystem traversal cannot produce that absolute-style path as a relative file."
+      ],
+      "source_line": 1913
+    },
+    {
+      "id": "basename_regex_with_path_rules",
+      "kind": "scenario-set",
+      "scenarios": [
+        {
+          "pattern": "**/.venv*",
+          "path": "src/module.pyc",
+          "matches": false
+        },
+        {
+          "pattern": "**/.venv*",
+          "path": "src/nested/module.pyc",
+          "matches": false
+        },
+        {
+          "pattern": "**/.venv*",
+          "path": "src/.venv-new",
+          "matches": true
+        },
+        {
+          "pattern": "**/.venv*",
+          "path": "src/.venv.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "**/.venv*",
+          "path": "src/nested/.venv.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "**/*.py[cod]",
+          "path": "src/module.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "**/*.py[cod]",
+          "path": "src/nested/module.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "**/*.py[cod]",
+          "path": "src/.venv-new",
+          "matches": false
+        },
+        {
+          "pattern": "**/*.py[cod]",
+          "path": "src/.venv.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "**/*.py[cod]",
+          "path": "src/nested/.venv.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "src/*",
+          "path": "src/module.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "src/*",
+          "path": "src/nested/module.pyc",
+          "matches": false
+        },
+        {
+          "pattern": "src/*",
+          "path": "src/.venv-new",
+          "matches": true
+        },
+        {
+          "pattern": "src/*",
+          "path": "src/.venv.pyc",
+          "matches": true
+        },
+        {
+          "pattern": "src/*",
+          "path": "src/nested/.venv.pyc",
+          "matches": false
+        }
+      ],
+      "source_line": 1314
     }
   ]
 }

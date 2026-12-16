@@ -21,6 +21,44 @@ UNREPRESENTABLE = {
 
 def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> tuple[str, str]:
     name = str(case["id"])
+    if case["kind"] == "scenario-set":
+        for scenario_number, scenario in enumerate(case["scenarios"]):
+            pattern = str(scenario["pattern"])
+            path = str(scenario["path"])
+            case_root = root / f"{number:04d}-{name}-{scenario_number:02d}"
+            case_root.mkdir()
+            target = case_root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("probe\n", encoding="utf-8")
+            cli_pattern = pattern
+            if not cli_pattern.startswith("/") and "/" not in cli_pattern:
+                cli_pattern = "/" + cli_pattern
+            command = [str(binary), "--files", "--hidden", "--no-ignore", "--glob", cli_pattern, "."]
+            environment = os.environ.copy()
+            environment.pop("RIPGREP_CONFIG_PATH", None)
+            completed = subprocess.run(
+                command,
+                cwd=case_root,
+                env=environment,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            output = completed.stdout.decode("utf-8", errors="replace").splitlines()
+            normalized = {line[2:] if line.startswith("./") else line for line in output}
+            observed = path in normalized
+            expected = bool(scenario["matches"])
+            if completed.returncode not in (0, 1) or observed != expected:
+                detail = completed.stderr.decode("utf-8", errors="replace").strip()
+                return "fail", (
+                    f"scenario {scenario_number} pattern {pattern!r} path {path!r}: "
+                    f"expected {'match' if expected else 'no match'}, observed "
+                    f"{'match' if observed else 'no match'}; exit {completed.returncode}: {detail}"
+                )
+        unrepresented = case.get("unrepresented_assertions", [])
+        if unrepresented:
+            return "pass-with-option-note", "; ".join(map(str, unrepresented))
+        return "pass", ""
     path = str(case["path"])
     pattern = str(case["pattern"])
     option = str(case["options"])

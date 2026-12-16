@@ -19,8 +19,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; see tests/feature.rs::*invalid* and tests/regression.rs::*error* rows. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
-| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 273 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 236 have equivalent CLI cases. |
-| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 236 pinned globset match, syntax-error, token-witness, regex-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
+| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases. |
+| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
@@ -446,7 +446,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_excludes_separator` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_excludes_separator_range` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_includes_separator` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_literal_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_literal_separator` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::class_separator_range` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::cls10` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -761,7 +761,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::pathutil::tests::normal4` | Rust unit/doc | pending | pass | not-applicable | Coverage: path-helpers |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_literal_length_filter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_regex_parent_component` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_regex_with_path_rules` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::basename_regex_with_path_rules` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::debug` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::debug_impl_is_concise` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::default_set_is_empty_works` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |

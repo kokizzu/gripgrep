@@ -118,7 +118,7 @@ upstream-workspace-test: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py workspace-test --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
 
 generate-upstream-glob-cases:
-	@python3 scripts/generate_upstream_glob_cases.py --input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/glob.rs" --output tests/data/upstream_globset_cases.json
+	@python3 scripts/generate_upstream_glob_cases.py --input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/glob.rs" --library-input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/lib.rs" --output tests/data/upstream_globset_cases.json
 
 upstream-glob-port-test: build
 	@python3 scripts/test_upstream_glob_cases.py --binary "$(abspath $(UPSTREAM_TEST_BINARY))" --cases tests/data/upstream_globset_cases.json --report build/upstream_globset_results.json
