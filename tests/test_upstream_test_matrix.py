@@ -8,7 +8,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.upstream_test_matrix import update_glob_port_results, update_narrow_test_result
+from scripts.upstream_test_matrix import (
+    update_glob_port_results,
+    update_narrow_test_result,
+    update_unit_doc_results,
+)
 
 
 TEST_ID = "tests/feature.rs::f362_u64_to_narrow_usize_overflow"
@@ -79,6 +83,22 @@ class GlobPortResultTests(unittest.TestCase):
             }), encoding="utf-8")
             self.assertEqual(update_glob_port_results(matrix, report), (0, 0, 1))
             self.assertIn("| Rust unit/doc | pending | fail |", matrix.read_text(encoding="utf-8"))
+
+
+class UnitDocResultTests(unittest.TestCase):
+    def test_preserves_verified_goose_port_status(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text(
+                "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |\n"
+                "| --- | --- | --- | --- | --- | --- |\n"
+                "| `unittests src/lib.rs [grep_printer-test]::json::tests::missing_crlf` | Rust unit/doc | ported | pass | not-applicable | Coverage: json-output |\n",
+                encoding="utf-8",
+            )
+            output = "Running unittests src/lib.rs (grep_printer-test)\ntest json::tests::missing_crlf ... ok\n"
+            update_unit_doc_results(matrix, output, root / "test.log")
+            self.assertIn("| Rust unit/doc | ported | pass | not-applicable |", matrix.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

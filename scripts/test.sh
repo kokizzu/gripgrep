@@ -268,6 +268,10 @@ printf 'before\nhit "quoted"\n' > "$TASK_TMP/data/json.txt"
 printf 'before\r\nhit\r\n' > "$TASK_TMP/data/json-crlf.txt"
 printf 'test\r\n\n' > "$TASK_TMP/data/json-crlf-empty.txt"
 printf '\377\n' > "$TASK_TMP/data/json-bytes.txt"
+printf 'Watson one\nWatson two\nWatson three\n' > "$TASK_TMP/data/json-max-matches.txt"
+printf 'a\nb\nc\nd\ne\nd\ne\nd\ne\nd\ne\n' > "$TASK_TMP/data/json-max-matches-context.txt"
+printf '\377\n\377f\n\377fo\n\377foo\n\377foob\n\377fooba\n\377foobar\n' > "$TASK_TMP/data/json-base64.txt"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew \000 from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.' > "$TASK_TMP/data/json-binary.txt"
 printf 'pre\n.a1\n.b2 .a3\n.b4\n.c5\npost\n' > "$TASK_TMP/data/json-multiline.txt"
 printf 'left\nright\n' > "$TASK_TMP/data/multiline-any.txt"
 printf 'match one\n' > "$TASK_TMP/data/input-one.txt"
@@ -2041,6 +2045,22 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --json -B1 hit json.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 5 and .[0].type == "begin" and .[0].data.path.text == "json.txt" and .[1].type == "context" and .[1].data.lines.text == "before\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == "hit \"quoted\"\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 7 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 3 and .[3].type == "end" and .[4].type == "summary"' "$TASK_TMP/actual" > /dev/null
 
+"$TASK_TMP/gg" --json --max-count 1 Watson json-max-matches.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 4 and .[0].type == "begin" and .[1].type == "match" and .[1].data.line_number == 1 and .[2].type == "end" and .[2].data.binary_offset == null and .[3].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json --after-context 2 --max-count 1 d json-max-matches-context.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 6 and .[0].type == "begin" and .[1].type == "match" and .[1].data.lines.text == "d\n" and .[2].type == "context" and .[2].data.lines.text == "e\n" and .[3].type == "context" and .[3].data.lines.text == "d\n" and .[4].type == "end" and .[5].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
+set +e
+"$TASK_TMP/gg" --json DOES_NOT_MATCH json.txt > "$TASK_TMP/actual"
+json_no_match_status=$?
+set -e
+[[ "$json_no_match_status" -eq 1 ]] || {
+    printf 'expected a no-match JSON search to exit 1, got %s\n' "$json_no_match_status" >&2
+    exit 1
+}
+jq -e -s 'length == 1 and .[0].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
 "$TASK_TMP/gg" --json -r '<$0>' hit json.txt > "$TASK_TMP/actual"
 jq -e -s '.[1].type == "match" and .[1].data.submatches[0].replacement.text == "<hit>"' "$TASK_TMP/actual" > /dev/null
 
@@ -2049,6 +2069,15 @@ jq -e -s 'length == 4 and .[1].type == "match" and .[1].data.lines.bytes == "/wo
 
 "$TASK_TMP/gg" --json --crlf -B1 'hit$' json-crlf.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 5 and .[1].type == "context" and .[1].data.lines.text == "before\r\n" and .[2].type == "match" and .[2].data.lines.text == "hit\r\n" and .[2].data.absolute_offset == 8 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].end == 3' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json hit json-crlf.txt > "$TASK_TMP/actual"
+jq -e -s '.[1].type == "match" and .[1].data.lines.text == "hit\r\n" and .[1].data.submatches[0].match.text == "hit" and .[1].data.submatches[0].end == 3' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json '(?-u).+' json-base64.txt > "$TASK_TMP/actual"
+jq -e -s '[.[] | select(.type == "match") | .data.submatches[0].match.bytes] == ["/w==", "/2Y=", "/2Zv", "/2Zvbw==", "/2Zvb2I=", "/2Zvb2Jh", "/2Zvb2Jhcg=="]' "$TASK_TMP/actual" > /dev/null
+
+"$TASK_TMP/gg" --json Watson json-binary.txt > "$TASK_TMP/actual"
+jq -e -s 'length == 4 and .[0].type == "begin" and .[1].type == "match" and .[1].data.line_number == 1 and .[2].type == "end" and .[2].data.binary_offset == 212 and .[3].type == "summary"' "$TASK_TMP/actual" > /dev/null
 
 "$TASK_TMP/gg" --json --multiline -C1 '\.a[0-9]\n\.b[0-9]|\.c[0-9]' json-multiline.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 7 and .[1].type == "context" and .[1].data.lines.text == "pre\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == ".a1\n.b2 .a3\n.b4\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 4 and .[2].data.submatches[0].match.text == ".a1\n.b2" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 7 and .[2].data.submatches[1].match.text == ".a3\n.b4" and .[2].data.submatches[1].start == 8 and .[2].data.submatches[1].end == 15 and .[3].data.lines.text == ".c5\n" and .[3].data.absolute_offset == 20 and .[4].type == "context" and .[4].data.lines.text == "post\n" and .[4].data.absolute_offset == 24 and .[5].type == "end" and .[6].type == "summary"' "$TASK_TMP/actual" > /dev/null

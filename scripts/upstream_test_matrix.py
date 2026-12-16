@@ -39,6 +39,7 @@ COVERAGE_DESCRIPTIONS = {
     "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows.",
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
+    "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior.",
     "printer-output": "Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows.",
@@ -49,7 +50,7 @@ COVERAGE_DESCRIPTIONS = {
 }
 INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
-    "matcher-api", "decompression-matcher-internals",
+    "matcher-api", "decompression-matcher-internals", "json-printer-internals",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -126,6 +127,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_pcre2-" in target:
         return "pcre2-wrapper"
     if "[grep_printer-" in target:
+        if name == "json::tests::always_begin_end_no_match":
+            return "json-printer-internals"
         if name.startswith(("json::", "jsont::")):
             return "json-output"
         if name.startswith("hyperlink::"):
@@ -722,7 +725,10 @@ def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[
             if identifier is not None:
                 missing.add(identifier)
         parts = line.split("|")
-        parts[3] = " internal-only " if key in INTERNAL_ONLY_COVERAGE else " pending "
+        if key in INTERNAL_ONLY_COVERAGE:
+            parts[3] = " internal-only "
+        elif parts[3].strip() not in ("ported", "expected-difference"):
+            parts[3] = " pending "
         parts[4] = f" {result_text} "
         parts[6] = f" {note} "
         changed.append("|".join(parts))

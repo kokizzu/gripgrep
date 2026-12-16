@@ -843,6 +843,7 @@ root struct SearchState {
     JsonFileBytesSearched:  i64,
     JsonFileMatchedLines:   i64,
     JsonFileMatches:        i64,
+    JsonBinaryOffset:       i64,
     JsonFileStartNs:        i64,
     JsonSearches:           i64,
     JsonSearchesWithMatch:  i64,
@@ -2649,7 +2650,10 @@ fn finish_json_path(path: const u8[:], file_matches: i64, options: const SearchO
         var row: u8[>..] = [];
         row.append("{\"type\":\"end\",\"data\":{\"path\":");
         append_json_path(row, path, options);
-        row.append(",\"binary_offset\":null,\"stats\":");
+        row.append(",\"binary_offset\":");
+        if state.JsonBinaryOffset < 0 { row.append("null"); }
+        else { format_int(row, state.JsonBinaryOffset); }
+        row.append(",\"stats\":");
         append_json_stats(row, elapsed_ns, 1, if file_matches > 0 { 1 } else { 0 }, state.JsonFileBytesSearched,
             state.JsonFileBytesPrinted, state.JsonFileMatchedLines, state.JsonFileMatches);
         row.append("}}\n");
@@ -3892,6 +3896,7 @@ fn search_file(
         state.JsonFileBytesSearched = 0;
         state.JsonFileMatchedLines = 0;
         state.JsonFileMatches = 0;
+        state.JsonBinaryOffset = -1;
         state.JsonFileStartNs = monotonic_ns();
     }
     if options.Stats && !options.Json { state.StatsSearches += 1; }
@@ -3930,7 +3935,7 @@ fn search_file(
         }
     }
 
-    if reader_handle == 0 && encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData {
+    if reader_handle == 0 && encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData && !options.Json {
         var prefix: u8[>..] = [];
         let prefix_size = if options.MaxBytes < 0 {
             read_file(path, 0, BINARY_BUFFER_BYTES, prefix)
@@ -3998,6 +4003,15 @@ fn search_file(
             if !options.Text && !options.NullData {
                 let relative_nul = find_any(chunk, BINARY_BYTE_SET);
                 if relative_nul >= 0 {
+                    if options.Json {
+                        data.append(chunk[..relative_nul]);
+                        state.JsonFileBytesSearched = data.len;
+                        state.JsonBinaryOffset = data.len;
+                        iconv_close(iconv_handle);
+                        finish_search_reader(path, reader_handle, state);
+                        search_multiline(path, show_filename, data, options, expression, state, output);
+                        return;
+                    }
                     iconv_close(iconv_handle);
                     if !implicit || options.BinarySearchAndSuppress {
                         var binary_handle = 0;
@@ -4086,10 +4100,26 @@ fn search_file(
         let chunk_start = offset;
         offset += chunk.len;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        let relative_nul = if !options.Text && !options.NullData && (!options.Mmap || reader_handle != 0) {
+        let relative_nul = if !options.Text && !options.NullData && (!options.Mmap || reader_handle != 0 || options.Json) {
             find_any(chunk, BINARY_BYTE_SET)
         } else { -1 };
         if relative_nul >= 0 {
+            if options.Json {
+                process_chunk(path, show_filename, chunk[..relative_nul], line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+                if !context.Stopped && line.len > 0 {
+                    process_line(path, show_filename, line, next_line, next_offset, false,
+                        options, expression, file_matches, state, context, output);
+                    next_offset += line.len;
+                    line = [];
+                }
+                state.JsonBinaryOffset = chunk_start + relative_nul;
+                state.JsonFileBytesSearched = state.JsonBinaryOffset;
+                iconv_close(iconv_handle);
+                finish_search_reader(path, reader_handle, state);
+                finish_search_path(path, show_filename, options, file_matches, state, output);
+                return;
+            }
             let detection_boundary = (chunk_start + relative_nul) / BINARY_BUFFER_BYTES * BINARY_BUFFER_BYTES;
             let safe_bytes = max(0, detection_boundary - chunk_start);
             if safe_bytes > 0 {
@@ -4166,6 +4196,7 @@ fn search_stdin(
         state.JsonFileBytesSearched = 0;
         state.JsonFileMatchedLines = 0;
         state.JsonFileMatches = 0;
+        state.JsonBinaryOffset = -1;
         state.JsonFileStartNs = monotonic_ns();
     }
 

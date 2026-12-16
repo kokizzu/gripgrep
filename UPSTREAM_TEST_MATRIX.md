@@ -27,6 +27,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
 | `ignore-walking` | Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
+| `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows. |
 | `matcher-api` | Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases. |
 | `path-helpers` | Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows. |
@@ -857,13 +858,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_format` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_invalid` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_valid` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::always_begin_end_no_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::binary_detection` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::max_matches` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::max_matches_after_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::missing_crlf` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::no_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::jsont::tests::base64_basic` | Rust unit/doc | pending | pass | not-applicable | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::always_begin_end_no_match` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: json-printer-internals |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::binary_detection` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::max_matches` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::max_matches_after_context` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::missing_crlf` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::no_match` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::jsont::tests::base64_basic` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
