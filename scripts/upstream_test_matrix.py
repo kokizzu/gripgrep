@@ -143,8 +143,10 @@ def unit_doc_coverage_key(identifier: str) -> str:
             if name.endswith("last_matching_command_takes_precedence"):
                 return "decompression-matcher-internals"
             return "compressed-input"
-        if name.startswith(("hostname::", "human::")):
+        if name.startswith("hostname::"):
             return "statistics"
+        if name.startswith("human::"):
+            return "cli-options"
         if name.startswith("process::"):
             return "preprocessor"
         return "cli-options"

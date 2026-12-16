@@ -43,6 +43,31 @@ compare_file_list_set() {
     diff -u "$TASK_TMP/$label-known.sorted" "$TASK_TMP/$label-gg.sorted"
 }
 
+expect_bad_max_filesize() {
+    local size="$1"
+    local message="$2"
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg --max-filesize "$size" --files "$TASK_TMP/data" \
+        > "$TASK_TMP/max-filesize-rg" 2> "$TASK_TMP/max-filesize-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --max-filesize "$size" --files "$TASK_TMP/data" \
+        > "$TASK_TMP/max-filesize-gg" 2> "$TASK_TMP/max-filesize-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected rg and gg to reject --max-filesize %q with status 2; got rg=%s gg=%s\n' \
+            "$size" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    rg -q "$message" "$TASK_TMP/max-filesize-gg-error"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -1353,6 +1378,12 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/column-actual"
     "$TASK_TMP/gg" --max-filesize 50 --files > "$TASK_TMP/actual"
     "$TASK_TMP/gg" --max-filesize=50 --files > "$TASK_TMP/equals-actual"
     "$TASK_TMP/gg" --max-filesize 50 --count needle . > "$TASK_TMP/search-actual"
+
+    run_isolated_rg --sort path --max-filesize 1G --files > "$TASK_TMP/max-filesize-g-expected"
+    run_isolated_gg --sort path --max-filesize 1G --files > "$TASK_TMP/max-filesize-g-actual"
+    printf '%s\n' 'bar' 'foo' > "$TASK_TMP/max-filesize-g-known"
+    compare_file_list_set max-filesize-g "$TASK_TMP/max-filesize-g-expected" \
+        "$TASK_TMP/max-filesize-g-actual" "$TASK_TMP/max-filesize-g-known"
 )
 printf 'foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -1391,6 +1422,11 @@ status=$?
 set -e
 [[ "$status" -eq 2 ]] || { printf 'expected an overflowing --max-filesize suffix to fail, got %s\n' "$status" >&2; exit 1; }
 rg -q 'size too big' "$TASK_TMP/error" || { printf 'expected a size overflow diagnostic for --max-filesize\n' >&2; exit 1; }
+
+expect_bad_max_filesize '' 'invalid format for size'
+expect_bad_max_filesize a 'invalid format for size'
+expect_bad_max_filesize 123T 'invalid format for size'
+expect_bad_max_filesize 9999999999999999G 'size too big'
 
 "$TASK_TMP/gg" --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
