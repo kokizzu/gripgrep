@@ -3324,6 +3324,81 @@ printf 'foo\nfoo\n' > absolute-start.txt
 printf '\n\ntest\n' > color-empty-match.txt
 printf 'Sherlock\n' > color-style.txt
 printf 'foo\nbar\n' > color-context-path.txt
+printf 'x Sherlock\n' > column-option.txt
+
+# Port the pinned flags::defs::test_column parser cases through the public CLI.
+for column_flags in '' '--column' '--column --no-column' '--no-column --column'; do
+    # Intentional word splitting: these are fixed CLI flag sequences.
+    # shellcheck disable=SC2086
+    run_isolated_rg --no-heading --no-filename -n $column_flags Sherlock column-option.txt > "$TASK_TMP/expected"
+    # shellcheck disable=SC2086
+    run_isolated_gg --no-heading --no-filename -n $column_flags Sherlock column-option.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+# Port flags::defs::test_color: accepted modes, repeated-option precedence,
+# and invalid values. Compare visible color output with ripgrep in the same
+# redirected-stdout environment (so auto mode is non-coloring).
+for color_mode in never auto always ansi; do
+    run_isolated_rg -H --no-heading --no-line-number --colors=match:none \
+        --color "$color_mode" Sherlock color-style.txt > "$TASK_TMP/expected"
+    run_isolated_gg -H --no-heading --no-line-number --colors=match:none \
+        --color "$color_mode" Sherlock color-style.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+run_isolated_rg -H --no-heading --no-line-number --colors=match:none \
+    --color always --color never Sherlock color-style.txt > "$TASK_TMP/expected"
+run_isolated_gg -H --no-heading --no-line-number --colors=match:none \
+    --color always --color never Sherlock color-style.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg -H --no-heading --no-line-number --colors=match:none \
+    --color never --color always Sherlock color-style.txt > "$TASK_TMP/expected"
+run_isolated_gg -H --no-heading --no-line-number --colors=match:none \
+    --color never --color always Sherlock color-style.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg -H --no-heading --no-line-number --colors=match:none \
+    --color=never Sherlock color-style.txt > "$TASK_TMP/expected"
+run_isolated_gg -H --no-heading --no-line-number --colors=match:none \
+    --color=never Sherlock color-style.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+for invalid_color in foofoo Always; do
+    rg_status=0
+    gg_status=0
+    if run_isolated_rg --color "$invalid_color" Sherlock color-style.txt \
+        > /dev/null 2> "$TASK_TMP/rg-color-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --color "$invalid_color" Sherlock color-style.txt \
+        > /dev/null 2> "$TASK_TMP/gg-color-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected invalid --color %q to exit 2; got rg=%s gg=%s\n' \
+            "$invalid_color" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+done
+
+# Port flags::defs::test_colors: all source-case specifications are accepted
+# in order and can be combined, even when rendering is disabled.
+for color_specs in '' \
+    '--colors match:fg:magenta' \
+    '--colors match:fg:magenta --colors line:bg:yellow' \
+    '--colors highlight:bg:240' \
+    '--colors match:fg:magenta --colors highlight:bg:blue'; do
+    # Intentional word splitting: these are fixed CLI option/value pairs.
+    # shellcheck disable=SC2086
+    run_isolated_rg --color never --no-heading --no-filename $color_specs \
+        Sherlock color-style.txt > "$TASK_TMP/expected"
+    # shellcheck disable=SC2086
+    run_isolated_gg --color never --no-heading --no-filename $color_specs \
+        Sherlock color-style.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
 
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
