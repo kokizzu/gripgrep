@@ -906,6 +906,9 @@ printf 'keep.rs\n!drop.rs\n' \
 printf '!keep.rs\n' \
     > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/.ignore"
 : > "$TASK_TMP/walk-incremental-glob-overrides-ancestor/blocked/keep.rs"
+mkdir -p "$TASK_TMP/walk-incremental-file-types/src"
+: > "$TASK_TMP/walk-incremental-file-types/src/lib.rs"
+: > "$TASK_TMP/walk-incremental-file-types/README.md"
 mkdir -p "$TASK_TMP/walk-dot-dash-root/-"
 : > "$TASK_TMP/walk-dot-dash-root/-/file"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
@@ -1792,6 +1795,18 @@ done
         "$TASK_TMP/upstream-incremental-glob-overrides-ancestor-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-glob-overrides-ancestor-gg"
+)
+
+# Ported from incremental::tests::file_types_are_applied.
+(
+    cd "$TASK_TMP/walk-incremental-file-types"
+    printf 'src/lib.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-file-types 0 \
+        --sort path --files --type-add 'rust:*.rs' --type rust
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-file-types-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-file-types-gg"
 )
 
 # Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.
