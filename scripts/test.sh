@@ -20,6 +20,8 @@ mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
 mkdir -p "$TASK_TMP/ignore-bom/.git"
 mkdir -p "$TASK_TMP/ignore-path-parent-matrix/.git" "$TASK_TMP/ignore-path-parent-matrix/parent_dir"
+mkdir -p "$TASK_TMP/ignore-bare-negation/after/a" "$TASK_TMP/ignore-bare-negation/cancels/a" "$TASK_TMP/ignore-bare-negation/before/a" "$TASK_TMP/ignore-bare-negation/only/a"
+mkdir -p "$TASK_TMP/ignore-trailing-space/escaped-after" "$TASK_TMP/ignore-trailing-space/unescaped" "$TASK_TMP/ignore-trailing-space/escaped"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -68,6 +70,26 @@ for first in 0 1 2 3; do
         : > "$TASK_TMP/ignore-path-parent-matrix/parent_dir/dir_deep_${suffix}/child_dir/file"
     done
 done
+printf '.venv\n!\n' > "$TASK_TMP/ignore-bare-negation/after/.gitignore"
+printf '*.tmp\n!\n' > "$TASK_TMP/ignore-bare-negation/cancels/.gitignore"
+printf '!\n*.tmp\n' > "$TASK_TMP/ignore-bare-negation/before/.gitignore"
+printf '!\n' > "$TASK_TMP/ignore-bare-negation/only/.gitignore"
+: > "$TASK_TMP/ignore-bare-negation/after/a/.venv"
+: > "$TASK_TMP/ignore-bare-negation/cancels/a/x.tmp"
+: > "$TASK_TMP/ignore-bare-negation/before/a/x.tmp"
+: > "$TASK_TMP/ignore-bare-negation/only/a/x.tmp"
+printf 'foo\\   \n' > "$TASK_TMP/ignore-trailing-space/escaped-after/.gitignore"
+printf 'foo  \n' > "$TASK_TMP/ignore-trailing-space/unescaped/.gitignore"
+printf 'foo\\ \n' > "$TASK_TMP/ignore-trailing-space/escaped/.gitignore"
+: > "$TASK_TMP/ignore-trailing-space/escaped-after/foo"
+: > "$TASK_TMP/ignore-trailing-space/escaped-after/foo "
+: > "$TASK_TMP/ignore-trailing-space/escaped-after/foo  "
+: > "$TASK_TMP/ignore-trailing-space/unescaped/foo"
+: > "$TASK_TMP/ignore-trailing-space/unescaped/foo "
+: > "$TASK_TMP/ignore-trailing-space/unescaped/foo  "
+: > "$TASK_TMP/ignore-trailing-space/escaped/foo"
+: > "$TASK_TMP/ignore-trailing-space/escaped/foo "
+: > "$TASK_TMP/ignore-trailing-space/escaped/foo  "
 printf 'foo\\/\n' > "$TASK_TMP/ignore-escaped-slash/.ignore"
 printf 'test\n' > "$TASK_TMP/ignore-escaped-slash/foo/bar"
 printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
@@ -2520,6 +2542,28 @@ fi
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     rg --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/expected"
     "$TASK_TMP/gg" --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP"
+    rg --hidden --glob '!**/.gitignore' --sort path --files ignore-bare-negation > "$TASK_TMP/expected"
+    printf 'ignore-bare-negation/only/a/x.tmp\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --hidden --glob '!**/.gitignore' --sort path --files ignore-bare-negation > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP"
+    rg --files ignore-trailing-space | LC_ALL=C sort > "$TASK_TMP/expected"
+    printf '%s\n' \
+        'ignore-trailing-space/escaped/foo' \
+        'ignore-trailing-space/escaped/foo  ' \
+        'ignore-trailing-space/escaped-after/foo' \
+        'ignore-trailing-space/escaped-after/foo  ' \
+        'ignore-trailing-space/unescaped/foo ' \
+        'ignore-trailing-space/unescaped/foo  ' | LC_ALL=C sort > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --files ignore-trailing-space | LC_ALL=C sort > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 (

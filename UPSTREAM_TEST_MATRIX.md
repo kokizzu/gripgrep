@@ -25,7 +25,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
-| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the upstream path/parent rule matrix in tests/data/upstream_gitignore_path_or_parents.gitignore, and tests/test.sh's ignore-case fixture. |
+| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, bare-negation and trailing-space rules, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows and the upstream case, parent, negation, and whitespace fixtures in tests/test.sh. |
 | `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
@@ -1149,10 +1149,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig7` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig8` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig9` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_after_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_cancels_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_only` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_ignore_after_bare_negation` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_after_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_cancels_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_only` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_ignore_after_bare_negation` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot1` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot10` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot11` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
@@ -1182,9 +1182,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::regression_106` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::root_directory` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::test_issue_2745` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_escaped_space` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_spaces_after_escaped_space` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_unescaped_spaces` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_spaces_after_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_unescaped_spaces` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::anchored_child_rule_uses_child_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::cached_allowed_parent_matches_children` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::cached_ignored_parent_matches_children` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
