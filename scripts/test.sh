@@ -174,6 +174,21 @@ expect_printer_nonempty_equal() {
     diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_input_output_nul() {
+    local label="$1"
+    local input="$2"
+    local expected="$3"
+    shift 3
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg"
+    printf '%s\0' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_path_output() {
     local label="$1"
     local expected="$2"
@@ -1666,6 +1681,40 @@ expect_printer_input_output printer-regression-crlf-preserve-replacement \
 expect_printer_nonempty_equal printer-regression-empty-crlf-color \
     $'\n' \
     --crlf --color=always 'x?'
+expect_printer_nonempty_equal printer-regression-crlf-colored-preserve \
+    $'hello\nworld\r\n' \
+    --crlf --color=always --colors=match:none .
+expect_printer_output printer-replacement-passthru \
+    $'1:For the doctah Watsons MD of this world, as opposed to the doctah  MD\n2-Holmeses, success in the province of detective work must always\n3:be, to a very large extent, the result of luck. doctah  MD Holmes\n4-can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but doctah Watson MD has to have it taken out for him and dusted,\n6-and exhibited clearly, with a label attached.\n' \
+    --line-number --passthru --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
+expect_printer_output printer-replacement \
+    $'1:For the doctah Watsons MD of this world, as opposed to the doctah  MD\n3:be, to a very large extent, the result of luck. doctah  MD Holmes\n5:but doctah Watson MD has to have it taken out for him and dusted,\n' \
+    --line-number --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
+expect_printer_input_output printer-replacement-multiline-combine-lines \
+    $'hello\nworld\n' \
+    $'1:hello?world?\n' \
+    --multiline --line-number --replace '?$1' $'\n(.)?'
+expect_printer_input_output_nul printer-replacement-multiline-different-line-terminator \
+    $'hello\nworld\n' \
+    '1:hello?world?' \
+    --multiline --null-data --line-number --replace '?' '\n'
+expect_printer_input_output printer-replacement-max-columns-shorter \
+    $'0123456789 Sherlock\n' \
+    $'0123456789 x\n' \
+    --max-columns=13 --replace x Sherlock
+expect_printer_output printer-replacement-max-columns \
+    $'1:[Omitted long line with 2 matches]\n3:be, to a very large extent, the result of luck. doctah  MD Holmes\n5:but doctah Watson MD has to have it taken out for him and dusted,\n' \
+    --line-number --max-columns=67 --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
+expect_printer_output printer-replacement-max-columns-preview1 \
+    $'1:For the doctah Watsons MD of this world, as opposed to the doctah   [... 0 more matches]\n3:be, to a very large extent, the result of luck. doctah  MD Holmes\n5:but doctah Watson MD has to have it taken out for him and dusted,\n' \
+    --line-number --max-columns=67 --max-columns-preview --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
+expect_printer_output printer-replacement-max-columns-preview2 \
+    $'but Doctor Watson xxx taken out for him and [... 1 more match]\nand xxx clearly, with a label attached.\n' \
+    --no-line-number --max-columns=43 --max-columns-preview --replace xxx \
+    'exhibited|dusted|has to have it'
+expect_printer_output printer-replacement-only-matching \
+    $'1:doctah Watsons MD\n1:doctah  MD\n3:doctah  MD\n5:doctah Watson MD\n' \
+    --line-number --only-matching --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

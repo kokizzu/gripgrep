@@ -174,6 +174,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "standard::tests::max_columns_with_count_preview_two_matches",
             "standard::tests::path_terminator",
             "standard::tests::per_match",
+            "standard::tests::replacement_per_match",
             "standard::tests::per_match_multi_line1",
             "standard::tests::per_match_multi_line1_only_first_line",
             "standard::tests::per_match_multi_line2",

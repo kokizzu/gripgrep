@@ -756,6 +756,7 @@ root struct SearchOptions {
     HyperlinkWslPrefix:          u8[>..],
     HyperlinkActive:             bool,
     ColorMatchBackground:        bool,
+    ColorMatchDisabled:          bool,
     ColorLineNone:               bool,
     BinarySearchAndSuppress:     bool,
     Mmap:                        bool,
@@ -2379,9 +2380,10 @@ fn append_replaced_text(
 }
 
 fn append_replaced_preview(
-    output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+    output:     u8[>..]&, text: const u8[:], options: const SearchOptions&,
+    expression: regex::Regex&, terminator_length: i64,
 ) {
-    let limit = min(text.len, options.MaxColumns);
+    let limit = options.MaxColumns;
     var replaced: u8[>..] = [];
     var offset = 0;
     var output_start = 0;
@@ -2405,7 +2407,7 @@ fn append_replaced_preview(
     replaced.append(text[output_start..]);
     let preview_length = min(replaced.len, limit);
     output.append(replaced[..preview_length]);
-    if replaced.len > limit {
+    if replaced.len + terminator_length > limit {
         var marker: u8[>..] = [];
         marker.append(" [... ");
         format_int(marker, remaining);
@@ -3552,6 +3554,10 @@ fn first_match_start(text: const u8[:], options: const SearchOptions&, expressio
     return start;
 }
 
+fn color_printer_uses_crlf(options: const SearchOptions&) -> bool {
+    return options.Crlf && options.ColorAlways && !options.NullData && !options.ColorMatchDisabled;
+}
+
 fn print_line_marked(
     path:            const u8[:], show_filename: bool, line_number: i64,
     absolute_offset: i64, raw_line: const u8[:], context_line: bool, column_number: i64,
@@ -3559,6 +3565,9 @@ fn print_line_marked(
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+    if color_printer_uses_crlf(options) && text.len > 0 && text[text.len - 1] == '\r' {
+        text = text[..text.len - 1];
+    }
     var display_column = column_number;
     let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
     if options.Trim {
@@ -3582,10 +3591,18 @@ fn print_line_marked(
         append_line_field_separator(row, options, context_line);
     }
     let display_text = text[leading..];
-    if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
+    var replaced_display_text: u8[>..] = [];
+    let replaced_for_column_check = options.ReplacementSet && !context_line && options.MaxColumns > 0;
+    if replaced_for_column_check {
+        append_replaced_text(replaced_display_text, display_text, options, expression);
+    }
+    let output_terminator_length = if color_printer_uses_crlf(options) { 2 } else { 1 };
+    let displayed_length = (if replaced_for_column_check { replaced_display_text.len } else { display_text.len })
+        + output_terminator_length;
+    if options.MaxColumns > 0 && displayed_length > options.MaxColumns {
         if options.MaxColumnsPreview {
             if options.ReplacementSet && !context_line {
-                append_replaced_preview(row, display_text, options, expression);
+                append_replaced_preview(row, display_text, options, expression, output_terminator_length);
             } else if options.ColorAlways && !context_line {
                 append_counted_preview(row, display_text, options, expression);
             } else {
@@ -3598,7 +3615,11 @@ fn print_line_marked(
             row.append(if context_line { "[Omitted long context line]" } else { "[Omitted long matching line]" });
         }
     } else if options.ReplacementSet && !context_line {
-        append_replaced_text(row, display_text, options, expression);
+        if replaced_for_column_check {
+            row.append(replaced_display_text);
+        } else {
+            append_replaced_text(row, display_text, options, expression);
+        }
     } else {
         row.append(display_text);
     }
@@ -3606,7 +3627,7 @@ fn print_line_marked(
         let match_start, _ = find_search_match(text, 0, options, expression);
         if match_start >= 0 { row.append("\x1b[K"); }
     }
-    if options.Crlf && options.ColorAlways && !options.NullData {
+    if color_printer_uses_crlf(options) {
         row.append("\r\n");
     } else {
         row.push(record_terminator(options));
@@ -5027,8 +5048,13 @@ fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
             }
         }
     }
-    if value == "match:none" { options.ColorMatchBackground = false; }
-    else if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
+    if value == "match:none" {
+        options.ColorMatchBackground = false;
+        options.ColorMatchDisabled = true;
+    } else if value.len >= 6 && value[..6] == "match:" {
+        options.ColorMatchDisabled = false;
+        if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
+    }
     if value == "path:none" { options.ColorPathNone = true; }
     else if value.len >= 5 && value[..5] == "path:" { options.ColorPathNone = false; }
     if value == "line:none" { options.ColorLineNone = true; }
