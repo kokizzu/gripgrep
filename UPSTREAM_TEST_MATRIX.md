@@ -393,7 +393,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r3527` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3593` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r391` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r391` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r405` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r428_color_context_path` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r428_unrecognized_style` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |

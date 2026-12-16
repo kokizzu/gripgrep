@@ -13,6 +13,7 @@ else
 fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
 mkdir -p "$TASK_TMP/config-test"
+mkdir -p "$TASK_TMP/glob-brace/.git"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
@@ -79,6 +80,10 @@ printf 'A\n' > "$TASK_TMP/data/encoding-label-ascii.txt"
 printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/config-test/sherlock"
 printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/config-test/config-value"
 printf '# persistent options\n--ignore-case\n' > "$TASK_TMP/config-test/.ripgreprc"
+: > "$TASK_TMP/glob-brace/.git/description"
+: > "$TASK_TMP/glob-brace/.git/packed-refs"
+: > "$TASK_TMP/glob-brace/bar.py"
+: > "$TASK_TMP/glob-brace/lock"
 printf '\x41\x00\x0a\x00' > "$TASK_TMP/data/encoding-label-utf16le.txt"
 printf '\x00\x41\x00\x0a' > "$TASK_TMP/data/encoding-label-utf16be.txt"
 printf '\x80\n' > "$TASK_TMP/data/encoding-label-x-user-defined.txt"
@@ -1109,6 +1114,26 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     rg --no-heading -g '!*.log' -n -- needle . | LC_ALL=C sort > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+(
+    cd "$TASK_TMP/glob-brace"
+    "$TASK_TMP/gg" --no-ignore --hidden --follow --files \
+        --glob '!{.git,node_modules,plugged}/**' \
+        --glob '*.{js,json,php,md,styl,scss,sass,pug,html,config,py,cpp,c,go,hs}' > "$TASK_TMP/actual"
+)
+printf 'bar.py\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/glob-brace"
+    "$TASK_TMP/gg" --no-ignore --hidden --files --glob '{bar.py}' > "$TASK_TMP/actual"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+glob_status=0
+"$TASK_TMP/gg" --no-ignore --hidden --files --glob '{}' > "$TASK_TMP/actual" || glob_status=$?
+[[ "$glob_status" -eq 1 ]]
+[[ ! -s "$TASK_TMP/actual" ]]
 
 "$TASK_TMP/gg" -C1 -A2 5 context-override.txt > "$TASK_TMP/actual"
 printf '4\n5\n6\n7\n' > "$TASK_TMP/expected"

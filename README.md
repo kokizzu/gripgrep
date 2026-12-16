@@ -117,8 +117,9 @@ that executable when the command exits.
   and `-uuu` progressively disable VCS/dot ignore files, include hidden paths,
   and report matching binary files.
 - Globs support `*`, `?`, character classes, `**`, leading `/` anchoring,
-  trailing `/` directory rules, and `!` exclusions; later matching `-g`/`-G`
-  rules take precedence. Case-insensitive glob matching folds ASCII only.
+  trailing `/` directory rules, `{a,b}` alternatives, and `!` exclusions;
+  later matching `-g`/`-G` rules take precedence. Case-insensitive glob
+  matching folds ASCII only.
   Nested `.ignore` rules take precedence over `.gitignore`; `.rgignore` rules
   take precedence over both and continue to apply above Git repository roots.
 - Recursive directory traversal, sorted directory entries, and exit statuses
@@ -141,7 +142,7 @@ The regex engine is byte-oriented; `--no-unicode` is accepted because that is
 the engine's current mode, and `--unicode` is not implemented. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially. The
-ignore support does not read global Git exclude files or expand brace
+Ignore-file rules do not read global Git exclude files or expand brace
 alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain

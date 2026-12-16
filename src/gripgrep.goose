@@ -3356,6 +3356,104 @@ fn append_child_path(parent: const u8[:], name: const u8[:]) -> u8[>..] {
     return child;
 }
 
+fn find_glob_brace_group(pattern: const u8[:]) -> i64, i64 {
+    var opening = -1;
+    var depth = 0;
+    var in_class = false;
+    var escaped = false;
+    for index in pattern.len {
+        let byte = pattern[index];
+        if escaped { escaped = false; continue; }
+        if byte == '\\' { escaped = true; continue; }
+        if in_class {
+            if byte == ']' { in_class = false; }
+            continue;
+        }
+        if byte == '[' { in_class = true; }
+        else if byte == '{' {
+            if depth == 0 { opening = index; }
+            depth += 1;
+        } else if byte == '}' && depth > 0 {
+            depth -= 1;
+            if depth == 0 { return opening, index; }
+        }
+    }
+    return -1, -1;
+}
+
+fn find_glob_brace_separator(pattern: const u8[:], close: i64, start: i64) -> i64 {
+    var depth = 0;
+    var in_class = false;
+    var escaped = false;
+    var index = start;
+    while index < close {
+        let byte = pattern[index];
+        if escaped { escaped = false; index += 1; continue; }
+        if byte == '\\' { escaped = true; index += 1; continue; }
+        if in_class {
+            if byte == ']' { in_class = false; }
+            index += 1;
+            continue;
+        }
+        if byte == '[' { in_class = true; }
+        else if byte == '{' { depth += 1; }
+        else if byte == '}' { depth -= 1; }
+        else if byte == ',' && depth == 0 { return index; }
+        index += 1;
+    }
+    return close;
+}
+
+fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: PatternRef[>..]&) {
+    var pending:      u8[>..]         = [];
+    var pending_refs: PatternRef[>..] = [];
+    pending.append(pattern);
+    pending.push(0);
+    pending_refs.push(PatternRef { Start: 0, Length: pattern.len });
+    var cursor = 0;
+    while cursor < pending_refs.len {
+        let reference = pending_refs[cursor];
+        var candidate: u8[>..] = [];
+        candidate.append(pending[reference.Start..reference.Start + reference.Length]);
+        let opening, close = find_glob_brace_group(candidate);
+        if opening < 0 {
+            let start = output.len;
+            output.append(candidate);
+            output.push(0);
+            references.push(PatternRef { Start: start, Length: candidate.len });
+        } else {
+            var alternate_start = opening + 1;
+            var expanded_any = false;
+            while alternate_start <= close {
+                let separator = find_glob_brace_separator(candidate, close, alternate_start);
+                if separator > alternate_start {
+                    var expanded: u8[>..] = [];
+                    expanded.append(candidate[..opening]);
+                    expanded.append(candidate[alternate_start..separator]);
+                    expanded.append(candidate[close + 1..]);
+                    let start = pending.len;
+                    pending.append(expanded);
+                    pending.push(0);
+                    pending_refs.push(PatternRef { Start: start, Length: expanded.len });
+                    expanded_any = true;
+                }
+                if separator == close { break; }
+                alternate_start = separator + 1;
+            }
+            if !expanded_any {
+                var expanded: u8[>..] = [];
+                expanded.append(candidate[..opening]);
+                expanded.append(candidate[close + 1..]);
+                let start = pending.len;
+                pending.append(expanded);
+                pending.push(0);
+                pending_refs.push(PatternRef { Start: start, Length: expanded.len });
+            }
+        }
+        cursor += 1;
+    }
+}
+
 fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive: bool, options: SearchOptions&) -> bool {
     var pattern = value;
     var include = default_include;
@@ -3390,15 +3488,20 @@ fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive:
         report_error("invalid glob pattern: unclosed character class");
         return false;
     }
-    var rule = GlobRule { .. };
-    rule.Include = include;
-    rule.DirectoryOnly = directory_only;
-    rule.Anchored = anchored;
-    rule.CaseInsensitive = case_insensitive;
-    rule.PatternStart = options.GlobText.len;
-    options.GlobText.append(pattern);
-    rule.PatternEnd = options.GlobText.len;
-    options.GlobRules.push(rule);
+    var expanded_data: u8[>..]         = [];
+    var expanded_refs: PatternRef[>..] = [];
+    expand_glob_alternatives(pattern, expanded_data, expanded_refs);
+    for reference in expanded_refs {
+        var rule = GlobRule { .. };
+        rule.Include = include;
+        rule.DirectoryOnly = directory_only;
+        rule.Anchored = anchored;
+        rule.CaseInsensitive = case_insensitive;
+        rule.PatternStart = options.GlobText.len;
+        options.GlobText.append(expanded_data[reference.Start..reference.Start + reference.Length]);
+        rule.PatternEnd = options.GlobText.len;
+        options.GlobRules.push(rule);
+    }
     return true;
 }
 
