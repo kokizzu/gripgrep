@@ -799,6 +799,9 @@ printf 'foo\n' > "$TASK_TMP/walk-explicit-ignore/.not-an-ignore"
 : > "$TASK_TMP/walk-explicit-ignore/a/foo"
 : > "$TASK_TMP/walk-explicit-ignore/bar"
 : > "$TASK_TMP/walk-explicit-ignore/a/bar"
+mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
+: > "$TASK_TMP/walk-no-ignores/a/b/foo"
+: > "$TASK_TMP/walk-no-ignores/x/y/foo"
 mkdir -p "$TASK_TMP/walk-filter/a/b/c" "$TASK_TMP/walk-filter/x/y"
 : > "$TASK_TMP/walk-filter/a/b/foo"
 : > "$TASK_TMP/walk-filter/x/y/foo"
@@ -1634,6 +1637,17 @@ for fixture in custom-ignore custom-ignore-over-ignore custom-ignore-precedence;
         diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
     )
 done
+
+# Ported from ignore::walk::tests::no_ignores; the CLI exposes discovered files,
+# not the directory-entry stream returned by WalkBuilder.
+(
+    cd "$TASK_TMP/walk-no-ignores"
+    printf 'a/b/foo\nx/y/foo\n' > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
 
 # Ported from ignore::walk::tests::filter using the equivalent CLI glob.
 (

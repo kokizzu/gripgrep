@@ -250,6 +250,10 @@ class UnitDocResultTests(unittest.TestCase):
             "custom_ignore_exclusive_use",
             "empty",
             "first_path_not_symlink",
+            "min_depth",
+            "no_read_permissions",
+            "panic_in_parallel",
+            "panic_in_parallel_builder",
         )
         for name in names:
             with self.subTest(name=name):
