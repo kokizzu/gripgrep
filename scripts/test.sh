@@ -52,7 +52,10 @@ printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
 printf 'myfile\n*.html\n' > "$TASK_TMP/ignore-case/.gitignore"
 mkdir -p "$JJ_TMP/git-repo/.git" "$JJ_TMP/jj-repo/.jj" "$JJ_TMP/no-git" "$JJ_TMP/exclude-lowest/.git/info" \
-    "$JJ_TMP/stops-at-git/.git" "$JJ_TMP/stops-at-git/foo/.git"
+    "$JJ_TMP/stops-at-git/.git" "$JJ_TMP/stops-at-git/foo/.git" \
+    "$JJ_TMP/absolute-parent/.git" "$JJ_TMP/absolute-parent/foo" \
+    "$JJ_TMP/absolute-parent-anchored/.git" "$JJ_TMP/absolute-parent-anchored/src/llvm" \
+    "$JJ_TMP/absolute-parent-anchored/src/nested"
 printf 'foo\n!bar\n' > "$JJ_TMP/git-repo/.gitignore"
 printf 'foo\n!bar\n' > "$JJ_TMP/jj-repo/.gitignore"
 printf 'foo\n!bar\n' > "$JJ_TMP/no-git/.gitignore"
@@ -61,6 +64,8 @@ printf '!bar\n' > "$JJ_TMP/exclude-lowest/.ignore"
 printf 'foo\nbar\nbaz\n' > "$JJ_TMP/exclude-lowest/.git/info/exclude"
 printf 'hidden\n' > "$JJ_TMP/stops-at-git/.gitignore"
 printf 'bar\n' > "$JJ_TMP/stops-at-git/.ignore"
+printf 'bar\n' > "$JJ_TMP/absolute-parent/.gitignore"
+printf '/llvm/\nfoo\n' > "$JJ_TMP/absolute-parent-anchored/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 : > "$JJ_TMP/jj-repo/foo"
 : > "$JJ_TMP/jj-repo/bar"
@@ -78,6 +83,12 @@ printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 : > "$JJ_TMP/stops-at-git/bar"
 : > "$JJ_TMP/stops-at-git/foo/hidden"
 : > "$JJ_TMP/stops-at-git/foo/bar"
+: > "$JJ_TMP/absolute-parent/foo/bar"
+: > "$JJ_TMP/absolute-parent/foo/other"
+: > "$JJ_TMP/absolute-parent-anchored/src/keep.txt"
+: > "$JJ_TMP/absolute-parent-anchored/src/llvm/keep.txt"
+: > "$JJ_TMP/absolute-parent-anchored/src/foo"
+: > "$JJ_TMP/absolute-parent-anchored/src/nested/foo"
 : > "$TASK_TMP/ignore-case/foo.html"
 : > "$TASK_TMP/ignore-case/foo.HTML"
 : > "$TASK_TMP/ignore-case/foo.htm"
@@ -825,6 +836,31 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     printf 'stops-at-git/foo/hidden\n' > "$TASK_TMP/expected-known"
     rg --sort path --files stops-at-git > "$TASK_TMP/expected"
     "$TASK_TMP/gg" --sort path --files stops-at-git > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP"
+    printf '%s\n' "$JJ_TMP/absolute-parent/foo/other" > "$TASK_TMP/expected-known"
+    rg --sort path --files "$JJ_TMP/absolute-parent/foo" > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files "$JJ_TMP/absolute-parent/foo" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    printf '%s\n' "$JJ_TMP/absolute-parent/foo/bar" "$JJ_TMP/absolute-parent/foo/other" > "$TASK_TMP/expected-known"
+    rg --no-ignore-parent --sort path --files "$JJ_TMP/absolute-parent/foo" > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --no-ignore-parent --sort path --files "$JJ_TMP/absolute-parent/foo" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+(
+    cd "$TASK_TMP"
+    printf '%s\n' "$JJ_TMP/absolute-parent-anchored/src/keep.txt" \
+        "$JJ_TMP/absolute-parent-anchored/src/llvm/keep.txt" > "$TASK_TMP/expected-known"
+    rg --sort path --files "$JJ_TMP/absolute-parent-anchored/src" > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files "$JJ_TMP/absolute-parent-anchored/src" > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 )
