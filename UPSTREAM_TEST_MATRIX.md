@@ -1074,8 +1074,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_anchored` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_matchers_are_cached_across_roots` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_repository_without_rules` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_rules_through_empty_directories` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_repository_without_rules` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_rules_through_empty_directories` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore_over_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore_precedence` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |

@@ -6,6 +6,16 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-test.XXXXXX")
 JJ_TMP=$(mktemp -d "/dev/shm/gripgrep-jj-test.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP" "$JJ_TMP"' EXIT
 
+run_isolated_rg() {
+    HOME="$JJ_TMP/isolated-home" XDG_CONFIG_HOME="$JJ_TMP/isolated-xdg" \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null rg "$@"
+}
+
+run_isolated_gg() {
+    HOME="$JJ_TMP/isolated-home" XDG_CONFIG_HOME="$JJ_TMP/isolated-xdg" \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null "$TASK_TMP/gg" "$@"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -56,6 +66,11 @@ mkdir -p "$JJ_TMP/git-repo/.git" "$JJ_TMP/jj-repo/.jj" "$JJ_TMP/no-git" "$JJ_TMP
     "$JJ_TMP/absolute-parent/.git" "$JJ_TMP/absolute-parent/foo" \
     "$JJ_TMP/absolute-parent-anchored/.git" "$JJ_TMP/absolute-parent-anchored/src/llvm" \
     "$JJ_TMP/absolute-parent-anchored/src/nested" \
+    "$JJ_TMP/absolute-parent-no-rules/.git" "$JJ_TMP/absolute-parent-no-rules/a/b" \
+    "$JJ_TMP/absolute-parent-empty-ignore/.git/info" "$JJ_TMP/absolute-parent-empty-ignore/a/b/c/d" \
+    "$JJ_TMP/absolute-parent-empty-gitignore/.git/info" "$JJ_TMP/absolute-parent-empty-gitignore/a/b/c/d" \
+    "$JJ_TMP/absolute-parent-empty-exclude/.git/info" "$JJ_TMP/absolute-parent-empty-exclude/a/b/c/d" \
+    "$JJ_TMP/absolute-parent-empty-custom/.git/info" "$JJ_TMP/absolute-parent-empty-custom/a/b/c/d" \
     "$JJ_TMP/ignore-multi-root/.git" "$JJ_TMP/ignore-multi-root/src/build" \
     "$JJ_TMP/ignore-multi-root/tests/build" "$JJ_TMP/ignore-multi-root/alpha" \
     "$JJ_TMP/ignore-multi-root/beta/sub"
@@ -69,6 +84,11 @@ printf 'hidden\n' > "$JJ_TMP/stops-at-git/.gitignore"
 printf 'bar\n' > "$JJ_TMP/stops-at-git/.ignore"
 printf 'bar\n' > "$JJ_TMP/absolute-parent/.gitignore"
 printf '/llvm/\nfoo\n' > "$JJ_TMP/absolute-parent-anchored/.gitignore"
+printf 'blocked\n' > "$JJ_TMP/absolute-parent-no-rules/a/b/.gitignore"
+printf 'blocked\n!allowed\n' > "$JJ_TMP/absolute-parent-empty-ignore/.ignore"
+printf 'blocked\n!allowed\n' > "$JJ_TMP/absolute-parent-empty-gitignore/.gitignore"
+printf 'blocked\n!allowed\n' > "$JJ_TMP/absolute-parent-empty-exclude/.git/info/exclude"
+printf 'blocked\n!allowed\n' > "$JJ_TMP/absolute-parent-empty-custom/.customignore"
 printf 'src/invalid\ntests/**/build/\n' > "$JJ_TMP/ignore-multi-root/.gitignore"
 printf 'beta/**/*.svg\n' > "$JJ_TMP/ignore-multi-root/.rgignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
@@ -90,6 +110,13 @@ printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 : > "$JJ_TMP/stops-at-git/foo/bar"
 : > "$JJ_TMP/absolute-parent/foo/bar"
 : > "$JJ_TMP/absolute-parent/foo/other"
+: > "$JJ_TMP/absolute-parent-no-rules/a/b/blocked"
+: > "$JJ_TMP/absolute-parent-no-rules/a/b/other"
+for variant in ignore gitignore exclude custom; do
+    : > "$JJ_TMP/absolute-parent-empty-$variant/a/b/c/d/blocked"
+    : > "$JJ_TMP/absolute-parent-empty-$variant/a/b/c/d/allowed"
+    : > "$JJ_TMP/absolute-parent-empty-$variant/a/b/c/d/other"
+done
 : > "$JJ_TMP/absolute-parent-anchored/src/keep.txt"
 : > "$JJ_TMP/absolute-parent-anchored/src/llvm/keep.txt"
 : > "$JJ_TMP/absolute-parent-anchored/src/foo"
@@ -867,6 +894,30 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 )
+
+(
+    cd "$TASK_TMP"
+    printf '%s\n' "$JJ_TMP/absolute-parent-no-rules/a/b/other" > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files "$JJ_TMP/absolute-parent-no-rules/a/b" > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files "$JJ_TMP/absolute-parent-no-rules/a/b" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+for variant in ignore gitignore exclude custom; do
+    (
+        cd "$JJ_TMP/absolute-parent-empty-$variant"
+        printf '%s\n' 'a/b/c/d/allowed' 'a/b/c/d/other' > "$TASK_TMP/expected-known"
+        options=()
+        if [[ "$variant" == custom ]]; then
+            options=(--ignore-file .customignore)
+        fi
+        run_isolated_rg "${options[@]}" --sort path --files a/b/c/d > "$TASK_TMP/expected"
+        run_isolated_gg "${options[@]}" --sort path --files a/b/c/d > "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+    )
+done
 
 (
     cd "$TASK_TMP"
