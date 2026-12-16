@@ -229,6 +229,7 @@ root struct SearchOptions {
     Quiet:                    bool,
     ColorAlways:              bool,
     ColorMatchBackground:     bool,
+    ColorLineNone:            bool,
     BinarySearchAndSuppress:  bool,
     Mmap:                     bool,
     SearchZip:                bool,
@@ -1520,6 +1521,12 @@ fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, con
     }
 }
 
+fn append_line_number(row: u8[>..]&, line_number: i64, options: const SearchOptions&) {
+    if options.ColorAlways && options.ColorLineNone { row.append("\x1b[0m"); }
+    format_int(row, line_number);
+    if options.ColorAlways && options.ColorLineNone { row.append("\x1b[0m"); }
+}
+
 fn append_output(output: u8[>..]&, value: const u8[:]) {
     if plain_stats_enabled { plain_stats_bytes_printed += value.len; }
     output.append(value);
@@ -1964,7 +1971,7 @@ fn append_multiline_line_prefix(
         row.push(':');
     }
     if options.LineNumber {
-        format_int(row, line_number);
+        append_line_number(row, line_number, options);
         row.push(':');
     }
     if options.Column {
@@ -2191,7 +2198,7 @@ fn print_line_marked(
         row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
     }
     if options.LineNumber {
-        format_int(row, line_number);
+        append_line_number(row, line_number, options);
         append_line_field_separator(row, options, context_line);
     }
     if options.Column && !context_line {
@@ -2254,7 +2261,7 @@ fn print_only_matching(
             row.push(if options.Null { 0 } else { ':' });
         }
         if options.LineNumber {
-            format_int(row, line_number);
+            append_line_number(row, line_number, options);
             append_line_field_separator(row, options, context_line);
         }
         if options.Column {
@@ -2301,7 +2308,7 @@ fn print_vimgrep_line(
             row.push(':');
         }
         if options.LineNumber {
-            format_int(row, line_number);
+            append_line_number(row, line_number, options);
             append_line_field_separator(row, options, false);
         }
         if options.Column {
@@ -3436,6 +3443,8 @@ fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
     }
     if value == "match:none" { options.ColorMatchBackground = false; }
     else if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
+    if value == "line:none" { options.ColorLineNone = true; }
+    else if value.len >= 5 && value[..5] == "line:" { options.ColorLineNone = false; }
     return true;
 }
 

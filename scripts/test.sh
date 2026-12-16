@@ -1078,6 +1078,7 @@ printf 'needle prefix\nmiddle needle\nneedle\nplain needle tail\n' > anchors.txt
 printf 'prefix \002\001\001\001\001\001\001\001needle\n' >> anchors.txt
 printf '\n^needle$\nNEEDLE\n' >> anchors.txt
 printf 'foo\nfoo\n' > absolute-start.txt
+printf '\n\ntest\n' > color-empty-match.txt
 
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
@@ -1105,6 +1106,12 @@ status=$?
 set -e
 [[ "$status" -eq 0 ]] || { printf 'expected start-anchor search exit 0, got %s\n' "$status" >&2; exit 1; }
 rg --no-heading -n -- '^needle' anchors.txt > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --color ansi --colors path:none --colors line:none \
+    --colors match:fg:red --colors match:style:nobold --line-number '^$' \
+    color-empty-match.txt > "$TASK_TMP/actual"
+printf '\033[0m1\033[0m:\n\033[0m2\033[0m:\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 if "$TASK_TMP/gg" -n '\Afoo' absolute-start.txt > "$TASK_TMP/actual"; then

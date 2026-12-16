@@ -408,7 +408,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r553_flag` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r553_switch` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r568_leading_hyphen_option_args` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r599` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r599` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r64` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r65` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r67` | CLI integration | ported | pass | pass |  |
