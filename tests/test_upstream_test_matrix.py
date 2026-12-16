@@ -180,6 +180,26 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "line-buffer-internals"
                 )
 
+    def test_line_helper_private_cases_map_to_internal_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::lines::tests::"
+        )
+        names = (
+            "line_count",
+            "line_locate",
+            "line_locate_weird",
+            "line_iter_empty",
+            "line_step_advance_to",
+            "line_step_advance_to_matches_new",
+            "line_step_advance_to_past_end",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "line-helper-internals"
+                )
+
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"

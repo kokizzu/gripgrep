@@ -3080,6 +3080,43 @@ expect_printer_json_input_lines upstream-line-buffer-basics4 \
 expect_printer_input_result upstream-line-buffer-empty \
     '' 1 '' '.'
 
+# Ported from grep_searcher::lines::tests::line_iter through JSON line events.
+expect_printer_json_input_lines upstream-lines-iter-abc \
+    'abc' '["abc"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-abc-final-newline \
+    $'abc\n' '["abc\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-two-lines-no-final-newline \
+    $'abc\nxyz' '["abc\n","xyz"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-two-lines-final-newline \
+    $'abc\nxyz\n' '["abc\n","xyz\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-trailing-empty-line \
+    $'abc\n\n' '["abc\n","\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-two-trailing-empty-lines \
+    $'abc\n\n\n' '["abc\n","\n","\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-empty-middle-no-final-newline \
+    $'abc\n\nxyz' '["abc\n","\n","xyz"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-empty-middle-final-newline \
+    $'abc\n\nxyz\n' '["abc\n","\n","xyz\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-empty-final-line \
+    $'abc\nxyz\n\n' '["abc\n","xyz\n","\n"]' '^'
+expect_printer_json_input_lines upstream-lines-iter-one-empty-line \
+    $'\n' '["\n"]' '^'
+expect_printer_input_result upstream-lines-iter-empty-input \
+    '' 1 '' '^'
+
+# Ported from grep_searcher::lines::tests::preceding_lines_* through -B output.
+expect_printer_input_output upstream-lines-preceding-doc \
+    $'abc\nxyz\n' $'abc\nxyz\n' --before-context=1 xyz
+expect_printer_path_output upstream-lines-preceding-sherlock \
+    $'can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --before-context=1 dusted
+expect_printer_input_output upstream-lines-preceding-short \
+    $'a\nb\nc\nd\ne\nf\n' $'a\nb\nc\nd\ne\nf\n' --before-context=5 f
+expect_printer_input_output upstream-lines-preceding-empty1 \
+    $'\n\n\nd\ne\nf\n' $'\n\n\nd\ne\nf\n' --before-context=5 f
+expect_printer_input_output upstream-lines-preceding-empty2 \
+    $'a\n\n\nd\ne\nf\n' $'a\n\n\nd\ne\nf\n' --before-context=5 f
+
 (
     cd "$TASK_TMP/config-test"
     RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" sherlock sherlock > "$TASK_TMP/actual"
