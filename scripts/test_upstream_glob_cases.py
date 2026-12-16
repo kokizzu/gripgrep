@@ -23,6 +23,23 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
     path = str(case["path"])
     pattern = str(case["pattern"])
     option = str(case["options"])
+    if case["kind"] == "syntax-error":
+        case_root = root / f"{number:04d}-{name}"
+        case_root.mkdir()
+        environment = os.environ.copy()
+        environment.pop("RIPGREP_CONFIG_PATH", None)
+        completed = subprocess.run(
+            [str(binary), "--files", "--glob", pattern, "."],
+            cwd=case_root,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        diagnostic = completed.stderr.decode("utf-8", errors="replace").lower()
+        if completed.returncode == 2 and "glob" in diagnostic:
+            return "pass", ""
+        return "fail", f"expected invalid-glob exit 2, got {completed.returncode}: {diagnostic.strip()}"
     if option in {"NOBSESC", "EALTRE"}:
         return "internal-only", f"GlobBuilder option {option} has no ripgrep CLI flag"
     if pattern.startswith("/") != path.startswith("/"):

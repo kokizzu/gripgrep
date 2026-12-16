@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 
-INVOCATION = re.compile(r"\b(matches|nmatches)!\s*\(")
+INVOCATION = re.compile(r"\b(matches|nmatches|syntaxerr)!\s*\(")
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -125,14 +125,18 @@ def extract(source_path: Path) -> list[dict[str, object]]:
         option_name = options.removeprefix("&").removeprefix("Options::")
         if option_name == "default()":
             option_name = "default"
-        cases.append({
+        is_syntax_error = match.group(1) == "syntaxerr"
+        case = {
             "id": name,
-            "kind": match.group(1),
+            "kind": "syntax-error" if is_syntax_error else match.group(1),
             "pattern": rust_string(arguments[1]),
-            "path": rust_string(arguments[2]),
+            "path": "" if is_syntax_error else rust_string(arguments[2]),
             "options": option_name,
             "source_line": source.count("\n", 0, match.start()) + 1,
-        })
+        }
+        if is_syntax_error:
+            case["expected_error"] = arguments[2]
+        cases.append(case)
     if not cases:
         raise ValueError(f"no glob match examples found in {source_path}")
     return cases

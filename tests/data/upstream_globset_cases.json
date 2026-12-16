@@ -2,6 +2,96 @@
   "upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
   "cases": [
     {
+      "id": "err_unclosed1",
+      "kind": "syntax-error",
+      "pattern": "[",
+      "path": "",
+      "options": "default",
+      "source_line": 1420,
+      "expected_error": "ErrorKind::UnclosedClass"
+    },
+    {
+      "id": "err_unclosed2",
+      "kind": "syntax-error",
+      "pattern": "[]",
+      "path": "",
+      "options": "default",
+      "source_line": 1421,
+      "expected_error": "ErrorKind::UnclosedClass"
+    },
+    {
+      "id": "err_unclosed3",
+      "kind": "syntax-error",
+      "pattern": "[!",
+      "path": "",
+      "options": "default",
+      "source_line": 1422,
+      "expected_error": "ErrorKind::UnclosedClass"
+    },
+    {
+      "id": "err_unclosed4",
+      "kind": "syntax-error",
+      "pattern": "[!]",
+      "path": "",
+      "options": "default",
+      "source_line": 1423,
+      "expected_error": "ErrorKind::UnclosedClass"
+    },
+    {
+      "id": "err_range1",
+      "kind": "syntax-error",
+      "pattern": "[z-a]",
+      "path": "",
+      "options": "default",
+      "source_line": 1424,
+      "expected_error": "ErrorKind::InvalidRange('z', 'a')"
+    },
+    {
+      "id": "err_range2",
+      "kind": "syntax-error",
+      "pattern": "[z--]",
+      "path": "",
+      "options": "default",
+      "source_line": 1425,
+      "expected_error": "ErrorKind::InvalidRange('z', '-')"
+    },
+    {
+      "id": "err_alt1",
+      "kind": "syntax-error",
+      "pattern": "{a,b",
+      "path": "",
+      "options": "default",
+      "source_line": 1426,
+      "expected_error": "ErrorKind::UnclosedAlternates"
+    },
+    {
+      "id": "err_alt2",
+      "kind": "syntax-error",
+      "pattern": "{a,{b,c}",
+      "path": "",
+      "options": "default",
+      "source_line": 1427,
+      "expected_error": "ErrorKind::UnclosedAlternates"
+    },
+    {
+      "id": "err_alt3",
+      "kind": "syntax-error",
+      "pattern": "a,b}",
+      "path": "",
+      "options": "default",
+      "source_line": 1428,
+      "expected_error": "ErrorKind::UnopenedAlternates"
+    },
+    {
+      "id": "err_alt4",
+      "kind": "syntax-error",
+      "pattern": "{a,b}}",
+      "path": "",
+      "options": "default",
+      "source_line": 1429,
+      "expected_error": "ErrorKind::UnopenedAlternates"
+    },
+    {
       "id": "match1",
       "kind": "matches",
       "pattern": "a",

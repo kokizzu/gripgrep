@@ -4565,6 +4565,75 @@ fn find_glob_brace_separator(pattern: const u8[:], close: i64, start: i64) -> i6
     return close;
 }
 
+fn glob_class_ranges_are_valid(class: const u8[:]) -> bool {
+    var index = 0;
+    if index < class.len && (class[index] == '!' || class[index] == '^') { index += 1; }
+    if index < class.len && class[index] == ']' { index += 1; }
+    while index < class.len {
+        if index + 1 < class.len && class[index] == '[' && class[index + 1] == ':' {
+            let posix_end = find(class[index + 2..], ":]");
+            if posix_end >= 0 { index += posix_end + 4; continue; }
+        }
+        if index + 2 < class.len && class[index + 1] == '-' {
+            if class[index] > class[index + 2] { return false; }
+            index += 3;
+        } else {
+            index += 1;
+        }
+    }
+    return true;
+}
+
+fn validate_glob_classes(pattern: const u8[:]) -> i64 {
+    var index = 0;
+    var escaped = false;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if escaped { escaped = false; index += 1; continue; }
+        if byte == '\\' { escaped = true; index += 1; continue; }
+        if byte == '[' {
+            let close = find_glob_class_end(pattern, index);
+            if close < 0 { return 2; }
+            if !glob_class_ranges_are_valid(pattern[index + 1..close]) { return 1; }
+            index = close + 1;
+            continue;
+        }
+        index += 1;
+    }
+    return 0;
+}
+
+fn validate_glob_alternates(pattern: const u8[:]) -> i64 {
+    var openings: i64[>..] = [];
+    var depth = 0;
+    var escaped = false;
+    var index = 0;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if escaped { escaped = false; index += 1; continue; }
+        if byte == '\\' { escaped = true; index += 1; continue; }
+        if byte == '[' {
+            let close = find_glob_class_end(pattern, index);
+            if close >= 0 { index = close + 1; continue; }
+        }
+        if byte == '{' {
+            if depth >= 100 { return 5; }
+            if depth < openings.len { openings[depth] = index; }
+            else { openings.push(index); }
+            depth += 1;
+        } else if byte == '}' {
+            if depth == 0 { return 3; }
+            depth -= 1;
+        }
+        index += 1;
+    }
+    for open_index in depth {
+        let separator = find_glob_brace_separator(pattern, pattern.len, openings[open_index] + 1);
+        if separator < pattern.len { return 4; }
+    }
+    return 0;
+}
+
 fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: PatternRef[>..]&) {
     var pending:      u8[>..]         = [];
     var pending_refs: PatternRef[>..] = [];
@@ -4636,6 +4705,13 @@ fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive:
         report_error("glob must not be empty");
         return false;
     }
+    let class_validation = validate_glob_classes(pattern);
+    if class_validation == 1 { report_error("invalid glob pattern: invalid character range"); return false; }
+    if class_validation == 2 { report_error("invalid glob pattern: unclosed character class"); return false; }
+    let alternate_validation = validate_glob_alternates(pattern);
+    if alternate_validation == 3 { report_error("invalid glob pattern: unopened alternates"); return false; }
+    if alternate_validation == 4 { report_error("invalid glob pattern: unclosed alternates"); return false; }
+    if alternate_validation == 5 { report_error("invalid glob pattern: too many nested alternates"); return false; }
     var in_class = false;
     var escaped = false;
     for index in pattern.len {
