@@ -37,6 +37,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
 | `printer-api-internals` | Internal-only: Rust printer tests here exercise private APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, StandardBuilder per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes. |
 | `printer-output` | Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs. |
+| `regex-literal-internals` | Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark. |
 | `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust AstAnalysis::various and ban::various cases (smart case, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences). |
 | `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh. |
 | `statistics` | Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows. |
@@ -964,20 +965,20 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::util::tests::escape_path` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
 | `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::ast::tests::various` | Rust unit/doc | ported | pass | not-applicable | Coverage: regex-matching |
 | `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::ban::tests::various` | Rust unit/doc | expected-difference | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::alternation` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::anything` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::case_insensitive_alternation` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::class` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::concat` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::crazy_repeats` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::heuristics` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::impossible` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::literal` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::look` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::optimize` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::repetition` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
-| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::various` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::alternation` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::anything` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::case_insensitive_alternation` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::class` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::concat` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::crazy_repeats` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::empty` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::heuristics` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::impossible` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::literal` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::look` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::optimize` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::repetition` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
+| `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::various` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: regex-literal-internals |
 | `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::matcher::tests::candidate_lines` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
 | `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::matcher::tests::case_smart` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
 | `unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::matcher::tests::line_terminator` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
