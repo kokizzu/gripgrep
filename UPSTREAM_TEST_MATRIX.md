@@ -37,7 +37,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
 | `printer-output` | Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows. |
 | `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows. |
-| `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, and tests/regression.rs::*replace* rows. |
+| `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh. |
 | `statistics` | Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows. |
 | `test-helper` | Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows. |
 
@@ -808,33 +808,33 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::suffix_none` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::bytes` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::os` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref1` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref10` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref11` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref12` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref13` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref2` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref3` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref4` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref5` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref6` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref7` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref8` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref9` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp1` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp10` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp11` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp12` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp13` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp14` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp2` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp3` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp4` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp5` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp6` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp7` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp8` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
-| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp9` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref1` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref10` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref11` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref12` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref13` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref2` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref3` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref4` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref5` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref6` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref7` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref8` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref9` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp1` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp10` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp11` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp12` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp13` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp14` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp2` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp3` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp4` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp5` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp6` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp7` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp8` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
+| `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp9` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
 | `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
 | `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures_iter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
 | `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::find` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |

@@ -97,6 +97,22 @@ expect_invalid_utf8_pattern() {
     rg -Fq 'abc\xFFxyz' "$TASK_TMP/$label-gg-error"
 }
 
+expect_interpolation() {
+    local label="$1"
+    local replacement="$2"
+    local input="$3"
+    local expected="$4"
+    local pattern="${5:-((?P<foo>xxx))}"
+    printf '%s\n' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-filename --replace "$replacement" "$pattern" \
+        "$TASK_TMP/$label-input" > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-filename --replace "$replacement" "$pattern" \
+        "$TASK_TMP/$label-input" > "$TASK_TMP/$label-gg"
+    printf '%s\n' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -2872,6 +2888,35 @@ expect_invalid_utf8_pattern pattern-file -f "$TASK_TMP/data/pattern-file-invalid
     "$TASK_TMP/data/pattern-reader-input.txt"
 rg -Fq "$TASK_TMP/data/pattern-file-invalid-utf8.txt:2: found invalid UTF-8 in pattern at byte offset 3" \
     "$TASK_TMP/pattern-file-gg-error"
+# Port grep_matcher::interpolate::find_cap_ref1..13 through --replace output.
+expect_interpolation find-cap-ref-1 '$foo' xxx xxx
+expect_interpolation find-cap-ref-2 '${foo}' xxx xxx
+expect_interpolation find-cap-ref-3 '$0' xxx xxx
+expect_interpolation find-cap-ref-4 '$5' xxx ''
+expect_interpolation find-cap-ref-5 '$10' xxx ''
+expect_interpolation find-cap-ref-6 '$42a' xxx ''
+expect_interpolation find-cap-ref-7 '${42}a' xxx a
+expect_interpolation find-cap-ref-8 '${42' xxx '${42'
+expect_interpolation find-cap-ref-9 '${42 ' xxx '${42 '
+expect_interpolation find-cap-ref-10 ' $0 ' xxx ' xxx '
+expect_interpolation find-cap-ref-11 '$' xxx '$'
+expect_interpolation find-cap-ref-12 ' ' xxx ' '
+expect_interpolation find-cap-ref-13 '' xxx ''
+# Port grep_matcher::interpolate::interp1..14, including missing and escaped refs.
+expect_interpolation interp-1 'test $foo test' xxx 'test xxx test'
+expect_interpolation interp-2 'test$footest' xxx test
+expect_interpolation interp-3 'test${foo}test' xxx testxxxtest
+expect_interpolation interp-4 'test$2test' xxx test
+expect_interpolation interp-5 'test${2}test' xxx testxxxtest
+expect_interpolation interp-6 'test $$foo test' xxx 'test $foo test'
+expect_interpolation interp-7 'test $foo' xxx 'test xxx'
+expect_interpolation interp-8 '$foo test' xxx 'xxx test'
+expect_interpolation interp-9 'test $bar$foo' yyyxxx 'test yyyxxx' '(?P<bar>yyy)(?P<foo>xxx)'
+expect_interpolation interp-10 'test $ test' xxx 'test $ test'
+expect_interpolation interp-11 'test ${} test' xxx 'test ${} test'
+expect_interpolation interp-12 'test ${ } test' xxx 'test ${ } test'
+expect_interpolation interp-13 'test ${a b} test' xxx 'test ${a b} test'
+expect_interpolation interp-14 'test ${a} test' xxx 'test  test'
 "$TASK_TMP/gg" -Ff pattern-literal.txt pattern-literal.txt > "$TASK_TMP/actual"
 printf 'foo(bar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
