@@ -480,6 +480,21 @@ set -e
     exit 1
 }
 
+control_path=$'missing\x1b[2J\u009b'
+set +e
+"$TASK_TMP/gg" needle "$control_path" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected a missing control-character path to exit 2, got %s\n' "$status" >&2
+    exit 1
+}
+printf 'grip/gg: path does not exist: missing\357\277\275[2J\357\277\275\n' > "$TASK_TMP/expected-error"
+cmp -s "$TASK_TMP/expected-error" "$TASK_TMP/error" || {
+    printf 'expected diagnostic path controls to be replaced by U+FFFD\n' >&2
+    exit 1
+}
+
 set +e
 "$TASK_TMP/gg" --no-messages '[' "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
 status=$?

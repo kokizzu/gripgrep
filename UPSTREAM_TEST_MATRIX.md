@@ -17,7 +17,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | --- | --- |
 | `cli-options` | Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows. |
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows. |
-| `diagnostics` | Goose CLI behavior: option and search error messages/exit status; see tests/feature.rs::*invalid* and tests/regression.rs::*error* rows. |
+| `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
 | `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases. |
 | `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
@@ -1406,7 +1406,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::tests::shorts_all_ascii_alphanumeric` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::tests::shorts_no_duplicates` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::tests::switches_have_no_choices` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::messages::tests::escape_error_paths` | Rust unit/doc | pending | pass | not-applicable | Coverage: diagnostics |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::messages::tests::escape_error_paths` | Rust unit/doc | ported | pass | pass | Coverage: diagnostics |
 | `Doc-tests globset::crates/globset/src/lib.rs - (line 18)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `Doc-tests globset::crates/globset/src/lib.rs - (line 34)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `Doc-tests globset::crates/globset/src/lib.rs - (line 50)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |

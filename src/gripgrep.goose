@@ -978,7 +978,8 @@ fn usage() {
 }
 
 fn report_error(message: const u8[:]) {
-    write_stderr(str("grip/gg: ", message, "\n"));
+    let escaped = escape_diagnostic_text(message);
+    write_stderr(str("grip/gg: ", escaped, "\n"));
 }
 
 fn report_io_error(message: const u8[:]) {
@@ -1687,6 +1688,28 @@ fn append_utf8_codepoint(output: u8[>..]&, codepoint: i64) {
         output.push((0x80 | ((codepoint >> 6) & 0x3f)) as u8);
         output.push((0x80 | (codepoint & 0x3f)) as u8);
     }
+}
+
+fn escape_diagnostic_text(message: const u8[:]) -> u8[>..] {
+    var escaped: u8[>..] = [];
+    var index = 0;
+    while index < message.len {
+        let length = utf8_sequence_length(message, index);
+        let byte = message[index];
+        if length == 1 && byte >= 0x80 {
+            append_utf8_codepoint(escaped, 0xfffd);
+            index += 1;
+            continue;
+        }
+        let codepoint = decode_utf8_codepoint(message, index, length);
+        if codepoint < 0x20 || (codepoint >= 0x7f && codepoint <= 0x9f) {
+            append_utf8_codepoint(escaped, 0xfffd);
+        } else {
+            escaped.append(message[index..index + length]);
+        }
+        index += length;
+    }
+    return escaped;
 }
 
 fn append_unicode_casefold_literal(
