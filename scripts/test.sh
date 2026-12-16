@@ -828,6 +828,11 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
+python3 "$ROOT/scripts/test_upstream_gitignore_cases.py" \
+    --binary "$TASK_TMP/gg" \
+    --cases "$ROOT/tests/data/upstream_gitignore_cases.json" \
+    --scratch "$TASK_TMP/upstream-gitignore-cases"
+
 (
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --binary foo binary-report > "$TASK_TMP/actual"

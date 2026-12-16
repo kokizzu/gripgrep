@@ -25,7 +25,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
-| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, bare-negation and trailing-space rules, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows and the upstream case, parent, negation, and whitespace fixtures in tests/test.sh. |
+| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 37 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's path/parent, negation, and whitespace fixtures. |
 | `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
@@ -1105,19 +1105,19 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::empty_builder_preserves_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::expand_tilde_leading` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::expand_tilde_not_leading` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig1` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig10` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig11` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig12` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig13` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig14` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig15` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig16` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig17` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig18` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig19` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig2` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig20` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig1` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig10` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig11` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig12` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig13` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig14` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig15` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig16` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig17` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig18` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig19` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig2` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig20` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig21` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig22` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig23` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
@@ -1153,25 +1153,25 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_cancels_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_bare_negation_only` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ig_ignore_after_bare_negation` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot1` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot10` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot11` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot12` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot1` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot10` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot11` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot12` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot13` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot14` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot15` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot14` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot15` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot16` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot17` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot18` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot19` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot2` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot3` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot4` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot5` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot6` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot7` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot8` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot9` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot17` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot18` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot19` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot2` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot3` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot4` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot5` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot6` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot7` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot8` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot9` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::invalid_utf8_preserves_later_patterns` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file1` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file2` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
