@@ -240,6 +240,18 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-internals")
 
+    def test_walk_builder_only_cases_map_to_internal_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::walk::tests::"
+        )
+        names = ("custom_ignore", "custom_ignore_exclusive_use", "empty")
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "ignore-api-internals"
+                )
+
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"

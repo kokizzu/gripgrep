@@ -793,6 +793,12 @@ mkdir -p "$TASK_TMP/explicit-ignore"
 printf 'explicit-ignore/bar.txt\n' > "$TASK_TMP/explicit-ignore/.myignore"
 : > "$TASK_TMP/explicit-ignore/foo.txt"
 : > "$TASK_TMP/explicit-ignore/bar.txt"
+mkdir -p "$TASK_TMP/walk-explicit-ignore/a"
+printf 'foo\n' > "$TASK_TMP/walk-explicit-ignore/.not-an-ignore"
+: > "$TASK_TMP/walk-explicit-ignore/foo"
+: > "$TASK_TMP/walk-explicit-ignore/a/foo"
+: > "$TASK_TMP/walk-explicit-ignore/bar"
+: > "$TASK_TMP/walk-explicit-ignore/a/bar"
 mkdir -p "$TASK_TMP/custom-ignore" "$TASK_TMP/custom-ignore-over-ignore" "$TASK_TMP/custom-ignore-precedence"
 printf 'foo\n!bar\n' > "$TASK_TMP/custom-ignore/.customignore"
 : > "$TASK_TMP/custom-ignore/foo"
@@ -1594,6 +1600,24 @@ for fixture in custom-ignore custom-ignore-over-ignore custom-ignore-precedence;
         diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
     )
 done
+
+# Ported from ignore::walk::tests::{explicit_ignore, explicit_ignore_exclusive_use}.
+(
+    cd "$TASK_TMP/walk-explicit-ignore"
+    printf 'a/bar\nbar\n' > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files --ignore-file .not-an-ignore > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --ignore-file .not-an-ignore > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+    printf '.not-an-ignore\na/bar\nbar\n' > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files --hidden \
+        --ignore-file .not-an-ignore > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --hidden \
+        --ignore-file .not-an-ignore > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
 
 (
     cd "$TASK_TMP"
