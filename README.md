@@ -145,9 +145,9 @@ PCRE2, or Unicode regex semantics and case folding.
 The regex engine is byte-oriented; `--no-unicode` is accepted because that is
 the engine's current mode, and `--unicode` is not implemented. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
-CLI compatibility, but the Goose backend currently searches sequentially. The
-Ignore-file rules do not read global Git exclude files or expand brace
-alternatives. Line anchors are supported at the
+CLI compatibility, but the Goose backend currently searches sequentially.
+Global Git exclude files are loaded, and command-line glob patterns support
+comma-separated brace alternatives. Line anchors are supported at the
 outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
 the expression and top-level alternatives with anchored branches remain
 unsupported. Goose's regex library does not implement general `\b` assertions;
@@ -162,9 +162,12 @@ stops after a match before a binary byte and prints a warning. `--binary` and
 Use `-a` / `--text` to bypass binary detection. Smart case treats non-ASCII
 patterns as case-sensitive because the current regex engine does not support
 Unicode case properties or folding.
-ANSI color styling is not implemented yet; `--color` and `--colors` are parsed,
-but output remains uncolored. Forced ANSI mode with a `match:bg:*` style does
-emit ripgrep's erase-to-end-of-line cleanup marker after matching lines.
+ANSI color support is partial: forced color styles paths with ripgrep's default
+magenta, and `--colors=path:none` disables that style. The `line:none` reset
+and the erase-to-end-of-line cleanup marker for `match:bg:*` are implemented;
+general custom color styles and match foreground/background rendering are not.
+Only empty and `none` `--hyperlink-format` values are accepted; OSC-8
+hyperlinks are not emitted.
 Paths containing newline characters are not supported by the current directory
 queue.
 

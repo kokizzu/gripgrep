@@ -230,6 +230,7 @@ root struct SearchOptions {
     IncludeZero:              bool,
     Quiet:                    bool,
     ColorAlways:              bool,
+    ColorPathNone:            bool,
     ColorMatchBackground:     bool,
     ColorLineNone:            bool,
     BinarySearchAndSuppress:  bool,
@@ -1520,11 +1521,14 @@ fn print_search_stats(
 fn append_display_path(output: u8[>..]&, path: const u8[:], options: const SearchOptions&) {
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
+    let colorize_path = options.ColorAlways && !options.ColorPathNone && index < path.len;
+    if colorize_path { output.append("\x1b[0m\x1b[35m"); }
     while index < path.len {
         let byte = path[index];
         output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
         index += 1;
     }
+    if colorize_path { output.append("\x1b[0m"); }
 }
 
 fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, context_line: bool) {
@@ -3497,6 +3501,12 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
     return false;
 }
 
+fn set_hyperlink_format(value: const u8[:]) -> bool {
+    if value.len == 0 || value == "none" { return true; }
+    report_error(str("unsupported hyperlink format: ", value));
+    return false;
+}
+
 fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     if value == "auto" { options.EncodingMode = ENCODING_AUTO; }
     else if value == "none" { options.EncodingMode = ENCODING_NONE; }
@@ -3547,6 +3557,8 @@ fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
     }
     if value == "match:none" { options.ColorMatchBackground = false; }
     else if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
+    if value == "path:none" { options.ColorPathNone = true; }
+    else if value.len >= 5 && value[..5] == "path:" { options.ColorPathNone = false; }
     if value == "line:none" { options.ColorLineNone = true; }
     else if value.len >= 5 && value[..5] == "line:" { options.ColorLineNone = false; }
     return true;
@@ -4791,6 +4803,12 @@ fn main() {
             if !set_color_spec(argv[index], options) { exit(2); }
         } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--colors=" {
             if !set_color_spec(argument[9..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--hyperlink-format" {
+            index += 1;
+            if index >= argv.len { report_error("--hyperlink-format requires a format"); exit(2); }
+            if !set_hyperlink_format(argv[index]) { exit(2); }
+        } else if !after_double_dash && argument.len >= 19 && argument[..19] == "--hyperlink-format=" {
+            if !set_hyperlink_format(argument[19..]) { exit(2); }
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
         } else if !after_double_dash && argument == "--stats" {

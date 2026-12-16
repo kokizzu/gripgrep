@@ -1167,6 +1167,7 @@ printf '\n^needle$\nNEEDLE\n' >> anchors.txt
 printf 'foo\nfoo\n' > absolute-start.txt
 printf '\n\ntest\n' > color-empty-match.txt
 printf 'Sherlock\n' > color-style.txt
+printf 'foo\nbar\n' > color-context-path.txt
 
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
@@ -1200,6 +1201,16 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     --colors match:fg:red --colors match:style:nobold --line-number '^$' \
     color-empty-match.txt > "$TASK_TMP/actual"
 printf '\033[0m1\033[0m:\n\033[0m2\033[0m:\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 -H --no-heading -N --colors=match:none --color=always \
+    --hyperlink-format= foo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033[0m\033[35mcolor-context-path.txt\033[0m:foo\n\033[0m\033[35mcolor-context-path.txt\033[0m-bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 -H --no-heading -N --colors=match:none --colors=path:none \
+    --color=always --hyperlink-format none foo color-context-path.txt > "$TASK_TMP/actual"
+printf 'color-context-path.txt:foo\ncolor-context-path.txt-bar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 if "$TASK_TMP/gg" --colors=match:style: Sherlock color-style.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
