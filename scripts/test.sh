@@ -807,6 +807,30 @@ mkdir -p "$TASK_TMP/walk-from-iter/a/b/c" "$TASK_TMP/walk-from-iter/d/e/f" \
 : > "$TASK_TMP/walk-from-iter/a/b/foo"
 : > "$TASK_TMP/walk-from-iter/d/e/f/foo"
 : > "$TASK_TMP/walk-from-iter/x/y/foo"
+mkdir -p "$TASK_TMP/walk-max-depth/a/b/c"
+: > "$TASK_TMP/walk-max-depth/foo"
+: > "$TASK_TMP/walk-max-depth/a/foo"
+: > "$TASK_TMP/walk-max-depth/a/b/foo"
+: > "$TASK_TMP/walk-max-depth/a/b/c/foo"
+mkdir -p "$TASK_TMP/walk-max-depth-ignore/leaf"
+printf 'root file\n' > "$TASK_TMP/walk-max-depth-ignore/visible"
+printf '{invalid\n' > "$TASK_TMP/walk-max-depth-ignore/leaf/.ignore"
+printf 'nested file\n' > "$TASK_TMP/walk-max-depth-ignore/leaf/deep"
+mkdir -p "$TASK_TMP/walk-max-filesize/a/b"
+: > "$TASK_TMP/walk-max-filesize/foo"
+head -c 400 /dev/zero > "$TASK_TMP/walk-max-filesize/bar"
+head -c 600 /dev/zero > "$TASK_TMP/walk-max-filesize/baz"
+head -c 600 /dev/zero > "$TASK_TMP/walk-max-filesize/a/foo"
+head -c 500 /dev/zero > "$TASK_TMP/walk-max-filesize/a/bar"
+head -c 200 /dev/zero > "$TASK_TMP/walk-max-filesize/a/baz"
+mkdir -p "$TASK_TMP/walk-max-filesize-filter/a/skipdir"
+head -c 400 /dev/zero > "$TASK_TMP/walk-max-filesize-filter/keep"
+: > "$TASK_TMP/walk-max-filesize-filter/skip"
+head -c 600 /dev/zero > "$TASK_TMP/walk-max-filesize-filter/large"
+: > "$TASK_TMP/walk-max-filesize-filter/a/keep"
+head -c 200 /dev/zero > "$TASK_TMP/walk-max-filesize-filter/a/skip"
+head -c 500 /dev/zero > "$TASK_TMP/walk-max-filesize-filter/a/boundary"
+: > "$TASK_TMP/walk-max-filesize-filter/a/skipdir/keep"
 mkdir -p "$TASK_TMP/custom-ignore" "$TASK_TMP/custom-ignore-over-ignore" "$TASK_TMP/custom-ignore-precedence"
 printf 'foo\n!bar\n' > "$TASK_TMP/custom-ignore/.customignore"
 : > "$TASK_TMP/custom-ignore/foo"
@@ -943,7 +967,8 @@ touch -a -d '2001-01-03 00:00:00 UTC' "$TASK_TMP/sort-accessed/b"
 touch -a -d '2001-01-04 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/d"
 mkdir -p "$TASK_TMP/filetypes-basic" "$TASK_TMP/filetypes-lang" "$TASK_TMP/filetypes-custom"
 mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
-    "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-prefix/foo" \
+    "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-hidden/.dir." \
+    "$TASK_TMP/pathutil-prefix/foo" \
     "$TASK_TMP/pathutil-prefix/foobar" "$TASK_TMP/pathutil-ext"
 mkdir -p "$TASK_TMP/glob-case"
 mkdir -p "$TASK_TMP/globset-works/src/grep/src" "$TASK_TMP/globset-works/src/a" \
@@ -971,6 +996,7 @@ printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.wat"
 : > "$TASK_TMP/pathutil-hidden/dir/..."
 : > "$TASK_TMP/pathutil-hidden/dir/..b.."
 : > "$TASK_TMP/pathutil-hidden/dir/foo."
+: > "$TASK_TMP/pathutil-hidden/.dir./inner"
 printf 'secret\n' > "$TASK_TMP/pathutil-prefix/foo/.gitignore"
 : > "$TASK_TMP/pathutil-prefix/foo/secret"
 : > "$TASK_TMP/pathutil-prefix/foo/visible"
@@ -2264,7 +2290,7 @@ expect_bad_file_type_definition upstream-types-invalid-empty \
 
     run_isolated_rg --sort path --files --hidden > "$TASK_TMP/pathutil-hidden-expected"
     run_isolated_gg --sort path --files --hidden > "$TASK_TMP/pathutil-hidden-actual"
-    printf '%s\n' '...' '.foo' '.foo.' '.foo..' 'dir/...' 'dir/..b..' \
+    printf '%s\n' '...' '.dir./inner' '.foo' '.foo.' '.foo..' 'dir/...' 'dir/..b..' \
         'dir/.foo.' 'dir/foo.' 'foo.' 'visible' > "$TASK_TMP/pathutil-hidden-known"
     compare_file_list_set pathutil-hidden-all "$TASK_TMP/pathutil-hidden-expected" \
         "$TASK_TMP/pathutil-hidden-actual" "$TASK_TMP/pathutil-hidden-known"
@@ -3671,6 +3697,88 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --maxdepth=2 far max-depth > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from ignore::walk::tests::max_depth.
+expect_upstream_walk_status upstream-walk-max-depth-zero 1 \
+    --max-depth 0 "$TASK_TMP/walk-max-depth"
+for depth in 1 2 3; do
+    case "$depth" in
+        1) printf '%s\n' "$TASK_TMP/walk-max-depth/foo" > "$TASK_TMP/expected-known" ;;
+        2) printf '%s\n' "$TASK_TMP/walk-max-depth/a/foo" \
+            "$TASK_TMP/walk-max-depth/foo" > "$TASK_TMP/expected-known" ;;
+        3) printf '%s\n' "$TASK_TMP/walk-max-depth/a/b/foo" \
+            "$TASK_TMP/walk-max-depth/a/foo" "$TASK_TMP/walk-max-depth/foo" \
+            > "$TASK_TMP/expected-known" ;;
+    esac
+    run_isolated_rg --sort path --max-depth "$depth" --files \
+        "$TASK_TMP/walk-max-depth" > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --max-depth "$depth" --files \
+        "$TASK_TMP/walk-max-depth" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+done
+
+# Ported from ignore::walk::tests::max_depth_does_not_load_unreachable_ignore_files.
+run_isolated_rg --sort path --max-depth 1 --files \
+    "$TASK_TMP/walk-max-depth-ignore" > "$TASK_TMP/expected" 2> "$TASK_TMP/expected-error"
+run_isolated_gg --sort path --max-depth 1 --files \
+    "$TASK_TMP/walk-max-depth-ignore" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"
+printf '%s\n' "$TASK_TMP/walk-max-depth-ignore/visible" > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/expected-error" && ! -s "$TASK_TMP/actual-error" ]] || {
+    printf 'max-depth traversal parsed an unreachable invalid ignore file\n' >&2
+    exit 1
+}
+
+# Ported from ignore::walk::tests::max_filesize.
+for size in 0 500 50000; do
+    case "$size" in
+        0) printf '%s\n' "$TASK_TMP/walk-max-filesize/foo" > "$TASK_TMP/expected-known" ;;
+        500) printf '%s\n' "$TASK_TMP/walk-max-filesize/a/bar" \
+            "$TASK_TMP/walk-max-filesize/a/baz" "$TASK_TMP/walk-max-filesize/bar" \
+            "$TASK_TMP/walk-max-filesize/foo" > "$TASK_TMP/expected-known" ;;
+        50000) printf '%s\n' "$TASK_TMP/walk-max-filesize/a/bar" \
+            "$TASK_TMP/walk-max-filesize/a/baz" "$TASK_TMP/walk-max-filesize/a/foo" \
+            "$TASK_TMP/walk-max-filesize/bar" "$TASK_TMP/walk-max-filesize/baz" \
+            "$TASK_TMP/walk-max-filesize/foo" > "$TASK_TMP/expected-known" ;;
+    esac
+    run_isolated_rg --sort path --max-filesize "$size" --files \
+        "$TASK_TMP/walk-max-filesize" > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --max-filesize "$size" --files \
+        "$TASK_TMP/walk-max-filesize" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+done
+
+# Ported from ignore::walk::tests::max_filesize_respects_filter_entry.
+for size in none 0 500; do
+    options=(--glob '!**/skip' --glob '!**/skipdir/**')
+    case "$size" in
+        none)
+            printf '%s\n' "$TASK_TMP/walk-max-filesize-filter/a/boundary" \
+                "$TASK_TMP/walk-max-filesize-filter/a/keep" \
+                "$TASK_TMP/walk-max-filesize-filter/keep" \
+                "$TASK_TMP/walk-max-filesize-filter/large" > "$TASK_TMP/expected-known"
+            ;;
+        0)
+            options+=(--max-filesize 0)
+            printf '%s\n' "$TASK_TMP/walk-max-filesize-filter/a/keep" > "$TASK_TMP/expected-known"
+            ;;
+        500)
+            options+=(--max-filesize 500)
+            printf '%s\n' "$TASK_TMP/walk-max-filesize-filter/a/boundary" \
+                "$TASK_TMP/walk-max-filesize-filter/a/keep" \
+                "$TASK_TMP/walk-max-filesize-filter/keep" > "$TASK_TMP/expected-known"
+            ;;
+    esac
+    run_isolated_rg --sort path "${options[@]}" --files \
+        "$TASK_TMP/walk-max-filesize-filter" > "$TASK_TMP/expected"
+    run_isolated_gg --sort path "${options[@]}" --files \
+        "$TASK_TMP/walk-max-filesize-filter" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+done
 
 if "$TASK_TMP/gg" -d 0 far max-depth > "$TASK_TMP/actual"; then
     printf '%s\n' 'expected --max-depth 0 to skip directory contents' >&2
