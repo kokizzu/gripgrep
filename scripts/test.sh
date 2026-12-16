@@ -897,6 +897,8 @@ printf '!keep.rs\n' \
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/keep.rs"
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/other.rs"
 : > "$TASK_TMP/walk-incremental-ignored-ancestor/open/keep.rs"
+mkdir -p "$TASK_TMP/walk-dot-dash-root/-"
+: > "$TASK_TMP/walk-dot-dash-root/-/file"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
 : > "$TASK_TMP/walk-no-ignores/a/b/foo"
 : > "$TASK_TMP/walk-no-ignores/x/y/foo"
@@ -1745,6 +1747,18 @@ done
     run_isolated_gg --sort path --files > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+# Ported from incremental::tests::dot_dash_root_is_not_stdin.
+(
+    cd "$TASK_TMP/walk-dot-dash-root"
+    printf './-/file\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-dot-dash-root-is-not-stdin 0 \
+        --sort path --files ./-
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-dot-dash-root-is-not-stdin-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-dot-dash-root-is-not-stdin-gg"
 )
 
 # Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.
