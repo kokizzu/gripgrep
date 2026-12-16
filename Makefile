@@ -1,11 +1,12 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-integration-32-test upstream-workspace-test plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check unicode-casefold-table benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-integration-32-test upstream-workspace-test plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean-prune-scratch SCRATCH=/tmp/... Remove reviewed task scratch' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
+	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 fold data from regex-syntax 0.8.12'
 
 goose-version:
 	@bash scripts/gripgrep.sh version
@@ -44,6 +45,13 @@ format:
 
 format-check:
 	@bash scripts/gripgrep.sh goose format --check src/gripgrep.goose
+
+# Unicode compatibility data
+UNICODE_CASEFOLD_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/case_folding_simple.rs))
+
+unicode-casefold-table:
+	@test -n "$(UNICODE_CASEFOLD_SOURCE)" -a -f "$(UNICODE_CASEFOLD_SOURCE)" || (printf '%s\n' 'Set UNICODE_CASEFOLD_SOURCE to regex-syntax 0.8.12 unicode_tables/case_folding_simple.rs' >&2; exit 2)
+	@python3 scripts/generate_unicode_casefold.py "$(UNICODE_CASEFOLD_SOURCE)" src/gripgrep.goose
 
 # Performance comparison
 BENCH_BINARY ?=

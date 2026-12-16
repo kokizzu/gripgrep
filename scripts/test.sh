@@ -1944,6 +1944,28 @@ printf 'x\na\ny\n' > "$TASK_TMP/data/multiline-anchor-simple.txt"
 printf 'a\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+mkdir -p "$TASK_TMP/r251"
+printf 'привет\nПривет\nПрИвЕт' > "$TASK_TMP/r251/foo"
+(
+    cd "$TASK_TMP/r251"
+    "$TASK_TMP/gg" -i привет > "$TASK_TMP/actual"
+)
+printf 'foo:привет\nfoo:Привет\nfoo:ПрИвЕт\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf 'K\nk\nK\n' > "$TASK_TMP/data/unicode-case-fold.txt"
+"$TASK_TMP/gg" --no-filename -i K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
+printf 'K\nk\nK\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --no-unicode -i K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
+printf 'K\nk\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" --no-filename --no-unicode --unicode -i K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
+printf 'K\nk\nK\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 printf '%s\n' '#!/usr/bin/env bash' '' 'zero=one' '' 'a=one' '' 'if true; then' $'\ta=(' $'\t\ta' $'\t\tb' $'\t\tc' $'\t)' $'\ttrue' 'fi' '' 'a=two' '' 'b=one' '});' > "$TASK_TMP/data/regression-r2095.txt"
 "$TASK_TMP/gg" --line-number --multiline --only-matching --replace '${value}' \
     '^(?P<indent>\s*)a=(?P<value>(?ms:[(].*?[)])|.*?)$' \

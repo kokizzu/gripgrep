@@ -364,7 +364,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r229` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2480` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r25` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r251` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r251` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2552_broken_symlink_root_follow` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r2552_ignored_broken_symlink_follow` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r256` | CLI integration | ported | pass | pass |  |

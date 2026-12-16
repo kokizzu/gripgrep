@@ -27,12 +27,12 @@ that executable when the command exits.
 
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
 - Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
-  matching with `-w` / `--word-regexp`. `--no-unicode` is accepted for
-  compatibility with ripgrep's byte-oriented regex mode.
+  matching with `-w` / `--word-regexp`.
 - NUL-terminated input records with `--null-data`.
-- ASCII case-insensitive search with `-i` / `--ignore-case`, case-sensitive
-  search with `-s` / `--case-sensitive`, and ASCII smart case with `-S` /
-  `--smart-case`.
+- Unicode simple case-insensitive folding for regex literals with `-i` /
+  `--ignore-case`, case-sensitive search with `-s` / `--case-sensitive`, and
+  ASCII smart case with `-S` / `--smart-case`. `--no-unicode` disables Unicode
+  folding and `--unicode` re-enables it.
 - `RIPGREP_CONFIG_PATH` reads one argument per line before command-line options;
   blank lines and comments are ignored, and `--no-config` disables the file.
 - Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
@@ -145,9 +145,12 @@ that executable when the command exits.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions or provide parallel search,
-PCRE2, or Unicode regex semantics and case folding.
-The regex engine is byte-oriented; `--no-unicode` is accepted because that is
-the engine's current mode, and `--unicode` is not implemented. The
+PCRE2 or general Unicode regex semantics. Unicode simple case folding for
+regex literals uses the pinned `regex-syntax 0.8.12` Unicode 16.0.0 table;
+Unicode character classes and properties are not implemented, and word
+boundaries remain ASCII byte-based. The regex engine is byte-oriented, so
+`--no-unicode` disables the literal-fold expansion and `--unicode` re-enables
+it. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially.
 Global Git exclude files are loaded, and command-line glob patterns support
