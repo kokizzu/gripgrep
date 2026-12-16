@@ -89,6 +89,9 @@ that executable when the command exits.
   Multiline matches are grouped into ripgrep-compatible match messages.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
   also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
+- `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
+  `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
+  engine cannot compile a pattern. The selected engine applies to all patterns.
 - `--stop-on-nonmatch` stops each file after its first non-matching line that
   follows a match; it overrides multiline mode according to option order.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
@@ -152,9 +155,10 @@ that executable when the command exits.
   currently covers common languages rather than ripgrep's full registry.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not follow all ripgrep option conventions or provide parallel search,
-PCRE2 or general Unicode regex semantics. Unicode simple case folding for
-regex literals uses the pinned `regex-syntax 0.8.12` Unicode 16.0.0 table;
+does not follow all ripgrep option conventions or provide parallel search.
+The default regex engine is byte-oriented; use PCRE2 for look-around and
+backreferences when its runtime library is available. Unicode simple case
+folding for regex literals uses the pinned `regex-syntax 0.8.12` Unicode 16.0.0 table;
 Unicode character classes, properties, and nested set classes are not
 implemented, and word boundaries remain ASCII byte-based. The regex engine is
 byte-oriented, so `--no-unicode` disables literal-fold expansion and

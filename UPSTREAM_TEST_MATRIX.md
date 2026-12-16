@@ -15,7 +15,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 
 | Coverage key | Goose CLI cases or internal-only reason |
 | --- | --- |
-| `cli-options` | Goose CLI behavior: option parsing and precedence, automatic/line/block output buffering and option ordering, binary auto/search/text mode and option ordering, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, and case-sensitive overrides; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh. |
+| `cli-options` | Goose CLI behavior: option parsing and precedence, automatic/line/block output buffering and option ordering, binary auto/search/text mode and option ordering, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, regex engine selection and option precedence, and automatic PCRE2 fallback; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh. |
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files. |
 | `decompression-matcher-internals` | Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
@@ -38,13 +38,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, regression-3593, and UTF-8 BOM sniffing cases. |
 | `matcher-api` | Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases. |
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
-| `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
+| `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI types and lifecycle are not Goose APIs. User-visible PCRE2 selection, hybrid fallback, captures, and search behavior are checked through the CLI and all 387 optional PCRE2 integration rows. |
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
 | `printer-api-internals` | Internal-only: Rust printer tests here exercise private APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, StandardBuilder per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes. |
 | `printer-output` | Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs. |
 | `regex-literal-internals` | Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark. |
 | `regex-matcher-internals` | Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization; line_terminator_error checks RegexMatcherBuilder construction. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI. |
-| `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences). |
+| `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences). |
 | `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh. |
 | `statistics` | Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows. |
 | `test-helper` | Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows. |
@@ -1304,7 +1304,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::basic` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::error` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_after_context` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_auto_hybrid_regex` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_auto_hybrid_regex` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_before_context` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_binary` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_block_buffered` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
@@ -1321,7 +1321,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_debug` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_dfa_size_limit` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_encoding` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_engine` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_engine` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_context_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_field_match_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_file` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
@@ -1444,390 +1444,390 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests ignore::crates/ignore/src/types.rs - types (line 34)` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
 | `Doc-tests ignore::crates/ignore/src/types.rs - types (line 51)` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
 | `Doc-tests ignore::crates/ignore/src/types.rs - types (line 71)` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `PCRE2::tests/binary.rs::after_match1_explicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_explicit_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_explicit_text` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_binary` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_count_binary` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_path` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_quiet` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_implicit_text` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match1_stdin` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match2_implicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::after_match2_implicit_text` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match1_explicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match1_implicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match1_implicit_binary` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match1_implicit_text` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match2_explicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match2_implicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::before_match2_implicit_text` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::matching_files_inconsistent_with_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_after_nul_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_binary_flag` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_match_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_match_explicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_match_implicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_match_multiple` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_match_near_nul` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/binary.rs::mmap_text_flag` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::color_background_cleanup` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::context_sep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::context_sep_default` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::context_sep_empty` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1078_max_columns_preview1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1078_max_columns_preview2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f109_case_sensitive_part1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f109_case_sensitive_part2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f109_max_depth` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1138_no_ignore_dot` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1155_auto_hybrid_regex` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1207_auto_encoding` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1207_ignore_encoding` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f129_context` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f129_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f129_replace` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1404_nothing_searched_ignored` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1404_nothing_searched_warning` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1414_no_require_git` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1420_no_ignore_exclude` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1466_no_ignore_files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f159_max_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f159_max_count_zero` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1842_field_context_separator` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1842_field_match_separator` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f196_persistent_config` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_eucjp` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_replacement_encoding` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_sjis` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_unknown_encoding` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_utf16_auto` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f1_utf16_explicit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f20_no_filename` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f2288_context_partial_override` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f2288_context_partial_override_rev` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f2361_sort_nested_files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f243_column_line` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f263_sort_files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f263_sort_files_reverse` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f275_pathsep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_env` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_env_invalid` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f34_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f34_only_matching_line_column` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f362_dfa_size_limit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f362_exceeds_regex_size_limit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f411_parallel_quiet_search_stats` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f411_parallel_search_stats` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f411_single_threaded_quiet_search_stats` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f411_single_threaded_search_stats` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f416_crlf` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f416_crlf_multiline` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f416_crlf_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f419_zero_as_shortcut_for_null` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f45_precedence_internal` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f45_precedence_with_others` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f45_relative_cwd` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f68_no_ignore_vcs` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f7` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f70_smart_case` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f740_passthru` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f7_stdin` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f89_count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f89_files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f89_files_with_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f89_files_without_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f89_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_max_columns_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_per_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_standard` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_max_columns_normal` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f917_trim_multi_standard` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f948_exit_code_error` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f948_exit_code_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f948_exit_code_no_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::f993_null_data` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::no_context_sep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::no_context_sep_overridden` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::no_context_sep_overrides` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::no_unicode` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/feature.rs::stop_on_nonmatch` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::arg_stdin_consumed_by_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::arg_stdin_consumed_by_in` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::arg_stdin_consumed_by_in0` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::arg_stdin_consumed_by_search` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_contains_non_existing_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_non_existing_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_stdin_consumed_by_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_stdin_consumed_by_in` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_stdin_consumed_by_in0` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_stdin_consumed_by_search` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_terminated` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in0_unterminated` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_contains_non_existing_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_contains_stdin_in0_in` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_contains_stdin_in_in0` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_empty` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_non_existing_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_stdin_consumed_by_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_stdin_consumed_by_in` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_stdin_consumed_by_in0` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_stdin_consumed_by_search` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_terminated` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_unterminated` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::in_with_nul_byte` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::input_order` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/input.rs::positional_args` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::basic` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::crlf` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::multiline_empty_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::multiline_line_terminators` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::multiline_match_groups` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::notutf8` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::notutf8_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::quiet_stats` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::r1095_crlf_empty_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::r1095_missing_crlf` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::r1412_look_behind_match_missing` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::r1983_multiline_adjacent_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::r3364_multiline_adjacent_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/json.rs::replacement` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/max_bytes.rs::max_bytes_binary_quick` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/max_bytes.rs::max_bytes_full` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/max_bytes.rs::max_bytes_limit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/max_bytes.rs::max_bytes_stdin` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::after_context` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::after_context_line_numbers` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::before_context` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::before_context_line_numbers` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_convert` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_convert_mmap` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_quit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_quit_mmap` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_search_mmap` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::binary_search_no_mmap` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::byte_offset_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::case_insensitive` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::columns` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_brotli` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_bzip2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_failing_gzip` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_gzip` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_gzip_by_magic` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_lz4` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_lzma` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_magic_plain_passthru` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_magic_requires_search_zip` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_uncompress` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_xz` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::compressed_zstd` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::context` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::context_line_numbers` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::count` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::count_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::count_matches_inverted` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::count_matches_via_only` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::dir` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_type_add` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_type_add_compose` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_type_clear` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_types` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_types_all` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_types_negate` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::file_types_negate_all` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::files_with_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::files_without_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_always_case_insensitive` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_case_insensitive` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_case_sensitive` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_negate` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_not` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_not_long` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::glob_not_negated` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_generic` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_git` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_git_multi_root_order` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_git_parent` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_git_parent_stop` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_git_parent_stop_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_hidden` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_rgignore_multi_root_order` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_ripgrep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::ignore_ripgrep_parent_no_stop` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::include_zero` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::include_zero_override` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::inverted` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::inverted_line_numbers` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::line` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::line_numbers` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::literal` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_parse_error_length` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_parse_error_suffix` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_parse_k_suffix` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_parse_m_suffix` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_parse_no_suffix` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::max_filesize_suffix_overflow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::no_ignore` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::no_ignore_hidden` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::no_parent_ignore_git` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::preprocessing` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::preprocessing_glob` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::quiet` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::replace` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::replace_groups` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::replace_named_groups` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::replace_with_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::single_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::sort_accessed` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::sort_files` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::sortr_accessed` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::symlink_follow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::symlink_nofollow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::type_list` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::unrestricted1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::unrestricted2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::unrestricted3` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::vimgrep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::vimgrep_no_line` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::vimgrep_no_line_no_column` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::with_filename` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::with_heading` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::with_heading_default` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::word` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/misc.rs::word_period` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::context` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::dot_all` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::dot_no_newline` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::overlap1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::overlap2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::stdin` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/multiline.rs::vimgrep` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::f1757` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r105_part1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r105_part2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1064` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1098` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1130` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1159_exit_status` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1159_invalid_flag` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1163` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1164` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1173` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1174` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1176_line_regex` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1176_literal_file` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1203_reverse_suffix_literal` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1223_no_dir_check_for_default_path` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1259_drop_last_byte_nonl` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r127` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r128` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r131` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1311_multi_line_term_replace` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1319` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1334_crazy_literals` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1334_invert_empty_patterns` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r137` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1380` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1389_bad_symlinks_no_biscuit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1401_look_ahead_only_matching_1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1401_look_ahead_only_matching_2` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1412_look_behind_no_replacement` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1446_respect_excludes_in_worktree` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1537` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1559` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r156` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1573` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r16` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1638` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1739_replacement_lineterm_match` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1764_glob_matches_cwd` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1765` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1838_nul_error_with_binary_detection` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r184` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1866` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1868_context_passthru_override` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1878` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r1891` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r199` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r206` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2094` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2095` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r210` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2198` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2208` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2236` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r228` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r229` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2480` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r25` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r251` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2552_broken_symlink_root_follow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2552_ignored_broken_symlink_follow` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r256` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r256_j1` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2574` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2658_null_data_line_regexp` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r270` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2711` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2770_gitignore_error` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r279` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2832_null_data_fast_path` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2944_incorrect_bytes_searched` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r2990_trip_over_trailing_dot` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r30` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3067_gitignore_error` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3108_files_without_match_quiet_exit` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3127_gitignore_allow_unclosed_class` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3173_hidden_whitelist_only_dot` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3179_global_gitignore_cwd` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3180_look_around_panic` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3275_git_global_config_env` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3382_truncated_zstd` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3503` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3527` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3591_excludes_file_inner_tilde` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r3593` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r391` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r405` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r428_color_context_path` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r428_unrecognized_style` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r451_only_matching` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r451_only_matching_as_in_issue` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r483_matching_no_stdout` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r483_non_matching_exit_code` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r49` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r493` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r50` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r506_word_not_parenthesized` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r553_flag` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r553_switch` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r568_leading_hyphen_option_args` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r599` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r64` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r65` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r67` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r693_context_in_contextless_mode` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r807` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_2731` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_2747` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_2778` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_2836` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_2933` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r829_original` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r87` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r90` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r900` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r93` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
-| `PCRE2::tests/regression.rs::r99` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |
+| `PCRE2::tests/binary.rs::after_match1_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_explicit_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_explicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_binary` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_count_binary` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_path` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_quiet` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_implicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match1_stdin` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match2_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::after_match2_implicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match1_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match1_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match1_implicit_binary` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match1_implicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match2_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match2_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::before_match2_implicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::matching_files_inconsistent_with_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_after_nul_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_binary_flag` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_multiple` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_near_nul` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_text_flag` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::color_background_cleanup` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::context_sep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::context_sep_default` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::context_sep_empty` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1078_max_columns_preview1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1078_max_columns_preview2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f109_case_sensitive_part1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f109_case_sensitive_part2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f109_max_depth` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1138_no_ignore_dot` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1155_auto_hybrid_regex` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1207_auto_encoding` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1207_ignore_encoding` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f129_context` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f129_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f129_replace` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1404_nothing_searched_ignored` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1404_nothing_searched_warning` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1414_no_require_git` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1420_no_ignore_exclude` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1466_no_ignore_files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f159_max_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f159_max_count_zero` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1842_field_context_separator` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1842_field_match_separator` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f196_persistent_config` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_eucjp` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_replacement_encoding` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_sjis` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_unknown_encoding` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_utf16_auto` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f1_utf16_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f20_no_filename` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f2288_context_partial_override` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f2288_context_partial_override_rev` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f2361_sort_nested_files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f243_column_line` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f263_sort_files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f263_sort_files_reverse` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f275_pathsep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_cli_overrides_env` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_env` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f3317_ripgrep_threads_env_invalid` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f34_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f34_only_matching_line_column` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f362_dfa_size_limit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f362_exceeds_regex_size_limit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f411_parallel_quiet_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f411_parallel_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f411_single_threaded_quiet_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f411_single_threaded_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f416_crlf` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f416_crlf_multiline` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f416_crlf_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f419_zero_as_shortcut_for_null` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f45_precedence_internal` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f45_precedence_with_others` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f45_relative_cwd` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f68_no_ignore_vcs` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f7` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f70_smart_case` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f740_passthru` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f7_stdin` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f89_count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f89_files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f89_files_with_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f89_files_without_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f89_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_max_columns_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_per_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_max_columns_multi_standard` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_max_columns_normal` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f917_trim_multi_standard` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f948_exit_code_error` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f948_exit_code_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f948_exit_code_no_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::f993_null_data` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::no_context_sep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::no_context_sep_overridden` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::no_context_sep_overrides` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::no_unicode` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/feature.rs::stop_on_nonmatch` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::arg_stdin_consumed_by_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::arg_stdin_consumed_by_in` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::arg_stdin_consumed_by_in0` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::arg_stdin_consumed_by_search` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_contains_non_existing_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_non_existing_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_stdin_consumed_by_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_stdin_consumed_by_in` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_stdin_consumed_by_in0` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_stdin_consumed_by_search` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_terminated` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in0_unterminated` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_contains_non_existing_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_contains_stdin_in0_in` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_contains_stdin_in_in0` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_empty` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_non_existing_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_stdin_consumed_by_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_stdin_consumed_by_in` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_stdin_consumed_by_in0` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_stdin_consumed_by_search` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_terminated` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_unterminated` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::in_with_nul_byte` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::input_order` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/input.rs::positional_args` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::basic` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::crlf` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::multiline_empty_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::multiline_line_terminators` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::multiline_match_groups` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::notutf8` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::notutf8_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::quiet_stats` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::r1095_crlf_empty_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::r1095_missing_crlf` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::r1412_look_behind_match_missing` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::r1983_multiline_adjacent_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::r3364_multiline_adjacent_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/json.rs::replacement` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/max_bytes.rs::max_bytes_binary_quick` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/max_bytes.rs::max_bytes_full` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/max_bytes.rs::max_bytes_limit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/max_bytes.rs::max_bytes_stdin` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::after_context` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::after_context_line_numbers` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::before_context` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::before_context_line_numbers` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_convert` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_convert_mmap` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_quit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_quit_mmap` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_search_mmap` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::binary_search_no_mmap` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::byte_offset_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::case_insensitive` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::columns` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_brotli` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_bzip2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_failing_gzip` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_gzip` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_gzip_by_magic` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_lz4` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_lzma` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_magic_plain_passthru` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_magic_requires_search_zip` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_uncompress` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_xz` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::compressed_zstd` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::context` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::context_line_numbers` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::count` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::count_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::count_matches_inverted` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::count_matches_via_only` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::dir` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_type_add` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_type_add_compose` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_type_clear` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_types` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_types_all` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_types_negate` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::file_types_negate_all` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::files_with_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::files_without_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_always_case_insensitive` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_case_insensitive` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_case_sensitive` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_negate` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_not` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_not_long` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::glob_not_negated` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_generic` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_git` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_git_multi_root_order` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_git_parent` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_git_parent_stop` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_git_parent_stop_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_hidden` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_rgignore_multi_root_order` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_ripgrep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::ignore_ripgrep_parent_no_stop` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::include_zero` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::include_zero_override` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::inverted` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::inverted_line_numbers` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::line` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::line_numbers` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::literal` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_parse_error_length` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_parse_error_suffix` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_parse_k_suffix` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_parse_m_suffix` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_parse_no_suffix` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::max_filesize_suffix_overflow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::no_ignore` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::no_ignore_hidden` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::no_parent_ignore_git` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::preprocessing` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::preprocessing_glob` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::quiet` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::replace` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::replace_groups` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::replace_named_groups` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::replace_with_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::single_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::sort_accessed` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::sort_files` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::sortr_accessed` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::symlink_follow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::symlink_nofollow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::type_list` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::unrestricted1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::unrestricted2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::unrestricted3` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::vimgrep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::vimgrep_no_line` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::vimgrep_no_line_no_column` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::with_filename` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::with_heading` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::with_heading_default` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::word` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/misc.rs::word_period` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::context` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::dot_all` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::dot_no_newline` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::overlap1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::overlap2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::stdin` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/multiline.rs::vimgrep` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::f1757` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r105_part1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r105_part2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1064` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1098` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1130` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1159_exit_status` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1159_invalid_flag` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1163` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1164` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1173` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1174` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1176_line_regex` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1176_literal_file` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1203_reverse_suffix_literal` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1223_no_dir_check_for_default_path` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1259_drop_last_byte_nonl` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r127` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r128` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r131` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1311_multi_line_term_replace` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1319` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1334_crazy_literals` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1334_invert_empty_patterns` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r137` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1380` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1389_bad_symlinks_no_biscuit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1401_look_ahead_only_matching_1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1401_look_ahead_only_matching_2` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1412_look_behind_no_replacement` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1446_respect_excludes_in_worktree` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1537` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1559` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r156` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1573` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r16` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1638` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1739_replacement_lineterm_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1764_glob_matches_cwd` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1765` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1838_nul_error_with_binary_detection` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r184` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1866` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1868_context_passthru_override` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1878` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r1891` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r199` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r206` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2094` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2095` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r210` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2198` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2208` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2236` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r228` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r229` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2480` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r25` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r251` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2552_broken_symlink_root_follow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2552_ignored_broken_symlink_follow` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r256` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r256_j1` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2574` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2658_null_data_line_regexp` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r270` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2711` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2770_gitignore_error` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r279` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2832_null_data_fast_path` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2944_incorrect_bytes_searched` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r2990_trip_over_trailing_dot` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r30` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3067_gitignore_error` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3108_files_without_match_quiet_exit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3127_gitignore_allow_unclosed_class` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3127_glob_flag_not_allow_unclosed_class` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3173_hidden_whitelist_only_dot` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3179_global_gitignore_cwd` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3180_look_around_panic` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3275_git_global_config_env` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3382_truncated_zstd` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3503` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3527` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3591_excludes_file_inner_tilde` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r3593` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r391` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r405` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r428_color_context_path` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r428_unrecognized_style` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r451_only_matching` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r451_only_matching_as_in_issue` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r483_matching_no_stdout` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r483_non_matching_exit_code` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r49` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r493` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r50` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r506_word_not_parenthesized` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r553_flag` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r553_switch` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r568_leading_hyphen_option_args` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r599` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r64` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r65` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r67` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r693_context_in_contextless_mode` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r807` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_2731` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_2747` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_2778` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_2836` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_2933` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r829_original` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r87` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r90` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r900` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r93` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/regression.rs::r99` | Optional PCRE2 integration | ported | pass | pass |  |

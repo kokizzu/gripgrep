@@ -12,6 +12,8 @@ from scripts.upstream_test_matrix import (
     unit_doc_coverage_key,
     update_glob_port_results,
     update_narrow_test_result,
+    update_pcre2_integration_results,
+    update_pcre2_narrow_test_result,
     update_unit_doc_results,
 )
 
@@ -41,6 +43,63 @@ class NarrowTestResultTests(unittest.TestCase):
     def test_failure_keeps_the_case_pending(self) -> None:
         matrix = self.run_update("FAILED", False)
         self.assertIn("| CLI integration | pending | pass | fail |", matrix)
+
+
+class Pcre2IntegrationResultTests(unittest.TestCase):
+    test_id = "PCRE2::tests/feature.rs::f1155_auto_hybrid_regex"
+
+    def test_marks_case_ported_only_after_reference_and_goose_pass(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-pcre2-matrix-test-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            matrix.write_text(
+                f"| `{self.test_id}` | Optional PCRE2 integration | pending | not-run | not-run |  |\n",
+                encoding="utf-8",
+            )
+            output = "test feature::f1155_auto_hybrid_regex ... ok\n"
+            self.assertEqual(
+                update_pcre2_integration_results(matrix, output, Path(temporary) / "reference.log", "reference"),
+                (1, 0, 0),
+            )
+            self.assertIn("| Optional PCRE2 integration | pending | pass | not-run |", matrix.read_text(encoding="utf-8"))
+            self.assertEqual(
+                update_pcre2_integration_results(matrix, output, Path(temporary) / "gg.log", "gg"),
+                (1, 0, 0),
+            )
+            self.assertIn("| Optional PCRE2 integration | ported | pass | pass |", matrix.read_text(encoding="utf-8"))
+
+    def test_keeps_a_failed_case_pending_with_a_log_reference(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-pcre2-matrix-test-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            matrix.write_text(
+                f"| `{self.test_id}` | Optional PCRE2 integration | pending | pass | not-run |  |\n",
+                encoding="utf-8",
+            )
+            log = Path(temporary) / "gg.log"
+            result = update_pcre2_integration_results(
+                matrix, "test feature::f1155_auto_hybrid_regex ... FAILED\n", log, "gg")
+            self.assertEqual(result, (0, 1, 0))
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertIn("| Optional PCRE2 integration | pending | pass | fail |", contents)
+            self.assertIn(str(log), contents)
+
+    def test_marks_32_bit_pcre2_case_ported_after_both_sides_pass(self) -> None:
+        test_id = "PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow"
+        with tempfile.TemporaryDirectory(prefix="gripgrep-pcre2-matrix-test-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            matrix.write_text(
+                f"| `{test_id}` | Optional PCRE2 integration | pending | platform-gated | platform-gated | Requires a 32-bit target |\n",
+                encoding="utf-8",
+            )
+            output = "test feature::f362_u64_to_narrow_usize_overflow ... ok\n"
+            self.assertEqual(
+                update_pcre2_narrow_test_result(matrix, output, Path(temporary) / "reference.log", "reference", True, "probe"),
+                "pass",
+            )
+            self.assertEqual(
+                update_pcre2_narrow_test_result(matrix, output, Path(temporary) / "gg.log", "gg", True, "probe"),
+                "pass",
+            )
+            self.assertIn("| Optional PCRE2 integration | ported | pass | pass |", matrix.read_text(encoding="utf-8"))
 
 
 class GlobPortResultTests(unittest.TestCase):

@@ -5461,6 +5461,53 @@ expect_exit() {
     }
 }
 
+# Ported from flags::defs::{test_auto_hybrid_regex,test_engine}: option order
+# chooses the Rust regex engine, PCRE2, or hybrid fallback.
+printf 'Sherlock Watson\n' > "$TASK_TMP/data/engine-pcre2.txt"
+printf 'foo 42\nxoyz\ncat\tdog\nfoo\n' > "$TASK_TMP/data/engine-pcre2-lookahead.txt"
+rg --pcre2 -No '.*o(?!.*\s)' "$TASK_TMP/data/engine-pcre2-lookahead.txt" > "$TASK_TMP/expected"
+"$TASK_TMP/gg" -P -No '.*o(?!.*\s)' "$TASK_TMP/data/engine-pcre2-lookahead.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'foo\nbar\n' > "$TASK_TMP/data/engine-pcre2-multiline-replace.txt"
+rg --pcre2 -nU -rquux '(?<=foo\n)bar' "$TASK_TMP/data/engine-pcre2-multiline-replace.txt" > "$TASK_TMP/expected"
+"$TASK_TMP/gg" -P -nU -rquux '(?<=foo\n)bar' "$TASK_TMP/data/engine-pcre2-multiline-replace.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+expect_upstream_walk_result engine-auto-hybrid 0 \
+    --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-auto-hybrid-only-matching 0 \
+    --auto-hybrid-regex --only-matching '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-negated-then-auto 0 \
+    --no-auto-hybrid-regex --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-auto-then-pcre2-short 0 \
+    --auto-hybrid-regex -P '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-pcre2-short-then-auto 0 \
+    -P --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-value-auto-then-auto-flag 0 \
+    --engine=auto --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-value-default-then-auto-flag 0 \
+    --engine=default --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-auto-then-value-pcre2 0 \
+    --auto-hybrid-regex --engine=pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-value-pcre2 0 \
+    --engine=pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-separate-value-pcre2 0 \
+    --engine pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-pcre2-only-matching 0 \
+    --engine=pcre2 --only-matching '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-pcre2-capture-replacement 0 \
+    -P --replace='$2$1' '(Wat)(son)' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-pcre2-then-auto 0 \
+    --engine=pcre2 --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_upstream_walk_result engine-auto-then-value-auto 0 \
+    --auto-hybrid-regex --engine=auto '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --auto-hybrid-regex --no-auto-hybrid-regex \
+    '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --auto-hybrid-regex --engine=default \
+    '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --engine=pcre2 --no-auto-hybrid-regex \
+    '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --engine=invalid Watson "$TASK_TMP/data/engine-pcre2.txt"
+
 expect_exit 1 --no-heading needle "$TASK_TMP/rgignore-root"
 # Ported from ignore::walk::tests::{broken_symlink_follow_links_error,
 # hidden_broken_symlink_follow_links_no_error,

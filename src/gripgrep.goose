@@ -25,6 +25,11 @@ extern fn gripgrep_decompress_open(path: const u8[:]) -> i64;
 extern fn gripgrep_decompress_read(handle: i64, limit: i64, output: u8[>..]&) -> i64;
 extern fn gripgrep_decompress_close(handle: i64) -> i32;
 extern fn gripgrep_preprocess_open(command: const u8[:], path: const u8[:]) -> i64;
+extern fn gripgrep_pcre2_available() -> i64;
+extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64;
+extern fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64;
+extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64;
+extern fn gripgrep_pcre2_close(handle: i64);
 
 fn stdin_is_readable() -> bool {
     if isatty(0) != 0 { return false; }
@@ -79,6 +84,9 @@ fn file_accessed(path: const u8[:]) -> i64, i64, bool {
 }
 
 let VERSION: const u8[:] = "0.1.0";
+const REGEX_ENGINE_DEFAULT = 0;
+const REGEX_ENGINE_PCRE2 = 1;
+const REGEX_ENGINE_AUTO = 2;
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -744,6 +752,8 @@ root struct SearchOptions {
     Pattern:                     const u8[:],
     PatternStorage:              u8[>..],
     PatternSet:                  bool,
+    RegexEngine:                 i64 = REGEX_ENGINE_DEFAULT,
+    Pcre2Handle:                 i64,
     NoPatterns:                  bool,
     FixedStrings:                bool,
     IgnoreCase:                  bool,
@@ -916,6 +926,10 @@ fn usage() {
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
+    write_stdout("  -P, --pcre2          Use the PCRE2 regex engine\n");
+    write_stdout("      --engine ENGINE  Select default, pcre2, or auto\n");
+    write_stdout("      --auto-hybrid-regex  Use PCRE2 when the default engine rejects a pattern\n");
+    write_stdout("      --no-auto-hybrid-regex  Disable automatic PCRE2 fallback\n");
     write_stdout("      --no-unicode    Disable Unicode-aware case folding\n");
     write_stdout("      --unicode       Enable Unicode-aware case folding (default)\n");
     write_stdout("  -s, --case-sensitive  Search case sensitively\n");
@@ -2180,8 +2194,7 @@ fn regex_pattern_with_multiline_anchors(options: const SearchOptions&, marker: c
     return pattern;
 }
 
-fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
-    if options.FixedStrings { return regex::nothing(); }
+fn search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
     var pattern: u8[>..] = [];
     if options.MultilineAnchors {
         pattern = regex_pattern_with_multiline_anchors(options, options.BoundaryMarker);
@@ -2194,12 +2207,92 @@ fn compile_search_expression(options: const SearchOptions&, compile_error: u8[>.
         if options.IgnoreCase { pattern.append("(?i)"); }
         append_regex_pattern(pattern, options.Pattern, options.IgnoreCase && !options.NoUnicode);
     }
-    return regex::compile(pattern, compile_error);
+    return pattern;
+}
+
+fn pcre2_search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
+    var pattern: u8[>..] = [];
+    let body = regex_pattern_body(options.Pattern);
+    if options.LineRegexp {
+        pattern.append("^(?:");
+        pattern.append(body);
+        pattern.append(")$");
+    } else {
+        pattern.append(body);
+    }
+    return pattern;
+}
+
+fn pcre2_compile_flags(options: const SearchOptions&) -> i64 {
+    var flags: i64 = 2; // PCRE2_MULTILINE gives ^ and $ the regex crate's line semantics.
+    if options.IgnoreCase { flags |= 1; }
+    if options.MultilineDotall { flags |= 4; }
+    if !options.NoUnicode { flags |= 8 | 16; }
+    if options.Crlf { flags |= 32; }
+    return flags;
+}
+
+fn compile_pcre2_pattern(
+    pattern: const u8[:], options: const SearchOptions&, compile_error: u8[>..]&,
+) -> i64 {
+    var error_output: u8[1024] = [0; 1024];
+    let handle = gripgrep_pcre2_compile(pattern, pcre2_compile_flags(options), error_output);
+    if handle != 0 { return handle; }
+    var length = 0;
+    while length < error_output.len && error_output[length] != 0 { length += 1; }
+    if length > 0 { compile_error.append(error_output[..length]); }
+    else { compile_error.append("PCRE2 pattern compilation failed"); }
+    return 0;
+}
+
+fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
+    if options.FixedStrings { return regex::nothing(); }
+    if options.RegexEngine == REGEX_ENGINE_PCRE2 {
+        let pattern = pcre2_search_expression_pattern(options);
+        options.Pcre2Handle = compile_pcre2_pattern(pattern, options, compile_error);
+        if options.Pcre2Handle != 0 { options.MultilineAnchors = false; }
+        return regex::nothing();
+    }
+    let pattern = search_expression_pattern(options);
+    let expression = regex::compile(pattern, compile_error);
+    if compile_error.len > 0 && options.RegexEngine == REGEX_ENGINE_AUTO {
+        var pcre_error: u8[>..] = [];
+        let pcre_pattern = pcre2_search_expression_pattern(options);
+        let handle = compile_pcre2_pattern(pcre_pattern, options, pcre_error);
+        if handle != 0 {
+            options.Pcre2Handle = handle;
+            options.MultilineAnchors = false;
+            compile_error = [];
+            return regex::nothing();
+        }
+    }
+    return expression;
+}
+
+fn find_regex_match_at(
+    options:      const SearchOptions&, expression: regex::Regex&, text: const u8[:],
+    start_offset: i64,
+) -> i64, i64 {
+    if options.Pcre2Handle != 0 {
+        var output: i64[2] = [-1, -1];
+        let status = gripgrep_pcre2_find(options.Pcre2Handle, text, start_offset, output);
+        if status <= 0 { return -1, -1; }
+        return output[0], output[1];
+    }
+    let relative_start, relative_end = regex::find(expression, text[start_offset..]);
+    if relative_start < 0 { return -1, -1; }
+    return start_offset + relative_start, start_offset + relative_end;
+}
+
+fn find_regex_match(
+    options: const SearchOptions&, expression: regex::Regex&, text: const u8[:],
+) -> i64, i64 {
+    return find_regex_match_at(options, expression, text, 0);
 }
 
 fn find_marker_match(
     text:   const u8[:], offset: i64, prefix: bool, suffix: bool,
-    marker: const u8[:], expression: regex::Regex&,
+    marker: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
     var padded: u8[>..] = [];
     if prefix { padded.append(marker); }
@@ -2207,7 +2300,7 @@ fn find_marker_match(
     if suffix { padded.append(marker); }
     let data_start = if prefix { marker.len } else { 0 };
     let search_start = if prefix { 0 } else { offset };
-    let relative_start, relative_end = regex::find(expression, padded[search_start..]);
+    let relative_start, relative_end = find_regex_match(options, expression, padded[search_start..]);
     if relative_start < 0 { return -1, -1; }
     let raw_start = search_start + relative_start;
     let raw_end = search_start + relative_end;
@@ -2219,8 +2312,11 @@ fn find_marker_match(
 fn find_line_regex_match(
     text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
+    if options.Pcre2Handle != 0 {
+        return find_regex_match_at(options, expression, text, offset);
+    }
     if !options.StartAnchor && !options.EndAnchor {
-        let relative_start, relative_end = regex::find(expression, text[offset..]);
+        let relative_start, relative_end = find_regex_match(options, expression, text[offset..]);
         if relative_start < 0 { return -1, -1; }
         return offset + relative_start, offset + relative_end;
     }
@@ -2238,9 +2334,9 @@ fn find_line_regex_match(
         var compile_error: u8[>..] = [];
         let alternate = regex::compile(alternate_pattern, compile_error);
         if compile_error.len > 0 { return -1, -1; }
-        return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, alternate);
+        return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, options, alternate);
     }
-    return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, expression);
+    return find_marker_match(text, offset, options.StartAnchor, options.EndAnchor, marker, options, expression);
 }
 
 fn is_ascii_word_byte(byte: u8) -> bool {
@@ -2307,12 +2403,12 @@ fn find_regex_word_boundary_match(
 
 fn find_multiline_padded_match(
     padded: const u8[:], marker_length: i64, text_length: i64,
-    offset: i64, exact_offsets: bool, expression: regex::Regex&,
+    offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
     let logical_offset = min(max(0, offset), text_length);
-    let scan_offset = if exact_offsets || logical_offset == 0 { logical_offset } else { logical_offset - 1 };
+    let scan_offset = if options.MultilineAnchorExactOffsets || logical_offset == 0 { logical_offset } else { logical_offset - 1 };
     let search_start = if logical_offset == 0 { 0 } else { marker_length + scan_offset };
-    let relative_start, relative_end = regex::find(expression, padded[search_start..]);
+    let relative_start, relative_end = find_regex_match(options, expression, padded[search_start..]);
     if relative_start < 0 { return -1, -1; }
     let raw_start = search_start + relative_start;
     let raw_end = search_start + relative_end;
@@ -2497,6 +2593,16 @@ fn append_replacement_template(
 fn append_replacement_from_capture_text(
     output: u8[>..]&, capture_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
 ) -> bool {
+    if options.Pcre2Handle != 0 {
+        var slots: i64[>..] = [];
+        let count = gripgrep_pcre2_captures(options.Pcre2Handle, capture_text, slots);
+        if count > 0 && slots.len >= 2 && slots[0] == 0 && slots[1] == capture_text.len {
+            let captures = regex::Captures { text: capture_text, slots: slots };
+            append_replacement_template(output, options.Replacement, captures, options);
+            return true;
+        }
+        return false;
+    }
     var captures_found = false;
     regex::each_captures(expression, capture_text) { captures =>
         if !captures_found && captures.slots[0] == 0 && captures.slots[1] == capture_text.len {
@@ -3144,7 +3250,7 @@ fn collect_multiline_matches(
         return;
     }
     let body = regex_pattern_body(options.Pattern);
-    let line_anchored = !options.MultilineAnchors
+    let line_anchored = options.Pcre2Handle == 0 && !options.MultilineAnchors
         && (regex_has_prefix_anchor(options.Pattern) || regex_has_suffix_anchor(options.Pattern));
     if line_anchored && find(body, "\\n") < 0 {
         for line_index in records.len {
@@ -3183,7 +3289,7 @@ fn collect_multiline_matches(
         var end:   i64 = -1;
         if options.MultilineAnchors {
             start, end = find_multiline_padded_match(
-                padded, options.BoundaryMarker.len, data.len, offset, options.MultilineAnchorExactOffsets, expression);
+                padded, options.BoundaryMarker.len, data.len, offset, options, expression);
         } else {
             start, end = find_search_match(data, offset, options, expression);
         }
@@ -3193,7 +3299,7 @@ fn collect_multiline_matches(
             if options.MultilineAnchors {
                 start, end = find_multiline_padded_match(
                     padded, options.BoundaryMarker.len, data.len, offset + 1,
-                    options.MultilineAnchorExactOffsets, expression);
+                    options, expression);
             } else {
                 start, end = find_search_match(data, offset + 1, options, expression);
             }
@@ -3537,7 +3643,7 @@ fn print_multiline_replaced_group(
         format_int(row, first_record.Start);
         append_line_field_separator(row, options, false);
     }
-    if options.MultilineAnchorExactOffsets {
+    if options.Pcre2Handle != 0 || options.MultilineAnchorExactOffsets {
         append_replaced_multiline_group(row, data, records, matches, group, options, expression);
     } else {
         append_replaced_text(row, data[first_record.Start..last_record.End], options, expression);
@@ -3633,6 +3739,10 @@ fn search_multiline_standard(
         finish_search_path(path, show_filename, options, file_matches, state, output);
         return;
     }
+    if options.Count || options.FilesWithMatches || options.FilesWithoutMatch {
+        finish_search_path(path, show_filename, options, file_matches, state, output);
+        return;
+    }
     let merge_replaced_groups = options.ReplacementSet && !options.OnlyMatching && !options.Vimgrep && !options.InvertMatch
         && !options.Passthru && !options.Trim && options.MaxColumns <= 0
         && options.BeforeContext == 0 && options.AfterContext == 0 && !options.Quiet && !options.Stats;
@@ -3643,6 +3753,11 @@ fn search_multiline_standard(
         skip_merged_group_line.resize(records.len, false);
         for group_index in groups.len {
             let group = groups[group_index];
+            if options.Pcre2Handle != 0 {
+                merged_group_for_start[group.StartLine] = group_index;
+                for line_index in group.StartLine + 1..group.EndLine + 1 { skip_merged_group_line[line_index] = true; }
+                continue;
+            }
             if group.EndLine <= group.StartLine { continue; }
             var replaces_record_terminator = false;
             for matched in matches[group.FirstMatch..group.MatchEnd] {
@@ -6661,7 +6776,54 @@ fn option_takes_separate_value(argument: const u8[:]) -> bool {
         || argument == "-r" || argument == "--replace" || argument == "-M" || argument == "--max-columns"
         || argument == "-d" || argument == "--max-depth" || argument == "--maxdepth" || argument == "-j" || argument == "--threads"
         || argument == "--ignore-file" || argument == "--in" || argument == "--in0" || argument == "-f" || argument == "--file"
-        || argument == "-Ff" || argument == "-vf" || argument == "-e" || argument == "--regexp";
+        || argument == "-Ff" || argument == "-vf" || argument == "-e" || argument == "--regexp"
+        || argument == "--engine";
+}
+
+fn set_regex_engine(value: const u8[:], options: SearchOptions&) -> bool {
+    if value == "default" {
+        options.RegexEngine = REGEX_ENGINE_DEFAULT;
+    } else if value == "pcre2" {
+        options.RegexEngine = REGEX_ENGINE_PCRE2;
+    } else if value == "auto" {
+        options.RegexEngine = REGEX_ENGINE_AUTO;
+    } else {
+        report_error(str("unrecognized regex engine '", value, "'"));
+        return false;
+    }
+    return true;
+}
+
+fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool {
+    if flags.len == 0 { return false; }
+    for flag in flags {
+        if flag == '0' { options.Null = true; }
+        else if flag == 'F' { options.FixedStrings = true; }
+        else if flag == 'H' { options.ForceFilename = true; options.SuppressFilename = false; }
+        else if flag == 'L' { options.FollowSymlinks = true; }
+        else if flag == 'N' { options.LineNumber = false; }
+        else if flag == 'P' { options.RegexEngine = REGEX_ENGINE_PCRE2; }
+        else if flag == 'S' { options.IgnoreCase = false; options.SmartCase = true; }
+        else if flag == 'U' { options.Multiline = true; options.StopOnNonmatch = false; }
+        else if flag == 'a' { options.Text = true; options.BinarySearchAndSuppress = false; }
+        else if flag == 'b' { options.ByteOffset = true; }
+        else if flag == 'c' { options.Count = true; options.CountMatches = false; }
+        else if flag == 'i' { options.IgnoreCase = true; options.SmartCase = false; }
+        else if flag == 'l' { options.FilesWithMatches = true; options.FilesWithoutMatch = false; }
+        else if flag == 'n' { options.LineNumber = true; }
+        else if flag == 'o' { options.OnlyMatching = true; }
+        else if flag == 'q' { options.Quiet = true; }
+        else if flag == 's' { options.IgnoreCase = false; options.SmartCase = false; }
+        else if flag == 'u' {
+            options.UnrestrictedLevel += 1;
+            if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
+        } else if flag == 'v' { options.InvertMatch = true; }
+        else if flag == 'w' { options.WordRegexp = true; }
+        else if flag == 'x' { options.LineRegexp = true; }
+        else if flag == 'z' { options.SearchZip = true; }
+        else { return false; }
+    }
+    return true;
 }
 
 fn cli_disables_config(cli_argv: u8[:][>..]&) -> bool {
@@ -6763,6 +6925,20 @@ fn main() {
             if !set_path_sort(argument[7..], false, options) { exit(2); }
         } else if !after_double_dash && argument.len >= 8 && argument[..8] == "--sortr=" {
             if !set_path_sort(argument[8..], true, options) { exit(2); }
+        } else if !after_double_dash && argument == "--engine" {
+            index += 1;
+            if index >= argv.len { report_error("--engine requires a value"); exit(2); }
+            if !set_regex_engine(argv[index], options) { exit(2); }
+        } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--engine=" {
+            if !set_regex_engine(argument[9..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--auto-hybrid-regex" {
+            options.RegexEngine = REGEX_ENGINE_AUTO;
+        } else if !after_double_dash && argument == "--no-auto-hybrid-regex" {
+            options.RegexEngine = REGEX_ENGINE_DEFAULT;
+        } else if !after_double_dash && (argument == "-P" || argument == "--pcre2") {
+            options.RegexEngine = REGEX_ENGINE_PCRE2;
+        } else if !after_double_dash && argument == "--no-pcre2" {
+            options.RegexEngine = REGEX_ENGINE_DEFAULT;
         } else if !after_double_dash && (argument == "-F" || argument == "--fixed-strings") {
             options.FixedStrings = true;
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
@@ -7289,6 +7465,9 @@ fn main() {
             if report_invalid_pattern(argument[2..]) { exit(2); }
             pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
+        } else if !after_double_dash && argument.len > 2 && argument[0] == '-'
+            && argument[1] != '-' && apply_short_flag_bundle(argument[1..], options) {
+            // Boolean short flags can be combined, with their order preserved.
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
             report_error(str("unrecognized flag ", argument));
             exit(2);

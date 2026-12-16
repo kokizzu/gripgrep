@@ -33,20 +33,20 @@ COVERAGE_DESCRIPTIONS = {
     "file-types": "Goose CLI behavior: type listing and ordering, custom definitions, included types, alias matching, and include/exclude precedence; see tests/misc.rs::*type* and tests/feature.rs::*type* rows plus the pinned matching cases in scripts/test.sh. The Goose CLI currently lists 28 built-in type names compared with ripgrep's 231.",
     "file-type-api-internals": "Internal-only: `TypesBuilder::add_def` tests verify that its private definitions remain unchanged after invalid input. The CLI exits immediately on an invalid `--type-add`, so it cannot expose post-error builder state; invalid-definition diagnostics are checked through the CLI.",
     "ignore-cache": "Internal-only: Rust incremental matcher tests inspect private CachedDir state and retain stale compiled ignore snapshots after files change. The CLI exposes neither the IncrementalIgnore object nor cache lifetime controls, so those assertions cannot be reproduced through its normal interface; current filtering decisions remain covered by ignore-walking CLI cases.",
-    "cli-options": "Goose CLI behavior: option parsing and precedence, automatic/line/block output buffering and option ordering, binary auto/search/text mode and option ordering, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, and case-sensitive overrides; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
+    "cli-options": "Goose CLI behavior: option parsing and precedence, automatic/line/block output buffering and option ordering, binary auto/search/text mode and option ordering, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, regex engine selection and option precedence, and automatic PCRE2 fallback; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
     "escape-api-internals": "Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI.",
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "decompression-matcher-internals": "Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI.",
     "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
-    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences).",
+    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences).",
     "regex-literal-internals": "Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark.",
     "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization; line_terminator_error checks RegexMatcherBuilder construction. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
     "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases.",
     "line-helper-internals": "Internal-only: upstream count/locate helpers and LineStep tests directly inspect private byte ranges, arbitrary iterator offsets, and panic behavior for invalid offsets. Goose exposes file search rather than these library helpers; observable splitting, match-line reporting, and before-context behavior is covered by scripts/test.sh.",
     "searcher-glue-internals": "Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed.",
     "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
-    "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
+    "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI types and lifecycle are not Goose APIs. User-visible PCRE2 selection, hybrid fallback, captures, and search behavior are checked through the CLI and all 387 optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
     "printer-api-internals": "Internal-only: Rust printer tests here exercise private APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, StandardBuilder per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes.",
@@ -543,7 +543,7 @@ def make_matrix(commit: str, integration: list[tuple[str, str]],
     rows = [
         "# Upstream ripgrep test-port matrix", "", f"Source commit: `{commit}`", "",
         f"Default upstream tests: {len(integration)} CLI integration source cases ({len(runnable_integration)} built on this Linux host) + {len(other)} compiled non-integration cases = {len(integration) + len(other)} source/listed cases.",
-        f"Optional PCRE2 variants: {len(integration)} additional integration executions. Every variant is listed; Goose has no PCRE2 backend, so these remain an explicit compatibility difference until implemented.",
+        f"Optional PCRE2 variants: {len(integration)} additional integration executions. Every variant is listed and run separately with the pinned upstream PCRE2 feature.",
         "Rust unit and doc tests are listed individually. Each is mapped below to Goose CLI behavior coverage or a specific Rust-only implementation assertion.",
         "Statuses: `pending`, `ported`, `expected-difference`, or `internal-only`. Every source case remains listed.", "",
     ]
@@ -564,7 +564,7 @@ def make_matrix(commit: str, integration: list[tuple[str, str]],
         status = "internal-only" if key in INTERNAL_ONLY_COVERAGE else "pending"
         rows.append(f"| `{identifier}` | Rust unit/doc | {status} | not-run | not-applicable | Coverage: {key} |")
     for path, name in integration:
-        rows.append(f"| `PCRE2::{path}::{name}` | Optional PCRE2 integration | pending | not-run | unsupported | No Goose PCRE2 backend |")
+        rows.append(f"| `PCRE2::{path}::{name}` | Optional PCRE2 integration | pending | not-run | not-run | |")
     return "\n".join(rows) + "\n"
 
 
@@ -968,6 +968,172 @@ def run_integration(ref: str, binary: Path, output: Path, scratch: Path, role: s
         raise RuntimeError(f"expected every Linux-buildable integration case to report a result")
 
 
+def update_pcre2_integration_results(output: Path, test_output: str, log: Path,
+                                     role: str) -> tuple[int, int, int]:
+    results = {match.group(1): match.group(2) for line in test_output.splitlines()
+               if (match := RESULT_TEST.match(line))}
+    lines = output.read_text(encoding="utf-8").splitlines()
+    changed: list[str] = []
+    passed = failed = not_run = 0
+    result_index = 4 if role == "reference" else 5
+    other_result_index = 5 if role == "reference" else 4
+    for line in lines:
+        identifier = row_id(line)
+        if identifier is None or "| Optional PCRE2 integration |" not in line:
+            changed.append(line)
+            continue
+        source_id = identifier.removeprefix("PCRE2::")
+        source_path, _, test_name = source_id.rpartition("::")
+        test_id = f"{Path(source_path).stem}::{test_name}"
+        result = results.get(test_id)
+        if result == "ok":
+            passed += 1
+            result_text = "pass"
+            note = ""
+        elif result == "FAILED":
+            failed += 1
+            result_text = "fail"
+            note = f"See {log}"
+        elif test_name == "f362_u64_to_narrow_usize_overflow":
+            result_text = "platform-gated"
+            note = "Requires a 32-bit target"
+        else:
+            not_run += 1
+            result_text = "not-run"
+            note = f"No PCRE2 result in this run; see {log}"
+        parts = line.split("|")
+        parts[result_index] = f" {result_text} "
+        if result == "ok" and role == "gg" and parts[other_result_index].strip() == "pass":
+            if parts[3].strip() == "pending":
+                parts[3] = " ported "
+            note = ""
+        elif result_text in ("fail", "not-run"):
+            if parts[6].strip():
+                note = f"{parts[6].strip()}; {note}"
+        parts[6] = f" {note} "
+        changed.append("|".join(parts))
+    output.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    return passed, failed, not_run
+
+
+def run_pcre2_integration(ref: str, binary: Path, output: Path, scratch: Path,
+                          role: str) -> None:
+    commit = resolve_commit(ref)
+    source = prepare_source(commit, scratch)
+    patched_test_util(source)
+    env = cargo_env(scratch)
+    if role == "reference":
+        build_log = state_dir() / "upstream-pcre2-reference-build.log"
+        started = time.monotonic()
+        _, build_status = run_capture(
+            ["cargo", "build", "--package", "ripgrep", "--features", "pcre2", "--bin", "rg"],
+            cwd=source, env=env, log=build_log)
+        binary = Path(env["CARGO_TARGET_DIR"]) / "debug" / "rg"
+        print(f"Built pinned PCRE2 reference in {time.monotonic() - started:.3f}s; log: {build_log}")
+        if build_status != 0:
+            raise RuntimeError(f"pinned PCRE2 reference build failed; full output: {build_log}")
+    binary = binary.expanduser().resolve()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError(f"test binary is missing or not executable: {binary}")
+    log = state_dir() / f"upstream-pcre2-integration-{role}-{binary.name}.log"
+    env["GRIPGREP_TEST_BINARY"] = str(binary)
+    env.pop("RIPGREP_CONFIG_PATH", None)
+    started = time.monotonic()
+    test_output, exit_code = run_capture(
+        ["cargo", "test", "--package", "ripgrep", "--test", "integration",
+         "--features", "pcre2", "--", "--test-threads=1"],
+        cwd=source, env=env, log=log, allow_failure=True)
+    elapsed = time.monotonic() - started
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
+    passed, failed, not_run = update_pcre2_integration_results(output, test_output, log, role)
+    print(f"{role} PCRE2 integration result against {binary}: {passed} passed, {failed} failed, {not_run} not reported; elapsed {elapsed:.3f}s.")
+    print(f"Full test log: {log}")
+    expected = INTEGRATION_COUNT - 1  # f362_u64_to_narrow_usize_overflow is 32-bit only.
+    if exit_code != 0 or passed + failed + not_run != expected or failed or not_run:
+        raise RuntimeError("expected every Linux-buildable PCRE2 integration case to report a result")
+
+
+def update_pcre2_narrow_test_result(output: Path, test_output: str, log: Path,
+                                    role: str, behavior_ok: bool,
+                                    probe_note: str) -> str:
+    identifier = "PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow"
+    matching = [match for line in test_output.splitlines()
+                if (match := RESULT_TEST.match(line))
+                and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")]
+    if len(matching) != 1:
+        raise RuntimeError(f"expected exactly one PCRE2 32-bit-only test result, found {len(matching)}; see {log}")
+    result = "pass" if matching[0].group(2) == "ok" and behavior_ok else "fail"
+    lines = output.read_text(encoding="utf-8").splitlines()
+    changed: list[str] = []
+    found = False
+    result_index = 4 if role == "reference" else 5
+    other_result_index = 5 if role == "reference" else 4
+    note = "" if result == "pass" else f"{probe_note}; see {log}"
+    for line in lines:
+        if row_id(line) == identifier:
+            parts = line.split("|")
+            if role == "gg" and result == "pass" and parts[other_result_index].strip() == "pass":
+                if parts[3].strip() == "pending":
+                    parts[3] = " ported "
+            parts[result_index] = f" {result} "
+            parts[6] = f" {note} "
+            changed.append("|".join(parts))
+            found = True
+        else:
+            changed.append(line)
+    if not found:
+        raise ValueError(f"matrix is missing PCRE2 32-bit-only case {identifier}")
+    output.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    return result
+
+
+def run_pcre2_narrow_integration(ref: str, binary: Path, output: Path,
+                                 scratch: Path, role: str) -> None:
+    commit = resolve_commit(ref)
+    source = prepare_source(commit, scratch)
+    patched_test_util(source)
+    install_rust_target("i686-unknown-linux-gnu")
+    env = cargo_env(scratch)
+    if role == "reference":
+        build_log = state_dir() / "upstream-pcre2-build-reference-i686.log"
+        build_started = time.monotonic()
+        build_output, build_exit = run_capture(
+            ["cargo", "build", "--target", "i686-unknown-linux-gnu", "--package", "ripgrep",
+             "--features", "pcre2", "--bin", "rg"],
+            cwd=source, env=env, log=build_log, allow_failure=True)
+        build_elapsed = time.monotonic() - build_started
+        with build_log.open("a", encoding="utf-8") as stream:
+            stream.write(f"\nMeasured elapsed time: {build_elapsed:.3f} seconds; exit={build_exit}.\n")
+        if build_exit != 0:
+            tail = "\n".join(build_output.splitlines()[-100:])
+            raise RuntimeError(f"32-bit PCRE2 reference build failed; full output: {build_log}\n{tail}")
+        print(f"Built 32-bit PCRE2 reference in {build_elapsed:.3f}s; log: {build_log}")
+        binary = scratch / "cargo-target/i686-unknown-linux-gnu/debug/rg"
+    else:
+        binary = binary.expanduser().resolve()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError(f"test binary is missing or not executable: {binary}")
+    log = state_dir() / f"upstream-pcre2-integration-32-{role}-{binary.name}.log"
+    env["GRIPGREP_TEST_BINARY"] = str(binary)
+    env.pop("RIPGREP_CONFIG_PATH", None)
+    behavior_ok, probe_note, probe_stderr = probe_narrow_overflow(binary, env)
+    command = ["cargo", "test", "--target", "i686-unknown-linux-gnu", "--package", "ripgrep",
+               "--test", "integration", "--features", "pcre2",
+               "f362_u64_to_narrow_usize_overflow", "--", "--test-threads=1"]
+    started = time.monotonic()
+    test_output, exit_code = run_capture(command, cwd=source, env=env, log=log, allow_failure=True)
+    elapsed = time.monotonic() - started
+    with log.open("a", encoding="utf-8") as stream:
+        stream.write(f"\nBehavior probe: {probe_note}; stderr={probe_stderr!r}\n")
+        stream.write(f"Measured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
+    result = update_pcre2_narrow_test_result(output, test_output, log, role, behavior_ok, probe_note)
+    print(f"{role} 32-bit PCRE2-only case: {result}; {probe_note}; elapsed {elapsed:.3f}s; binary {binary}.")
+    print(f"Full test log: {log}")
+    if exit_code != 0 or result != "pass":
+        raise RuntimeError("expected the 32-bit-only PCRE2 integration case to pass")
+
+
 def run_narrow_integration(ref: str, binary: Path, output: Path, scratch: Path, role: str) -> None:
     commit = resolve_commit(ref)
     source = prepare_source(commit, scratch)
@@ -1082,7 +1248,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "workspace-test", "record-glob-port-cases", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1102,8 +1268,12 @@ def main() -> int:
         check_matrix(args.ref, output, scratch)
     elif args.mode == "integration":
         run_integration(args.ref, Path(args.binary), output, scratch, args.role)
+    elif args.mode == "integration-pcre2":
+        run_pcre2_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "integration-32":
         run_narrow_integration(args.ref, Path(args.binary), output, scratch, args.role)
+    elif args.mode == "integration-pcre2-32":
+        run_pcre2_narrow_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "workspace-test":
         run_workspace_test(args.ref, output, scratch)
     elif args.mode == "record-glob-port-cases":
