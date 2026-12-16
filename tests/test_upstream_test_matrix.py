@@ -87,6 +87,22 @@ class GlobPortResultTests(unittest.TestCase):
 
 
 class UnitDocResultTests(unittest.TestCase):
+    def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::incremental::tests::"
+        )
+        for name in (
+            "descendants_of_hidden_directories_are_ignored",
+            "directly_ignored_directory_is_not_descended",
+            "hidden_files_and_directories",
+            "gitignore_whitelist_overrides_hidden_filter",
+            "ignored_ancestor_wins",
+            "whitelisted_hidden_directory_allows_descendants",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-walking")
+
     def test_incremental_cache_state_cases_are_internal_only(self) -> None:
         prefix = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"

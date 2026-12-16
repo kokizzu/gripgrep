@@ -861,6 +861,42 @@ printf 'blocked/\n' > "$TASK_TMP/walk-cache-ignored/.ignore"
 printf '**\n!keep\n' > "$TASK_TMP/walk-cache-directory/a/b/.ignore"
 : > "$TASK_TMP/walk-cache-directory/a/b/drop"
 : > "$TASK_TMP/walk-cache-directory/a/b/keep"
+mkdir -p "$TASK_TMP/walk-incremental-hidden/.git" \
+    "$TASK_TMP/walk-incremental-hidden/.hidden-dir" \
+    "$TASK_TMP/walk-incremental-hidden/visible-dir"
+: > "$TASK_TMP/walk-incremental-hidden/.hidden-file"
+: > "$TASK_TMP/walk-incremental-hidden/.hidden-dir/file"
+: > "$TASK_TMP/walk-incremental-hidden/visible-dir/file"
+: > "$TASK_TMP/walk-incremental-hidden/visible-file"
+mkdir -p "$TASK_TMP/walk-incremental-hidden-descendants/.git" \
+    "$TASK_TMP/walk-incremental-hidden-descendants/.hidden/nested" \
+    "$TASK_TMP/walk-incremental-hidden-descendants/visible/.hidden"
+printf '!file\n' > "$TASK_TMP/walk-incremental-hidden-descendants/.hidden/.gitignore"
+: > "$TASK_TMP/walk-incremental-hidden-descendants/.hidden/file"
+: > "$TASK_TMP/walk-incremental-hidden-descendants/.hidden/nested/file"
+: > "$TASK_TMP/walk-incremental-hidden-descendants/visible/.hidden/file"
+: > "$TASK_TMP/walk-incremental-hidden-descendants/visible/normal"
+mkdir -p "$TASK_TMP/walk-incremental-hidden-whitelist/.git" \
+    "$TASK_TMP/walk-incremental-hidden-whitelist/.hidden-dir"
+printf '!.hidden-file\n!.hidden-dir/\n' \
+    > "$TASK_TMP/walk-incremental-hidden-whitelist/.gitignore"
+: > "$TASK_TMP/walk-incremental-hidden-whitelist/.hidden-file"
+: > "$TASK_TMP/walk-incremental-hidden-whitelist/.hidden-dir/file"
+mkdir -p "$TASK_TMP/walk-incremental-hidden-whitelist-descendants/.git" \
+    "$TASK_TMP/walk-incremental-hidden-whitelist-descendants/.hidden"
+printf '!.hidden/\n' \
+    > "$TASK_TMP/walk-incremental-hidden-whitelist-descendants/.gitignore"
+: > "$TASK_TMP/walk-incremental-hidden-whitelist-descendants/.hidden/file"
+mkdir -p "$TASK_TMP/walk-incremental-ignored-ancestor/.git" \
+    "$TASK_TMP/walk-incremental-ignored-ancestor/blocked" \
+    "$TASK_TMP/walk-incremental-ignored-ancestor/open"
+printf 'blocked/\n!blocked/keep.rs\n' \
+    > "$TASK_TMP/walk-incremental-ignored-ancestor/.gitignore"
+printf '!keep.rs\n' \
+    > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/.gitignore"
+: > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/keep.rs"
+: > "$TASK_TMP/walk-incremental-ignored-ancestor/blocked/other.rs"
+: > "$TASK_TMP/walk-incremental-ignored-ancestor/open/keep.rs"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
 : > "$TASK_TMP/walk-no-ignores/a/b/foo"
 : > "$TASK_TMP/walk-no-ignores/x/y/foo"
@@ -1738,6 +1774,76 @@ for fixture in walk-cache-allowed walk-cache-ignored walk-cache-directory; do
         diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-$fixture-gg"
     )
 done
+
+# Ported from incremental::tests::hidden_files_and_directories.
+(
+    cd "$TASK_TMP/walk-incremental-hidden"
+    printf 'visible-dir/file\nvisible-file\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-hidden-default 0 \
+        --sort path --files --glob '!**/.gitignore'
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-default-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-default-gg"
+
+    printf '.hidden-dir/file\n.hidden-file\nvisible-dir/file\nvisible-file\n' \
+        > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-hidden-enabled 0 \
+        --hidden --sort path --files --glob '!**/.gitignore'
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-enabled-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-enabled-gg"
+)
+
+# Ported from incremental::tests::directly_ignored_directory_is_not_descended
+# and ignored_ancestor_wins.
+(
+    cd "$TASK_TMP/walk-incremental-ignored-ancestor"
+    printf 'open/keep.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-ignored-ancestor 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-ignored-ancestor-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-ignored-ancestor-gg"
+)
+
+# Ported from incremental::tests::descendants_of_hidden_directories_are_ignored.
+(
+    cd "$TASK_TMP/walk-incremental-hidden-descendants"
+    printf 'visible/normal\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-hidden-descendants 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-descendants-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-descendants-gg"
+)
+
+# Ported from incremental::tests::gitignore_whitelist_overrides_hidden_filter.
+(
+    cd "$TASK_TMP/walk-incremental-hidden-whitelist"
+    printf '.hidden-dir/file\n.hidden-file\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-hidden-whitelist 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-whitelist-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-whitelist-gg"
+)
+
+# Ported from incremental::tests::whitelisted_hidden_directory_allows_descendants.
+(
+    cd "$TASK_TMP/walk-incremental-hidden-whitelist-descendants"
+    printf '.hidden/file\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-hidden-whitelist-descendants 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-whitelist-descendants-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-hidden-whitelist-descendants-gg"
+)
 
 # Ported from ignore::walk::tests::filter using the equivalent CLI glob.
 (
