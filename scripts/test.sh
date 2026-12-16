@@ -55,7 +55,10 @@ mkdir -p "$JJ_TMP/git-repo/.git" "$JJ_TMP/jj-repo/.jj" "$JJ_TMP/no-git" "$JJ_TMP
     "$JJ_TMP/stops-at-git/.git" "$JJ_TMP/stops-at-git/foo/.git" \
     "$JJ_TMP/absolute-parent/.git" "$JJ_TMP/absolute-parent/foo" \
     "$JJ_TMP/absolute-parent-anchored/.git" "$JJ_TMP/absolute-parent-anchored/src/llvm" \
-    "$JJ_TMP/absolute-parent-anchored/src/nested"
+    "$JJ_TMP/absolute-parent-anchored/src/nested" \
+    "$JJ_TMP/ignore-multi-root/.git" "$JJ_TMP/ignore-multi-root/src/build" \
+    "$JJ_TMP/ignore-multi-root/tests/build" "$JJ_TMP/ignore-multi-root/alpha" \
+    "$JJ_TMP/ignore-multi-root/beta/sub"
 printf 'foo\n!bar\n' > "$JJ_TMP/git-repo/.gitignore"
 printf 'foo\n!bar\n' > "$JJ_TMP/jj-repo/.gitignore"
 printf 'foo\n!bar\n' > "$JJ_TMP/no-git/.gitignore"
@@ -66,6 +69,8 @@ printf 'hidden\n' > "$JJ_TMP/stops-at-git/.gitignore"
 printf 'bar\n' > "$JJ_TMP/stops-at-git/.ignore"
 printf 'bar\n' > "$JJ_TMP/absolute-parent/.gitignore"
 printf '/llvm/\nfoo\n' > "$JJ_TMP/absolute-parent-anchored/.gitignore"
+printf 'src/invalid\ntests/**/build/\n' > "$JJ_TMP/ignore-multi-root/.gitignore"
+printf 'beta/**/*.svg\n' > "$JJ_TMP/ignore-multi-root/.rgignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 : > "$JJ_TMP/jj-repo/foo"
 : > "$JJ_TMP/jj-repo/bar"
@@ -89,6 +94,14 @@ printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 : > "$JJ_TMP/absolute-parent-anchored/src/llvm/keep.txt"
 : > "$JJ_TMP/absolute-parent-anchored/src/foo"
 : > "$JJ_TMP/absolute-parent-anchored/src/nested/foo"
+: > "$JJ_TMP/ignore-multi-root/src/build/keep.txt"
+: > "$JJ_TMP/ignore-multi-root/src/invalid"
+: > "$JJ_TMP/ignore-multi-root/src/valid"
+: > "$JJ_TMP/ignore-multi-root/tests/build/drop.txt"
+: > "$JJ_TMP/ignore-multi-root/tests/valid"
+: > "$JJ_TMP/ignore-multi-root/alpha/a.txt"
+: > "$JJ_TMP/ignore-multi-root/beta/x.svg"
+: > "$JJ_TMP/ignore-multi-root/beta/sub/y.svg"
 : > "$TASK_TMP/ignore-case/foo.html"
 : > "$TASK_TMP/ignore-case/foo.HTML"
 : > "$TASK_TMP/ignore-case/foo.htm"
@@ -863,6 +876,66 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     "$TASK_TMP/gg" --sort path --files "$JJ_TMP/absolute-parent-anchored/src" > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+(
+    cd "$JJ_TMP"
+    printf '%s\n' 'ignore-multi-root/src/build/keep.txt' 'ignore-multi-root/src/valid' \
+        'ignore-multi-root/tests/valid' > "$TASK_TMP/expected-known"
+    LC_ALL=C sort "$TASK_TMP/expected-known" > "$TASK_TMP/expected-known.sorted"
+    for order in src-tests tests-src; do
+        if [[ "$order" == src-tests ]]; then
+            roots=(ignore-multi-root/src ignore-multi-root/tests)
+        else
+            roots=(ignore-multi-root/tests ignore-multi-root/src)
+        fi
+        rg --sort path --files "${roots[@]}" > "$TASK_TMP/expected"
+        "$TASK_TMP/gg" --sort path --files "${roots[@]}" > "$TASK_TMP/actual"
+        LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
+        LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/expected.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/actual.sorted"
+    done
+)
+
+(
+    cd "$JJ_TMP"
+    printf '%s\n' 'ignore-multi-root/alpha/a.txt' > "$TASK_TMP/expected-known"
+    LC_ALL=C sort "$TASK_TMP/expected-known" > "$TASK_TMP/expected-known.sorted"
+    for order in alpha-beta beta-alpha; do
+        if [[ "$order" == alpha-beta ]]; then
+            roots=(ignore-multi-root/alpha ignore-multi-root/beta)
+        else
+            roots=(ignore-multi-root/beta ignore-multi-root/alpha)
+        fi
+        rg --sort path --files "${roots[@]}" > "$TASK_TMP/expected"
+        "$TASK_TMP/gg" --sort path --files "${roots[@]}" > "$TASK_TMP/actual"
+        LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
+        LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/expected.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/actual.sorted"
+    done
+)
+
+(
+    cd "$TASK_TMP"
+    for order in src-tests tests-src; do
+        if [[ "$order" == src-tests ]]; then
+            roots=("$JJ_TMP/ignore-multi-root/src" "$JJ_TMP/ignore-multi-root/tests")
+        else
+            roots=("$JJ_TMP/ignore-multi-root/tests" "$JJ_TMP/ignore-multi-root/src")
+        fi
+        printf '%s\n' "$JJ_TMP/ignore-multi-root/src/build/keep.txt" \
+            "$JJ_TMP/ignore-multi-root/src/valid" "$JJ_TMP/ignore-multi-root/tests/valid" \
+            > "$TASK_TMP/expected-known"
+        LC_ALL=C sort "$TASK_TMP/expected-known" > "$TASK_TMP/expected-known.sorted"
+        rg --sort path --files "${roots[@]}" > "$TASK_TMP/expected"
+        "$TASK_TMP/gg" --sort path --files "${roots[@]}" > "$TASK_TMP/actual"
+        LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
+        LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/expected.sorted"
+        diff -u "$TASK_TMP/expected-known.sorted" "$TASK_TMP/actual.sorted"
+    done
 )
 
 (
