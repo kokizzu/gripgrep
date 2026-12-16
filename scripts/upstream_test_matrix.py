@@ -25,7 +25,7 @@ RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
     "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
-    "glob-api-internals": "Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, builder-only options, parent-component matcher candidates, empty GlobSets, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases.",
+    "glob-api-internals": "Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, per-glob separator settings, parent-component matcher candidates, empty GlobSets, GlobSet match indexes and `matches_all` results, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases.",
     "glob-internals": "Internal-only: Rust Glob/GlobSet prefilter APIs and Rust Debug formatting are not exposed by the Goose CLI. This covers literal, basename-token/literal, extension, required-extension, prefix/suffix extraction, GlobSet prefilter metadata, and GlobSet builder debug output; user-visible matching semantics are covered by glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, and global excludesFile tilde-expansion fixtures.",
@@ -70,13 +70,19 @@ GLOBSET_API_INTERNAL_TESTS = {
     "tests::empty_set_works", "tests::escape",
 }
 GLOBSET_INTERNAL_TESTS = {"tests::debug"}
+GLOBSET_API_DOC_TESTS = {
+    "Doc-tests globset::crates/globset/src/lib.rs - (line 34)",
+    "Doc-tests globset::crates/globset/src/lib.rs - (line 50)",
+    "Doc-tests globset::crates/globset/src/lib.rs - GlobSet::matches_all (line 385)",
+    "Doc-tests globset::crates/globset/src/lib.rs - escape (line 1143)",
+}
 
 
 def unit_doc_coverage_key(identifier: str) -> str:
     if identifier.startswith("Doc-tests "):
         crate = identifier.removeprefix("Doc-tests ").split("::", 1)[0]
         if crate == "globset":
-            return "glob-filtering"
+            return "glob-api-internals" if identifier in GLOBSET_API_DOC_TESTS else "glob-filtering"
         if crate == "grep_cli":
             if "decompress.rs" in identifier:
                 return "compressed-input"

@@ -520,6 +520,7 @@ mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
 mkdir -p "$TASK_TMP/glob-case"
 mkdir -p "$TASK_TMP/globset-works/src/grep/src" "$TASK_TMP/globset-works/src/a" \
     "$TASK_TMP/globset-works/tests" "$TASK_TMP/globset-memory"
+mkdir -p "$TASK_TMP/globset-docs/single/foo" "$TASK_TMP/globset-docs/multiple/src/bar/baz"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/plain"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.rs"
@@ -563,6 +564,12 @@ printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.html"
 : > "$TASK_TMP/globset-memory/ZfooZquuxZ"
 : > "$TASK_TMP/globset-memory/XbarX"
 : > "$TASK_TMP/globset-memory/nada"
+: > "$TASK_TMP/globset-docs/single/foo.rs"
+: > "$TASK_TMP/globset-docs/single/foo/bar.rs"
+: > "$TASK_TMP/globset-docs/single/Cargo.toml"
+: > "$TASK_TMP/globset-docs/multiple/src/bar/baz/foo.rs"
+: > "$TASK_TMP/globset-docs/multiple/src/lib.rs"
+: > "$TASK_TMP/globset-docs/multiple/Cargo.toml"
 
 (
     cd "$TASK_TMP/null-files"
@@ -1583,6 +1590,26 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     printf '%s\n' 'XbarX' 'ZfooZquuxZ' > "$TASK_TMP/globset-memory-known"
     compare_file_list_set globset-memory "$TASK_TMP/globset-memory-expected" \
         "$TASK_TMP/globset-memory-actual" "$TASK_TMP/globset-memory-known"
+)
+
+(
+    cd "$TASK_TMP/globset-docs/single"
+    run_isolated_rg --sort path --files --glob '*.rs' > "$TASK_TMP/globset-doc-one-expected"
+    run_isolated_gg --sort path --files --glob '*.rs' > "$TASK_TMP/globset-doc-one-actual"
+    printf '%s\n' 'foo.rs' 'foo/bar.rs' > "$TASK_TMP/globset-doc-one-known"
+    compare_file_list_set globset-doc-one "$TASK_TMP/globset-doc-one-expected" \
+        "$TASK_TMP/globset-doc-one-actual" "$TASK_TMP/globset-doc-one-known"
+)
+
+(
+    cd "$TASK_TMP/globset-docs/multiple"
+    run_isolated_rg --sort path --files --glob '*.rs' --glob 'src/lib.rs' --glob 'src/**/foo.rs' \
+        > "$TASK_TMP/globset-doc-multiple-expected"
+    run_isolated_gg --sort path --files --glob '*.rs' --glob 'src/lib.rs' --glob 'src/**/foo.rs' \
+        > "$TASK_TMP/globset-doc-multiple-actual"
+    printf '%s\n' 'src/bar/baz/foo.rs' 'src/lib.rs' > "$TASK_TMP/globset-doc-multiple-known"
+    compare_file_list_set globset-doc-multiple "$TASK_TMP/globset-doc-multiple-expected" \
+        "$TASK_TMP/globset-doc-multiple-actual" "$TASK_TMP/globset-doc-multiple-known"
 )
 
 "$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"
