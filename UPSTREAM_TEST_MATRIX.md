@@ -386,7 +386,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r3139_multiline_lookahead_files_with_matches` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3173_hidden_whitelist_only_dot` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3180_look_around_panic` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3275_git_global_config_env` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3382_truncated_zstd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3503` | CLI integration | ported | pass | pass |  |

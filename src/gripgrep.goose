@@ -722,105 +722,106 @@ struct Statx {
 }
 
 root struct SearchOptions {
-    Pattern:                  const u8[:],
-    PatternStorage:           u8[>..],
-    PatternSet:               bool,
-    NoPatterns:               bool,
-    FixedStrings:             bool,
-    IgnoreCase:               bool,
-    NoUnicode:                bool,
-    SmartCase:                bool,
-    WordRegexp:               bool,
-    RegexWordBoundaries:      bool,
-    LineRegexp:               bool,
-    InvertMatch:              bool,
-    Passthru:                 bool,
-    StopOnNonmatch:           bool,
-    LineNumber:               bool,
-    Column:                   bool,
-    ByteOffset:               bool,
-    Vimgrep:                  bool,
-    Count:                    bool,
-    CountMatches:             bool,
-    IncludeZero:              bool,
-    Quiet:                    bool,
-    ColorAlways:              bool,
-    ColorPathNone:            bool,
-    ColorMatchBackground:     bool,
-    ColorLineNone:            bool,
-    BinarySearchAndSuppress:  bool,
-    Mmap:                     bool,
-    SearchZip:                bool,
-    Preprocessor:             const u8[:],
-    PreGlobText:              u8[>..],
-    PreGlobRules:             GlobRule[>..],
-    Json:                     bool,
-    Stats:                    bool,
-    Files:                    bool,
-    FilesWithMatches:         bool,
-    FilesWithoutMatch:        bool,
-    Null:                     bool,
-    NullData:                 bool,
-    Crlf:                     bool,
-    Multiline:                bool,
-    MultilineDotall:          bool,
-    MultilineAnchors:         bool,
-    OnlyMatching:             bool,
-    Trim:                     bool,
-    MaxColumnsPreview:        bool,
-    Text:                     bool,
-    EncodingMode:             i64 = ENCODING_AUTO,
-    StartAnchor:              bool,
-    EndAnchor:                bool,
-    AbsoluteStartAnchor:      bool,
-    BoundaryMarker:           u8[>..],
-    Hidden:                   bool,
-    FollowSymlinks:           bool,
-    NoIgnore:                 bool,
-    NoIgnoreVCS:              bool,
-    NoIgnoreDot:              bool,
-    NoIgnoreParent:           bool,
-    NoIgnoreFiles:            bool,
-    IgnoreCaseInsensitive:    bool,
-    UnrestrictedLevel:        i64,
-    ForceFilename:            bool,
-    SuppressFilename:         bool,
-    Heading:                  bool,
-    ContextSeparator:         u8[>..],
-    ContextSeparatorEnabled:  bool = true,
-    FieldMatchSeparator:      u8[>..],
-    FieldMatchSeparatorSet:   bool,
-    FieldContextSeparator:    u8[>..],
-    FieldContextSeparatorSet: bool,
-    BeforeContext:            i64,
-    AfterContext:             i64,
-    BeforeContextSet:         bool,
-    AfterContextSet:          bool,
-    MaxCount:                 i64 = -1,
-    MaxBytes:                 i64 = -1,
-    MaxFilesize:              u64,
-    MaxFilesizeSet:           bool,
-    MaxColumns:               i64,
-    MaxDepth:                 i64 = -1,
-    Replacement:              const u8[:],
-    ReplacementSet:           bool,
-    ThreadCount:              i64,
-    ThreadsSet:               bool,
-    PathSeparator:            u8,
-    PathSeparatorSet:         bool,
-    SortPaths:                bool,
-    SortAccessed:             bool,
-    SortReverse:              bool,
-    ImplicitPath:             bool,
-    SkipTable:                i64[>..],
-    GlobText:                 u8[>..],
-    GlobRules:                GlobRule[>..],
-    TypeDefinitions:          FileTypeDef[>..],
-    TypeSelections:           FileTypeSelection[>..],
-    TypeList:                 bool,
-    GlobCaseInsensitive:      bool,
-    IgnoreFiles:              const u8[:][>..],
-    CaptureNames:             CaptureName[>..],
+    Pattern:                     const u8[:],
+    PatternStorage:              u8[>..],
+    PatternSet:                  bool,
+    NoPatterns:                  bool,
+    FixedStrings:                bool,
+    IgnoreCase:                  bool,
+    NoUnicode:                   bool,
+    SmartCase:                   bool,
+    WordRegexp:                  bool,
+    RegexWordBoundaries:         bool,
+    LineRegexp:                  bool,
+    InvertMatch:                 bool,
+    Passthru:                    bool,
+    StopOnNonmatch:              bool,
+    LineNumber:                  bool,
+    Column:                      bool,
+    ByteOffset:                  bool,
+    Vimgrep:                     bool,
+    Count:                       bool,
+    CountMatches:                bool,
+    IncludeZero:                 bool,
+    Quiet:                       bool,
+    ColorAlways:                 bool,
+    ColorPathNone:               bool,
+    ColorMatchBackground:        bool,
+    ColorLineNone:               bool,
+    BinarySearchAndSuppress:     bool,
+    Mmap:                        bool,
+    SearchZip:                   bool,
+    Preprocessor:                const u8[:],
+    PreGlobText:                 u8[>..],
+    PreGlobRules:                GlobRule[>..],
+    Json:                        bool,
+    Stats:                       bool,
+    Files:                       bool,
+    FilesWithMatches:            bool,
+    FilesWithoutMatch:           bool,
+    Null:                        bool,
+    NullData:                    bool,
+    Crlf:                        bool,
+    Multiline:                   bool,
+    MultilineDotall:             bool,
+    MultilineAnchors:            bool,
+    MultilineAnchorExactOffsets: bool,
+    OnlyMatching:                bool,
+    Trim:                        bool,
+    MaxColumnsPreview:           bool,
+    Text:                        bool,
+    EncodingMode:                i64 = ENCODING_AUTO,
+    StartAnchor:                 bool,
+    EndAnchor:                   bool,
+    AbsoluteStartAnchor:         bool,
+    BoundaryMarker:              u8[>..],
+    Hidden:                      bool,
+    FollowSymlinks:              bool,
+    NoIgnore:                    bool,
+    NoIgnoreVCS:                 bool,
+    NoIgnoreDot:                 bool,
+    NoIgnoreParent:              bool,
+    NoIgnoreFiles:               bool,
+    IgnoreCaseInsensitive:       bool,
+    UnrestrictedLevel:           i64,
+    ForceFilename:               bool,
+    SuppressFilename:            bool,
+    Heading:                     bool,
+    ContextSeparator:            u8[>..],
+    ContextSeparatorEnabled:     bool = true,
+    FieldMatchSeparator:         u8[>..],
+    FieldMatchSeparatorSet:      bool,
+    FieldContextSeparator:       u8[>..],
+    FieldContextSeparatorSet:    bool,
+    BeforeContext:               i64,
+    AfterContext:                i64,
+    BeforeContextSet:            bool,
+    AfterContextSet:             bool,
+    MaxCount:                    i64 = -1,
+    MaxBytes:                    i64 = -1,
+    MaxFilesize:                 u64,
+    MaxFilesizeSet:              bool,
+    MaxColumns:                  i64,
+    MaxDepth:                    i64 = -1,
+    Replacement:                 const u8[:],
+    ReplacementSet:              bool,
+    ThreadCount:                 i64,
+    ThreadsSet:                  bool,
+    PathSeparator:               u8,
+    PathSeparatorSet:            bool,
+    SortPaths:                   bool,
+    SortAccessed:                bool,
+    SortReverse:                 bool,
+    ImplicitPath:                bool,
+    SkipTable:                   i64[>..],
+    GlobText:                    u8[>..],
+    GlobRules:                   GlobRule[>..],
+    TypeDefinitions:             FileTypeDef[>..],
+    TypeSelections:              FileTypeSelection[>..],
+    TypeList:                    bool,
+    GlobCaseInsensitive:         bool,
+    IgnoreFiles:                 const u8[:][>..],
+    CaptureNames:                CaptureName[>..],
 }
 
 root struct SearchState {
@@ -1662,8 +1663,8 @@ fn append_unicode_casefold_literal(
 }
 
 fn append_regex_pattern_mode(
-    output:                   u8[>..]&, pattern: const u8[:], multiline_anchors: bool, marker: const u8[:],
-    unicode_case_insensitive: bool,
+    output: u8[>..]&, pattern: const u8[:], multiline_anchors: bool, crlf: bool,
+    marker: const u8[:], unicode_case_insensitive: bool,
 ) {
     let body = regex_pattern_body(pattern);
     var index = 0;
@@ -1685,12 +1686,12 @@ fn append_regex_pattern_mode(
             output.append(body[index..index + 2]);
             index += 2;
         } else if multiline_anchors && !in_class && body[index] == '^' {
-            output.append("(?:\\n|");
+            output.append(if crlf { "(?:\\r?\\n|" } else { "(?:\\n|" });
             append_marker_pattern(output, marker);
             output.push(')');
             index += 1;
         } else if multiline_anchors && !in_class && body[index] == '$' {
-            output.append("(?:\\n|");
+            output.append(if crlf { "(?:\\r?\\n|" } else { "(?:\\n|" });
             append_marker_pattern(output, marker);
             output.push(')');
             index += 1;
@@ -1715,7 +1716,7 @@ fn append_regex_pattern_mode(
 }
 
 fn append_regex_pattern(output: u8[>..]&, pattern: const u8[:], unicode_case_insensitive: bool) {
-    append_regex_pattern_mode(output, pattern, false, "", unicode_case_insensitive);
+    append_regex_pattern_mode(output, pattern, false, false, "", unicode_case_insensitive);
 }
 
 fn regex_hex_escape_is_zero(pattern: const u8[:], start: i64) -> bool {
@@ -1854,7 +1855,8 @@ fn regex_pattern_with_multiline_anchors(options: const SearchOptions&, marker: c
     var pattern: u8[>..] = [];
     if options.MultilineDotall { pattern.append("(?s)"); }
     if options.IgnoreCase { pattern.append("(?i)"); }
-    append_regex_pattern_mode(pattern, options.Pattern, true, marker, options.IgnoreCase && !options.NoUnicode);
+    append_regex_pattern_mode(
+        pattern, options.Pattern, true, options.Crlf, marker, options.IgnoreCase && !options.NoUnicode);
     return pattern;
 }
 
@@ -1985,10 +1987,10 @@ fn find_regex_word_boundary_match(
 
 fn find_multiline_padded_match(
     padded: const u8[:], marker_length: i64, text_length: i64,
-    offset: i64, expression: regex::Regex&,
+    offset: i64, exact_offsets: bool, expression: regex::Regex&,
 ) -> i64, i64 {
     let logical_offset = min(max(0, offset), text_length);
-    let scan_offset = if logical_offset > 0 { logical_offset - 1 } else { 0 };
+    let scan_offset = if exact_offsets || logical_offset == 0 { logical_offset } else { logical_offset - 1 };
     let search_start = if logical_offset == 0 { 0 } else { marker_length + scan_offset };
     let relative_start, relative_end = regex::find(expression, padded[search_start..]);
     if relative_start < 0 { return -1, -1; }
@@ -2667,7 +2669,8 @@ fn collect_multiline_matches(
         var start: i64 = -1;
         var end:   i64 = -1;
         if options.MultilineAnchors {
-            start, end = find_multiline_padded_match(padded, options.BoundaryMarker.len, data.len, offset, expression);
+            start, end = find_multiline_padded_match(
+                padded, options.BoundaryMarker.len, data.len, offset, options.MultilineAnchorExactOffsets, expression);
         } else {
             start, end = find_search_match(data, offset, options, expression);
         }
@@ -2675,7 +2678,9 @@ fn collect_multiline_matches(
         if start == end && end == last_end {
             if offset >= data.len { break; }
             if options.MultilineAnchors {
-                start, end = find_multiline_padded_match(padded, options.BoundaryMarker.len, data.len, offset + 1, expression);
+                start, end = find_multiline_padded_match(
+                    padded, options.BoundaryMarker.len, data.len, offset + 1,
+                    options.MultilineAnchorExactOffsets, expression);
             } else {
                 start, end = find_search_match(data, offset + 1, options, expression);
             }
@@ -2931,6 +2936,24 @@ fn print_multiline_only_match(
     }
 }
 
+fn append_replaced_multiline_group(
+    output:  u8[>..]&, data: const u8[:], records: const MultiLineRecord[:],
+    matches: const MultiLineMatch[:], group: MultiLineGroup,
+    options: const SearchOptions&, expression: regex::Regex&,
+) {
+    let start = records[group.StartLine].Start;
+    let end = records[group.EndLine].End;
+    var copied = start;
+    for match_index in group.FirstMatch..group.MatchEnd {
+        let matched = matches[match_index];
+        if matched.Start < copied { continue; }
+        output.append(data[copied..matched.Start]);
+        append_replacement_for_match(output, data[matched.Start..matched.End], options, expression);
+        copied = matched.End;
+    }
+    output.append(data[copied..end]);
+}
+
 fn print_multiline_replaced_group(
     path:       const u8[:], show_filename: bool, data: const u8[:], records: const MultiLineRecord[:],
     matches:    const MultiLineMatch[:], group: MultiLineGroup, options: const SearchOptions&,
@@ -2946,7 +2969,11 @@ fn print_multiline_replaced_group(
         format_int(row, first_record.Start);
         append_line_field_separator(row, options, false);
     }
-    append_replaced_text(row, data[first_record.Start..last_record.End], options, expression);
+    if options.MultilineAnchorExactOffsets {
+        append_replaced_multiline_group(row, data, records, matches, group, options, expression);
+    } else {
+        append_replaced_text(row, data[first_record.Start..last_record.End], options, expression);
+    }
     if options.ColorAlways && options.ColorMatchBackground {
         let match_start, _ = find_search_match(data[first_record.Start..last_record.End], 0, options, expression);
         if match_start >= 0 { row.append("\x1b[K"); }
@@ -6312,9 +6339,9 @@ fn main() {
         options.EndAnchor = true;
         options.BoundaryMarker = default_boundary_marker(true, true);
     } else if !options.FixedStrings && !options.PatternSet {
-        if options.Multiline && !options.AbsoluteStartAnchor && regex_pattern_has_line_anchors(options.Pattern)
-            && regex_pattern_has_scoped_multiline_flag(options.Pattern) {
+        if options.Multiline && !options.AbsoluteStartAnchor && regex_pattern_has_line_anchors(options.Pattern) {
             options.MultilineAnchors = true;
+            options.MultilineAnchorExactOffsets = !regex_pattern_has_scoped_multiline_flag(options.Pattern);
             options.BoundaryMarker = default_boundary_marker(true, true);
         } else {
             let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(options.Pattern);

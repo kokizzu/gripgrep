@@ -1944,6 +1944,15 @@ printf 'x\na\ny\n' > "$TASK_TMP/data/multiline-anchor-simple.txt"
 printf 'a\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+mkdir -p "$TASK_TMP/r3180"
+printf ' b b b b b b b b\nc\n' > "$TASK_TMP/r3180/haystack"
+(
+    cd "$TASK_TMP/r3180"
+    "$TASK_TMP/gg" '(^|[^a-z])((([a-z]+)?)\s)?b(\s([a-z]+)?)($|[^a-z])' haystack -U -rx > "$TASK_TMP/actual"
+)
+printf 'xbxbx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 mkdir -p "$TASK_TMP/r251"
 printf 'привет\nПривет\nПрИвЕт' > "$TASK_TMP/r251/foo"
 (
@@ -2034,6 +2043,10 @@ printf 'multiline-sherlock.txt:1:16:For the Doctor Watsons of this world, as opp
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'Sherlock\r\n' > "$TASK_TMP/data/multiline-crlf.txt"
 "$TASK_TMP/gg" --crlf -o 'Sherlock$' multiline-crlf.txt > "$TASK_TMP/actual"
+printf 'Sherlock\r\n' > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'Sherlock\r\nHolmes\r\n' > "$TASK_TMP/data/multiline-crlf-anchor.txt"
+"$TASK_TMP/gg" --crlf -U 'Sherlock$' multiline-crlf-anchor.txt > "$TASK_TMP/actual"
 printf 'Sherlock\r\n' > "$TASK_TMP/expected"
 diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 set +e

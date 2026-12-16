@@ -154,10 +154,10 @@ it. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially.
 Global Git exclude files are loaded, and command-line glob patterns support
-comma-separated brace alternatives. Line anchors are supported at the
-outer boundaries of a single expression (`^x`, `x$`, and `^x$`); anchors inside
-the expression and top-level alternatives with anchored branches remain
-unsupported. Goose's regex library does not implement general `\b` assertions;
+comma-separated brace alternatives. Line anchors are supported at the outer
+boundaries of ordinary single-line expressions (`^x`, `x$`, and `^x$`). Under
+`-U`, `^` and `$` are also supported inside groups and alternatives, including
+CRLF input. Goose's regex library does not implement general `\b` assertions;
 the port maps leading and trailing boundary assertions to ASCII byte-based
 checks on the matched text; interior assertions remain unsupported.
 Encoding conversion supports UTF-8, UTF-16LE/BE, Shift-JIS, and EUC-JP for
