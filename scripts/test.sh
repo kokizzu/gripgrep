@@ -43,6 +43,57 @@ compare_file_list_set() {
     diff -u "$TASK_TMP/$label-known.sorted" "$TASK_TMP/$label-gg.sorted"
 }
 
+expect_upstream_walk_status() {
+    local label="$1"
+    local expected_status="$2"
+    shift 2
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg --files "$@" > "$TASK_TMP/$label-rg" 2> "$TASK_TMP/$label-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --files "$@" > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$expected_status" && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected %s exit=%s; got rg=%s gg=%s\n' \
+            "$label" "$expected_status" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
+    sed -E 's/^[^:]+: //' "$TASK_TMP/$label-rg-error" > "$TASK_TMP/$label-rg-error-normalized"
+    sed -E 's/^[^:]+: //' "$TASK_TMP/$label-gg-error" > "$TASK_TMP/$label-gg-error-normalized"
+    if [[ "$expected_status" -lt 2 ]]; then
+        [[ ! -s "$TASK_TMP/$label-rg-error-normalized" ]] || {
+            printf 'expected %s to produce no walk errors\n' "$label" >&2
+            return 1
+        }
+        [[ ! -s "$TASK_TMP/$label-gg-error-normalized" ]] || {
+            printf 'expected %s to produce no Goose walk errors\n' "$label" >&2
+            return 1
+        }
+    else
+        [[ "$(wc -l < "$TASK_TMP/$label-rg-error-normalized")" -eq 1 && \
+            "$(wc -l < "$TASK_TMP/$label-gg-error-normalized")" -eq 1 ]] || {
+            printf 'expected %s to produce one walk error from both tools\n' "$label" >&2
+            return 1
+        }
+        for tool in rg gg; do
+            rg -Fq 'No such file or directory (os error 2)' \
+                "$TASK_TMP/$label-$tool-error-normalized" || {
+                printf 'expected %s %s diagnostic to include the missing-target OS error:\n' \
+                    "$label" "$tool" >&2
+                cat "$TASK_TMP/$label-$tool-error-normalized" >&2
+                return 1
+            }
+        done
+    fi
+}
+
 expect_bad_max_filesize() {
     local size="$1"
     local message="$2"
@@ -662,6 +713,14 @@ printf 'Sherlock Holmes\n' > "$TASK_TMP/symlink-follow/real/sherlock"
 ln -s ../real "$TASK_TMP/symlink-follow/work/baz"
 printf 'broken\n' > "$TASK_TMP/symlink-follow/work/.ignore"
 ln -s ../missing "$TASK_TMP/symlink-follow/work/broken"
+mkdir -p "$TASK_TMP/walk-broken-symlink" "$TASK_TMP/walk-ignored-broken-symlink" \
+    "$TASK_TMP/walk-hidden-broken-symlink" "$TASK_TMP/walk-broken-symlink-root"
+ln -s nowhere "$TASK_TMP/walk-broken-symlink/broken"
+printf 'broken\n' > "$TASK_TMP/walk-ignored-broken-symlink/.ignore"
+ln -s nowhere "$TASK_TMP/walk-ignored-broken-symlink/broken"
+ln -s nowhere "$TASK_TMP/walk-hidden-broken-symlink/.hbroken"
+printf '.hbroken\n' > "$TASK_TMP/walk-broken-symlink-root/.ignore"
+ln -s nowhere "$TASK_TMP/walk-broken-symlink-root/.hbroken"
 mkdir -p "$TASK_TMP/symlink-explicit-files"
 printf 'Sherlock one\nSherlock two\n' > "$TASK_TMP/symlink-explicit-files/sherlock"
 ln -s sherlock "$TASK_TMP/symlink-explicit-files/sym1"
@@ -4184,6 +4243,32 @@ expect_exit() {
 }
 
 expect_exit 1 --no-heading needle "$TASK_TMP/rgignore-root"
+# Ported from ignore::walk::tests::{broken_symlink_follow_links_error,
+# hidden_broken_symlink_follow_links_no_error,
+# hidden_broken_symlink_not_hidden_follow_links_error,
+# ignored_broken_symlink_follow_links_no_error,
+# broken_symlink_root_follow_links_error}.
+expect_upstream_walk_status upstream-walk-broken-symlink 2 \
+    -L "$TASK_TMP/walk-broken-symlink"
+expect_upstream_walk_status upstream-walk-broken-symlink-one-thread 2 \
+    -L -j1 "$TASK_TMP/walk-broken-symlink"
+expect_upstream_walk_status upstream-walk-ignored-broken-symlink 1 \
+    -L "$TASK_TMP/walk-ignored-broken-symlink"
+expect_upstream_walk_status upstream-walk-ignored-broken-symlink-one-thread 1 \
+    -L -j1 "$TASK_TMP/walk-ignored-broken-symlink"
+expect_upstream_walk_status upstream-walk-hidden-broken-symlink 1 \
+    -L "$TASK_TMP/walk-hidden-broken-symlink"
+expect_upstream_walk_status upstream-walk-hidden-broken-symlink-one-thread 1 \
+    -L -j1 "$TASK_TMP/walk-hidden-broken-symlink"
+expect_upstream_walk_status upstream-walk-visible-broken-symlink 2 \
+    -L --hidden "$TASK_TMP/walk-hidden-broken-symlink"
+expect_upstream_walk_status upstream-walk-visible-broken-symlink-one-thread 2 \
+    -L --hidden -j1 "$TASK_TMP/walk-hidden-broken-symlink"
+expect_upstream_walk_status upstream-walk-broken-symlink-root 2 \
+    -L "$TASK_TMP/walk-broken-symlink-root/.hbroken"
+expect_upstream_walk_status upstream-walk-broken-symlink-root-one-thread 2 \
+    -L -j1 "$TASK_TMP/walk-broken-symlink-root/.hbroken"
+
 (
     cd "$TASK_TMP/symlink-explicit-files"
     "$TASK_TMP/gg" -j1 --no-heading Sherlock ./ sym1 sym2 > "$TASK_TMP/actual"

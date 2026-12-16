@@ -14,6 +14,7 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
+extern fn gripgrep_path_os_error(path: const u8[:], output: u8[512]&, capacity: i64) -> i64;
 extern fn gripgrep_encoding_label_kind(value: const u8[:]) -> i64;
 extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
 extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
@@ -1000,6 +1001,16 @@ fn report_error(message: const u8[:]) {
 
 fn report_io_error(message: const u8[:]) {
     if !no_messages_enabled { report_error(message); }
+}
+
+fn report_followed_symlink_error(path: const u8[:]) {
+    var os_error: u8[512] = [0; 512];
+    let os_error_length = gripgrep_path_os_error(path, os_error, 512);
+    if os_error_length > 0 {
+        report_io_error(str(path, ": ", os_error[..os_error_length]));
+    } else {
+        report_io_error(str("cannot follow broken symbolic link ", path));
+    }
 }
 
 fn report_nothing_searched_warning() {
@@ -7365,7 +7376,7 @@ fn main() {
                 let child_allowed = path_is_allowed(child, child_is_directory, options, state);
                 if child_is_symlink && options.FollowSymlinks && !child_exists {
                     if child_allowed {
-                        report_io_error(str("cannot follow broken symbolic link ", child));
+                        report_followed_symlink_error(child);
                         state.HadError = true;
                     }
                     continue;
@@ -7392,7 +7403,11 @@ fn main() {
                 else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }
         } else {
-            report_io_error(str("path does not exist: ", path));
+            if options.FollowSymlinks && path_is_symlink(path) {
+                report_followed_symlink_error(path);
+            } else {
+                report_io_error(str("path does not exist: ", path));
+            }
             state.HadError = true;
         }
     }
