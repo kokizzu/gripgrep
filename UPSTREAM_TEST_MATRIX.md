@@ -871,10 +871,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_no_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::heading_multiple` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
@@ -899,7 +899,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_matches_multi_line2` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_matches_multi_line3` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_matches_multi_line4` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::no_heading_multiple` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::only_matching` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::only_matching_max_columns` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |

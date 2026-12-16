@@ -143,6 +143,23 @@ expect_printer_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_path_output() {
+    local label="$1"
+    local expected="$2"
+    shift 2
+    (
+        cd "$TASK_TMP/data"
+        run_isolated_rg "$@" sherlock
+    ) > "$TASK_TMP/$label-rg"
+    (
+        cd "$TASK_TMP/data"
+        run_isolated_gg "$@" sherlock
+    ) > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -540,6 +557,7 @@ can extract a clew from a wisp of straw or a flake of cigar ash;
 but Doctor Watson has to have it taken out for him and dusted,
 EOF
 printf '%s' 'and exhibited clearly, with a label attached.' >> "$TASK_TMP/printer-sherlock.txt"
+cp "$TASK_TMP/printer-sherlock.txt" "$TASK_TMP/data/sherlock"
 mkdir -p "$TASK_TMP/data/byte-offset"
 printf 'before Sherlock\nnot match\nSherlock after\n' > "$TASK_TMP/data/byte-offset/sherlock"
 mkdir -p "$TASK_TMP/data/vimgrep"
@@ -1437,6 +1455,15 @@ expect_printer_output printer-byte-offset \
 expect_printer_output printer-byte-offset-multiline \
     $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n65:Holmeses, success in the province of detective work must always\n129:be, to a very large extent, the result of luck. Sherlock Holmes\n193:can extract a clew from a wisp of straw or a flake of cigar ash;\n258:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --byte-offset --no-line-number --multiline '(?s)Watson.+Watson'
+expect_printer_output printer-context-break \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --before-context=1 --after-context=1 --context-separator=--abc-- Watson
+expect_printer_path_output printer-heading \
+    $'sherlock\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --with-filename --heading --no-line-number Watson
+expect_printer_path_output printer-no-heading \
+    $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --with-filename --no-heading --no-line-number Watson
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
