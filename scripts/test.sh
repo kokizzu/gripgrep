@@ -366,6 +366,19 @@ mkdir -p "$TASK_TMP/explicit-ignore"
 printf 'explicit-ignore/bar.txt\n' > "$TASK_TMP/explicit-ignore/.myignore"
 : > "$TASK_TMP/explicit-ignore/foo.txt"
 : > "$TASK_TMP/explicit-ignore/bar.txt"
+mkdir -p "$TASK_TMP/custom-ignore" "$TASK_TMP/custom-ignore-over-ignore" "$TASK_TMP/custom-ignore-precedence"
+printf 'foo\n!bar\n' > "$TASK_TMP/custom-ignore/.customignore"
+: > "$TASK_TMP/custom-ignore/foo"
+: > "$TASK_TMP/custom-ignore/bar"
+: > "$TASK_TMP/custom-ignore/baz"
+printf 'foo\n' > "$TASK_TMP/custom-ignore-over-ignore/.ignore"
+printf '!foo\n' > "$TASK_TMP/custom-ignore-over-ignore/.rgignore"
+: > "$TASK_TMP/custom-ignore-over-ignore/foo"
+: > "$TASK_TMP/custom-ignore-over-ignore/bar"
+printf 'foo\n' > "$TASK_TMP/custom-ignore-precedence/.customignore1"
+printf '!foo\n' > "$TASK_TMP/custom-ignore-precedence/.customignore2"
+: > "$TASK_TMP/custom-ignore-precedence/foo"
+: > "$TASK_TMP/custom-ignore-precedence/bar"
 mkdir -p "$TASK_TMP/ignore-file-cwd/a/b/c"
 printf '/haystack\n' > "$TASK_TMP/ignore-file-cwd/.test.gitignore"
 : > "$TASK_TMP/ignore-file-cwd/a/b/c/haystack"
@@ -1002,6 +1015,30 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     "$TASK_TMP/gg" --sort path --files ignore-path-parent-matrix > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for fixture in custom-ignore custom-ignore-over-ignore custom-ignore-precedence; do
+    (
+        cd "$TASK_TMP/$fixture"
+        case "$fixture" in
+            custom-ignore)
+                printf 'bar\nbaz\n' > "$TASK_TMP/expected-known"
+                options=(--ignore-file .customignore)
+                ;;
+            custom-ignore-over-ignore)
+                printf 'bar\nfoo\n' > "$TASK_TMP/expected-known"
+                options=()
+                ;;
+            custom-ignore-precedence)
+                printf 'bar\nfoo\n' > "$TASK_TMP/expected-known"
+                options=(--ignore-file .customignore1 --ignore-file .customignore2)
+                ;;
+        esac
+        run_isolated_rg "${options[@]}" --sort path --files > "$TASK_TMP/expected"
+        run_isolated_gg "${options[@]}" --sort path --files > "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+    )
+done
 
 (
     cd "$TASK_TMP"
