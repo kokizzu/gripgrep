@@ -113,6 +113,17 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "printer-api-internals")
 
+    def test_printer_sink_stats_map_to_api_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+            "::standard::tests::"
+        )
+        for name in ("reports_stats", "reports_stats_multiple"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "printer-api-internals"
+                )
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)

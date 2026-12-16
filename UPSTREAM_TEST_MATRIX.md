@@ -35,7 +35,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
-| `printer-api-internals` | Internal-only: Rust StandardBuilder tests here exercise private configuration that ripgrep's CLI does not expose: the `stats` flag for omitted-match counts, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes. |
+| `printer-api-internals` | Internal-only: Rust StandardBuilder tests here exercise private sink configuration and accessors that ripgrep's CLI does not expose: the `stats` flag for omitted-match counts and per-sink statistics snapshots/aggregation (including elapsed time, byte counts, and match counters), an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes. |
 | `printer-output` | Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs. |
 | `regex-matching` | Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows. |
 | `replacement` | Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh. |
@@ -933,15 +933,15 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement_only_matching` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement_passthru` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement_per_match` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_binary` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_stats` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_stats_multiple` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::separator_field` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::separator_path` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii_with_line_term` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_binary` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_match` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_stats` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::reports_stats_multiple` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::separator_field` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::separator_path` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii_multi_line` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::trim_ascii_with_line_term` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::summary::tests::count_matches` | Rust unit/doc | pending | pass | not-applicable | Coverage: statistics |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::summary::tests::count_max_matches` | Rust unit/doc | pending | pass | not-applicable | Coverage: statistics |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::summary::tests::count_no_path` | Rust unit/doc | pending | pass | not-applicable | Coverage: statistics |

@@ -1544,9 +1544,33 @@ expect_printer_output printer-byte-offset \
 expect_printer_output printer-byte-offset-multiline \
     $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n65:Holmeses, success in the province of detective work must always\n129:be, to a very large extent, the result of luck. Sherlock Holmes\n193:can extract a clew from a wisp of straw or a flake of cigar ash;\n258:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --byte-offset --no-line-number --multiline '(?s)Watson.+Watson'
+expect_printer_output printer-reports-match \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nbe, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --no-line-number 'Sherlock|opposed'
+for printer_runner in run_isolated_rg run_isolated_gg; do
+    if "$printer_runner" --no-heading --no-filename --no-line-number \
+        zzzzz "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/printer-reports-no-match-$printer_runner-output"; then
+        printer_status=0
+    else
+        printer_status=$?
+    fi
+    [[ "$printer_status" -eq 1 && ! -s "$TASK_TMP/printer-reports-no-match-$printer_runner-output" ]] || {
+        printf 'expected %s no-match search to exit 1 without output, got status %s\n' \
+            "$printer_runner" "$printer_status" >&2
+        exit 1
+    }
+done
 expect_printer_output printer-context-break \
     $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
     --before-context=1 --after-context=1 --context-separator=--abc-- Watson
+expect_printer_path_output printer-separator-field \
+    $'sherlock!!For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock^^Holmeses, success in the province of detective work must always\n--\nsherlock^^can extract a clew from a wisp of straw or a flake of cigar ash;\nsherlock!!but Doctor Watson has to have it taken out for him and dusted,\nsherlock^^and exhibited clearly, with a label attached.\n' \
+    --with-filename --no-line-number --before-context=1 --after-context=1 \
+    --field-match-separator '!!' --field-context-separator '^^' Watson
+expect_printer_output printer-separator-field-number-column \
+    $'1!!16!!For the Doctor Watsons of this world, as opposed to the Sherlock\n5!!12!!but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --line-number --column --field-match-separator '!!' Watson
 expect_printer_path_output printer-heading \
     $'sherlock\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
     --with-filename --heading --no-line-number Watson
@@ -2997,6 +3021,13 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -n -B1 -A2 --trim Holmeses trim.txt > "$TASK_TMP/actual"
 printf '2-For the Doctor Watsons of this world, as opposed to the Sherlock\n3:Holmeses, success in the province of detective work must always\n4-be, to a very large extent, the result of luck. Sherlock Holmes\n5-can extract a clew from a wisp of straw or a flake of cigar ash;\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+expect_printer_input_output printer-trim-ascii \
+    $'   Watson' $'Watson\n' --trim Watson
+expect_printer_input_output printer-trim-ascii-multiline \
+    $'   Watson' $'Watson\n' --multiline --trim '(?s:.{0})Watson'
+expect_printer_input_output printer-trim-ascii-with-line-term \
+    $'\n   Watson' $'1-\n2:Watson\n' --trim --line-number --before-context=1 Watson
 
 "$TASK_TMP/gg" -n -B1 -A2 --trim '\s+Holmeses' trim.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

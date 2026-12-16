@@ -3576,7 +3576,8 @@ fn print_line_marked(
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path_at(row, path, options, line_number, display_column);
-        row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
+        if options.Null { row.push(0); }
+        else { append_line_field_separator(row, options, context_line); }
     }
     if options.LineNumber {
         append_line_number(row, line_number, options);
@@ -3584,7 +3585,7 @@ fn print_line_marked(
     }
     if options.Column && !context_line {
         format_int(row, display_column);
-        row.push(':');
+        append_line_field_separator(row, options, context_line);
     }
     if options.ByteOffset {
         format_int(row, absolute_offset);
@@ -3655,7 +3656,8 @@ fn print_only_matching(
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path_at(row, path, options, line_number, match_start + 1);
-            row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
+            if options.Null { row.push(0); }
+            else { append_line_field_separator(row, options, context_line); }
         }
         if options.LineNumber {
             append_line_number(row, line_number, options);
@@ -3663,7 +3665,7 @@ fn print_only_matching(
         }
         if options.Column {
             format_int(row, match_start + 1);
-            row.push(':');
+            append_line_field_separator(row, options, context_line);
         }
         if options.ByteOffset {
             format_int(row, absolute_offset + match_start);
@@ -3728,7 +3730,7 @@ fn print_vimgrep_line(
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path_at(row, path, options, line_number, max(1, match_start - leading + 1));
-            row.push(':');
+            append_line_field_separator(row, options, false);
         }
         if options.LineNumber {
             append_line_number(row, line_number, options);
@@ -3736,7 +3738,7 @@ fn print_vimgrep_line(
         }
         if options.Column {
             format_int(row, max(1, match_start - leading + 1));
-            row.push(':');
+            append_line_field_separator(row, options, false);
         }
         if options.ByteOffset {
             format_int(row, absolute_offset + match_start);
