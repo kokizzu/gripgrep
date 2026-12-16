@@ -1605,6 +1605,33 @@ expect_printer_input_output printer-max-matches-multiline-alternative \
     $'line 2\nline 3 x\nline 2\nline 3 x\n' \
     $'line 2\nline 3 x\n' \
     --multiline --max-count=1 $'line 2\nline 3|x\nline 2\n'
+expect_printer_output printer-only-matching \
+    $'1:9:Doctor Watsons\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --only-matching --column --line-number 'Doctor Watsons|Sherlock'
+expect_printer_output printer-only-matching-multiline-one-line \
+    $'1:9:Doctor Watsons\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --multiline --only-matching --column --line-number '(?s:.{0})(Doctor Watsons|Sherlock)'
+expect_printer_output printer-only-matching-multiline-across-lines \
+    $'1:16:Watsons of this world, as opposed to the Sherlock\n2:16:Holmeses\n5:12:Watson has to have it taken out for him and dusted,\n6:12:and exhibited clearly\n' \
+    --multiline --only-matching --column --line-number '(?s)Watson.+?(Holmeses|clearly)'
+expect_printer_output printer-only-matching-max-columns \
+    $'1:9:[Omitted long matching line]\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --only-matching --max-columns=10 --column --line-number 'Doctor Watsons|Sherlock'
+expect_printer_output printer-only-matching-max-columns-preview \
+    $'1:9:Doctor Wat [... 0 more matches]\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --only-matching --max-columns=10 --max-columns-preview --column --line-number 'Doctor Watsons|Sherlock'
+expect_printer_output printer-only-matching-max-columns-multiline-one-line \
+    $'1:9:[Omitted long matching line]\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --multiline --only-matching --max-columns=10 --column --line-number '(?s:.{0})(Doctor Watsons|Sherlock)'
+expect_printer_output printer-only-matching-max-columns-preview-multiline-one-line \
+    $'1:9:Doctor Wat [... 0 more matches]\n1:57:Sherlock\n3:49:Sherlock\n' \
+    --multiline --only-matching --max-columns=10 --max-columns-preview --column --line-number '(?s:.{0})(Doctor Watsons|Sherlock)'
+expect_printer_output printer-only-matching-max-columns-multiline-across-lines \
+    $'1:16:Watsons of this world, as opposed to the Sherlock\n2:16:Holmeses\n5:12:[Omitted long matching line]\n6:12:and exhibited clearly\n' \
+    --multiline --only-matching --max-columns=50 --column --line-number '(?s)Watson.+?(Holmeses|clearly)'
+expect_printer_output printer-only-matching-max-columns-preview-multiline-across-lines \
+    $'1:16:Watsons of this world, as opposed to the Sherlock\n2:16:Holmeses\n5:12:Watson has to have it taken out for him and dusted [... 0 more matches]\n6:12:and exhibited clearly\n' \
+    --multiline --only-matching --max-columns=50 --max-columns-preview --column --line-number '(?s)Watson.+?(Holmeses|clearly)'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

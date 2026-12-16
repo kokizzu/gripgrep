@@ -3277,6 +3277,11 @@ fn print_multiline_only_match(
         }
         return;
     }
+    let first_record = records[matched.StartLine];
+    let first_line_end = min(matched.End, first_record.BodyEnd);
+    let first_line_text = data[matched.Start..first_line_end];
+    let first_line_leading = if options.Trim { leading_ascii_whitespace_len(first_line_text) } else { 0 };
+    let match_column = max(1, matched.Start - first_record.Start + 1 - first_line_leading);
     for line_index in matched.StartLine..matched.EndLine + 1 {
         let record = records[line_index];
         let start = max(matched.Start, record.Start);
@@ -3286,7 +3291,7 @@ fn print_multiline_only_match(
         let line_text = data[start..end];
         let leading = if options.Trim { leading_ascii_whitespace_len(line_text) } else { 0 };
         append_multiline_line_prefix(row, path, show_filename, line_index + 1,
-            max(1, start - record.Start + 1 - leading), options);
+            match_column, options);
         let display_text = line_text[leading..];
         if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
             if options.MaxColumnsPreview {
@@ -3641,8 +3646,17 @@ fn print_only_matching(
         }
         let matched_text = text[match_start..match_end];
         let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
-        if options.ReplacementSet { append_replacement_for_match(row, matched_text, options, expression); }
-        else { row.append(matched_text[leading..]); }
+        if !options.ReplacementSet && options.MaxColumns > 0 && matched_text.len > options.MaxColumns {
+            if options.MaxColumnsPreview {
+                append_counted_preview(row, matched_text, options, expression);
+            } else {
+                row.append("[Omitted long matching line]");
+            }
+        } else if options.ReplacementSet {
+            append_replacement_for_match(row, matched_text, options, expression);
+        } else {
+            row.append(matched_text[leading..]);
+        }
         if crlf_terminated {
             row.append("\r\n");
         } else {
