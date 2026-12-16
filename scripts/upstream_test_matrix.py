@@ -42,7 +42,7 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
-    "hyperlink-output": "Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior.",
+    "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, context, filename, color, trim, and printer summaries; see tests/binary.rs::*, tests/feature.rs::*, and tests/misc.rs::* output rows.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows.",
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
@@ -179,6 +179,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[rg-" in target:
         if name.startswith("messages::"):
             return "diagnostics"
+        if name in ("flags::defs::test_hostname_bin", "flags::defs::test_hyperlink_format"):
+            return "hyperlink-output"
         return "cli-options"
     if identifier.startswith("tests/gitignore_"):
         return "ignore-walking"

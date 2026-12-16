@@ -61,6 +61,9 @@ that executable when the command exits.
   `--no-encoding` resets to that mode.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes.
+- OSC 8 hyperlinks with `--hyperlink-format`, built-in aliases, custom
+  `{path}`, `{host}`, `{line}`, `{column}`, and `{wslprefix}` variables, and
+  `--hostname-bin`; hyperlinks follow color/terminal enablement rules.
 - An implicit directory search with no files searched reports ripgrep's filter
   warning and error status; `--no-messages` suppresses that warning and file
   I/O error text while preserving the error status. Pattern syntax diagnostics
@@ -173,8 +176,9 @@ ANSI color support is partial: forced color styles paths with ripgrep's default
 magenta, and `--colors=path:none` disables that style. The `line:none` reset
 and the erase-to-end-of-line cleanup marker for `match:bg:*` are implemented;
 general custom color styles and match foreground/background rendering are not.
-Only empty and `none` `--hyperlink-format` values are accepted; OSC-8
-hyperlinks are not emitted.
+OSC-8 hyperlinks support ripgrep's built-in aliases and custom format parser.
+Paths are canonicalized and URI-encoded, and hostname lookup supports both the
+system hostname and `--hostname-bin`.
 Paths containing newline characters are not supported by the current directory
 queue.
 

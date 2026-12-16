@@ -6,6 +6,9 @@ import base64;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
+extern fn gripgrep_hyperlink_canonical_path(path: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
+extern fn gripgrep_hyperlink_hostname(output: u8[256]&, capacity: i64) -> i64;
+extern fn gripgrep_hyperlink_hostname_command(command: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
 // Linux sysconf(_SC_LONG_BIT), used because Goose has no target-width integer cast.
 extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
@@ -745,7 +748,13 @@ root struct SearchOptions {
     IncludeZero:                 bool,
     Quiet:                       bool,
     ColorAlways:                 bool,
+    ColorNever:                  bool,
     ColorPathNone:               bool,
+    HyperlinkFormat:             u8[>..],
+    HostnameBin:                 u8[>..],
+    HyperlinkHost:               u8[>..],
+    HyperlinkWslPrefix:          u8[>..],
+    HyperlinkActive:             bool,
     ColorMatchBackground:        bool,
     ColorLineNone:               bool,
     BinarySearchAndSuppress:     bool,
@@ -906,6 +915,8 @@ fn usage() {
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("  -b, --byte-offset    Print 0-based byte offsets\n");
     write_stdout("      --column         Print one-based match columns\n");
+    write_stdout("      --hyperlink-format FORMAT  Set the OSC 8 hyperlink format\n");
+    write_stdout("      --hostname-bin COMMAND  Run a program to determine the hostname\n");
     write_stdout("      --context-separator TEXT  Set the context group separator\n");
     write_stdout("      --no-context-separator    Do not separate context groups\n");
     write_stdout("      --dfa-size-limit SIZE     Validate the regex DFA size limit\n");
@@ -2468,9 +2479,138 @@ fn print_search_stats(
 }
 
 fn append_display_path(output: u8[>..]&, path: const u8[:], options: const SearchOptions&) {
+    append_display_path_at(output, path, options, 1, 1);
+}
+
+fn append_percent_encoded_path(output: u8[>..]&, path: const u8[:]) {
+    const HEX = "0123456789ABCDEF";
+    var index = 0;
+    while index < path.len {
+        let byte = path[index];
+        let length = utf8_sequence_length(path, index);
+        let codepoint = if length > 1 { decode_utf8_codepoint(path, index, length) } else { 0 };
+        if length > 1 && codepoint >= 0x80 && codepoint <= 0x9f {
+            for byte_index in index..index + length {
+                output.push('%');
+                output.push(HEX[(path[byte_index] >> 4) as i64]);
+                output.push(HEX[(path[byte_index] & 0x0f) as i64]);
+            }
+            index += length;
+            continue;
+        }
+        if (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
+            || (byte >= '0' && byte <= '9') || byte == '-' || byte == '.'
+            || byte == '_' || byte == '~' || byte == '/' || byte == ':'
+        {
+            output.push(byte);
+            index += 1;
+            continue;
+        }
+        if byte >= 0x80 && length > 1 {
+            output.append(path[index..index + length]);
+            index += length;
+            continue;
+        }
+        output.push('%');
+        output.push(HEX[(byte >> 4) as i64]);
+        output.push(HEX[(byte & 0x0f) as i64]);
+        index += 1;
+    }
+}
+
+fn append_hyperlink_url(
+    output: u8[>..]&, path: const u8[:], options: const SearchOptions&, line_number: i64, column_number: i64,
+) -> bool {
+    if options.HyperlinkFormat.len == 0 { return false; }
+    var canonical: u8[4096] = [0; 4096];
+    let path_length = gripgrep_hyperlink_canonical_path(path, canonical, 4096);
+    if path_length <= 0 { return false; }
+    var encoded_path: u8[>..] = [];
+    append_percent_encoded_path(encoded_path, canonical[..path_length]);
+    var index = 0;
+    while index < options.HyperlinkFormat.len {
+        let byte = options.HyperlinkFormat[index];
+        if byte == '{' && index + 1 < options.HyperlinkFormat.len {
+            if options.HyperlinkFormat[index + 1] == '{' {
+                output.push('{');
+                index += 2;
+                continue;
+            }
+            let close = find(options.HyperlinkFormat[index + 1..], "}");
+            if close >= 0 {
+                let name = options.HyperlinkFormat[index + 1..index + 1 + close];
+                if name == "path" { output.append(encoded_path); }
+                else if name == "host" { output.append(options.HyperlinkHost); }
+                else if name == "wslprefix" { output.append(options.HyperlinkWslPrefix); }
+                else if name == "line" { format_int(output, max(1, line_number)); }
+                else if name == "column" { format_int(output, max(1, column_number)); }
+                index += close + 2;
+                continue;
+            }
+        }
+        if byte == '}' && index + 1 < options.HyperlinkFormat.len
+            && options.HyperlinkFormat[index + 1] == '}' {
+            output.push('}');
+            index += 2;
+            continue;
+        }
+        output.push(byte);
+        index += 1;
+    }
+    return output.len > 0;
+}
+
+fn initialize_hyperlink_environment(options: SearchOptions&) {
+    if options.HyperlinkFormat.len == 0 { return; }
+    options.HyperlinkActive = options.ColorAlways;
+    if !options.ColorNever && isatty(1) != 0 {
+        var no_color: u8[>..] = [];
+        var terminal: u8[>..] = [];
+        if !(env("NO_COLOR", no_color) && no_color.len > 0)
+            && !(env("TERM", terminal) && terminal == "dumb") {
+            options.HyperlinkActive = true;
+        }
+    }
+    if options.HostnameBin.len > 0 {
+        var command_host: u8[4096] = [0; 4096];
+        let command_host_length = gripgrep_hyperlink_hostname_command(options.HostnameBin, command_host, 4096);
+        if command_host_length > 0 && valid_utf8(command_host[..command_host_length]) {
+            options.HyperlinkHost.append(command_host[..command_host_length]);
+        }
+    }
+    if options.HyperlinkHost.len == 0 {
+        var hostname: u8[256] = [0; 256];
+        let hostname_length = gripgrep_hyperlink_hostname(hostname, 256);
+        if hostname_length > 0 && valid_utf8(hostname[..hostname_length]) {
+            options.HyperlinkHost.append(hostname[..hostname_length]);
+        }
+    }
+    var distro: u8[>..] = [];
+    if env("WSL_DISTRO_NAME", distro) && distro.len > 0 {
+        options.HyperlinkWslPrefix.append("wsl$/");
+        options.HyperlinkWslPrefix.append(distro);
+    }
+}
+
+fn append_display_path_at(
+    output: u8[>..]&, path: const u8[:], options: const SearchOptions&, line_number: i64, column_number: i64,
+) {
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
     let colorize_path = options.ColorAlways && !options.ColorPathNone && index < path.len;
+    if !options.HyperlinkActive {
+        if colorize_path { output.append("\x1b[0m\x1b[35m"); }
+        while index < path.len {
+            let byte = path[index];
+            output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
+            index += 1;
+        }
+        if colorize_path { output.append("\x1b[0m"); }
+        return;
+    }
+    var hyperlink_url: u8[>..] = [];
+    let linked = append_hyperlink_url(hyperlink_url, path, options, line_number, column_number);
+    if linked { output.append("\x1b]8;;"); output.append(hyperlink_url); output.append("\x1b\\"); }
     if colorize_path { output.append("\x1b[0m\x1b[35m"); }
     while index < path.len {
         let byte = path[index];
@@ -2478,6 +2618,8 @@ fn append_display_path(output: u8[>..]&, path: const u8[:], options: const Searc
         index += 1;
     }
     if colorize_path { output.append("\x1b[0m"); }
+    else if linked { output.append("\x1b[0m"); }
+    if linked { output.append("\x1b]8;;\x1b\\"); }
 }
 
 fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, context_line: bool) {
@@ -3013,7 +3155,7 @@ fn append_multiline_line_prefix(
     column_number: i64, options: const SearchOptions&,
 ) {
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-        append_display_path(row, path, options);
+        append_display_path_at(row, path, options, line_number, column_number);
         row.push(':');
     }
     if options.LineNumber {
@@ -3040,7 +3182,7 @@ fn print_multiline_vimgrep(
     let column = max(1, matched.Start - record.Start + 1 - leading);
     var row: u8[>..] = [];
     if !options.SuppressFilename {
-        append_display_path(row, path, options);
+        append_display_path_at(row, path, options, matched.StartLine + 1, column);
         row.push(':');
     }
     format_int(row, matched.StartLine + 1);
@@ -3333,7 +3475,7 @@ fn print_line_marked(
     }
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-        append_display_path(row, path, options);
+        append_display_path_at(row, path, options, line_number, display_column);
         row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
     }
     if options.LineNumber {
@@ -3396,7 +3538,7 @@ fn print_only_matching(
         }
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-            append_display_path(row, path, options);
+            append_display_path_at(row, path, options, line_number, match_start + 1);
             row.push(if options.Null { 0 } else { ':' });
         }
         if options.LineNumber {
@@ -3443,7 +3585,7 @@ fn print_vimgrep_line(
         }
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-            append_display_path(row, path, options);
+            append_display_path_at(row, path, options, line_number, max(1, match_start - leading + 1));
             row.push(':');
         }
         if options.LineNumber {
@@ -4592,20 +4734,105 @@ fn set_path_sort(value: const u8[:], reverse: bool, options: SearchOptions&) -> 
 fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
     if value == "always" || value == "ansi" || value == "decorated" {
         options.ColorAlways = true;
+        options.ColorNever = false;
         return true;
     }
-    if value == "auto" || value == "never" {
+    if value == "auto" {
         options.ColorAlways = false;
+        options.ColorNever = false;
+        return true;
+    }
+    if value == "never" {
+        options.ColorAlways = false;
+        options.ColorNever = true;
         return true;
     }
     report_error(str("unsupported color mode: ", value));
     return false;
 }
 
-fn set_hyperlink_format(value: const u8[:]) -> bool {
-    if value.len == 0 || value == "none" { return true; }
-    report_error(str("unsupported hyperlink format: ", value));
-    return false;
+fn validate_hyperlink_format(
+    format: const u8[:], has_line: bool&, has_column: bool&, error: u8[>..]&,
+) -> bool {
+    if format.len == 0 { return true; }
+    var has_variable = false;
+    var has_path = false;
+    var first_variable = format.len;
+    var index = 0;
+    while index < format.len {
+        let byte = format[index];
+        if byte == '{' {
+            if index + 1 < format.len && format[index + 1] == '{' { index += 2; continue; }
+            if first_variable == format.len { first_variable = index; }
+            let close = find(format[index + 1..], "}");
+            if close < 0 { error.append("unclosed variable: found '{' without a corresponding '}' following it"); return false; }
+            let name = format[index + 1..index + 1 + close];
+            has_variable = true;
+            if name == "path" { has_path = true; }
+            else if name == "line" { has_line = true; }
+            else if name == "column" { has_column = true; }
+            else if name != "host" && name != "wslprefix" {
+                error.append("invalid hyperlink format variable: '");
+                error.append(name);
+                error.append("', choose from: path, line, column, host, wslprefix");
+                return false;
+            }
+            index += close + 2;
+            continue;
+        }
+        if byte == '}' {
+            if index + 1 < format.len && format[index + 1] == '}' { index += 2; continue; }
+            error.append("unopened variable: found '}' without a corresponding '{' preceding it");
+            return false;
+        }
+        index += 1;
+    }
+    if !has_variable {
+        error.append("at least a {path} variable is required in a hyperlink format, or otherwise use a valid alias: default, none, cursor, file, grep+, kitty, macvim, textmate, vscode, vscode-insiders, vscodium, zed");
+        return false;
+    }
+    if !has_path { error.append("the {path} variable is required in a hyperlink format"); return false; }
+    if has_column && !has_line {
+        error.append("the hyperlink format contains a {column} variable, but no {line} variable is present");
+        return false;
+    }
+    let scheme_end = find(format[..first_variable], ":");
+    if scheme_end <= 0 { error.append("the hyperlink format must start with a valid URL scheme, i.e., [0-9A-Za-z+-.]+:"); return false; }
+    for scheme_index in 0..scheme_end {
+        let scheme_byte = format[scheme_index];
+        if !((scheme_byte >= '0' && scheme_byte <= '9') || (scheme_byte >= 'A' && scheme_byte <= 'Z')
+            || (scheme_byte >= 'a' && scheme_byte <= 'z') || scheme_byte == '+' || scheme_byte == '-'
+            || scheme_byte == '.') {
+            error.append("the hyperlink format must start with a valid URL scheme, i.e., [0-9A-Za-z+-.]+:");
+            return false;
+        }
+    }
+    return true;
+}
+
+fn set_hyperlink_format(value: const u8[:], options: SearchOptions&) -> bool {
+    var format: u8[>..] = [];
+    if value == "cursor" { format.append("cursor://file{path}:{line}:{column}"); }
+    else if value == "default" || value == "file" { format.append("file://{host}{path}"); }
+    else if value == "grep+" { format.append("grep+://{path}:{line}"); }
+    else if value == "kitty" { format.append("file://{host}{path}#{line}"); }
+    else if value == "macvim" { format.append("mvim://open?url=file://{path}&line={line}&column={column}"); }
+    else if value == "none" {}
+    else if value == "textmate" { format.append("txmt://open?url=file://{path}&line={line}&column={column}"); }
+    else if value == "vscode" { format.append("vscode://file{path}:{line}:{column}"); }
+    else if value == "vscode-insiders" { format.append("vscode-insiders://file{path}:{line}:{column}"); }
+    else if value == "vscodium" { format.append("vscodium://file{path}:{line}:{column}"); }
+    else if value == "zed" { format.append("zed://file{path}:{line}:{column}"); }
+    else { format.append(value); }
+    var has_line = false;
+    var has_column = false;
+    var error: u8[>..] = [];
+    if !validate_hyperlink_format(format, has_line, has_column, error) {
+        report_error(str("error parsing flag --hyperlink-format: ", error));
+        return false;
+    }
+    options.HyperlinkFormat = copy(format);
+    return true;
 }
 
 fn set_preprocessor(value: const u8[:], options: SearchOptions&) {
@@ -5950,6 +6177,7 @@ fn append_config_arguments(contents: const u8[:], argv: const u8[:][>..]&) {
 fn option_takes_separate_value(argument: const u8[:]) -> bool {
     return argument == "--encoding" || argument == "-E" || argument == "--path-separator"
         || argument == "--sort" || argument == "--sortr" || argument == "--color" || argument == "--colors"
+        || argument == "--hyperlink-format" || argument == "--hostname-bin"
         || argument == "--type-add" || argument == "--type-clear" || argument == "-t" || argument == "--type"
         || argument == "-T" || argument == "--type-not" || argument == "--iglob" || argument == "-iglob"
         || argument == "-G" || argument == "--glob-not" || argument == "-g" || argument == "--glob"
@@ -6110,9 +6338,17 @@ fn main() {
         } else if !after_double_dash && argument == "--hyperlink-format" {
             index += 1;
             if index >= argv.len { report_error("--hyperlink-format requires a format"); exit(2); }
-            if !set_hyperlink_format(argv[index]) { exit(2); }
+            if !set_hyperlink_format(argv[index], options) { exit(2); }
         } else if !after_double_dash && argument.len >= 19 && argument[..19] == "--hyperlink-format=" {
-            if !set_hyperlink_format(argument[19..]) { exit(2); }
+            if !set_hyperlink_format(argument[19..], options) { exit(2); }
+        } else if !after_double_dash && argument == "--hostname-bin" {
+            index += 1;
+            if index >= argv.len { report_error("--hostname-bin requires a command"); exit(2); }
+            options.HostnameBin = [];
+            options.HostnameBin.append(argv[index]);
+        } else if !after_double_dash && argument.len >= 15 && argument[..15] == "--hostname-bin=" {
+            options.HostnameBin = [];
+            options.HostnameBin.append(argument[15..]);
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
         } else if !after_double_dash && argument == "--stats" {
@@ -6595,6 +6831,8 @@ fn main() {
         no_ignore_exclude_enabled = true;
     }
     if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
+
+    initialize_hyperlink_environment(options);
 
     let pattern_from_positionals = !options.Files && !has_pattern && positionals.len > 0;
     if options.Files {

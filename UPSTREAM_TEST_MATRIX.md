@@ -24,7 +24,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `glob-api-internals` | Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, per-glob separator settings, parent-component matcher candidates, empty GlobSets, GlobSet match indexes and `matches_all` results, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases. |
 | `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
 | `glob-internals` | Internal-only: Rust Glob/GlobSet prefilter APIs and Rust Debug formatting are not exposed by the Goose CLI. This covers literal, basename-token/literal, extension, required-extension, prefix/suffix extraction, GlobSet prefilter metadata, and GlobSet builder debug output; user-visible matching semantics are covered by glob-filtering cases. |
-| `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
+| `hyperlink-output` | Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
 | `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, and global excludesFile tilde-expansion fixtures. |
 | `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json. |
@@ -797,7 +797,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_simple` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nul` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::tab` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::hostname::tests::print_hostname` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::hostname::tests::print_hostname` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_empty` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_non_digit` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_overflow` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
@@ -849,17 +849,17 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::case_smart` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::line_terminator_crlf` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::word` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::alias_names_are_reasonable` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::aliases_are_sorted` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::aliases_are_valid_formats` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::build_empty_format` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::build_format` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::encode_c1` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::encode_invalid_utf8` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::handle_alias` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_format` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_invalid` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_valid` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::alias_names_are_reasonable` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::aliases_are_sorted` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::aliases_are_valid_formats` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::build_empty_format` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::build_format` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::encode_c1` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::encode_invalid_utf8` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::handle_alias` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_format` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_invalid` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::hyperlink::tests::parse_valid` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::always_begin_end_no_match` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: json-printer-internals |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::binary_detection` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::max_matches` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
@@ -1329,8 +1329,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_help` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_hidden` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_hostname_bin` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_hyperlink_format` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_hostname_bin` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_hyperlink_format` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_iglob` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_case` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_ignore_file` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
@@ -1426,7 +1426,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests grep_cli::crates/cli/src/process.rs - process::CommandReader (line 157)` | Rust unit/doc | ported | pass | not-applicable | Coverage: preprocessor |
 | `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
 | `Doc-tests grep_printer::crates/printer/src/color.rs - color::UserColorSpec (line 136)` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `Doc-tests grep_printer::crates/printer/src/hyperlink/mod.rs - hyperlink::HyperlinkFormat (line 62)` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
+| `Doc-tests grep_printer::crates/printer/src/hyperlink/mod.rs - hyperlink::HyperlinkFormat (line 62)` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
 | `Doc-tests grep_printer::crates/printer/src/lib.rs - (line 26)` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `Doc-tests grep_searcher::crates/searcher/src/lib.rs - (line 39)` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
 | `Doc-tests ignore::crates/ignore/src/incremental.rs - incremental::IncrementalIgnore (line 45)` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |

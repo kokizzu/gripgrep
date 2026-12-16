@@ -68,6 +68,23 @@ expect_bad_max_filesize() {
     rg -q "$message" "$TASK_TMP/max-filesize-gg-error"
 }
 
+expect_bad_hyperlink_format() {
+    local format="$1"
+    local message="$2"
+    local status=0
+    if "$TASK_TMP/gg" --hyperlink-format="$format" --version \
+        > "$TASK_TMP/hyperlink-version" 2> "$TASK_TMP/hyperlink-error"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 2 ]] || {
+        printf 'expected --hyperlink-format=%q to exit 2, got %s\n' "$format" "$status" >&2
+        return 1
+    }
+    rg -F -q -- "$message" "$TASK_TMP/hyperlink-error"
+}
+
 expect_invalid_utf8_pattern() {
     local label="$1"
     shift
@@ -1967,6 +1984,105 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -A1 -H --no-heading -N --colors=match:none --colors=path:none \
     --color=always --hyperlink-format none foo color-context-path.txt > "$TASK_TMP/actual"
 printf 'color-context-path.txt:foo\ncolor-context-path.txt-bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -H --no-heading --color=auto --hyperlink-format=file foo color-context-path.txt > "$TASK_TMP/actual"
+printf 'color-context-path.txt:foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -H --no-heading --color=never --hyperlink-format=file foo color-context-path.txt > "$TASK_TMP/actual"
+printf 'color-context-path.txt:foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
+    --color=always --hyperlink-format 'file://{path}' foo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;file://%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none --color=always \
+    --hyperlink-format=file foo color-context-path.txt > "$TASK_TMP/native-host-link"
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none --color=always \
+    --hostname-bin="$TASK_TMP/missing-hostname-command" --hyperlink-format=file \
+    foo color-context-path.txt > "$TASK_TMP/fallback-host-link"
+diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/fallback-host-link"
+
+"$TASK_TMP/gg" -H -n --no-heading --colors=path:none --colors=match:none \
+    --color=always --hyperlink-format=file --hyperlink-format=grep+ \
+    foo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;grep+://%s/color-context-path.txt:1\033\\color-context-path.txt\033[0m\033]8;;\033\\:1:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+hyperlink_aliases=(cursor default file 'grep+' kitty macvim none textmate vscode vscode-insiders vscodium zed)
+printf '%s\n' "${hyperlink_aliases[@]}" > "$TASK_TMP/hyperlink-aliases"
+LC_ALL=C sort "$TASK_TMP/hyperlink-aliases" > "$TASK_TMP/hyperlink-aliases-sorted"
+diff -u "$TASK_TMP/hyperlink-aliases" "$TASK_TMP/hyperlink-aliases-sorted"
+for hyperlink_alias in "${hyperlink_aliases[@]}"; do
+    [[ "$hyperlink_alias" =~ ^[[:alnum:].+-]+$ ]]
+    "$TASK_TMP/gg" --hyperlink-format="$hyperlink_alias" --version > /dev/null
+done
+
+for hyperlink_format in '' 'foo://{path}' 'foo://{path}/bar' 'f://{path}' \
+    'f:{path}' 'f-+.:{path}' 'f42:{path}' '42:{path}' '+:{path}' \
+    'F42:{path}' 'F42://foo{{bar}}{path}' \
+    'foo://{host}/bar/{path}:{line}:{column}'; do
+    "$TASK_TMP/gg" --hyperlink-format="$hyperlink_format" --version > /dev/null
+done
+expect_bad_hyperlink_format 'foo://bar' 'at least a {path} variable is required'
+expect_bad_hyperlink_format 'foo://{line}' 'the {path} variable is required'
+expect_bad_hyperlink_format 'foo://{path' 'unclosed variable'
+expect_bad_hyperlink_format 'foo://{path}:{column}' 'no {line} variable is present'
+expect_bad_hyperlink_format '{path}' 'valid URL scheme'
+expect_bad_hyperlink_format ':{path}' 'valid URL scheme'
+expect_bad_hyperlink_format 'f*:{path}' 'valid URL scheme'
+expect_bad_hyperlink_format 'foo://{bar}' "invalid hyperlink format variable: 'bar'"
+expect_bad_hyperlink_format 'foo://{}}bar}' "invalid hyperlink format variable: ''"
+expect_bad_hyperlink_format 'foo://{b}}ar}' "invalid hyperlink format variable: 'b'"
+expect_bad_hyperlink_format 'foo://{bar}}}' "invalid hyperlink format variable: 'bar'"
+expect_bad_hyperlink_format 'foo://{{bar}' 'unopened variable'
+expect_bad_hyperlink_format 'foo://{{{bar}' "invalid hyperlink format variable: 'bar'"
+expect_bad_hyperlink_format 'foo://{b{{ar}' "invalid hyperlink format variable: 'b{{ar'"
+expect_bad_hyperlink_format 'foo://{bar{{}' "invalid hyperlink format variable: 'bar{{'"
+
+cat > "$TASK_TMP/hostname-bin" <<'EOF'
+#!/bin/sh
+printf ' fixture-host \n'
+EOF
+chmod +x "$TASK_TMP/hostname-bin"
+"$TASK_TMP/gg" --hostname-bin "$TASK_TMP/hostname-bin" --version > /dev/null
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
+    --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
+    --hyperlink-format='file://{host}{path}' foo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;file://fixture-host%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -H --column --no-heading --colors=path:none --colors=match:none \
+    --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
+    --hyperlink-format='foo://{host}/bar/{path}:{line}:{column}' oo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\color-context-path.txt\033[0m\033]8;;\033\\:1:2:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
+    --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
+    --hyperlink-format='foo://{host}/bar/{path}:{line}:{column}' oo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+WSL_DISTRO_NAME=Ubuntu "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
+    --color=always --hyperlink-format='file://{wslprefix}{path}' foo color-context-path.txt > "$TASK_TMP/actual"
+printf '\033]8;;file://wsl$/Ubuntu%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+    "$TASK_TMP/data" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf -v hyperlink_special_name 'hyperlink caf\303\251 \302\234\302\233 bad %% \377\342\202.txt'
+printf 'foo\n' > "$hyperlink_special_name"
+"$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
+    --color=always --hyperlink-format='file://{path}' foo "$hyperlink_special_name" > "$TASK_TMP/actual"
+printf '\033]8;;file://%s/hyperlink%%20caf\303\251%%20%%C2%%9C%%C2%%9B%%20bad%%20%%25%%20%%FF%%E2%%82.txt\033\\%s\033[0m\033]8;;\033\\:foo\n' \
+    "$TASK_TMP/data" "$hyperlink_special_name" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 if "$TASK_TMP/gg" --colors=match:style: Sherlock color-style.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
