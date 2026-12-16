@@ -16,6 +16,21 @@ run_isolated_gg() {
         GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null "$TASK_TMP/gg" "$@"
 }
 
+count_ignore_parse_warnings() {
+    local warnings="$1"
+    local output="$2"
+    if rg -c 'error parsing glob' "$warnings" > "$output"; then
+        return 0
+    else
+        local status=$?
+        if [[ "$status" -eq 1 ]]; then
+            printf '0\n' > "$output"
+            return 0
+        fi
+        return "$status"
+    fi
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -379,6 +394,19 @@ printf 'foo\n' > "$TASK_TMP/custom-ignore-precedence/.customignore1"
 printf '!foo\n' > "$TASK_TMP/custom-ignore-precedence/.customignore2"
 : > "$TASK_TMP/custom-ignore-precedence/foo"
 : > "$TASK_TMP/custom-ignore-precedence/bar"
+mkdir -p "$TASK_TMP/ignore-error-one/.git" "$TASK_TMP/ignore-error-both/.git" \
+    "$TASK_TMP/ignore-error-partial/.git" "$TASK_TMP/ignore-error-partial-override/.git"
+printf '{foo' > "$TASK_TMP/ignore-error-one/.gitignore"
+printf '{foo' > "$TASK_TMP/ignore-error-both/.gitignore"
+printf '{bar' > "$TASK_TMP/ignore-error-both/.ignore"
+printf '{foo\nbar' > "$TASK_TMP/ignore-error-partial/.gitignore"
+printf '{foo\nbar' > "$TASK_TMP/ignore-error-partial-override/.gitignore"
+printf '!bar' > "$TASK_TMP/ignore-error-partial-override/.ignore"
+for fixture in ignore-error-one ignore-error-both ignore-error-partial ignore-error-partial-override; do
+    : > "$TASK_TMP/$fixture/foo"
+    : > "$TASK_TMP/$fixture/bar"
+    : > "$TASK_TMP/$fixture/baz"
+done
 mkdir -p "$TASK_TMP/ignore-file-cwd/a/b/c"
 printf '/haystack\n' > "$TASK_TMP/ignore-file-cwd/.test.gitignore"
 : > "$TASK_TMP/ignore-file-cwd/a/b/c/haystack"
@@ -932,6 +960,36 @@ for variant in ignore gitignore exclude custom; do
     )
 done
 
+for fixture in ignore-error-one ignore-error-both ignore-error-partial ignore-error-partial-override; do
+    (
+        cd "$TASK_TMP/$fixture"
+        case "$fixture" in
+            ignore-error-one|ignore-error-both|ignore-error-partial-override)
+                printf 'bar\nbaz\nfoo\n' > "$TASK_TMP/expected-known"
+                ;;
+            ignore-error-partial)
+                printf 'baz\nfoo\n' > "$TASK_TMP/expected-known"
+                ;;
+        esac
+        case "$fixture" in
+            ignore-error-one|ignore-error-partial|ignore-error-partial-override) expected_warnings=1 ;;
+            ignore-error-both) expected_warnings=2 ;;
+        esac
+        run_isolated_rg --sort path --files > "$TASK_TMP/expected" 2> "$TASK_TMP/expected-warnings"
+        run_isolated_gg --sort path --files > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-warnings"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+        count_ignore_parse_warnings "$TASK_TMP/expected-warnings" "$TASK_TMP/expected-warning-count"
+        count_ignore_parse_warnings "$TASK_TMP/actual-warnings" "$TASK_TMP/actual-warning-count"
+        printf '%s\n' "$expected_warnings" > "$TASK_TMP/expected-count"
+        diff -u "$TASK_TMP/expected-count" "$TASK_TMP/expected-warning-count"
+        diff -u "$TASK_TMP/expected-count" "$TASK_TMP/actual-warning-count"
+        sed 's/^rg: //' "$TASK_TMP/expected-warnings" > "$TASK_TMP/expected-warnings-normalized"
+        sed 's/^grip\/gg: //' "$TASK_TMP/actual-warnings" > "$TASK_TMP/actual-warnings-normalized"
+        diff -u "$TASK_TMP/expected-warnings-normalized" "$TASK_TMP/actual-warnings-normalized"
+    )
+done
+
 (
     cd "$TASK_TMP"
     printf '%s\n' "$JJ_TMP/absolute-parent-anchored/src/keep.txt" \
@@ -1438,6 +1496,23 @@ printf 'Sherlock\n' > "$TASK_TMP/git-file-boundary/foo/bar/sherlock"
         printf 'expected an unclosed glob class to exit 2, got %s\n' "$status" >&2
         exit 1
     }
+    if run_isolated_rg --files -g '{foo' > "$TASK_TMP/expected" 2> "$TASK_TMP/expected-warning"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --files -g '{foo' > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-warning"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq 2 ]] || {
+        printf 'expected unmatched alternate globs to match ripgrep status 2, got rg=%s gg=%s\n' "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    sed 's/^rg: //' "$TASK_TMP/expected-warning" > "$TASK_TMP/expected-warning-normalized"
+    sed 's/^grip\/gg: //' "$TASK_TMP/actual-warning" > "$TASK_TMP/actual-warning-normalized"
+    diff -u "$TASK_TMP/expected-warning-normalized" "$TASK_TMP/actual-warning-normalized"
 )
 
 "$TASK_TMP/gg" --no-mmap -F Needle alpha.txt > "$TASK_TMP/actual"

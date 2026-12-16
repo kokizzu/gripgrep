@@ -1079,10 +1079,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore_over_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::custom_ignore_precedence` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_both` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_partial` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_partial_and_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_both` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_partial` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::errored_partial_and_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::exclude_lowest` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::explicit_ignore` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_exclude` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |

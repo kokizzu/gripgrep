@@ -4717,7 +4717,6 @@ fn validate_glob_classes(pattern: const u8[:]) -> i64 {
 }
 
 fn validate_glob_alternates(pattern: const u8[:]) -> i64 {
-    var openings: i64[>..] = [];
     var depth = 0;
     var escaped = false;
     var index = 0;
@@ -4731,8 +4730,6 @@ fn validate_glob_alternates(pattern: const u8[:]) -> i64 {
         }
         if byte == '{' {
             if depth >= 100 { return 5; }
-            if depth < openings.len { openings[depth] = index; }
-            else { openings.push(index); }
             depth += 1;
         } else if byte == '}' {
             if depth == 0 { return 3; }
@@ -4740,11 +4737,19 @@ fn validate_glob_alternates(pattern: const u8[:]) -> i64 {
         }
         index += 1;
     }
-    for open_index in depth {
-        let separator = find_glob_brace_separator(pattern, pattern.len, openings[open_index] + 1);
-        if separator < pattern.len { return 4; }
-    }
+    if depth > 0 { return 4; }
     return 0;
+}
+
+fn glob_validation_error(pattern: const u8[:], allow_unclosed_class: bool) -> const u8[:] {
+    let class_validation = validate_glob_classes(pattern);
+    if class_validation == 1 { return "invalid character range"; }
+    if class_validation == 2 && !allow_unclosed_class { return "unclosed character class; missing ']'"; }
+    let alternate_validation = validate_glob_alternates(pattern);
+    if alternate_validation == 3 { return "unopened alternate group; missing '{' (maybe escape '}' with '[}]'?)"; }
+    if alternate_validation == 4 { return "unclosed alternate group; missing '}' (maybe escape '{' with '[{]'?)"; }
+    if alternate_validation == 5 { return "alternate groups nested too deeply"; }
+    return "";
 }
 
 fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: PatternRef[>..]&) {
@@ -4818,24 +4823,9 @@ fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive:
         report_error("glob must not be empty");
         return false;
     }
-    let class_validation = validate_glob_classes(pattern);
-    if class_validation == 1 { report_error("invalid glob pattern: invalid character range"); return false; }
-    if class_validation == 2 { report_error("invalid glob pattern: unclosed character class"); return false; }
-    let alternate_validation = validate_glob_alternates(pattern);
-    if alternate_validation == 3 { report_error("invalid glob pattern: unopened alternates"); return false; }
-    if alternate_validation == 4 { report_error("invalid glob pattern: unclosed alternates"); return false; }
-    if alternate_validation == 5 { report_error("invalid glob pattern: too many nested alternates"); return false; }
-    var in_class = false;
-    var escaped = false;
-    for index in pattern.len {
-        let byte = pattern[index];
-        if escaped { escaped = false; continue; }
-        if byte == '\\' { escaped = true; continue; }
-        if byte == '[' && !in_class { in_class = true; }
-        else if byte == ']' && in_class { in_class = false; }
-    }
-    if in_class {
-        report_error("invalid glob pattern: unclosed character class");
+    let validation_error = glob_validation_error(pattern, false);
+    if validation_error.len > 0 {
+        report_error(str("error parsing glob '", value, "': ", validation_error));
         return false;
     }
     var expanded_data: u8[>..]         = [];
@@ -4979,14 +4969,36 @@ fn trim_ignore_trailing_spaces(raw_line: const u8[:]) -> const u8[:] {
     return raw_line[..end];
 }
 
+fn ignore_glob_validation_error(pattern: const u8[:]) -> const u8[:] {
+    var has_syntax_character = false;
+    for index in pattern.len {
+        let byte = pattern[index];
+        if byte == '[' || byte == '{' || byte == '}' {
+            has_syntax_character = true;
+            break;
+        }
+    }
+    if !has_syntax_character { return ""; }
+    // Gitignore rules intentionally allow an unclosed '[' as a literal.
+    return glob_validation_error(pattern, true);
+}
+
+fn report_ignore_parse_warning(
+    source_path: const u8[:], line_number: i64, pattern: const u8[:], reason: const u8[:],
+) {
+    if no_messages_enabled { return; }
+    report_error(str(source_path, ": line ", line_number, ": error parsing glob '", pattern, "': ", reason));
+}
+
 fn ignore_file_line(
     raw_line: const u8[:], base: const u8[:], type_rank: i64,
-    depth:    i64, state: SearchState&, inherited_prefix: const u8[:],
+    depth:    i64, state: SearchState&, inherited_prefix: const u8[:], source_path: const u8[:], line_number: i64,
 ) {
     var line = raw_line;
     if line.len > 0 && line[line.len - 1] == '\r' { line = line[..line.len - 1]; }
     line = trim_ignore_trailing_spaces(line);
     if line.len == 0 || line[0] == '#' { return; }
+    let original_pattern = line;
     var include = false;
     var anchored = false;
     var directory_only = false;
@@ -5002,6 +5014,12 @@ fn ignore_file_line(
         directory_only = true;
         line = line[..line.len - 1];
         if line.len > 0 && line[line.len - 1] == '\\' { line = line[..line.len - 1]; }
+    }
+    if line.len == 0 { return; }
+    let validation_error = ignore_glob_validation_error(line);
+    if validation_error.len > 0 {
+        report_ignore_parse_warning(source_path, line_number, original_pattern, validation_error);
+        return;
     }
     var inherited_all = false;
     var match_prefix: u8[>..] = [];
@@ -5070,15 +5088,17 @@ fn load_ignore_file(
         offset += count;
     }
     var start = 0;
+    var line_number = 1;
     if contents.len >= 3 && contents[0] == 0xEF && contents[1] == 0xBB && contents[2] == 0xBF {
         start = 3;
     }
     while start < contents.len {
         let relative_newline = find(contents[start..], "\n");
         let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
-        ignore_file_line(contents[start..end], base, type_rank, depth, state, "");
+        ignore_file_line(contents[start..end], base, type_rank, depth, state, "", path, line_number);
         if relative_newline < 0 { break; }
         start = end + 1;
+        line_number += 1;
     }
 }
 
@@ -5264,12 +5284,14 @@ fn load_ancestor_ignore_file(
         offset += count;
     }
     var start = 0;
+    var line_number = 1;
     while start < contents.len {
         let relative_newline = find(contents[start..], "\n");
         let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
-        ignore_file_line(contents[start..end], ".", type_rank, depth, state, cwd_prefix);
+        ignore_file_line(contents[start..end], ".", type_rank, depth, state, cwd_prefix, path, line_number);
         if relative_newline < 0 { break; }
         start = end + 1;
+        line_number += 1;
     }
 }
 
@@ -5405,17 +5427,19 @@ fn load_directory_ignores(path: const u8[:], no_require_git: bool, state: Search
         let has_jj_marker = is_dir(jj_marker) || file_exists(jj_marker);
         if has_git_marker || has_jj_marker { remember_vcs_marker(path, state); }
     }
-    if !state.NoIgnoreVCS && !no_ignore_exclude_enabled && has_git_marker {
-        let git_marker = append_child_path(path, ".git");
-        var exclude_path: u8[>..] = [];
-        if resolve_git_exclude_path(path, exclude_path) {
-            load_ignore_file(path, exclude_path, IGNORE_RANK_GIT_EXCLUDE, depth, no_require_git, state);
-        }
-    }
-    if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", IGNORE_RANK_GITIGNORE, depth, no_require_git, state); }
     if !state.NoIgnoreDot {
-        load_ignore_file(path, ".ignore", IGNORE_RANK_IGNORE, depth, no_require_git, state);
         load_ignore_file(path, ".rgignore", IGNORE_RANK_RGIGNORE, depth, no_require_git, state);
+        load_ignore_file(path, ".ignore", IGNORE_RANK_IGNORE, depth, no_require_git, state);
+    }
+    if !state.NoIgnoreVCS {
+        load_ignore_file(path, ".gitignore", IGNORE_RANK_GITIGNORE, depth, no_require_git, state);
+        if !no_ignore_exclude_enabled && has_git_marker {
+            let git_marker = append_child_path(path, ".git");
+            var exclude_path: u8[>..] = [];
+            if resolve_git_exclude_path(path, exclude_path) {
+                load_ignore_file(path, exclude_path, IGNORE_RANK_GIT_EXCLUDE, depth, no_require_git, state);
+            }
+        }
     }
 }
 
