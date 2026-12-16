@@ -87,6 +87,21 @@ class GlobPortResultTests(unittest.TestCase):
 
 
 class UnitDocResultTests(unittest.TestCase):
+    def test_incremental_cache_state_cases_are_internal_only(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::incremental::tests::"
+        )
+        for name in (
+            "cached_allowed_parent_matches_children",
+            "cached_ignored_parent_matches_children",
+            "cached_parent_matcher_is_used_for_directory",
+            "compiled_matchers_are_reused",
+            "compiled_multi_matchers_are_reused",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-cache")
+
     def test_one_file_system_cases_map_to_cli_coverage(self) -> None:
         walker = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"

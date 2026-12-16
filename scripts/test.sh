@@ -848,6 +848,19 @@ mkdir -p "$TASK_TMP/walk-anchored-child-rule/a/b"
 printf '/foo\n' > "$TASK_TMP/walk-anchored-child-rule/a/.ignore"
 : > "$TASK_TMP/walk-anchored-child-rule/a/foo"
 : > "$TASK_TMP/walk-anchored-child-rule/a/b/foo"
+mkdir -p "$TASK_TMP/walk-cache-allowed/a/b" \
+    "$TASK_TMP/walk-cache-ignored/blocked" "$TASK_TMP/walk-cache-ignored/open" \
+    "$TASK_TMP/walk-cache-directory/a/b"
+printf 'ignored\n' > "$TASK_TMP/walk-cache-allowed/a/b/.ignore"
+: > "$TASK_TMP/walk-cache-allowed/a/b/allowed"
+: > "$TASK_TMP/walk-cache-allowed/a/b/ignored"
+printf 'blocked/\n' > "$TASK_TMP/walk-cache-ignored/.ignore"
+: > "$TASK_TMP/walk-cache-ignored/blocked/first"
+: > "$TASK_TMP/walk-cache-ignored/blocked/second"
+: > "$TASK_TMP/walk-cache-ignored/open/allowed"
+printf '**\n!keep\n' > "$TASK_TMP/walk-cache-directory/a/b/.ignore"
+: > "$TASK_TMP/walk-cache-directory/a/b/drop"
+: > "$TASK_TMP/walk-cache-directory/a/b/keep"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
 : > "$TASK_TMP/walk-no-ignores/a/b/foo"
 : > "$TASK_TMP/walk-no-ignores/x/y/foo"
@@ -1709,6 +1722,22 @@ done
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-walk-anchored-child-rule-gg"
 )
+
+# Observable file selections from incremental cache tests. Their cached object
+# and stale-snapshot assertions remain internal to the Rust matcher API.
+for fixture in walk-cache-allowed walk-cache-ignored walk-cache-directory; do
+    (
+        cd "$TASK_TMP/$fixture"
+        case "$fixture" in
+            walk-cache-allowed) printf 'a/b/allowed\n' > "$TASK_TMP/expected-known" ;;
+            walk-cache-ignored) printf 'open/allowed\n' > "$TASK_TMP/expected-known" ;;
+            walk-cache-directory) printf 'a/b/keep\n' > "$TASK_TMP/expected-known" ;;
+        esac
+        expect_upstream_walk_result "upstream-$fixture" 0 --sort path --files
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-$fixture-rg"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-$fixture-gg"
+    )
+done
 
 # Ported from ignore::walk::tests::filter using the equivalent CLI glob.
 (
