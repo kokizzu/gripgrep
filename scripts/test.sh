@@ -143,6 +143,21 @@ expect_printer_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_input_output() {
+    local label="$1"
+    local input="$2"
+    local expected="$3"
+    shift 3
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_path_output() {
     local label="$1"
     local expected="$2"
@@ -1549,6 +1564,47 @@ expect_printer_output printer-max-columns-preview \
 expect_printer_output printer-max-columns-multiline \
     $'[Omitted long matching line]\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
     --multiline --max-columns=63 '(?s)ash.+dusted'
+expect_printer_output printer-max-matches \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\n' \
+    --max-count=1 Sherlock
+expect_printer_output printer-max-matches-context-one \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n' \
+    --max-count=1 --after-context=1 'Doctor Watsons'
+expect_printer_output printer-max-matches-context-four \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --max-count=1 --after-context=4 'Doctor Watsons'
+expect_printer_output printer-max-matches-context-gap \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --max-count=2 --after-context=1 'Doctor Watsons|but Doctor'
+expect_printer_output printer-max-matches-context-contiguous \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --max-count=2 --after-context=4 'Doctor Watsons|but Doctor'
+expect_printer_output printer-max-matches-context-invert-one \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n' \
+    --invert-match --max-count=1 --after-context=1 'success|extent|clew|dusted|exhibited'
+expect_printer_output printer-max-matches-context-invert-four \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --invert-match --max-count=1 --after-context=4 'success|extent|clew|dusted|exhibited'
+expect_printer_output printer-max-matches-context-invert-gap \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --invert-match --max-count=2 --after-context=1 'success|extent|clew|exhibited'
+expect_printer_output printer-max-matches-context-invert-contiguous \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
+    --invert-match --max-count=2 --after-context=4 'success|extent|clew|exhibited'
+expect_printer_output printer-max-matches-multiline-one-line \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\n' \
+    --multiline --max-count=1 '(?s:.{0})Sherlock'
+expect_printer_output printer-max-matches-multiline-across-lines \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n' \
+    --multiline --max-count=1 '(?s)Watson.+?(Holmeses|clearly)'
+expect_printer_input_output printer-max-matches-multiline-trailing-line \
+    $'line 2\nline 3 x\nline 2\nline 3\n' \
+    $'line 2\nline 3 x\n' \
+    --multiline --max-count=1 $'line 2\nline 3'
+expect_printer_input_output printer-max-matches-multiline-alternative \
+    $'line 2\nline 3 x\nline 2\nline 3 x\n' \
+    $'line 2\nline 3 x\n' \
+    --multiline --max-count=1 $'line 2\nline 3|x\nline 2\n'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
