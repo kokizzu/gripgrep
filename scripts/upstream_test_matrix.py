@@ -43,13 +43,14 @@ COVERAGE_DESCRIPTIONS = {
     "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization; line_terminator_error checks RegexMatcherBuilder construction. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
     "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases.",
     "line-helper-internals": "Internal-only: upstream count/locate helpers and LineStep tests directly inspect private byte ranges, arbitrary iterator offsets, and panic behavior for invalid offsets. Goose exposes file search rather than these library helpers; observable splitting, match-line reporting, and before-context behavior is covered by scripts/test.sh.",
+    "searcher-glue-internals": "Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed.",
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
     "printer-api-internals": "Internal-only: Rust printer tests here exercise private APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, StandardBuilder per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
-    "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, and regression-2260 cases.",
+    "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, and regression-3593 cases.",
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
     "diagnostics": "Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue.",
     "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
@@ -59,7 +60,7 @@ INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
-    "line-buffer-internals", "line-helper-internals",
+    "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
 }
 LINE_BUFFER_INTERNAL_TESTS = {
     "line_buffer::tests::buffer_zero_capacity", "line_buffer::tests::buffer_small_capacity",
@@ -75,6 +76,13 @@ LINE_HELPER_INTERNAL_TESTS = {
     "lines::tests::line_count", "lines::tests::line_locate", "lines::tests::line_locate_weird",
     "lines::tests::line_iter_empty", "lines::tests::line_step_advance_to",
     "lines::tests::line_step_advance_to_matches_new", "lines::tests::line_step_advance_to_past_end",
+}
+SEARCHER_GLUE_INTERNAL_TESTS = {
+    "searcher::glue::tests::big_error_multi_line", "searcher::glue::tests::big_error_one_line",
+    "searcher::glue::tests::binary1", "searcher::glue::tests::binary2",
+    "searcher::glue::tests::binary3", "searcher::glue::tests::binary4",
+    "searcher::glue::tests::regression_3593_invert_max_count_after_context_chunks",
+    "searcher::glue::tests::scratch",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -233,6 +241,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "line-buffer-internals"
         if name in LINE_HELPER_INTERNAL_TESTS:
             return "line-helper-internals"
+        if name in SEARCHER_GLUE_INTERNAL_TESTS:
+            return "searcher-glue-internals"
         return "line-search"
     if "[rg-" in target:
         if name.startswith("messages::"):

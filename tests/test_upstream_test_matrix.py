@@ -200,6 +200,27 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "line-helper-internals"
                 )
 
+    def test_searcher_glue_private_cases_map_to_internal_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::searcher::glue::tests::"
+        )
+        names = (
+            "big_error_multi_line",
+            "big_error_one_line",
+            "binary1",
+            "binary2",
+            "binary3",
+            "binary4",
+            "regression_3593_invert_max_count_after_context_chunks",
+            "scratch",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "searcher-glue-internals"
+                )
+
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"

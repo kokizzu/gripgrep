@@ -269,6 +269,17 @@ expect_printer_path_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_file_parity() {
+    local label="$1"
+    local path="$2"
+    shift 2
+    run_isolated_rg --no-heading --no-filename "$@" "$path" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$path" \
+        > "$TASK_TMP/$label-gg"
+    diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_two_context_search_output() {
     local label="$1"
     local expected="$2"
@@ -3172,6 +3183,118 @@ expect_printer_input_output upstream-searcher-glue-multiline-overlap2 \
     --multiline --byte-offset --no-line-number $'abc\ndef'
 expect_printer_input_result upstream-searcher-glue-regression-2260 \
     $'GATC\n' 0 $'GATC\n' '^\w+$'
+
+# Ported from grep_searcher::searcher::glue big1 across multiple read buffers.
+{
+    printf 'a\n'
+    for ((index = 0; index < 262172; index++)); do
+        printf 'zzz\n'
+    done
+    printf 'a\n'
+} > "$TASK_TMP/upstream-searcher-glue-big1"
+printf '0:a\n1048690:a\n' > "$TASK_TMP/upstream-searcher-glue-big1-expected"
+for runner in run_isolated_rg run_isolated_gg; do
+    "$runner" --byte-offset --no-line-number a "$TASK_TMP/upstream-searcher-glue-big1" \
+        > "$TASK_TMP/upstream-searcher-glue-big1-$runner"
+    diff -u "$TASK_TMP/upstream-searcher-glue-big1-expected" \
+        "$TASK_TMP/upstream-searcher-glue-big1-$runner"
+done
+
+# Ported from grep_searcher::searcher::glue context_sherlock1-6 and invert1-2.
+expect_printer_file_parity upstream-searcher-glue-context-sherlock1-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=1 --after-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock1-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock1-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock2-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=1 --after-context=1 ' a '
+expect_printer_file_parity upstream-searcher-glue-context-sherlock2-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=1 ' a '
+expect_printer_file_parity upstream-searcher-glue-context-sherlock2-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=1 ' a '
+expect_printer_file_parity upstream-searcher-glue-context-sherlock3-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=2 --after-context=2 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock3-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=2 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock3-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=2 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock4-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=2 --after-context=2 dusted
+expect_printer_file_parity upstream-searcher-glue-context-sherlock4-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=2 dusted
+expect_printer_file_parity upstream-searcher-glue-context-sherlock4-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=2 dusted
+expect_printer_file_parity upstream-searcher-glue-context-sherlock5-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=2 --after-context=2 'success|attached'
+expect_printer_file_parity upstream-searcher-glue-context-sherlock5-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=2 'success|attached'
+expect_printer_file_parity upstream-searcher-glue-context-sherlock5-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=2 'success|attached'
+expect_printer_file_parity upstream-searcher-glue-context-sherlock6-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --before-context=3 --after-context=3 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock6-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --after-context=3 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock6-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --before-context=3 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert1-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --invert-match --before-context=1 --after-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert1-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --invert-match --before-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert1-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --invert-match --after-context=1 Sherlock
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert2-both \
+    "$TASK_TMP/data/sherlock" --line-number --byte-offset --invert-match --before-context=1 --after-context=1 ' a '
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert2-before \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --invert-match --before-context=1 ' a '
+expect_printer_file_parity upstream-searcher-glue-context-sherlock-invert2-after \
+    "$TASK_TMP/data/sherlock" --no-line-number --byte-offset --invert-match --after-context=1 ' a '
+
+# Ported from grep_searcher::searcher::glue context_code1-3.
+cat > "$TASK_TMP/upstream-searcher-glue-code.rs" <<'EOF'
+extern crate snap;
+
+use std::io;
+
+fn main() {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+
+    // Wrap the stdin reader in a Snappy reader.
+    let mut rdr = snap::Reader::new(stdin.lock());
+    let mut wtr = stdout.lock();
+    io::copy(&mut rdr, &mut wtr).expect("I/O operation failed");
+}
+EOF
+expect_printer_file_parity upstream-searcher-glue-context-code1-both \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --line-number --byte-offset --before-context=2 --after-context=2 stdin
+expect_printer_file_parity upstream-searcher-glue-context-code1-after \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --after-context=2 stdin
+expect_printer_file_parity upstream-searcher-glue-context-code1-before \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --before-context=2 stdin
+expect_printer_file_parity upstream-searcher-glue-context-code2-both \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --line-number --byte-offset --before-context=2 --after-context=2 stdout
+expect_printer_file_parity upstream-searcher-glue-context-code2-after \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --after-context=2 stdout
+expect_printer_file_parity upstream-searcher-glue-context-code2-before \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --before-context=2 stdout
+expect_printer_file_parity upstream-searcher-glue-context-code3-both \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --line-number --byte-offset --before-context=2 --after-context=2 'fn main|let mut rdr'
+expect_printer_file_parity upstream-searcher-glue-context-code3-after \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --after-context=2 'fn main|let mut rdr'
+expect_printer_file_parity upstream-searcher-glue-context-code3-before \
+    "$TASK_TMP/upstream-searcher-glue-code.rs" --no-line-number --byte-offset --before-context=2 'fn main|let mut rdr'
+
+# Ported from grep_searcher::searcher::glue passthru_sherlock1 and invert1.
+expect_printer_file_parity upstream-searcher-glue-passthru \
+    "$TASK_TMP/data/sherlock" --passthru --byte-offset --no-line-number Sherlock
+expect_printer_file_parity upstream-searcher-glue-passthru-invert \
+    "$TASK_TMP/data/sherlock" --passthru --byte-offset --no-line-number --invert-match Sherlock
+
+# Ported from grep_searcher::searcher::glue regression_3593_invert_max_count_after_context.
+expect_printer_input_output upstream-searcher-glue-regression-3593 \
+    $'a\nb\nfoo\nc\nfoo\nd\n' $'1:0:a\n2:2:b\n3-4-foo\n' \
+    --line-number --byte-offset --invert-match --max-count=2 --after-context=1 '\Afoo'
 
 (
     cd "$TASK_TMP/config-test"

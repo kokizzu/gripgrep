@@ -31,8 +31,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
 | `line-helper-internals` | Internal-only: upstream count/locate helpers and LineStep tests directly inspect private byte ranges, arbitrary iterator offsets, and panic behavior for invalid offsets. Goose exposes file search rather than these library helpers; observable splitting, match-line reporting, and before-context behavior is covered by scripts/test.sh. |
+| `searcher-glue-internals` | Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed. |
 | `line-buffer-internals` | Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases. |
-| `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, and regression-2260 cases. |
+| `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, and regression-3593 cases. |
 | `matcher-api` | Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases. |
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
@@ -1031,24 +1032,24 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::basic2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::basic3` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::basic4` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big_error_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big_error_one_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary4` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock4` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock5` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock6` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock_invert1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock_invert2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big_error_multi_line` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::big_error_one_line` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary3` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::binary4` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_code3` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock3` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock4` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock5` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock6` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock_invert1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::context_sherlock_invert2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::empty_line1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::empty_line2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::empty_line3` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
@@ -1060,12 +1061,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::line_number_invert1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::multi_line_overlap1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::multi_line_overlap2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::passthru_sherlock1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::passthru_sherlock_invert1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::passthru_sherlock1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::passthru_sherlock_invert1` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::regression_2260` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::regression_3593_invert_max_count_after_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::regression_3593_invert_max_count_after_context_chunks` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::scratch` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::regression_3593_invert_max_count_after_context` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::regression_3593_invert_max_count_after_context_chunks` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::scratch` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-glue-internals |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::config_error_heap_limit` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::config_error_line_terminator` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::uft8_bom_sniffing` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
