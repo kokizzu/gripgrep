@@ -2070,6 +2070,30 @@ fn print_multiline_only_match(
     }
 }
 
+fn print_multiline_replaced_group(
+    path:       const u8[:], show_filename: bool, data: const u8[:], records: const MultiLineRecord[:],
+    matches:    const MultiLineMatch[:], group: MultiLineGroup, options: const SearchOptions&,
+    expression: regex::Regex&, output: u8[>..]&,
+) {
+    let first_record = records[group.StartLine];
+    let last_record = records[group.EndLine];
+    let first_match = matches[group.FirstMatch];
+    var row: u8[>..] = [];
+    append_multiline_line_prefix(row, path, show_filename, group.StartLine + 1,
+        max(1, first_match.Start - first_record.Start + 1), options);
+    if options.ByteOffset {
+        format_int(row, first_record.Start);
+        append_line_field_separator(row, options, false);
+    }
+    append_replaced_text(row, data[first_record.Start..last_record.End], options, expression);
+    if options.ColorAlways && options.ColorMatchBackground {
+        let match_start, _ = find_search_match(data[first_record.Start..last_record.End], 0, options, expression);
+        if match_start >= 0 { row.append("\x1b[K"); }
+    }
+    if row.len == 0 || row[row.len - 1] != record_terminator(options) { row.push(record_terminator(options)); }
+    append_output(output, row);
+}
+
 fn search_multiline_standard(
     path:    const u8[:], show_filename: bool, data: const u8[:], file_matches: i64&,
     options: const SearchOptions&, expression: regex::Regex&,
@@ -2117,17 +2141,49 @@ fn search_multiline_standard(
         finish_search_path(path, show_filename, options, file_matches, state, output);
         return;
     }
+    let merge_replaced_groups = options.ReplacementSet && !options.OnlyMatching && !options.Vimgrep && !options.InvertMatch
+        && !options.Passthru && !options.Trim && options.MaxColumns <= 0
+        && options.BeforeContext == 0 && options.AfterContext == 0 && !options.Quiet && !options.Stats;
+    var merged_group_for_start: i64[>..]  = [];
+    var skip_merged_group_line: bool[>..] = [];
+    if merge_replaced_groups {
+        merged_group_for_start.resize(records.len, -1);
+        skip_merged_group_line.resize(records.len, false);
+        for group_index in groups.len {
+            let group = groups[group_index];
+            if group.EndLine <= group.StartLine { continue; }
+            var replaces_record_terminator = false;
+            for matched in matches[group.FirstMatch..group.MatchEnd] {
+                if matched.EndLine > matched.StartLine || matched.End > records[matched.StartLine].BodyEnd {
+                    replaces_record_terminator = true;
+                    break;
+                }
+            }
+            if !replaces_record_terminator { continue; }
+            merged_group_for_start[group.StartLine] = group_index;
+            for line_index in group.StartLine + 1..group.EndLine + 1 { skip_merged_group_line[line_index] = true; }
+        }
+    }
     var context = ContextState { .. };
     for line_index in records.len {
+        if merge_replaced_groups && skip_merged_group_line[line_index] { continue; }
         if !is_match[line_index] && !is_context[line_index] { continue; }
         let line_number = line_index + 1;
         if !options.Vimgrep && (!options.OnlyMatching || options.BeforeContext > 0 || options.AfterContext > 0) {
             separate_context_group(context, line_number, options, output);
         }
         let record = records[line_index];
+        var last_printed_line = line_number;
         if is_match[line_index] {
             ensure_heading(path, show_filename, options, state, context, output);
-            if options.OnlyMatching && !options.InvertMatch {
+            var merged_group_index: i64 = -1;
+            if merge_replaced_groups { merged_group_index = merged_group_for_start[line_index]; }
+            if merged_group_index >= 0 {
+                let group = groups[merged_group_index];
+                print_multiline_replaced_group(path, show_filename, data, records, matches, group,
+                    options, expression, output);
+                last_printed_line = group.EndLine + 1;
+            } else if options.OnlyMatching && !options.InvertMatch {
                 for matched in matches {
                     if line_index == matched.StartLine {
                         print_multiline_only_match(path, show_filename, data, records, matched, options, expression, output);
@@ -2154,7 +2210,7 @@ fn search_multiline_standard(
             print_line_marked(path, show_filename, line_number, record.Start, data[record.Start..record.End], true, 0,
                 options, expression, output);
         }
-        context.LastPrinted = line_number;
+        context.LastPrinted = last_printed_line;
     }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
