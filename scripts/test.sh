@@ -45,8 +45,12 @@ printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gi
 printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
 printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
-printf 'myfile\n' > "$TASK_TMP/ignore-case/.gitignore"
+printf 'myfile\n*.html\n' > "$TASK_TMP/ignore-case/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
+: > "$TASK_TMP/ignore-case/foo.html"
+: > "$TASK_TMP/ignore-case/foo.HTML"
+: > "$TASK_TMP/ignore-case/foo.htm"
+: > "$TASK_TMP/ignore-case/foo.HTM"
 printf '\357\273\277ignored.txt\n' > "$TASK_TMP/ignore-bom/.gitignore"
 : > "$TASK_TMP/ignore-bom/ignored.txt"
 : > "$TASK_TMP/ignore-bom/visible.txt"
@@ -2510,6 +2514,12 @@ fi
         exit 1
     }
     "$TASK_TMP/gg" --ignore-file-case-insensitive test --no-ignore-file-case-insensitive > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    rg --sort path --files > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    rg --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 (
