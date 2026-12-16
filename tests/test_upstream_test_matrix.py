@@ -93,6 +93,13 @@ class UnitDocResultTests(unittest.TestCase):
         self.assertEqual(unit_doc_coverage_key(prefix + "test_dirs_in_deep"), "ignore-walking")
         self.assertEqual(unit_doc_coverage_key(prefix + "test_path_should_be_under_root"), "ignore-api-internals")
 
+    def test_invalid_utf8_builder_error_maps_to_api_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::gitignore::tests::invalid_utf8_preserves_later_patterns"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "ignore-api-internals")
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)

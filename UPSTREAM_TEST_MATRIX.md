@@ -25,8 +25,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
-| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 63 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's path/parent, negation, and whitespace fixtures. |
-| `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. |
+| `ignore-walking` | Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's path/parent, negation, and whitespace fixtures. |
+| `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows. |
@@ -1172,16 +1172,16 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot7` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot8` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::ignot9` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::invalid_utf8_preserves_later_patterns` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::invalid_utf8_preserves_later_patterns` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file1` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file2` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file3` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file4` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file5` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::parse_excludes_file6` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::regression_106` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::regression_106` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::root_directory` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::test_issue_2745` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::test_issue_2745` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_spaces_after_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_unescaped_spaces` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |

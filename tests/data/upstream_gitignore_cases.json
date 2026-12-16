@@ -63,6 +63,9 @@
     {"id": "ig41", "pattern": "\\a", "path": "a", "is_dir": false, "ignored": true},
     {"id": "ig42", "pattern": "s*.rs", "path": "sfoo.rs", "is_dir": false, "ignored": true},
     {"id": "ig43", "pattern": "**", "path": "foo.rs", "is_dir": false, "ignored": true},
-    {"id": "ig44", "pattern": "**/**/*", "path": "a/foo.rs", "is_dir": false, "ignored": true}
+    {"id": "ig44", "pattern": "**/**/*", "path": "a/foo.rs", "is_dir": false, "ignored": true},
+    {"id": "invalid_utf8_preserves_later_patterns", "pattern": "", "pattern_bytes_hex": "efbbbf6265666f72650d0afffe0d0a61667465720d0a73706163655c200d0a6c617374", "probes": [{"path": "before", "ignored": true}, {"path": "after", "ignored": true}, {"path": "space ", "ignored": true}, {"path": "last", "ignored": true}]},
+    {"id": "test_issue_2745", "pattern": "*[\u005c<\u005c>\u005c:\u005c\"\u005c/\u005c\u005c\u005c|\u005c?\u005c*]*", "probes": [{"path": "folder/bar.txt", "ignored": false}, {"path": "foo.txt", "ignored": false}]},
+    {"id": "regression_106", "pattern": " ", "path": "keep", "is_dir": false, "ignored": false}
   ]
 }

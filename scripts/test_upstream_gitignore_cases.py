@@ -46,7 +46,23 @@ def build_fixture(root: Path, cases: list[dict[str, object]]) -> set[str]:
             raise ValueError(f"ignore root must stay inside its fixture: {case_id}")
         pattern_root = case_root.joinpath(*ignore_root.parts)
         pattern_root.mkdir(parents=True, exist_ok=True)
-        (pattern_root / ".gitignore").write_text(pattern, encoding="utf-8")
+        ignore_file = pattern_root / ".gitignore"
+        if "pattern_bytes_hex" in case:
+            ignore_file.write_bytes(bytes.fromhex(str(case["pattern_bytes_hex"])))
+        else:
+            ignore_file.write_text(pattern, encoding="utf-8")
+
+        if "probes" in case:
+            for probe in case["probes"]:
+                relative_probe = PurePosixPath(str(probe["path"]))
+                if relative_probe.is_absolute() or ".." in relative_probe.parts:
+                    raise ValueError(f"probe path must stay inside its fixture: {case_id}")
+                candidate = case_root.joinpath(*relative_probe.parts)
+                candidate.parent.mkdir(parents=True, exist_ok=True)
+                candidate.write_bytes(b"")
+                if not bool(probe["ignored"]):
+                    expected.add(candidate.relative_to(root.parent).as_posix())
+            continue
 
         relative = PurePosixPath(str(case["path"]))
         if relative.is_absolute() or ".." in relative.parts:
