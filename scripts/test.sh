@@ -68,6 +68,35 @@ expect_bad_max_filesize() {
     rg -q "$message" "$TASK_TMP/max-filesize-gg-error"
 }
 
+expect_invalid_utf8_pattern() {
+    local label="$1"
+    shift
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg "$@" > "$TASK_TMP/$label-rg" 2> "$TASK_TMP/$label-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg "$@" > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected rg and gg to reject invalid UTF-8 pattern %s with status 2; got rg=%s gg=%s\n' \
+            "$label" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    if [[ "$label" == pattern-file ]]; then
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-rg-error" > "$TASK_TMP/$label-rg-error-normalized"
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-gg-error" > "$TASK_TMP/$label-gg-error-normalized"
+        diff -u "$TASK_TMP/$label-rg-error-normalized" "$TASK_TMP/$label-gg-error-normalized"
+    fi
+    rg -q 'invalid UTF-8 in pattern at byte offset 3' "$TASK_TMP/$label-gg-error"
+    rg -Fq 'abc\xFFxyz' "$TASK_TMP/$label-gg-error"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -503,6 +532,9 @@ printf 'input-one.txt\r\ninput-two.txt' > "$TASK_TMP/data/input-list-crlf.txt"
 printf 'input-two.txt\0input-one.txt\0' > "$TASK_TMP/data/input-list-nul.txt"
 printf 'input-one.txt\0' > "$TASK_TMP/data/input-list-bad.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/data/pattern-file.txt"
+printf 'foo\nbar\\s+foo\n[a-z]{3}\n' > "$TASK_TMP/data/pattern-reader.txt"
+printf 'foo\nbar foo\nabc\n123\n' > "$TASK_TMP/data/pattern-reader-input.txt"
+printf 'foo\nabc\xffxyz\n' > "$TASK_TMP/data/pattern-file-invalid-utf8.txt"
 printf 'foo(bar\n' > "$TASK_TMP/data/pattern-literal.txt"
 printf '[foo]' > "$TASK_TMP/data/pattern-no-final-newline.txt"
 printf '[foo]\n' > "$TASK_TMP/data/pattern-final-newline.txt"
@@ -2826,6 +2858,20 @@ printf 'foo\nbar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --no-filename -f pattern-file.txt --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg --no-filename -f "$TASK_TMP/data/pattern-reader.txt" \
+    "$TASK_TMP/data/pattern-reader-input.txt" > "$TASK_TMP/pattern-reader-rg"
+run_isolated_gg --no-filename -f "$TASK_TMP/data/pattern-reader.txt" \
+    "$TASK_TMP/data/pattern-reader-input.txt" > "$TASK_TMP/pattern-reader-gg"
+printf 'foo\nbar foo\nabc\n' > "$TASK_TMP/pattern-reader-known"
+diff -u "$TASK_TMP/pattern-reader-known" "$TASK_TMP/pattern-reader-rg"
+diff -u "$TASK_TMP/pattern-reader-known" "$TASK_TMP/pattern-reader-gg"
+invalid_pattern=$'abc\xffxyz'
+expect_invalid_utf8_pattern pattern-os -e "$invalid_pattern" "$TASK_TMP/data/pattern-reader-input.txt"
+expect_invalid_utf8_pattern pattern-positional "$invalid_pattern" "$TASK_TMP/data/pattern-reader-input.txt"
+expect_invalid_utf8_pattern pattern-file -f "$TASK_TMP/data/pattern-file-invalid-utf8.txt" \
+    "$TASK_TMP/data/pattern-reader-input.txt"
+rg -Fq "$TASK_TMP/data/pattern-file-invalid-utf8.txt:2: found invalid UTF-8 in pattern at byte offset 3" \
+    "$TASK_TMP/pattern-file-gg-error"
 "$TASK_TMP/gg" -Ff pattern-literal.txt pattern-literal.txt > "$TASK_TMP/actual"
 printf 'foo(bar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

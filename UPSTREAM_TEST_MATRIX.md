@@ -15,10 +15,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 
 | Coverage key | Goose CLI cases or internal-only reason |
 | --- | --- |
-| `cli-options` | Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows. |
+| `cli-options` | Goose CLI behavior: option parsing, precedence, config, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh. |
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files. |
 | `decompression-matcher-internals` | Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
+| `escape-api-internals` | Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
 | `glob-api-internals` | Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, per-glob separator settings, parent-component matcher candidates, empty GlobSets, GlobSet match indexes and `matches_all` results, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases. |
 | `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
@@ -785,17 +786,17 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::last_matching_command_takes_precedence` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: decompression-matcher-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matches_associated_extensions` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matching_uses_full_extension_not_substring` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::backslash` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::carriage` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::invalid_utf8` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nl` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex0` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex1` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex2` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_simple` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nul` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::tab` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::backslash` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::carriage` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::empty` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::invalid_utf8` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nl` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex0` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_hex2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_simple` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nul` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::tab` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::hostname::tests::print_hostname` | Rust unit/doc | pending | pass | not-applicable | Coverage: statistics |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_empty` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_non_digit` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
@@ -805,8 +806,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::suffix_k` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::suffix_m` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::suffix_none` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::bytes` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::os` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::bytes` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::pattern::tests::os` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref1` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref10` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::find_cap_ref11` | Rust unit/doc | pending | pass | not-applicable | Coverage: replacement |
@@ -1416,12 +1417,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests globset::crates/globset/src/lib.rs - GlobSet::matches_all (line 385)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-api-internals |
 | `Doc-tests globset::crates/globset/src/lib.rs - escape (line 1143)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-api-internals |
 | `Doc-tests grep_cli::crates/cli/src/decompress.rs - decompress::DecompressionReader (line 395)` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
-| `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::escape (line 21)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::unescape (line 62)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 51)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 59)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/pattern.rs - pattern::patterns_from_reader (line 125)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::escape (line 21)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::unescape (line 62)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 51)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 59)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
+| `Doc-tests grep_cli::crates/cli/src/pattern.rs - pattern::patterns_from_reader (line 125)` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/process.rs - process::CommandReader (line 157)` | Rust unit/doc | ported | pass | not-applicable | Coverage: preprocessor |
 | `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
 | `Doc-tests grep_printer::crates/printer/src/color.rs - color::UserColorSpec (line 136)` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |

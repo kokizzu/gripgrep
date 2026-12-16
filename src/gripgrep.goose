@@ -2543,6 +2543,57 @@ fn valid_utf8(text: const u8[:]) -> bool {
     return true;
 }
 
+fn invalid_utf8_offset(text: const u8[:]) -> i64 {
+    var index = 0;
+    while index < text.len {
+        if text[index] < 0x80 { index += 1; continue; }
+        let length = utf8_sequence_length(text, index);
+        if length == 1 { return index; }
+        index += length;
+    }
+    return -1;
+}
+
+fn append_escaped_pattern_bytes(output: u8[>..]&, pattern: const u8[:]) {
+    const HEX = "0123456789ABCDEF";
+    var index = 0;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if byte == '\\' { output.append("\\\\"); index += 1; continue; }
+        if byte == '\n' { output.append("\\n"); index += 1; continue; }
+        if byte == '\r' { output.append("\\r"); index += 1; continue; }
+        if byte == '\t' { output.append("\\t"); index += 1; continue; }
+        if byte == 0 { output.append("\\0"); index += 1; continue; }
+        let length = utf8_sequence_length(pattern, index);
+        if (byte < 0x20 || byte == 0x7f || (byte >= 0x80 && length == 1)) {
+            output.append("\\x");
+            output.push(HEX[(byte >> 4) as i64]);
+            output.push(HEX[(byte & 0x0f) as i64]);
+            index += 1;
+            continue;
+        }
+        output.append(pattern[index..index + length]);
+        index += length;
+    }
+}
+
+fn append_invalid_pattern_error(output: u8[>..]&, pattern: const u8[:], offset: i64) {
+    output.append("found invalid UTF-8 in pattern at byte offset ");
+    format_int(output, offset);
+    output.append(": ");
+    append_escaped_pattern_bytes(output, pattern);
+    output.append(" (disable Unicode mode and use hex escape sequences to match arbitrary bytes in a pattern, e.g., '(?-u)\\xFF')");
+}
+
+fn report_invalid_pattern(pattern: const u8[:]) -> bool {
+    let offset = invalid_utf8_offset(pattern);
+    if offset < 0 { return false; }
+    var message: u8[>..] = [];
+    append_invalid_pattern_error(message, pattern, offset);
+    report_error(message);
+    return true;
+}
+
 fn append_json_data(output: u8[>..]&, data: const u8[:]) {
     if valid_utf8(data) {
         output.append("{\"text\":");
@@ -5825,14 +5876,27 @@ fn append_pattern_file(
         return false;
     }
     var start = 0;
+    var line_number = 1;
     while start < contents.len {
         let relative_end = find(contents[start..], "\n");
         let end = if relative_end < 0 { contents.len } else { start + relative_end };
         var pattern = contents[start..end];
         if pattern.len > 0 && pattern[pattern.len - 1] == '\r' { pattern = pattern[..pattern.len - 1]; }
+        let offset = invalid_utf8_offset(pattern);
+        if offset >= 0 {
+            var message: u8[>..] = [];
+            message.append(if source == "-" { "<stdin>" } else { source });
+            message.push(':');
+            format_int(message, line_number);
+            message.append(": ");
+            append_invalid_pattern_error(message, pattern, offset);
+            report_error(message);
+            return false;
+        }
         append_pattern(pattern, pattern_data, patterns);
         if relative_end < 0 { break; }
         start = end + 1;
+        line_number += 1;
     }
     return true;
 }
@@ -6489,12 +6553,15 @@ fn main() {
                 report_error("-e requires a pattern");
                 exit(2);
             }
+            if report_invalid_pattern(argv[index]) { exit(2); }
             pattern_args.push(PatternArg { Kind: 0, Value: argv[index] });
             has_pattern = true;
         } else if !after_double_dash && argument.len >= 9 && argument[..9] == "--regexp=" {
+            if report_invalid_pattern(argument[9..]) { exit(2); }
             pattern_args.push(PatternArg { Kind: 0, Value: argument[9..] });
             has_pattern = true;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-e" {
+            if report_invalid_pattern(argument[2..]) { exit(2); }
             pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
@@ -6534,6 +6601,7 @@ fn main() {
         if !has_pattern { options.Pattern = ""; has_pattern = true; }
     } else if pattern_from_positionals {
         options.Pattern = positionals[0];
+        if report_invalid_pattern(options.Pattern) { exit(2); }
         has_pattern = true;
     }
 

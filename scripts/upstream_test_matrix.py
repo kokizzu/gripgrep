@@ -32,7 +32,8 @@ COVERAGE_DESCRIPTIONS = {
     "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
     "file-types": "Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows.",
     "ignore-cache": "Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases.",
-    "cli-options": "Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows.",
+    "cli-options": "Goose CLI behavior: option parsing, precedence, config, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
+    "escape-api-internals": "Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI.",
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "decompression-matcher-internals": "Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI.",
     "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
@@ -52,6 +53,7 @@ COVERAGE_DESCRIPTIONS = {
 INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
+    "escape-api-internals",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -88,6 +90,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
                 return "compressed-input"
             if "process.rs" in identifier:
                 return "preprocessor"
+            if "escape.rs" in identifier or "lib.rs" in identifier:
+                return "escape-api-internals"
             return "cli-options"
         if crate in ("grep_matcher", "grep_regex"):
             return "regex-matching"
@@ -139,6 +143,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "ignore-api-internals"
         return "ignore-walking"
     if "[grep_cli-" in target:
+        if name.startswith("escape::"):
+            return "escape-api-internals"
         if name.startswith("decompress::"):
             if name.endswith("last_matching_command_takes_precedence"):
                 return "decompression-matcher-internals"
