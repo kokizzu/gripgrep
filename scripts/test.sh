@@ -1540,6 +1540,15 @@ expect_printer_output printer-invert-context-only-matching \
 expect_printer_output printer-invert-context-only-matching-multiline \
     $'1-Sherlock\n2:Holmeses, success in the province of detective work must always\n3-Sherlock\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
     --multiline --only-matching --line-number --invert-match --before-context=1 --after-context=1 '(?s:.{0})Sherlock'
+expect_printer_output printer-max-columns \
+    $'[Omitted long matching line]\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --max-columns=63 'ash|dusted'
+expect_printer_output printer-max-columns-preview \
+    $'but Doctor Watson has to have it taken out for [... omitted end of long line]\nand exhibited clearly, with a label attached.\n' \
+    --max-columns=46 --max-columns-preview 'exhibited|dusted'
+expect_printer_output printer-max-columns-multiline \
+    $'[Omitted long matching line]\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    --multiline --max-columns=63 '(?s)ash.+dusted'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

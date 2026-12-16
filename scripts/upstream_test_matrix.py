@@ -42,6 +42,7 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
+    "printer-api-internals": "Internal-only: these StandardBuilder max-column cases enable the Rust printer's private `stats` flag to expose the number of omitted matches. The ripgrep CLI does not expose that builder setting, so its output cannot exercise or reproduce those assertions.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows.",
@@ -53,7 +54,7 @@ COVERAGE_DESCRIPTIONS = {
 INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
-    "escape-api-internals",
+    "escape-api-internals", "printer-api-internals",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -165,6 +166,14 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_printer-" in target:
         if name == "json::tests::always_begin_end_no_match":
             return "json-printer-internals"
+        if name in {
+            "standard::tests::max_columns_multi_line_preview",
+            "standard::tests::max_columns_with_count",
+            "standard::tests::max_columns_with_count_preview_no_match",
+            "standard::tests::max_columns_with_count_preview_one_match",
+            "standard::tests::max_columns_with_count_preview_two_matches",
+        }:
+            return "printer-api-internals"
         if name.startswith(("json::", "jsont::")):
             return "json-output"
         if name.startswith("hyperlink::"):
