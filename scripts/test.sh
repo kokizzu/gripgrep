@@ -2132,6 +2132,10 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
         "$TASK_TMP/globset-doc-multiple-actual" "$TASK_TMP/globset-doc-multiple-known"
 )
 
+# Ported from ignore::default_types::default_types_are_sorted and
+# default_types_aliases_are_sorted through the public type listing.
+run_isolated_gg --type-list > "$TASK_TMP/types-gg"
+LC_ALL=C sort -c -t ':' -k1,1 "$TASK_TMP/types-gg"
 "$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"
 rg -q '^python: \*\.py$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Python type\n' >&2; exit 1; }
 rg -q '^rust: \*\.rs$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Rust type\n' >&2; exit 1; }

@@ -1077,8 +1077,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line4` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line5` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line6` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_aliases_are_sorted` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_are_sorted` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_aliases_are_sorted` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_are_sorted` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_anchored` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent_matchers_are_cached_across_roots` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
