@@ -5660,7 +5660,18 @@ fn ignore_file_line(
     if line.len == 0 { return; }
     let validation_error = ignore_glob_validation_error(line);
     if validation_error.len > 0 {
-        report_ignore_parse_warning(source_path, line_number, original_pattern, validation_error);
+        if depth < 0 {
+            state.HadError = true;
+            var canonical_path: u8[4096] = [0; 4096];
+            let canonical_length = gripgrep_hyperlink_canonical_path(source_path, canonical_path, 4096);
+            if canonical_length > 0 {
+                report_ignore_parse_warning(canonical_path[..canonical_length], line_number, original_pattern, validation_error);
+            } else {
+                report_ignore_parse_warning(source_path, line_number, original_pattern, validation_error);
+            }
+        } else {
+            report_ignore_parse_warning(source_path, line_number, original_pattern, validation_error);
+        }
         return;
     }
     var inherited_all = false;
@@ -5952,7 +5963,7 @@ fn load_ancestor_ignores(no_require_git: bool, state: SearchState&) {
     var ancestor_path: u8[>..] = "..";
     var depth = -1;
     var cursor = cwd_end;
-    var stop_parent_git_and_dot_ignores = is_dir(".git") || file_exists(".git");
+    var stop_parent_git_ignores = is_dir(".git") || file_exists(".git");
     while cursor > 1 {
         var slash = -1;
         for index in cursor {
@@ -5961,19 +5972,19 @@ fn load_ancestor_ignores(no_require_git: bool, state: SearchState&) {
         if slash < 0 || slash + 1 >= cursor { break; }
         let cwd_prefix = cwd[slash + 1..cwd_end];
         if !state.NoIgnoreFiles {
-            if !stop_parent_git_and_dot_ignores && !state.NoIgnoreVCS {
+            if (!stop_parent_git_ignores || no_require_git) && !state.NoIgnoreVCS {
                 load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".gitignore", IGNORE_RANK_GITIGNORE, depth, no_require_git, state);
             }
-            if !stop_parent_git_and_dot_ignores && !state.NoIgnoreDot {
+            if !state.NoIgnoreDot {
                 load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".ignore", IGNORE_RANK_IGNORE, depth, no_require_git, state);
             }
             if !state.NoIgnoreDot {
                 load_ancestor_ignore_file(ancestor_path, cwd_prefix, ".rgignore", IGNORE_RANK_RGIGNORE, depth, no_require_git, state);
             }
         }
-        if !stop_parent_git_and_dot_ignores {
+        if !stop_parent_git_ignores {
             let git_marker = append_child_path(ancestor_path, ".git");
-            if is_dir(git_marker) || file_exists(git_marker) { stop_parent_git_and_dot_ignores = true; }
+            if is_dir(git_marker) || file_exists(git_marker) { stop_parent_git_ignores = true; }
         }
         cursor = slash;
         var next_ancestor_path: u8[>..] = [];

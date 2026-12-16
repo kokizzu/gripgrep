@@ -940,6 +940,33 @@ printf 'root-rule\n' \
     > "$TASK_TMP/walk-incremental-parent-loading/work/.ignore"
 : > "$TASK_TMP/walk-incremental-parent-loading/work/parent-rule"
 : > "$TASK_TMP/walk-incremental-parent-loading/work/root-rule"
+mkdir -p "$JJ_TMP/walk-incremental-partial-errors/.git" \
+    "$JJ_TMP/walk-incremental-partial-errors/work"
+printf '{bad\n*.tmp\n' \
+    > "$JJ_TMP/walk-incremental-partial-errors/.ignore"
+: > "$JJ_TMP/walk-incremental-partial-errors/work/drop.tmp"
+: > "$JJ_TMP/walk-incremental-partial-errors/work/keep.rs"
+mkdir -p "$TASK_TMP/walk-incremental-repository-boundaries/repo/.git" \
+    "$TASK_TMP/walk-incremental-repository-boundaries/repo/src"
+printf 'outside-rule\n' \
+    > "$TASK_TMP/walk-incremental-repository-boundaries/.gitignore"
+printf 'tool-rule\n' \
+    > "$TASK_TMP/walk-incremental-repository-boundaries/.ignore"
+printf 'inside-rule\n' \
+    > "$TASK_TMP/walk-incremental-repository-boundaries/repo/.gitignore"
+: > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/outside-rule"
+: > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/inside-rule"
+: > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/tool-rule"
+: > "$TASK_TMP/walk-incremental-repository-boundaries/repo/src/ok.rs"
+mkdir -p "$TASK_TMP/walk-incremental-multiple-roots/.git" \
+    "$TASK_TMP/walk-incremental-multiple-roots/a" \
+    "$TASK_TMP/walk-incremental-multiple-roots/b"
+printf '/a/*.tmp\n/b/*.log\n' \
+    > "$TASK_TMP/walk-incremental-multiple-roots/.gitignore"
+: > "$TASK_TMP/walk-incremental-multiple-roots/a/drop.tmp"
+: > "$TASK_TMP/walk-incremental-multiple-roots/a/keep.log"
+: > "$TASK_TMP/walk-incremental-multiple-roots/b/keep.tmp"
+: > "$TASK_TMP/walk-incremental-multiple-roots/b/drop.log"
 mkdir -p "$TASK_TMP/walk-dot-dash-root/-"
 : > "$TASK_TMP/walk-dot-dash-root/-/file"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
@@ -1892,6 +1919,57 @@ done
         "$TASK_TMP/upstream-incremental-parent-ignore-default-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-parent-ignore-default-gg"
+)
+
+# Ported from incremental::tests::partial_errors_keep_valid_rules.
+(
+    cd "$JJ_TMP/walk-incremental-partial-errors/work"
+    printf 'keep.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-partial-ignore-errors 2 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-partial-ignore-errors-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-partial-ignore-errors-gg"
+
+    expect_upstream_walk_result upstream-incremental-partial-ignore-errors-quiet 2 \
+        --no-messages --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-partial-ignore-errors-quiet-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-partial-ignore-errors-quiet-gg"
+)
+
+# Ported from incremental::tests::respects_git_repository_boundaries.
+(
+    cd "$TASK_TMP/walk-incremental-repository-boundaries/repo/src"
+    printf 'ok.rs\noutside-rule\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-repository-boundaries 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-repository-boundaries-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-repository-boundaries-gg"
+
+    printf 'ok.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-no-require-git 0 \
+        --sort path --files --no-require-git
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-no-require-git-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-no-require-git-gg"
+)
+
+# Ported from incremental::tests::multiple_roots_keep_their_own_context.
+(
+    cd "$TASK_TMP/walk-incremental-multiple-roots"
+    printf 'a/keep.log\nb/keep.tmp\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-multiple-roots 0 \
+        --sort path --files a b
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-multiple-roots-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-multiple-roots-gg"
 )
 
 # Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.

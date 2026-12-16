@@ -1218,13 +1218,13 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::max_filesize` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::max_filesize_does_not_stat_ignored_file` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::max_filesize_respects_follow_links` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::multiple_roots_keep_their_own_context` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::multiple_roots_keep_their_own_context` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::nested_parent_gitignores` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::parent_ignore_and_custom_ignore` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::parent_loading_can_be_disabled` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::partial_errors_keep_valid_rules` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::partial_errors_keep_valid_rules` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::paths_are_relative_to_the_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::respects_git_repository_boundaries` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::respects_git_repository_boundaries` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::stdin_is_inert_with_depth_limits` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::symlink_path_stays_under_lexical_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::whitelisted_hidden_directory_allows_descendants` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
