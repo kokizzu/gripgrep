@@ -1632,6 +1632,9 @@ expect_printer_output printer-only-matching-max-columns-multiline-across-lines \
 expect_printer_output printer-only-matching-max-columns-preview-multiline-across-lines \
     $'1:16:Watsons of this world, as opposed to the Sherlock\n2:16:Holmeses\n5:12:Watson has to have it taken out for him and dusted [... 0 more matches]\n6:12:and exhibited clearly\n' \
     --multiline --only-matching --max-columns=50 --max-columns-preview --column --line-number '(?s)Watson.+?(Holmeses|clearly)'
+expect_printer_output printer-path-disabled \
+    $'1:For the Doctor Watsons of this world, as opposed to the Sherlock\n5:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --line-number Watson
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
