@@ -844,6 +844,10 @@ printf 'foo\n' > "$TASK_TMP/walk-explicit-ignore/.not-an-ignore"
 : > "$TASK_TMP/walk-explicit-ignore/a/foo"
 : > "$TASK_TMP/walk-explicit-ignore/bar"
 : > "$TASK_TMP/walk-explicit-ignore/a/bar"
+mkdir -p "$TASK_TMP/walk-anchored-child-rule/a/b"
+printf '/foo\n' > "$TASK_TMP/walk-anchored-child-rule/a/.ignore"
+: > "$TASK_TMP/walk-anchored-child-rule/a/foo"
+: > "$TASK_TMP/walk-anchored-child-rule/a/b/foo"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
 : > "$TASK_TMP/walk-no-ignores/a/b/foo"
 : > "$TASK_TMP/walk-no-ignores/x/y/foo"
@@ -1692,6 +1696,18 @@ done
     run_isolated_gg --sort path --files > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+# Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.
+(
+    cd "$TASK_TMP/walk-anchored-child-rule"
+    printf 'a/b/foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-anchored-child-rule 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-anchored-child-rule-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-anchored-child-rule-gg"
 )
 
 # Ported from ignore::walk::tests::filter using the equivalent CLI glob.

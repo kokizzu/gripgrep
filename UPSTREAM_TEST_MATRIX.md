@@ -1194,7 +1194,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_spaces_after_escaped_space` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::trailing_unescaped_spaces` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::anchored_child_rule_uses_child_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::anchored_child_rule_uses_child_root` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::cached_allowed_parent_matches_children` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::cached_ignored_parent_matches_children` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::cached_parent_matcher_is_used_for_directory` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
