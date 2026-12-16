@@ -2549,4 +2549,8 @@ done < <(sed -nE 's/^GG_ENCODING_LABEL\(([A-Z0-9_]+), "([^"]+)"\)$/\1\t\2/p' "$R
     exit 1
 }
 
+python3 "$ROOT/scripts/test_upstream_glob_cases.py" \
+    --binary "$TASK_TMP/gg" \
+    --cases "$ROOT/tests/data/upstream_globset_cases.json"
+
 printf '%s\n' 'All gripgrep CLI regression checks passed.'

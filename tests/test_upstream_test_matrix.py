@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 
 import sys
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.upstream_test_matrix import update_narrow_test_result
+from scripts.upstream_test_matrix import update_glob_port_results, update_narrow_test_result
 
 
 TEST_ID = "tests/feature.rs::f362_u64_to_narrow_usize_overflow"
@@ -35,6 +36,49 @@ class NarrowTestResultTests(unittest.TestCase):
     def test_failure_keeps_the_case_pending(self) -> None:
         matrix = self.run_update("FAILED", False)
         self.assertIn("| CLI integration | pending | pass | fail |", matrix)
+
+
+class GlobPortResultTests(unittest.TestCase):
+    def test_records_cli_and_api_only_cases(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-glob-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text(
+                "\n".join((
+                    "| `unittests src/lib.rs [globset-test]::glob::tests::match1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |",
+                    "| `unittests src/lib.rs [globset-test]::glob::tests::matchpat3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |",
+                )) + "\n",
+                encoding="utf-8",
+            )
+            report = root / "results.json"
+            report.write_text(json.dumps({
+                "upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+                "results": [
+                    {"id": "match1", "status": "pass"},
+                    {"id": "matchpat3", "status": "internal-only"},
+                ],
+            }), encoding="utf-8")
+            self.assertEqual(update_glob_port_results(matrix, report), (1, 1, 0))
+            result = matrix.read_text(encoding="utf-8")
+            self.assertIn("| Rust unit/doc | ported | pass |", result)
+            self.assertIn("| Rust unit/doc | internal-only | not-applicable |", result)
+            self.assertIn("Coverage: glob-api-internals", result)
+
+    def test_keeps_failing_glob_case_pending(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-glob-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text(
+                "| `unittests src/lib.rs [globset-test]::glob::tests::match1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |\n",
+                encoding="utf-8",
+            )
+            report = root / "results.json"
+            report.write_text(json.dumps({
+                "upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+                "results": [{"id": "match1", "status": "fail"}],
+            }), encoding="utf-8")
+            self.assertEqual(update_glob_port_results(matrix, report), (0, 0, 1))
+            self.assertIn("| Rust unit/doc | pending | fail |", matrix.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

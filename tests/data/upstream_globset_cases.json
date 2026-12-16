@@ -1,0 +1,1381 @@
+{
+  "upstream_commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+  "cases": [
+    {
+      "id": "match1",
+      "kind": "matches",
+      "pattern": "a",
+      "path": "a",
+      "options": "default",
+      "source_line": 1560
+    },
+    {
+      "id": "match2",
+      "kind": "matches",
+      "pattern": "a*b",
+      "path": "a_b",
+      "options": "default",
+      "source_line": 1561
+    },
+    {
+      "id": "match3",
+      "kind": "matches",
+      "pattern": "a*b*c",
+      "path": "abc",
+      "options": "default",
+      "source_line": 1562
+    },
+    {
+      "id": "match4",
+      "kind": "matches",
+      "pattern": "a*b*c",
+      "path": "a_b_c",
+      "options": "default",
+      "source_line": 1563
+    },
+    {
+      "id": "match5",
+      "kind": "matches",
+      "pattern": "a*b*c",
+      "path": "a___b___c",
+      "options": "default",
+      "source_line": 1564
+    },
+    {
+      "id": "match6",
+      "kind": "matches",
+      "pattern": "abc*abc*abc",
+      "path": "abcabcabcabcabcabcabc",
+      "options": "default",
+      "source_line": 1565
+    },
+    {
+      "id": "match7",
+      "kind": "matches",
+      "pattern": "a*a*a*a*a*a*a*a*a",
+      "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "options": "default",
+      "source_line": 1566
+    },
+    {
+      "id": "match8",
+      "kind": "matches",
+      "pattern": "a*b[xyz]c*d",
+      "path": "abxcdbxcddd",
+      "options": "default",
+      "source_line": 1567
+    },
+    {
+      "id": "match9",
+      "kind": "matches",
+      "pattern": "*.rs",
+      "path": ".rs",
+      "options": "default",
+      "source_line": 1568
+    },
+    {
+      "id": "match10",
+      "kind": "matches",
+      "pattern": "☃",
+      "path": "☃",
+      "options": "default",
+      "source_line": 1569
+    },
+    {
+      "id": "matchrec1",
+      "kind": "matches",
+      "pattern": "some/**/needle.txt",
+      "path": "some/needle.txt",
+      "options": "default",
+      "source_line": 1571
+    },
+    {
+      "id": "matchrec2",
+      "kind": "matches",
+      "pattern": "some/**/needle.txt",
+      "path": "some/one/needle.txt",
+      "options": "default",
+      "source_line": 1572
+    },
+    {
+      "id": "matchrec3",
+      "kind": "matches",
+      "pattern": "some/**/needle.txt",
+      "path": "some/one/two/needle.txt",
+      "options": "default",
+      "source_line": 1573
+    },
+    {
+      "id": "matchrec4",
+      "kind": "matches",
+      "pattern": "some/**/needle.txt",
+      "path": "some/other/needle.txt",
+      "options": "default",
+      "source_line": 1574
+    },
+    {
+      "id": "matchrec5",
+      "kind": "matches",
+      "pattern": "**",
+      "path": "abcde",
+      "options": "default",
+      "source_line": 1575
+    },
+    {
+      "id": "matchrec6",
+      "kind": "matches",
+      "pattern": "**",
+      "path": "",
+      "options": "default",
+      "source_line": 1576
+    },
+    {
+      "id": "matchrec7",
+      "kind": "matches",
+      "pattern": "**",
+      "path": ".asdf",
+      "options": "default",
+      "source_line": 1577
+    },
+    {
+      "id": "matchrec8",
+      "kind": "matches",
+      "pattern": "**",
+      "path": "/x/.asdf",
+      "options": "default",
+      "source_line": 1578
+    },
+    {
+      "id": "matchrec9",
+      "kind": "matches",
+      "pattern": "some/**/**/needle.txt",
+      "path": "some/needle.txt",
+      "options": "default",
+      "source_line": 1579
+    },
+    {
+      "id": "matchrec10",
+      "kind": "matches",
+      "pattern": "some/**/**/needle.txt",
+      "path": "some/one/needle.txt",
+      "options": "default",
+      "source_line": 1580
+    },
+    {
+      "id": "matchrec11",
+      "kind": "matches",
+      "pattern": "some/**/**/needle.txt",
+      "path": "some/one/two/needle.txt",
+      "options": "default",
+      "source_line": 1581
+    },
+    {
+      "id": "matchrec12",
+      "kind": "matches",
+      "pattern": "some/**/**/needle.txt",
+      "path": "some/other/needle.txt",
+      "options": "default",
+      "source_line": 1582
+    },
+    {
+      "id": "matchrec13",
+      "kind": "matches",
+      "pattern": "**/test",
+      "path": "one/two/test",
+      "options": "default",
+      "source_line": 1583
+    },
+    {
+      "id": "matchrec14",
+      "kind": "matches",
+      "pattern": "**/test",
+      "path": "one/test",
+      "options": "default",
+      "source_line": 1584
+    },
+    {
+      "id": "matchrec15",
+      "kind": "matches",
+      "pattern": "**/test",
+      "path": "test",
+      "options": "default",
+      "source_line": 1585
+    },
+    {
+      "id": "matchrec16",
+      "kind": "matches",
+      "pattern": "/**/test",
+      "path": "/one/two/test",
+      "options": "default",
+      "source_line": 1586
+    },
+    {
+      "id": "matchrec17",
+      "kind": "matches",
+      "pattern": "/**/test",
+      "path": "/one/test",
+      "options": "default",
+      "source_line": 1587
+    },
+    {
+      "id": "matchrec18",
+      "kind": "matches",
+      "pattern": "/**/test",
+      "path": "/test",
+      "options": "default",
+      "source_line": 1588
+    },
+    {
+      "id": "matchrec19",
+      "kind": "matches",
+      "pattern": "**/.*",
+      "path": ".abc",
+      "options": "default",
+      "source_line": 1589
+    },
+    {
+      "id": "matchrec20",
+      "kind": "matches",
+      "pattern": "**/.*",
+      "path": "abc/.abc",
+      "options": "default",
+      "source_line": 1590
+    },
+    {
+      "id": "matchrec21",
+      "kind": "matches",
+      "pattern": "**/foo/bar",
+      "path": "foo/bar",
+      "options": "default",
+      "source_line": 1591
+    },
+    {
+      "id": "matchrec22",
+      "kind": "matches",
+      "pattern": ".*/**",
+      "path": ".abc/abc",
+      "options": "default",
+      "source_line": 1592
+    },
+    {
+      "id": "matchrec23",
+      "kind": "matches",
+      "pattern": "test/**",
+      "path": "test/",
+      "options": "default",
+      "source_line": 1593
+    },
+    {
+      "id": "matchrec24",
+      "kind": "matches",
+      "pattern": "test/**",
+      "path": "test/one",
+      "options": "default",
+      "source_line": 1594
+    },
+    {
+      "id": "matchrec25",
+      "kind": "matches",
+      "pattern": "test/**",
+      "path": "test/one/two",
+      "options": "default",
+      "source_line": 1595
+    },
+    {
+      "id": "matchrec26",
+      "kind": "matches",
+      "pattern": "some/*/needle.txt",
+      "path": "some/one/needle.txt",
+      "options": "default",
+      "source_line": 1596
+    },
+    {
+      "id": "basename_empty",
+      "kind": "matches",
+      "pattern": "**/*",
+      "path": "",
+      "options": "SLASHLIT",
+      "source_line": 1598
+    },
+    {
+      "id": "basename_trailing_separator",
+      "kind": "matches",
+      "pattern": "**/*",
+      "path": "foo/",
+      "options": "SLASHLIT",
+      "source_line": 1599
+    },
+    {
+      "id": "basename_parent_component",
+      "kind": "matches",
+      "pattern": "**/.*",
+      "path": "foo/..",
+      "options": "SLASHLIT",
+      "source_line": 1600
+    },
+    {
+      "id": "basename_class",
+      "kind": "matches",
+      "pattern": "**/*.py[cod]",
+      "path": "src/module.pyc",
+      "options": "SLASHLIT",
+      "source_line": 1601
+    },
+    {
+      "id": "basename_negated_class",
+      "kind": "matches",
+      "pattern": "**/[!/]",
+      "path": "foo/a",
+      "options": "SLASHLIT",
+      "source_line": 1602
+    },
+    {
+      "id": "class_includes_separator",
+      "kind": "matches",
+      "pattern": "**/[!a]",
+      "path": "/",
+      "options": "default",
+      "source_line": 1603
+    },
+    {
+      "id": "class_separator_range",
+      "kind": "matches",
+      "pattern": "**/[.-0]",
+      "path": "/",
+      "options": "default",
+      "source_line": 1604
+    },
+    {
+      "id": "class_excludes_separator",
+      "kind": "nmatches",
+      "pattern": "**/[!a]",
+      "path": "/",
+      "options": "SLASHLIT",
+      "source_line": 1605
+    },
+    {
+      "id": "class_excludes_separator_range",
+      "kind": "nmatches",
+      "pattern": "**/[.-0]",
+      "path": "/",
+      "options": "SLASHLIT",
+      "source_line": 1606
+    },
+    {
+      "id": "basename_class_miss",
+      "kind": "nmatches",
+      "pattern": "**/*.py[cod]",
+      "path": "src/module.pyi",
+      "options": "SLASHLIT",
+      "source_line": 1607
+    },
+    {
+      "id": "matchrange1",
+      "kind": "matches",
+      "pattern": "a[0-9]b",
+      "path": "a0b",
+      "options": "default",
+      "source_line": 1609
+    },
+    {
+      "id": "matchrange2",
+      "kind": "matches",
+      "pattern": "a[0-9]b",
+      "path": "a9b",
+      "options": "default",
+      "source_line": 1610
+    },
+    {
+      "id": "matchrange3",
+      "kind": "matches",
+      "pattern": "a[!0-9]b",
+      "path": "a_b",
+      "options": "default",
+      "source_line": 1611
+    },
+    {
+      "id": "matchrange4",
+      "kind": "matches",
+      "pattern": "[a-z123]",
+      "path": "1",
+      "options": "default",
+      "source_line": 1612
+    },
+    {
+      "id": "matchrange5",
+      "kind": "matches",
+      "pattern": "[1a-z23]",
+      "path": "1",
+      "options": "default",
+      "source_line": 1613
+    },
+    {
+      "id": "matchrange6",
+      "kind": "matches",
+      "pattern": "[123a-z]",
+      "path": "1",
+      "options": "default",
+      "source_line": 1614
+    },
+    {
+      "id": "matchrange7",
+      "kind": "matches",
+      "pattern": "[abc-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1615
+    },
+    {
+      "id": "matchrange8",
+      "kind": "matches",
+      "pattern": "[-abc]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1616
+    },
+    {
+      "id": "matchrange9",
+      "kind": "matches",
+      "pattern": "[-a-c]",
+      "path": "b",
+      "options": "default",
+      "source_line": 1617
+    },
+    {
+      "id": "matchrange10",
+      "kind": "matches",
+      "pattern": "[a-c-]",
+      "path": "b",
+      "options": "default",
+      "source_line": 1618
+    },
+    {
+      "id": "matchrange11",
+      "kind": "matches",
+      "pattern": "[-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1619
+    },
+    {
+      "id": "matchrange12",
+      "kind": "matches",
+      "pattern": "a[^0-9]b",
+      "path": "a_b",
+      "options": "default",
+      "source_line": 1620
+    },
+    {
+      "id": "matchpat1",
+      "kind": "matches",
+      "pattern": "*hello.txt",
+      "path": "hello.txt",
+      "options": "default",
+      "source_line": 1622
+    },
+    {
+      "id": "matchpat2",
+      "kind": "matches",
+      "pattern": "*hello.txt",
+      "path": "gareth_says_hello.txt",
+      "options": "default",
+      "source_line": 1623
+    },
+    {
+      "id": "matchpat3",
+      "kind": "matches",
+      "pattern": "*hello.txt",
+      "path": "some/path/to/hello.txt",
+      "options": "default",
+      "source_line": 1624
+    },
+    {
+      "id": "matchpat4",
+      "kind": "matches",
+      "pattern": "*hello.txt",
+      "path": "some\\path\\to\\hello.txt",
+      "options": "default",
+      "source_line": 1625
+    },
+    {
+      "id": "matchpat5",
+      "kind": "matches",
+      "pattern": "*hello.txt",
+      "path": "/an/absolute/path/to/hello.txt",
+      "options": "default",
+      "source_line": 1626
+    },
+    {
+      "id": "matchpat6",
+      "kind": "matches",
+      "pattern": "*some/path/to/hello.txt",
+      "path": "some/path/to/hello.txt",
+      "options": "default",
+      "source_line": 1627
+    },
+    {
+      "id": "matchpat7",
+      "kind": "matches",
+      "pattern": "*some/path/to/hello.txt",
+      "path": "a/bigger/some/path/to/hello.txt",
+      "options": "default",
+      "source_line": 1628
+    },
+    {
+      "id": "matchescape",
+      "kind": "matches",
+      "pattern": "_[[]_[]]_[?]_[*]_!_",
+      "path": "_[_]_?_*_!_",
+      "options": "default",
+      "source_line": 1634
+    },
+    {
+      "id": "matchcasei1",
+      "kind": "matches",
+      "pattern": "aBcDeFg",
+      "path": "aBcDeFg",
+      "options": "CASEI",
+      "source_line": 1636
+    },
+    {
+      "id": "matchcasei2",
+      "kind": "matches",
+      "pattern": "aBcDeFg",
+      "path": "abcdefg",
+      "options": "CASEI",
+      "source_line": 1637
+    },
+    {
+      "id": "matchcasei3",
+      "kind": "matches",
+      "pattern": "aBcDeFg",
+      "path": "ABCDEFG",
+      "options": "CASEI",
+      "source_line": 1638
+    },
+    {
+      "id": "matchcasei4",
+      "kind": "matches",
+      "pattern": "aBcDeFg",
+      "path": "AbCdEfG",
+      "options": "CASEI",
+      "source_line": 1639
+    },
+    {
+      "id": "matchalt1",
+      "kind": "matches",
+      "pattern": "a,b",
+      "path": "a,b",
+      "options": "default",
+      "source_line": 1641
+    },
+    {
+      "id": "matchalt2",
+      "kind": "matches",
+      "pattern": ",",
+      "path": ",",
+      "options": "default",
+      "source_line": 1642
+    },
+    {
+      "id": "matchalt3",
+      "kind": "matches",
+      "pattern": "{a,b}",
+      "path": "a",
+      "options": "default",
+      "source_line": 1643
+    },
+    {
+      "id": "matchalt4",
+      "kind": "matches",
+      "pattern": "{a,b}",
+      "path": "b",
+      "options": "default",
+      "source_line": 1644
+    },
+    {
+      "id": "matchalt5",
+      "kind": "matches",
+      "pattern": "{**/src/**,foo}",
+      "path": "abc/src/bar",
+      "options": "default",
+      "source_line": 1645
+    },
+    {
+      "id": "matchalt6",
+      "kind": "matches",
+      "pattern": "{**/src/**,foo}",
+      "path": "foo",
+      "options": "default",
+      "source_line": 1646
+    },
+    {
+      "id": "matchalt7",
+      "kind": "matches",
+      "pattern": "{[}],foo}",
+      "path": "}",
+      "options": "default",
+      "source_line": 1647
+    },
+    {
+      "id": "matchalt8",
+      "kind": "matches",
+      "pattern": "{foo}",
+      "path": "foo",
+      "options": "default",
+      "source_line": 1648
+    },
+    {
+      "id": "matchalt9",
+      "kind": "matches",
+      "pattern": "{}",
+      "path": "",
+      "options": "default",
+      "source_line": 1649
+    },
+    {
+      "id": "matchalt10",
+      "kind": "matches",
+      "pattern": "{,}",
+      "path": "",
+      "options": "default",
+      "source_line": 1650
+    },
+    {
+      "id": "matchalt11",
+      "kind": "matches",
+      "pattern": "{*.foo,*.bar,*.wat}",
+      "path": "test.foo",
+      "options": "default",
+      "source_line": 1651
+    },
+    {
+      "id": "matchalt12",
+      "kind": "matches",
+      "pattern": "{*.foo,*.bar,*.wat}",
+      "path": "test.bar",
+      "options": "default",
+      "source_line": 1652
+    },
+    {
+      "id": "matchalt13",
+      "kind": "matches",
+      "pattern": "{*.foo,*.bar,*.wat}",
+      "path": "test.wat",
+      "options": "default",
+      "source_line": 1653
+    },
+    {
+      "id": "matchalt14",
+      "kind": "matches",
+      "pattern": "foo{,.txt}",
+      "path": "foo.txt",
+      "options": "default",
+      "source_line": 1654
+    },
+    {
+      "id": "matchalt15",
+      "kind": "nmatches",
+      "pattern": "foo{,.txt}",
+      "path": "foo",
+      "options": "default",
+      "source_line": 1655
+    },
+    {
+      "id": "matchalt16",
+      "kind": "matches",
+      "pattern": "foo{,.txt}",
+      "path": "foo",
+      "options": "EALTRE",
+      "source_line": 1656
+    },
+    {
+      "id": "matchalt17",
+      "kind": "matches",
+      "pattern": "{a,b{c,d}}",
+      "path": "bc",
+      "options": "default",
+      "source_line": 1657
+    },
+    {
+      "id": "matchalt18",
+      "kind": "matches",
+      "pattern": "{a,b{c,d}}",
+      "path": "bd",
+      "options": "default",
+      "source_line": 1658
+    },
+    {
+      "id": "matchalt19",
+      "kind": "matches",
+      "pattern": "{a,b{c,d}}",
+      "path": "a",
+      "options": "default",
+      "source_line": 1659
+    },
+    {
+      "id": "matchslash1",
+      "kind": "matches",
+      "pattern": "abc/def",
+      "path": "abc/def",
+      "options": "SLASHLIT",
+      "source_line": 1661
+    },
+    {
+      "id": "matchslash2",
+      "kind": "nmatches",
+      "pattern": "abc?def",
+      "path": "abc/def",
+      "options": "SLASHLIT",
+      "source_line": 1663
+    },
+    {
+      "id": "matchslash3",
+      "kind": "nmatches",
+      "pattern": "abc*def",
+      "path": "abc/def",
+      "options": "SLASHLIT",
+      "source_line": 1666
+    },
+    {
+      "id": "matchslash4",
+      "kind": "nmatches",
+      "pattern": "abc[/]def",
+      "path": "abc/def",
+      "options": "SLASHLIT",
+      "source_line": 1667
+    },
+    {
+      "id": "matchslash5",
+      "kind": "nmatches",
+      "pattern": "abc\\def",
+      "path": "abc/def",
+      "options": "SLASHLIT",
+      "source_line": 1669
+    },
+    {
+      "id": "matchbackslash1",
+      "kind": "matches",
+      "pattern": "\\[",
+      "path": "[",
+      "options": "BSESC",
+      "source_line": 1673
+    },
+    {
+      "id": "matchbackslash2",
+      "kind": "matches",
+      "pattern": "\\?",
+      "path": "?",
+      "options": "BSESC",
+      "source_line": 1674
+    },
+    {
+      "id": "matchbackslash3",
+      "kind": "matches",
+      "pattern": "\\*",
+      "path": "*",
+      "options": "BSESC",
+      "source_line": 1675
+    },
+    {
+      "id": "matchbackslash4",
+      "kind": "matches",
+      "pattern": "\\[a-z]",
+      "path": "\\a",
+      "options": "NOBSESC",
+      "source_line": 1676
+    },
+    {
+      "id": "matchbackslash5",
+      "kind": "matches",
+      "pattern": "\\?",
+      "path": "\\a",
+      "options": "NOBSESC",
+      "source_line": 1677
+    },
+    {
+      "id": "matchbackslash6",
+      "kind": "matches",
+      "pattern": "\\*",
+      "path": "\\\\",
+      "options": "NOBSESC",
+      "source_line": 1678
+    },
+    {
+      "id": "matchbackslash7",
+      "kind": "matches",
+      "pattern": "\\a",
+      "path": "a",
+      "options": "default",
+      "source_line": 1680
+    },
+    {
+      "id": "matchnot1",
+      "kind": "nmatches",
+      "pattern": "a*b*c",
+      "path": "abcd",
+      "options": "default",
+      "source_line": 1684
+    },
+    {
+      "id": "matchnot2",
+      "kind": "nmatches",
+      "pattern": "abc*abc*abc",
+      "path": "abcabcabcabcabcabcabca",
+      "options": "default",
+      "source_line": 1685
+    },
+    {
+      "id": "matchnot3",
+      "kind": "nmatches",
+      "pattern": "some/**/needle.txt",
+      "path": "some/other/notthis.txt",
+      "options": "default",
+      "source_line": 1686
+    },
+    {
+      "id": "matchnot4",
+      "kind": "nmatches",
+      "pattern": "some/**/**/needle.txt",
+      "path": "some/other/notthis.txt",
+      "options": "default",
+      "source_line": 1687
+    },
+    {
+      "id": "matchnot5",
+      "kind": "nmatches",
+      "pattern": "/**/test",
+      "path": "test",
+      "options": "default",
+      "source_line": 1688
+    },
+    {
+      "id": "matchnot6",
+      "kind": "nmatches",
+      "pattern": "/**/test",
+      "path": "/one/notthis",
+      "options": "default",
+      "source_line": 1689
+    },
+    {
+      "id": "matchnot7",
+      "kind": "nmatches",
+      "pattern": "/**/test",
+      "path": "/notthis",
+      "options": "default",
+      "source_line": 1690
+    },
+    {
+      "id": "matchnot8",
+      "kind": "nmatches",
+      "pattern": "**/.*",
+      "path": "ab.c",
+      "options": "default",
+      "source_line": 1691
+    },
+    {
+      "id": "matchnot9",
+      "kind": "nmatches",
+      "pattern": "**/.*",
+      "path": "abc/ab.c",
+      "options": "default",
+      "source_line": 1692
+    },
+    {
+      "id": "matchnot10",
+      "kind": "nmatches",
+      "pattern": ".*/**",
+      "path": "a.bc",
+      "options": "default",
+      "source_line": 1693
+    },
+    {
+      "id": "matchnot11",
+      "kind": "nmatches",
+      "pattern": ".*/**",
+      "path": "abc/a.bc",
+      "options": "default",
+      "source_line": 1694
+    },
+    {
+      "id": "matchnot12",
+      "kind": "nmatches",
+      "pattern": "a[0-9]b",
+      "path": "a_b",
+      "options": "default",
+      "source_line": 1695
+    },
+    {
+      "id": "matchnot13",
+      "kind": "nmatches",
+      "pattern": "a[!0-9]b",
+      "path": "a0b",
+      "options": "default",
+      "source_line": 1696
+    },
+    {
+      "id": "matchnot14",
+      "kind": "nmatches",
+      "pattern": "a[!0-9]b",
+      "path": "a9b",
+      "options": "default",
+      "source_line": 1697
+    },
+    {
+      "id": "matchnot15",
+      "kind": "nmatches",
+      "pattern": "[!-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1698
+    },
+    {
+      "id": "matchnot16",
+      "kind": "nmatches",
+      "pattern": "*hello.txt",
+      "path": "hello.txt-and-then-some",
+      "options": "default",
+      "source_line": 1699
+    },
+    {
+      "id": "matchnot17",
+      "kind": "nmatches",
+      "pattern": "*hello.txt",
+      "path": "goodbye.txt",
+      "options": "default",
+      "source_line": 1700
+    },
+    {
+      "id": "matchnot18",
+      "kind": "nmatches",
+      "pattern": "*some/path/to/hello.txt",
+      "path": "some/path/to/hello.txt-and-then-some",
+      "options": "default",
+      "source_line": 1701
+    },
+    {
+      "id": "matchnot19",
+      "kind": "nmatches",
+      "pattern": "*some/path/to/hello.txt",
+      "path": "some/other/path/to/hello.txt",
+      "options": "default",
+      "source_line": 1706
+    },
+    {
+      "id": "matchnot20",
+      "kind": "nmatches",
+      "pattern": "a",
+      "path": "foo/a",
+      "options": "default",
+      "source_line": 1711
+    },
+    {
+      "id": "matchnot21",
+      "kind": "nmatches",
+      "pattern": "./foo",
+      "path": "foo",
+      "options": "default",
+      "source_line": 1712
+    },
+    {
+      "id": "matchnot22",
+      "kind": "nmatches",
+      "pattern": "**/foo",
+      "path": "foofoo",
+      "options": "default",
+      "source_line": 1713
+    },
+    {
+      "id": "matchnot23",
+      "kind": "nmatches",
+      "pattern": "**/foo/bar",
+      "path": "foofoo/bar",
+      "options": "default",
+      "source_line": 1714
+    },
+    {
+      "id": "matchnot24",
+      "kind": "nmatches",
+      "pattern": "/*.c",
+      "path": "mozilla-sha1/sha1.c",
+      "options": "default",
+      "source_line": 1715
+    },
+    {
+      "id": "matchnot25",
+      "kind": "nmatches",
+      "pattern": "*.c",
+      "path": "mozilla-sha1/sha1.c",
+      "options": "SLASHLIT",
+      "source_line": 1716
+    },
+    {
+      "id": "matchnot26",
+      "kind": "nmatches",
+      "pattern": "**/m4/ltoptions.m4",
+      "path": "csharp/src/packages/repositories.config",
+      "options": "SLASHLIT",
+      "source_line": 1717
+    },
+    {
+      "id": "matchnot27",
+      "kind": "nmatches",
+      "pattern": "a[^0-9]b",
+      "path": "a0b",
+      "options": "default",
+      "source_line": 1723
+    },
+    {
+      "id": "matchnot28",
+      "kind": "nmatches",
+      "pattern": "a[^0-9]b",
+      "path": "a9b",
+      "options": "default",
+      "source_line": 1724
+    },
+    {
+      "id": "matchnot29",
+      "kind": "nmatches",
+      "pattern": "[^-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1725
+    },
+    {
+      "id": "matchnot30",
+      "kind": "nmatches",
+      "pattern": "some/*/needle.txt",
+      "path": "some/needle.txt",
+      "options": "default",
+      "source_line": 1726
+    },
+    {
+      "id": "matchrec31",
+      "kind": "nmatches",
+      "pattern": "some/*/needle.txt",
+      "path": "some/one/two/needle.txt",
+      "options": "SLASHLIT",
+      "source_line": 1727
+    },
+    {
+      "id": "matchrec32",
+      "kind": "nmatches",
+      "pattern": "some/*/needle.txt",
+      "path": "some/one/two/three/needle.txt",
+      "options": "SLASHLIT",
+      "source_line": 1733
+    },
+    {
+      "id": "matchrec33",
+      "kind": "nmatches",
+      "pattern": ".*/**",
+      "path": ".abc",
+      "options": "default",
+      "source_line": 1739
+    },
+    {
+      "id": "matchrec34",
+      "kind": "nmatches",
+      "pattern": "foo/**",
+      "path": "foo",
+      "options": "default",
+      "source_line": 1740
+    },
+    {
+      "id": "posix_match1",
+      "kind": "matches",
+      "pattern": "[[:space:]]",
+      "path": " ",
+      "options": "default",
+      "source_line": 1743
+    },
+    {
+      "id": "posix_match2",
+      "kind": "matches",
+      "pattern": "[[:space:]]",
+      "path": "\t",
+      "options": "default",
+      "source_line": 1744
+    },
+    {
+      "id": "posix_match3",
+      "kind": "matches",
+      "pattern": "[[:digit:]]",
+      "path": "5",
+      "options": "default",
+      "source_line": 1745
+    },
+    {
+      "id": "posix_match4",
+      "kind": "matches",
+      "pattern": "[[:digit:]]",
+      "path": "0",
+      "options": "default",
+      "source_line": 1746
+    },
+    {
+      "id": "posix_match5",
+      "kind": "matches",
+      "pattern": "[[:alpha:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1747
+    },
+    {
+      "id": "posix_match6",
+      "kind": "matches",
+      "pattern": "[[:alpha:]]",
+      "path": "Z",
+      "options": "default",
+      "source_line": 1748
+    },
+    {
+      "id": "posix_match7",
+      "kind": "matches",
+      "pattern": "[[:lower:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1749
+    },
+    {
+      "id": "posix_match8",
+      "kind": "matches",
+      "pattern": "[[:upper:]]",
+      "path": "Z",
+      "options": "default",
+      "source_line": 1750
+    },
+    {
+      "id": "posix_match9",
+      "kind": "matches",
+      "pattern": "[[:alnum:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1751
+    },
+    {
+      "id": "posix_match10",
+      "kind": "matches",
+      "pattern": "[[:alnum:]]",
+      "path": "3",
+      "options": "default",
+      "source_line": 1752
+    },
+    {
+      "id": "posix_match11",
+      "kind": "matches",
+      "pattern": "[[:xdigit:]]",
+      "path": "f",
+      "options": "default",
+      "source_line": 1753
+    },
+    {
+      "id": "posix_match12",
+      "kind": "matches",
+      "pattern": "[[:xdigit:]]",
+      "path": "A",
+      "options": "default",
+      "source_line": 1754
+    },
+    {
+      "id": "posix_nomatch1",
+      "kind": "nmatches",
+      "pattern": "[[:space:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1755
+    },
+    {
+      "id": "posix_nomatch2",
+      "kind": "nmatches",
+      "pattern": "[[:digit:]]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1756
+    },
+    {
+      "id": "posix_nomatch3",
+      "kind": "nmatches",
+      "pattern": "[[:lower:]]",
+      "path": "Z",
+      "options": "default",
+      "source_line": 1757
+    },
+    {
+      "id": "posix_nomatch4",
+      "kind": "nmatches",
+      "pattern": "[[:upper:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1758
+    },
+    {
+      "id": "posix_neg1",
+      "kind": "matches",
+      "pattern": "[^[:digit:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1760
+    },
+    {
+      "id": "posix_neg2",
+      "kind": "nmatches",
+      "pattern": "[^[:digit:]]",
+      "path": "5",
+      "options": "default",
+      "source_line": 1761
+    },
+    {
+      "id": "posix_neg3",
+      "kind": "matches",
+      "pattern": "[![:space:]]",
+      "path": "x",
+      "options": "default",
+      "source_line": 1762
+    },
+    {
+      "id": "posix_neg4",
+      "kind": "nmatches",
+      "pattern": "[![:space:]]",
+      "path": " ",
+      "options": "default",
+      "source_line": 1763
+    },
+    {
+      "id": "posix_mix1",
+      "kind": "matches",
+      "pattern": "[[:digit:]a-f]",
+      "path": "c",
+      "options": "default",
+      "source_line": 1765
+    },
+    {
+      "id": "posix_mix2",
+      "kind": "matches",
+      "pattern": "[[:digit:]a-f]",
+      "path": "7",
+      "options": "default",
+      "source_line": 1766
+    },
+    {
+      "id": "posix_mix3",
+      "kind": "nmatches",
+      "pattern": "[[:digit:]a-f]",
+      "path": "g",
+      "options": "default",
+      "source_line": 1767
+    },
+    {
+      "id": "posix_mix4",
+      "kind": "matches",
+      "pattern": "[a[:space:]]",
+      "path": " ",
+      "options": "default",
+      "source_line": 1768
+    },
+    {
+      "id": "posix_mix5",
+      "kind": "matches",
+      "pattern": "[a[:space:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1769
+    },
+    {
+      "id": "posix_file1",
+      "kind": "matches",
+      "pattern": "foo[[:space:]]bar.txt",
+      "path": "foo bar.txt",
+      "options": "default",
+      "source_line": 1771
+    },
+    {
+      "id": "posix_file2",
+      "kind": "matches",
+      "pattern": "foo[[:space:]]bar.txt",
+      "path": "foo\tbar.txt",
+      "options": "default",
+      "source_line": 1772
+    },
+    {
+      "id": "posix_file3",
+      "kind": "nmatches",
+      "pattern": "foo[[:space:]]bar.txt",
+      "path": "fooXbar.txt",
+      "options": "default",
+      "source_line": 1773
+    },
+    {
+      "id": "posix_file4",
+      "kind": "matches",
+      "pattern": "test[[:digit:]].txt",
+      "path": "test9.txt",
+      "options": "default",
+      "source_line": 1774
+    },
+    {
+      "id": "posix_file5",
+      "kind": "nmatches",
+      "pattern": "test[[:digit:]].txt",
+      "path": "testa.txt",
+      "options": "default",
+      "source_line": 1775
+    },
+    {
+      "id": "posix_multi1",
+      "kind": "matches",
+      "pattern": "[[:digit:][:alpha:]]",
+      "path": "a",
+      "options": "default",
+      "source_line": 1777
+    },
+    {
+      "id": "posix_multi2",
+      "kind": "matches",
+      "pattern": "[[:digit:][:alpha:]]",
+      "path": "5",
+      "options": "default",
+      "source_line": 1778
+    },
+    {
+      "id": "posix_multi3",
+      "kind": "nmatches",
+      "pattern": "[[:digit:][:alpha:]]",
+      "path": " ",
+      "options": "default",
+      "source_line": 1779
+    },
+    {
+      "id": "posix_dash1",
+      "kind": "matches",
+      "pattern": "[-[:digit:]]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1781
+    },
+    {
+      "id": "posix_dash2",
+      "kind": "matches",
+      "pattern": "[-[:digit:]]",
+      "path": "3",
+      "options": "default",
+      "source_line": 1782
+    },
+    {
+      "id": "posix_dash3",
+      "kind": "matches",
+      "pattern": "[[:digit:]-]",
+      "path": "8",
+      "options": "default",
+      "source_line": 1783
+    },
+    {
+      "id": "posix_dash4",
+      "kind": "matches",
+      "pattern": "[[:digit:]-]",
+      "path": "-",
+      "options": "default",
+      "source_line": 1784
+    }
+  ]
+}

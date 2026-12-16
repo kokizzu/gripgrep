@@ -1027,6 +1027,42 @@ fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
     return fixed_find(text, 0, options) >= 0;
 }
 
+fn glob_posix_class_contains(name: const u8[:], byte: u8) -> bool {
+    if name == "alnum" { return (byte >= '0' && byte <= '9') || (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z'); }
+    if name == "alpha" { return (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z'); }
+    if name == "blank" { return byte == '\t' || byte == ' '; }
+    if name == "cntrl" { return byte <= 0x1f || byte == 0x7f; }
+    if name == "digit" { return byte >= '0' && byte <= '9'; }
+    if name == "graph" { return byte >= '!' && byte <= '~'; }
+    if name == "lower" { return byte >= 'a' && byte <= 'z'; }
+    if name == "print" { return byte >= ' ' && byte <= '~'; }
+    if name == "punct" {
+        return (byte >= '!' && byte <= '/') || (byte >= ':' && byte <= '@')
+            || (byte >= '[' && byte <= '`') || (byte >= '{' && byte <= '~');
+    }
+    if name == "space" { return (byte >= '\t' && byte <= '\r') || byte == ' '; }
+    if name == "upper" { return byte >= 'A' && byte <= 'Z'; }
+    if name == "xdigit" {
+        return (byte >= '0' && byte <= '9') || (byte >= 'A' && byte <= 'F') || (byte >= 'a' && byte <= 'f');
+    }
+    return false;
+}
+
+fn find_glob_class_end(pattern: const u8[:], start: i64) -> i64 {
+    var index = start + 1;
+    if index < pattern.len && (pattern[index] == '!' || pattern[index] == '^') { index += 1; }
+    if index < pattern.len && pattern[index] == ']' { index += 1; }
+    while index < pattern.len {
+        if index + 1 < pattern.len && pattern[index] == '[' && pattern[index + 1] == ':' {
+            let posix_end = find(pattern[index + 2..], ":]");
+            if posix_end >= 0 { index += posix_end + 4; continue; }
+        }
+        if pattern[index] == ']' { return index; }
+        index += 1;
+    }
+    return -1;
+}
+
 fn glob_class_contains(class: const u8[:], byte: u8) -> bool {
     if class.len == 0 { return false; }
     var index = 0;
@@ -1037,6 +1073,15 @@ fn glob_class_contains(class: const u8[:], byte: u8) -> bool {
     }
     var found = false;
     while index < class.len {
+        if index + 1 < class.len && class[index] == '[' && class[index + 1] == ':' {
+            let posix_end = find(class[index + 2..], ":]");
+            if posix_end >= 0 {
+                let name_end = index + 2 + posix_end;
+                if glob_posix_class_contains(class[index + 2..name_end], byte) { found = true; }
+                index = name_end + 2;
+                continue;
+            }
+        }
         let first = class[index];
         if index + 2 < class.len && class[index + 1] == '-' {
             let last = class[index + 2];
@@ -1089,9 +1134,8 @@ recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const 
         return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
     }
     if current == '[' {
-        let close_offset = find(pattern[pattern_at + 1..], "]");
-        if close_offset >= 0 && text[text_at] != '/' {
-            let close = pattern_at + 1 + close_offset;
+        let close = find_glob_class_end(pattern, pattern_at);
+        if close >= 0 && text[text_at] != '/' {
             if glob_class_contains(pattern[pattern_at + 1..close], text[text_at]) {
                 return glob_match_from(pattern, close + 1, text, text_at + 1);
             }

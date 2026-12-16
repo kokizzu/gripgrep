@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -23,7 +24,8 @@ LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
 RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
-    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; see tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob* rows.",
+    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 148 upstream Glob matching examples run through the CLI from tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
+    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, literal leading slashes, separator-crossing wildcard defaults, or builder-only options). All 172 extracted match examples are retained in tests/data/upstream_globset_cases.json; 148 have equivalent CLI cases.",
     "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
     "ignore-walking": "Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows.",
@@ -45,8 +47,16 @@ COVERAGE_DESCRIPTIONS = {
     "matcher-api": "Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases.",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "glob-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
+    "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api",
+}
+GLOB_API_INTERNAL_TESTS = {
+    "basename_empty", "basename_parent_component", "class_excludes_separator",
+    "class_excludes_separator_range", "class_includes_separator", "class_separator_range",
+    "matchalt9", "matchalt10", "matchalt16", "matchbackslash4", "matchbackslash5",
+    "matchbackslash6", "matchnot5", "matchnot18", "matchnot19", "matchnot24",
+    "matchnot30", "matchpat3", "matchpat5", "matchpat6", "matchpat7", "matchrec6",
+    "matchrec8", "matchrec26",
 }
 
 
@@ -81,6 +91,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[globset-" in target:
         if name.startswith("pathutil::"):
             return "path-helpers"
+        if name.startswith("glob::tests::") and name.rsplit("::", 1)[-1] in GLOB_API_INTERNAL_TESTS:
+            return "glob-api-internals"
         if any(token in name for token in ("debug_impl", "literal_length_filter", "matches_all_")):
             return "glob-internals"
         return "glob-filtering"
@@ -602,6 +614,59 @@ def parse_workspace_results(test_output: str) -> dict[str, str]:
     return results
 
 
+def update_glob_port_results(output: Path, report: Path, expected_ids: set[str] | None = None) -> tuple[int, int, int]:
+    data = json.loads(report.read_text(encoding="utf-8"))
+    if data.get("upstream_commit") != DEFAULT_REF:
+        raise ValueError("glob port results are not from the pinned ripgrep revision")
+    results: dict[str, str] = {}
+    for result in data.get("results", []):
+        identifier = str(result["id"])
+        if identifier in results:
+            raise ValueError(f"duplicate upstream glob test result: {identifier}")
+        status = str(result["status"])
+        if status not in ("pass", "pass-with-option-note", "internal-only", "fail"):
+            raise ValueError(f"invalid upstream glob test status for {identifier}: {status}")
+        results[identifier] = status
+    if expected_ids is not None and set(results) != expected_ids:
+        raise ValueError(f"glob port result inventory mismatch: {len(expected_ids - set(results))} missing, {len(set(results) - expected_ids)} extra")
+    lines = output.read_text(encoding="utf-8").splitlines()
+    changed: list[str] = []
+    matched: set[str] = set()
+    ported = internal = failed = 0
+    for line in lines:
+        identifier = row_id(line)
+        if identifier is None or "[globset-" not in identifier or "]::glob::tests::" not in identifier:
+            changed.append(line)
+            continue
+        test_name = identifier.rsplit("::", 1)[-1]
+        status = results.get(test_name)
+        if status is None:
+            changed.append(line)
+            continue
+        matched.add(test_name)
+        parts = line.split("|")
+        key = "glob-api-internals" if status == "internal-only" else "glob-filtering"
+        if status in ("pass", "pass-with-option-note"):
+            parts[3] = " ported "
+            parts[4] = " pass "
+            ported += 1
+        elif status == "internal-only":
+            parts[3] = " internal-only "
+            parts[4] = " not-applicable "
+            internal += 1
+        else:
+            parts[3] = " pending "
+            parts[4] = " fail "
+            failed += 1
+        parts[6] = f" Coverage: {key} "
+        changed.append("|".join(parts))
+    missing = set(results) - matched
+    if missing:
+        raise ValueError(f"glob port results have no Rust unit/doc rows: {sorted(missing)}")
+    output.write_text("\n".join(changed) + "\n", encoding="utf-8")
+    return ported, internal, failed
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -846,11 +911,12 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "workspace-test", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-32", "workspace-test", "record-glob-port-cases", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
     parser.add_argument("--binary", default="build/gg")
+    parser.add_argument("--report", default="build/upstream_globset_results.json")
     parser.add_argument("--role", choices=("reference", "gg"), default="gg")
     parser.add_argument("--scratch", default=DEFAULT_SCRATCH)
     args = parser.parse_args()
@@ -869,6 +935,11 @@ def main() -> int:
         run_narrow_integration(args.ref, Path(args.binary), output, scratch, args.role)
     elif args.mode == "workspace-test":
         run_workspace_test(args.ref, output, scratch)
+    elif args.mode == "record-glob-port-cases":
+        fixture = json.loads((repo_root() / "tests/data/upstream_globset_cases.json").read_text(encoding="utf-8"))
+        expected_ids = {str(case["id"]) for case in fixture["cases"]}
+        ported, internal, failed = update_glob_port_results(output, Path(args.report).expanduser(), expected_ids)
+        print(f"Recorded globset cases: {ported} ported, {internal} API-only, {failed} failed.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
