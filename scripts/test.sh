@@ -1939,6 +1939,18 @@ run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${a b} test' $'t
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo' $'test ${foo\n'
 run_replace_case replace-interpolation.txt '(?P<foo>xxx)' 'test ${foo} test' $'test xxx test\n'
 
+printf 'x\na\ny\n' > "$TASK_TMP/data/multiline-anchor-simple.txt"
+"$TASK_TMP/gg" --multiline '^a$' multiline-anchor-simple.txt > "$TASK_TMP/actual"
+printf 'a\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf '%s\n' '#!/usr/bin/env bash' '' 'zero=one' '' 'a=one' '' 'if true; then' $'\ta=(' $'\t\ta' $'\t\tb' $'\t\tc' $'\t)' $'\ttrue' 'fi' '' 'a=two' '' 'b=one' '});' > "$TASK_TMP/data/regression-r2095.txt"
+"$TASK_TMP/gg" --line-number --multiline --only-matching --replace '${value}' \
+    '^(?P<indent>\s*)a=(?P<value>(?ms:[(].*?[)])|.*?)$' \
+    regression-r2095.txt > "$TASK_TMP/actual"
+printf '4:one\n8:(\n9:\t\ta\n10:\t\tb\n11:\t\tc\n12:\t)\n15:two\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 cat > "$TASK_TMP/data/regression-r2208.txt" <<'EOF'
 # Compile requirements.txt files from all found or specified requirements.in files (compile).
 # Use -h to include hashes, -u dep1,dep2... to upgrade specific dependencies, and -U to upgrade all.
