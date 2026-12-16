@@ -799,6 +799,14 @@ printf 'foo\n' > "$TASK_TMP/walk-explicit-ignore/.not-an-ignore"
 : > "$TASK_TMP/walk-explicit-ignore/a/foo"
 : > "$TASK_TMP/walk-explicit-ignore/bar"
 : > "$TASK_TMP/walk-explicit-ignore/a/bar"
+mkdir -p "$TASK_TMP/walk-filter/a/b/c" "$TASK_TMP/walk-filter/x/y"
+: > "$TASK_TMP/walk-filter/a/b/foo"
+: > "$TASK_TMP/walk-filter/x/y/foo"
+mkdir -p "$TASK_TMP/walk-from-iter/a/b/c" "$TASK_TMP/walk-from-iter/d/e/f" \
+    "$TASK_TMP/walk-from-iter/x/y"
+: > "$TASK_TMP/walk-from-iter/a/b/foo"
+: > "$TASK_TMP/walk-from-iter/d/e/f/foo"
+: > "$TASK_TMP/walk-from-iter/x/y/foo"
 mkdir -p "$TASK_TMP/custom-ignore" "$TASK_TMP/custom-ignore-over-ignore" "$TASK_TMP/custom-ignore-precedence"
 printf 'foo\n!bar\n' > "$TASK_TMP/custom-ignore/.customignore"
 : > "$TASK_TMP/custom-ignore/foo"
@@ -1600,6 +1608,26 @@ for fixture in custom-ignore custom-ignore-over-ignore custom-ignore-precedence;
         diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
     )
 done
+
+# Ported from ignore::walk::tests::filter using the equivalent CLI glob.
+(
+    cd "$TASK_TMP/walk-filter"
+    printf 'x/y/foo\n' > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files --glob '!a/**' > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --glob '!a/**' > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+# Ported from ignore::walk::tests::from_iter; the CLI accepts the same root list.
+(
+    cd "$TASK_TMP/walk-from-iter"
+    printf 'a/b/foo\nd/e/f/foo\nx/y/foo\n' > "$TASK_TMP/expected-known"
+    run_isolated_rg --sort path --files a d x > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files a d x > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
 
 # Ported from ignore::walk::tests::{explicit_ignore, explicit_ignore_exclusive_use}.
 (

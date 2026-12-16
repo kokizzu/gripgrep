@@ -245,7 +245,12 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [ignore-870a608db37e3249]"
             "::walk::tests::"
         )
-        names = ("custom_ignore", "custom_ignore_exclusive_use", "empty")
+        names = (
+            "custom_ignore",
+            "custom_ignore_exclusive_use",
+            "empty",
+            "first_path_not_symlink",
+        )
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
