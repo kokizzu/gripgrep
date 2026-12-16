@@ -969,6 +969,14 @@ printf 'tool-blocked\n!allowed\n' \
 : > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/git-blocked"
 : > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/tool-blocked"
 : > "$TASK_TMP/walk-incremental-empty-repository-boundaries/a/b/c/allowed"
+mkdir -p "$TASK_TMP/walk-incremental-symlink-lexical-root/root" \
+    "$TASK_TMP/walk-incremental-symlink-lexical-root/outside"
+printf 'link\n' \
+    > "$TASK_TMP/walk-incremental-symlink-lexical-root/root/.ignore"
+: > "$TASK_TMP/walk-incremental-symlink-lexical-root/root/keep"
+: > "$TASK_TMP/walk-incremental-symlink-lexical-root/outside/target"
+ln -s ../outside/target \
+    "$TASK_TMP/walk-incremental-symlink-lexical-root/root/link"
 mkdir -p "$TASK_TMP/walk-incremental-multiple-roots/.git" \
     "$TASK_TMP/walk-incremental-multiple-roots/a" \
     "$TASK_TMP/walk-incremental-multiple-roots/b"
@@ -1991,6 +1999,18 @@ done
         "$TASK_TMP/upstream-incremental-empty-repository-boundaries-rebuilt-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-empty-repository-boundaries-rebuilt-gg"
+)
+
+# Ported from incremental::tests::symlink_path_stays_under_lexical_root.
+(
+    cd "$TASK_TMP/walk-incremental-symlink-lexical-root/root"
+    printf 'keep\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-symlink-lexical-root 0 \
+        -L --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-symlink-lexical-root-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-symlink-lexical-root-gg"
 )
 
 # Ported from incremental::tests::multiple_roots_keep_their_own_context.

@@ -1226,7 +1226,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::paths_are_relative_to_the_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::respects_git_repository_boundaries` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::stdin_is_inert_with_depth_limits` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::symlink_path_stays_under_lexical_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::symlink_path_stays_under_lexical_root` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::incremental::tests::whitelisted_hidden_directory_allows_descendants` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::overrides::tests::absolute_path` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::overrides::tests::allow_directories` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
