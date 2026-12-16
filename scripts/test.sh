@@ -909,6 +909,37 @@ printf '!keep.rs\n' \
 mkdir -p "$TASK_TMP/walk-incremental-file-types/src"
 : > "$TASK_TMP/walk-incremental-file-types/src/lib.rs"
 : > "$TASK_TMP/walk-incremental-file-types/README.md"
+mkdir -p "$TASK_TMP/walk-incremental-nested-parent-gitignores/.git" \
+    "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work/src"
+printf '*.tmp\n' \
+    > "$TASK_TMP/walk-incremental-nested-parent-gitignores/.gitignore"
+printf '!keep.tmp\nnested.log\n' \
+    > "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/.gitignore"
+: > "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work/src/drop.tmp"
+: > "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work/src/keep.tmp"
+: > "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work/src/nested.log"
+: > "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work/src/ok.rs"
+mkdir -p "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src"
+printf '*.cache\n' \
+    > "$TASK_TMP/walk-incremental-parent-custom-ignore/.ignore"
+printf '*.svg\n' \
+    > "$TASK_TMP/walk-incremental-parent-custom-ignore/.rgignore"
+printf '!keep.cache\n' \
+    > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/.ignore"
+printf '!keep.svg\n' \
+    > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/.rgignore"
+: > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src/drop.cache"
+: > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src/keep.cache"
+: > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src/drop.svg"
+: > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src/keep.svg"
+: > "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work/src/ok.rs"
+mkdir -p "$TASK_TMP/walk-incremental-parent-loading/work"
+printf 'parent-rule\n' \
+    > "$TASK_TMP/walk-incremental-parent-loading/.ignore"
+printf 'root-rule\n' \
+    > "$TASK_TMP/walk-incremental-parent-loading/work/.ignore"
+: > "$TASK_TMP/walk-incremental-parent-loading/work/parent-rule"
+: > "$TASK_TMP/walk-incremental-parent-loading/work/root-rule"
 mkdir -p "$TASK_TMP/walk-dot-dash-root/-"
 : > "$TASK_TMP/walk-dot-dash-root/-/file"
 mkdir -p "$TASK_TMP/walk-no-ignores/a/b/c" "$TASK_TMP/walk-no-ignores/x/y"
@@ -1816,6 +1847,51 @@ done
         "$TASK_TMP/upstream-incremental-file-types-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-file-types-gg"
+)
+
+# Ported from incremental::tests::nested_parent_gitignores.
+(
+    cd "$TASK_TMP/walk-incremental-nested-parent-gitignores/project/work"
+    printf 'src/keep.tmp\nsrc/ok.rs\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-nested-parent-gitignores 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-nested-parent-gitignores-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-nested-parent-gitignores-gg"
+)
+
+# Ported from incremental::tests::parent_ignore_and_custom_ignore.
+(
+    cd "$TASK_TMP/walk-incremental-parent-custom-ignore/project/work"
+    printf 'src/keep.cache\nsrc/keep.svg\nsrc/ok.rs\n' \
+        > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-parent-custom-ignore 0 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-parent-custom-ignore-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-parent-custom-ignore-gg"
+)
+
+# Ported from incremental::tests::parent_loading_can_be_disabled.
+(
+    cd "$TASK_TMP/walk-incremental-parent-loading/work"
+    printf 'parent-rule\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-no-parent-ignore 0 \
+        --sort path --files --no-ignore-parent
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-no-parent-ignore-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-no-parent-ignore-gg"
+
+    : > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-parent-ignore-default 1 \
+        --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-parent-ignore-default-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-parent-ignore-default-gg"
 )
 
 # Ported from ignore::incremental::tests::anchored_child_rule_uses_child_root.
