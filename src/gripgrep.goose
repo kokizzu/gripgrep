@@ -3436,10 +3436,42 @@ fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     return true;
 }
 
+fn is_supported_color_style(value: const u8[:]) -> bool {
+    return ascii_equal_ignore_case(value, "bold")
+        || ascii_equal_ignore_case(value, "nobold")
+        || ascii_equal_ignore_case(value, "intense")
+        || ascii_equal_ignore_case(value, "nointense")
+        || ascii_equal_ignore_case(value, "underline")
+        || ascii_equal_ignore_case(value, "nounderline")
+        || ascii_equal_ignore_case(value, "italic")
+        || ascii_equal_ignore_case(value, "noitalic");
+}
+
+fn report_unrecognized_color_style(value: const u8[:]) {
+    write_stderr(str(
+        "rg: error parsing flag --colors: unrecognized style attribute '", value,
+        "'. Choose from: nobold, bold, nointense, intense, nounderline, underline, noitalic, italic.\n"));
+}
+
 fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
     if value.len == 0 {
         report_error("--colors requires a non-empty style specification");
         return false;
+    }
+    let first_separator = find(value, ":");
+    if first_separator >= 0 {
+        let remainder = value[first_separator + 1..];
+        let second_separator = find(remainder, ":");
+        if second_separator >= 0 {
+            let spec_type = remainder[..second_separator];
+            if ascii_equal_ignore_case(spec_type, "style") {
+                let style = remainder[second_separator + 1..];
+                if !is_supported_color_style(style) {
+                    report_unrecognized_color_style(style);
+                    return false;
+                }
+            }
+        }
     }
     if value == "match:none" { options.ColorMatchBackground = false; }
     else if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }

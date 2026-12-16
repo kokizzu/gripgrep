@@ -1079,6 +1079,7 @@ printf 'prefix \002\001\001\001\001\001\001\001needle\n' >> anchors.txt
 printf '\n^needle$\nNEEDLE\n' >> anchors.txt
 printf 'foo\nfoo\n' > absolute-start.txt
 printf '\n\ntest\n' > color-empty-match.txt
+printf 'Sherlock\n' > color-style.txt
 
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
@@ -1113,6 +1114,15 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     color-empty-match.txt > "$TASK_TMP/actual"
 printf '\033[0m1\033[0m:\n\033[0m2\033[0m:\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+if "$TASK_TMP/gg" --colors=match:style: Sherlock color-style.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 2 ]] || { printf 'expected invalid color style to exit 2, got %s\n' "$status" >&2; exit 1; }
+printf "rg: error parsing flag --colors: unrecognized style attribute ''. Choose from: nobold, bold, nointense, intense, nounderline, underline, noitalic, italic.\n" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/error"
 
 if "$TASK_TMP/gg" -n '\Afoo' absolute-start.txt > "$TASK_TMP/actual"; then
     status=0
