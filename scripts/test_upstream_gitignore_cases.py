@@ -37,6 +37,10 @@ def build_fixture(root: Path, cases: list[dict[str, object]]) -> set[str]:
         pattern = str(case["pattern"])
         if not pattern.endswith("\n"):
             pattern += "\n"
+        if "probe_pattern" in case:
+            pattern += str(case["probe_pattern"])
+            if not pattern.endswith("\n"):
+                pattern += "\n"
         ignore_root = PurePosixPath(str(case.get("ignore_root", ".")))
         if ignore_root.is_absolute() or ".." in ignore_root.parts:
             raise ValueError(f"ignore root must stay inside its fixture: {case_id}")
@@ -52,11 +56,21 @@ def build_fixture(root: Path, cases: list[dict[str, object]]) -> set[str]:
         ignored = bool(case["ignored"])
         if is_dir:
             candidate.mkdir(parents=True)
-            candidate = candidate / "probe"
+            if "probe_path" in case:
+                probe_relative = PurePosixPath(str(case["probe_path"]))
+                if probe_relative.is_absolute() or ".." in probe_relative.parts:
+                    raise ValueError(f"probe path must stay inside its fixture: {case_id}")
+                candidate = case_root.joinpath(*probe_relative.parts)
+                candidate.parent.mkdir(parents=True, exist_ok=True)
+                visible = bool(case["probe_visible"])
+            else:
+                candidate = candidate / "probe"
+                visible = not ignored
         else:
             candidate.parent.mkdir(parents=True, exist_ok=True)
+            visible = not ignored
         candidate.write_bytes(b"")
-        if not ignored:
+        if visible:
             expected.add(candidate.relative_to(root.parent).as_posix())
     return expected
 
