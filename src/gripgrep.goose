@@ -5161,10 +5161,13 @@ fn load_global_gitignore(state: SearchState&) {
     }
 }
 
-fn git_marker_exists_at(path: const u8[:]) -> bool {
-    let marker = append_child_path(path, ".git");
-    let _, exists = file_size(marker);
-    return exists;
+fn vcs_marker_exists_at(path: const u8[:]) -> bool {
+    let git_marker = append_child_path(path, ".git");
+    let _, has_git = file_size(git_marker);
+    if has_git { return true; }
+    let jj_marker = append_child_path(path, ".jj");
+    let _, has_jj = file_size(jj_marker);
+    return has_jj;
 }
 
 fn path_has_git_marker(path: const u8[:]) -> bool {
@@ -5184,7 +5187,7 @@ fn path_has_git_marker(path: const u8[:]) -> bool {
         }
     }
     while true {
-        if git_marker_exists_at(current) { return true; }
+        if vcs_marker_exists_at(current) { return true; }
         if current == "/" { return false; }
         var slash = -1;
         for index in current.len { if current[index] == '/' { slash = index; } }

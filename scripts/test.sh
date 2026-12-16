@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-test.XXXXXX")
-trap 'rm -rf -- "$TASK_TMP"' EXIT
+JJ_TMP=$(mktemp -d "/dev/shm/gripgrep-jj-test.XXXXXX")
+trap 'rm -rf -- "$TASK_TMP" "$JJ_TMP"' EXIT
 
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
@@ -50,7 +51,11 @@ printf '%s\n' 'literal\ .txt' >> "$TASK_TMP/ignore-tree/.gitignore"
 printf '*.log\n!override.log\nsub/nested-cross.txt\n' > "$TASK_TMP/ignore-tree/.ignore"
 printf 'nested-ignored.txt\n!nested-cross.txt\n' > "$TASK_TMP/ignore-tree/sub/.gitignore"
 printf 'myfile\n*.html\n' > "$TASK_TMP/ignore-case/.gitignore"
+mkdir -p "$JJ_TMP/repo/.jj"
+printf 'foo\n' > "$JJ_TMP/repo/.gitignore"
 printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
+: > "$JJ_TMP/repo/foo"
+: > "$JJ_TMP/repo/bar"
 : > "$TASK_TMP/ignore-case/foo.html"
 : > "$TASK_TMP/ignore-case/foo.HTML"
 : > "$TASK_TMP/ignore-case/foo.htm"
@@ -775,6 +780,13 @@ set -e
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --sort path --files --no-require-git --require-git ignore-require-git > "$TASK_TMP/actual"
     rg --sort path --files ignore-require-git > "$TASK_TMP/expected"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$JJ_TMP"
+    rg --sort path --files repo > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files repo > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
