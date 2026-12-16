@@ -751,6 +751,8 @@ ln -s nowhere "$TASK_TMP/walk-broken-symlink-root/.hbroken"
 mkdir -p "$TASK_TMP/walk-symlinks/a/b"
 : > "$TASK_TMP/walk-symlinks/a/b/foo"
 ln -s a/b "$TASK_TMP/walk-symlinks/z"
+mkdir -p "$TASK_TMP/walk-one-file-system/same_file"
+ln -s /sys/kernel "$TASK_TMP/walk-one-file-system/same_file/alink"
 mkdir -p "$TASK_TMP/walk-symlink-loop/a/b"
 : > "$TASK_TMP/walk-symlink-loop/a/b/foo"
 ln -s .. "$TASK_TMP/walk-symlink-loop/a/b/c"
@@ -4573,6 +4575,43 @@ expect_upstream_walk_status upstream-walk-broken-symlink-root-one-thread 2 \
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-outside-root-rg"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-outside-root-gg"
 )
+
+# Ported from ignore::walk::tests::same_file_system and
+# flags::defs::test_one_file_system. /sys is normally on another Linux file
+# system; narrow the glob so the comparison never walks all of /sys.
+if [[ -d /sys/kernel && -r /sys/kernel/uevent_seqnum ]] && \
+    [[ "$(stat -c '%d' "$TASK_TMP")" != "$(stat -c '%d' /sys)" ]]; then
+    (
+        cd "$TASK_TMP/walk-one-file-system"
+        printf 'same_file/alink/uevent_seqnum\n' > "$TASK_TMP/expected-known"
+
+        expect_upstream_walk_result upstream-walk-one-file-system-disabled 0 \
+            -L --no-ignore --max-depth 3 --sort path --files \
+            --glob=same_file/alink/uevent_seqnum
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-disabled-rg"
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-disabled-gg"
+
+        expect_upstream_walk_result upstream-walk-one-file-system-enabled 1 \
+            -L --one-file-system --no-ignore --max-depth 3 --sort path --files \
+            --glob=same_file/alink/uevent_seqnum
+        : > "$TASK_TMP/expected-known"
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-enabled-rg"
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-enabled-gg"
+
+        printf 'same_file/alink/uevent_seqnum\n' > "$TASK_TMP/expected-known"
+        expect_upstream_walk_result upstream-walk-one-file-system-negated 0 \
+            -L --one-file-system --no-one-file-system --no-ignore --max-depth 3 \
+            --sort path --files --glob=same_file/alink/uevent_seqnum
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-negated-rg"
+        diff -u "$TASK_TMP/expected-known" \
+            "$TASK_TMP/upstream-walk-one-file-system-negated-gg"
+    )
+fi
 
 (
     cd "$TASK_TMP/count-zero"

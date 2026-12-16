@@ -140,6 +140,8 @@ that executable when the command exits.
   `0` for a match, `1` for no matches, and `2` for an error.
 - Recursive traversal skips symbolic links by default; `-L` / `--follow` enables
   following them, and `--no-follow` resets the setting.
+- `--one-file-system` prevents recursive descent into directories on a different
+  filesystem from each search root; `--no-one-file-system` resets the setting.
 - `-d NUM`, `--max-depth NUM`, and `--maxdepth NUM` limit recursive traversal
   depth; a depth of zero searches only explicitly named files.
 - Path ordering with `--sort path`, `--sortr path`, or `--sort-files`, plus

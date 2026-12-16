@@ -51,6 +51,15 @@ fn file_size(path: const u8[:]) -> u64, bool {
     return info.Size, true;
 }
 
+fn path_device(path: const u8[:]) -> u64, bool {
+    if path.len >= 4096 { return 0, false; }
+    var c_path: u8[4096] = [0; 4096];
+    for index in path.len { c_path[index] = path[index]; }
+    var info = Statx { .. };
+    if statx(-100, c_path, 0, 0x7ff, info) != 0 { return 0, false; }
+    return ((info.DeviceMajor as u64) << 32) | info.DeviceMinor, true;
+}
+
 fn path_is_symlink(path: const u8[:]) -> bool {
     if path.len >= 4096 { return false; }
     var c_path: u8[4096] = [0; 4096];
@@ -790,6 +799,7 @@ root struct SearchOptions {
     BoundaryMarker:              u8[>..],
     Hidden:                      bool,
     FollowSymlinks:              bool,
+    OneFileSystem:               bool,
     NoIgnore:                    bool,
     NoIgnoreVCS:                 bool,
     NoIgnoreDot:                 bool,
@@ -979,6 +989,8 @@ fn usage() {
     write_stdout("      --hidden         Search hidden files and directories\n");
     write_stdout("  -L, --follow         Follow symbolic links while traversing\n");
     write_stdout("      --no-follow      Stop following symbolic links\n");
+    write_stdout("      --one-file-system  Skip directories on other file systems\n");
+    write_stdout("      --no-one-file-system  Allow traversal onto other file systems\n");
     write_stdout("      --no-ignore      Do not read or apply ignore rules\n");
     write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
     write_stdout("      --no-ignore-parent  Do not read ignore files from parent directories\n");
@@ -1011,6 +1023,16 @@ fn report_followed_symlink_error(path: const u8[:]) {
         report_io_error(str(path, ": ", os_error[..os_error_length]));
     } else {
         report_io_error(str("cannot follow broken symbolic link ", path));
+    }
+}
+
+fn report_device_error(path: const u8[:]) {
+    var os_error: u8[512] = [0; 512];
+    let os_error_length = gripgrep_path_os_error(path, os_error, 512);
+    if os_error_length > 0 {
+        report_io_error(str(path, ": ", os_error[..os_error_length]));
+    } else {
+        report_io_error(str("cannot determine file system for ", path));
     }
 }
 
@@ -7030,6 +7052,10 @@ fn main() {
             options.FollowSymlinks = true;
         } else if !after_double_dash && argument == "--no-follow" {
             options.FollowSymlinks = false;
+        } else if !after_double_dash && argument == "--one-file-system" {
+            options.OneFileSystem = true;
+        } else if !after_double_dash && argument == "--no-one-file-system" {
+            options.OneFileSystem = false;
         } else if !after_double_dash && argument == "--no-ignore" {
             options.NoIgnore = true;
             options.NoIgnoreVCS = true;
@@ -7337,6 +7363,21 @@ fn main() {
         pending.push(if show_filename { 1 } else { 0 });
         pending.push(0);
         pending.push(0);
+        if options.OneFileSystem {
+            if path == "-" {
+                pending.push(0);
+                for _ in 8 { pending.push(0); }
+            } else {
+                let device, ok = path_device(path);
+                if !ok {
+                    report_device_error(path);
+                    state.HadError = true;
+                    continue;
+                }
+                pending.push(1);
+                for byte_index in 8 { pending.push((device >> (byte_index * 8)) as u8); }
+            }
+        }
         pending.append(path);
         pending.push('\n');
     }
@@ -7347,7 +7388,16 @@ fn main() {
         let show_filename = pending[pending_index] != 0;
         let depth = pending[pending_index + 1] as i64;
         let implicit = pending[pending_index + 2] != 0;
-        let path_start = pending_index + 3;
+        var root_device_valid = false;
+        var root_device: u64 = 0;
+        let header_length = if options.OneFileSystem { 12 } else { 3 };
+        if options.OneFileSystem {
+            root_device_valid = pending[pending_index + 3] != 0;
+            for byte_index in 8 {
+                root_device |= (pending[pending_index + 4 + byte_index] as u64) << (byte_index * 8);
+            }
+        }
+        let path_start = pending_index + header_length;
         let path_end_offset = find(pending[path_start..], "\n");
         if path_end_offset < 0 { report_error("internal path queue is invalid"); exit(2); }
         let path_end = path_start + path_end_offset;
@@ -7358,6 +7408,15 @@ fn main() {
             if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortAccessed, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
+            if options.OneFileSystem && root_device_valid && !implicit {
+                let device, ok = path_device(path);
+                if !ok {
+                    report_device_error(path);
+                    state.HadError = true;
+                    continue;
+                }
+                if device != root_device { continue; }
+            }
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
             if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
@@ -7379,6 +7438,15 @@ fn main() {
                 let child_is_directory = is_dir(child);
                 let child_exists = child_is_directory || file_exists(child);
                 let child_allowed = path_is_allowed(child, child_is_directory, options, state);
+                if child_is_directory && child_allowed && options.OneFileSystem && root_device_valid {
+                    let device, ok = path_device(child);
+                    if !ok {
+                        report_device_error(child);
+                        state.HadError = true;
+                        continue;
+                    }
+                    if device != root_device { continue; }
+                }
                 if child_is_symlink && options.FollowSymlinks && child_is_directory {
                     var ancestor: u8[4096] = [0; 4096];
                     let ancestor_length = gripgrep_symlink_loop_ancestor(child, ancestor, 4096);
@@ -7399,6 +7467,12 @@ fn main() {
                     child_pending.push(1);
                     child_pending.push((depth + 1) as u8);
                     child_pending.push(1);
+                    if options.OneFileSystem {
+                        child_pending.push(if root_device_valid { 1 } else { 0 });
+                        for byte_index in 8 {
+                            child_pending.push((root_device >> (byte_index * 8)) as u8);
+                        }
+                    }
                     child_pending.append(child);
                     child_pending.push('\n');
                 }

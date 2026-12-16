@@ -87,6 +87,18 @@ class GlobPortResultTests(unittest.TestCase):
 
 
 class UnitDocResultTests(unittest.TestCase):
+    def test_one_file_system_cases_map_to_cli_coverage(self) -> None:
+        walker = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::walk::tests::same_file_system"
+        )
+        flag = (
+            "unittests crates/core/main.rs [rg-adec4f15ac163288]"
+            "::flags::defs::test_one_file_system"
+        )
+        self.assertEqual(unit_doc_coverage_key(walker), "ignore-walking")
+        self.assertEqual(unit_doc_coverage_key(flag), "cli-options")
+
     def test_gitignore_path_parent_cases_map_to_cli_or_api_coverage(self) -> None:
         prefix = "tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-test]::"
         self.assertEqual(unit_doc_coverage_key(prefix + "test_files_in_root"), "ignore-walking")
