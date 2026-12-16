@@ -130,6 +130,19 @@ expect_interpolation() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_output() {
+    local label="$1"
+    local expected="$2"
+    shift 2
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
@@ -519,6 +532,14 @@ printf '\000match after\n' >> "$TASK_TMP/data/binary-late.txt"
 cp "$TASK_TMP/data/binary-late.txt" "$TASK_TMP/binary-late/hay"
 printf 'prefix abcdef\000suffix\n' > "$TASK_TMP/data/binary-mmap-near-nul.txt"
 printf 'abc Sherlock and Watson Sherlock\nplain Watson\n' > "$TASK_TMP/data/columns.txt"
+cat > "$TASK_TMP/printer-sherlock.txt" <<'EOF'
+For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+be, to a very large extent, the result of luck. Sherlock Holmes
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+EOF
+printf '%s' 'and exhibited clearly, with a label attached.' >> "$TASK_TMP/printer-sherlock.txt"
 mkdir -p "$TASK_TMP/data/byte-offset"
 printf 'before Sherlock\nnot match\nSherlock after\n' > "$TASK_TMP/data/byte-offset/sherlock"
 mkdir -p "$TASK_TMP/data/vimgrep"
@@ -1397,6 +1418,25 @@ cat > "$TASK_TMP/expected" <<'EOF'
 2:7:plain Watson
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+expect_printer_output printer-line-number \
+    $'1:For the Doctor Watsons of this world, as opposed to the Sherlock\n5:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --line-number Watson
+expect_printer_output printer-line-number-multiline \
+    $'1:For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n3:be, to a very large extent, the result of luck. Sherlock Holmes\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --line-number --multiline '(?s)Watson.+Watson'
+expect_printer_output printer-column-number \
+    $'16:For the Doctor Watsons of this world, as opposed to the Sherlock\n12:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --column --no-line-number Watson
+expect_printer_output printer-column-number-multiline \
+    $'16:For the Doctor Watsons of this world, as opposed to the Sherlock\n16:Holmeses, success in the province of detective work must always\n16:be, to a very large extent, the result of luck. Sherlock Holmes\n16:can extract a clew from a wisp of straw or a flake of cigar ash;\n16:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --column --no-line-number --multiline '(?s)Watson.+Watson'
+expect_printer_output printer-byte-offset \
+    $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n258:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --byte-offset --no-line-number Watson
+expect_printer_output printer-byte-offset-multiline \
+    $'0:For the Doctor Watsons of this world, as opposed to the Sherlock\n65:Holmeses, success in the province of detective work must always\n129:be, to a very large extent, the result of luck. Sherlock Holmes\n193:can extract a clew from a wisp of straw or a flake of cigar ash;\n258:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --byte-offset --no-line-number --multiline '(?s)Watson.+Watson'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

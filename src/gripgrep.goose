@@ -3403,7 +3403,7 @@ fn search_multiline_standard(
                 var column = 0;
                 for matched in matches {
                     if matched.StartLine <= line_index && matched.EndLine >= line_index {
-                        column = if matched.StartLine == line_index { matched.Start - record.Start + 1 } else { 0 };
+                        column = matched.Start - records[matched.StartLine].Start + 1;
                         break;
                     }
                 }

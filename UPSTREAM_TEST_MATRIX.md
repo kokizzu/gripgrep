@@ -867,10 +867,10 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::missing_crlf` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::no_match` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::jsont::tests::base64_basic` | Rust unit/doc | ported | pass | pass | Coverage: json-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::byte_offset_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::column_number_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::context_break_multiple_no_heading` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
@@ -882,8 +882,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_context_only_matching` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_context_only_matching_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::invert_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::line_number` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::line_number_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::line_number` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::line_number_multi_line` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_columns` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_columns_multi_line` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::max_columns_multi_line_preview` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
