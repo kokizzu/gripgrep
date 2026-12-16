@@ -396,6 +396,7 @@ printf '!foo\n' > "$TASK_TMP/custom-ignore-precedence/.customignore2"
 : > "$TASK_TMP/custom-ignore-precedence/bar"
 mkdir -p "$TASK_TMP/ignore-error-one/.git" "$TASK_TMP/ignore-error-both/.git" \
     "$TASK_TMP/ignore-error-partial/.git" "$TASK_TMP/ignore-error-partial-override/.git"
+mkdir -p "$TASK_TMP/ignore-empty"
 printf '{foo' > "$TASK_TMP/ignore-error-one/.gitignore"
 printf '{foo' > "$TASK_TMP/ignore-error-both/.gitignore"
 printf '{bar' > "$TASK_TMP/ignore-error-both/.ignore"
@@ -989,6 +990,32 @@ for fixture in ignore-error-one ignore-error-both ignore-error-partial ignore-er
         diff -u "$TASK_TMP/expected-warnings-normalized" "$TASK_TMP/actual-warnings-normalized"
     )
 done
+
+(
+    cd "$TASK_TMP/ignore-empty"
+    if run_isolated_rg --sort path --files > "$TASK_TMP/ignore-empty-expected" 2> "$TASK_TMP/ignore-empty-expected-errors"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --sort path --files > "$TASK_TMP/ignore-empty-actual" 2> "$TASK_TMP/ignore-empty-actual-errors"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq "$rg_status" ]] || {
+        printf 'empty search root exit status differs: rg=%s gg=%s\n' "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    [[ ! -s "$TASK_TMP/ignore-empty-expected" && ! -s "$TASK_TMP/ignore-empty-actual" ]] || {
+        printf 'empty search root unexpectedly listed files\n' >&2
+        exit 1
+    }
+    [[ ! -s "$TASK_TMP/ignore-empty-expected-errors" && ! -s "$TASK_TMP/ignore-empty-actual-errors" ]] || {
+        printf 'empty search root unexpectedly emitted diagnostics\n' >&2
+        exit 1
+    }
+)
 
 (
     cd "$TASK_TMP"
