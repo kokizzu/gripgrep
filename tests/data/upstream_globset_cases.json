@@ -452,6 +452,456 @@
       "expected_error": "ErrorKind::UnopenedAlternates"
     },
     {
+      "id": "allow_unclosed_class_single",
+      "kind": "regex-witness",
+      "pattern": "[",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1490,
+      "expected_regex": "^\\[$"
+    },
+    {
+      "id": "allow_unclosed_class_many",
+      "kind": "regex-witness",
+      "pattern": "[abc",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1491,
+      "expected_regex": "^\\[abc$"
+    },
+    {
+      "id": "allow_unclosed_class_empty1",
+      "kind": "regex-witness",
+      "pattern": "[]",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1492,
+      "expected_regex": "^\\[\\]$"
+    },
+    {
+      "id": "allow_unclosed_class_empty2",
+      "kind": "regex-witness",
+      "pattern": "[][",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1493,
+      "expected_regex": "^\\[\\]\\[$"
+    },
+    {
+      "id": "allow_unclosed_class_negated_unclosed",
+      "kind": "regex-witness",
+      "pattern": "[!",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1494,
+      "expected_regex": "^\\[!$"
+    },
+    {
+      "id": "allow_unclosed_class_negated_empty",
+      "kind": "regex-witness",
+      "pattern": "[!]",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1495,
+      "expected_regex": "^\\[!\\]$"
+    },
+    {
+      "id": "allow_unclosed_class_brace1",
+      "kind": "regex-witness",
+      "pattern": "{[abc,xyz}",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1496,
+      "expected_regex": "^(?:\\[abc|xyz)$"
+    },
+    {
+      "id": "allow_unclosed_class_brace2",
+      "kind": "regex-witness",
+      "pattern": "{[abc,[xyz}",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1502,
+      "expected_regex": "^(?:\\[abc|\\[xyz)$"
+    },
+    {
+      "id": "allow_unclosed_class_brace3",
+      "kind": "regex-witness",
+      "pattern": "{[abc],[xyz}",
+      "path": "",
+      "options": "UNCCLS",
+      "source_line": 1508,
+      "expected_regex": "^(?:[abc]|\\[xyz)$"
+    },
+    {
+      "id": "re_empty",
+      "kind": "regex-witness",
+      "pattern": "",
+      "path": "",
+      "options": "default",
+      "source_line": 1515,
+      "expected_regex": "^$"
+    },
+    {
+      "id": "re_casei",
+      "kind": "regex-witness",
+      "pattern": "a",
+      "path": "A",
+      "options": "CASEI",
+      "source_line": 1517,
+      "expected_regex": "(?i)^a$"
+    },
+    {
+      "id": "re_slash1",
+      "kind": "regex-witness",
+      "pattern": "?",
+      "path": "x",
+      "options": "SLASHLIT",
+      "source_line": 1519,
+      "expected_regex": "^[^/]$"
+    },
+    {
+      "id": "re_slash2",
+      "kind": "regex-witness",
+      "pattern": "*",
+      "path": "x",
+      "options": "SLASHLIT",
+      "source_line": 1520,
+      "expected_regex": "^[^/]*$"
+    },
+    {
+      "id": "re1",
+      "kind": "regex-witness",
+      "pattern": "a",
+      "path": "a",
+      "options": "default",
+      "source_line": 1522,
+      "expected_regex": "^a$"
+    },
+    {
+      "id": "re2",
+      "kind": "regex-witness",
+      "pattern": "?",
+      "path": "x",
+      "options": "default",
+      "source_line": 1523,
+      "expected_regex": "^.$"
+    },
+    {
+      "id": "re3",
+      "kind": "regex-witness",
+      "pattern": "*",
+      "path": "x",
+      "options": "default",
+      "source_line": 1524,
+      "expected_regex": "^.*$"
+    },
+    {
+      "id": "re4",
+      "kind": "regex-witness",
+      "pattern": "a?",
+      "path": "ax",
+      "options": "default",
+      "source_line": 1525,
+      "expected_regex": "^a.$"
+    },
+    {
+      "id": "re5",
+      "kind": "regex-witness",
+      "pattern": "?a",
+      "path": "xa",
+      "options": "default",
+      "source_line": 1526,
+      "expected_regex": "^.a$"
+    },
+    {
+      "id": "re6",
+      "kind": "regex-witness",
+      "pattern": "a*",
+      "path": "ax",
+      "options": "default",
+      "source_line": 1527,
+      "expected_regex": "^a.*$"
+    },
+    {
+      "id": "re7",
+      "kind": "regex-witness",
+      "pattern": "*a",
+      "path": "xa",
+      "options": "default",
+      "source_line": 1528,
+      "expected_regex": "^.*a$"
+    },
+    {
+      "id": "re8",
+      "kind": "regex-witness",
+      "pattern": "[*]",
+      "path": "*",
+      "options": "default",
+      "source_line": 1529,
+      "expected_regex": "^[\\*]$"
+    },
+    {
+      "id": "re9",
+      "kind": "regex-witness",
+      "pattern": "[+]",
+      "path": "+",
+      "options": "default",
+      "source_line": 1530,
+      "expected_regex": "^[\\+]$"
+    },
+    {
+      "id": "re10",
+      "kind": "regex-witness",
+      "pattern": "+",
+      "path": "+",
+      "options": "default",
+      "source_line": 1531,
+      "expected_regex": "^\\+$"
+    },
+    {
+      "id": "re11",
+      "kind": "regex-witness",
+      "pattern": "☃",
+      "path": "☃",
+      "options": "default",
+      "source_line": 1532,
+      "expected_regex": "^\\xe2\\x98\\x83$"
+    },
+    {
+      "id": "re12",
+      "kind": "regex-witness",
+      "pattern": "**",
+      "path": "x",
+      "options": "default",
+      "source_line": 1533,
+      "expected_regex": "^.*$"
+    },
+    {
+      "id": "re13",
+      "kind": "regex-witness",
+      "pattern": "**/",
+      "path": "",
+      "options": "default",
+      "source_line": 1534,
+      "expected_regex": "^.*$"
+    },
+    {
+      "id": "re14",
+      "kind": "regex-witness",
+      "pattern": "**/*",
+      "path": "x",
+      "options": "default",
+      "source_line": 1535,
+      "expected_regex": "^(?:/?|.*/).*$"
+    },
+    {
+      "id": "re15",
+      "kind": "regex-witness",
+      "pattern": "**/**",
+      "path": "x",
+      "options": "default",
+      "source_line": 1536,
+      "expected_regex": "^.*$"
+    },
+    {
+      "id": "re16",
+      "kind": "regex-witness",
+      "pattern": "**/**/*",
+      "path": "x",
+      "options": "default",
+      "source_line": 1537,
+      "expected_regex": "^(?:/?|.*/).*$"
+    },
+    {
+      "id": "re17",
+      "kind": "regex-witness",
+      "pattern": "**/**/**",
+      "path": "x",
+      "options": "default",
+      "source_line": 1538,
+      "expected_regex": "^.*$"
+    },
+    {
+      "id": "re18",
+      "kind": "regex-witness",
+      "pattern": "**/**/**/*",
+      "path": "x",
+      "options": "default",
+      "source_line": 1539,
+      "expected_regex": "^(?:/?|.*/).*$"
+    },
+    {
+      "id": "re19",
+      "kind": "regex-witness",
+      "pattern": "a/**",
+      "path": "a/x",
+      "options": "default",
+      "source_line": 1540,
+      "expected_regex": "^a/.*$"
+    },
+    {
+      "id": "re20",
+      "kind": "regex-witness",
+      "pattern": "a/**/**",
+      "path": "a/x",
+      "options": "default",
+      "source_line": 1541,
+      "expected_regex": "^a/.*$"
+    },
+    {
+      "id": "re21",
+      "kind": "regex-witness",
+      "pattern": "a/**/**/**",
+      "path": "a/x",
+      "options": "default",
+      "source_line": 1542,
+      "expected_regex": "^a/.*$"
+    },
+    {
+      "id": "re22",
+      "kind": "regex-witness",
+      "pattern": "a/**/b",
+      "path": "a/b",
+      "options": "default",
+      "source_line": 1543,
+      "expected_regex": "^a(?:/|/.*/)b$"
+    },
+    {
+      "id": "re23",
+      "kind": "regex-witness",
+      "pattern": "a/**/**/b",
+      "path": "a/b",
+      "options": "default",
+      "source_line": 1544,
+      "expected_regex": "^a(?:/|/.*/)b$"
+    },
+    {
+      "id": "re24",
+      "kind": "regex-witness",
+      "pattern": "a/**/**/**/b",
+      "path": "a/b",
+      "options": "default",
+      "source_line": 1545,
+      "expected_regex": "^a(?:/|/.*/)b$"
+    },
+    {
+      "id": "re25",
+      "kind": "regex-witness",
+      "pattern": "**/b",
+      "path": "b",
+      "options": "default",
+      "source_line": 1546,
+      "expected_regex": "^(?:/?|.*/)b$"
+    },
+    {
+      "id": "re26",
+      "kind": "regex-witness",
+      "pattern": "**/**/b",
+      "path": "b",
+      "options": "default",
+      "source_line": 1547,
+      "expected_regex": "^(?:/?|.*/)b$"
+    },
+    {
+      "id": "re27",
+      "kind": "regex-witness",
+      "pattern": "**/**/**/b",
+      "path": "b",
+      "options": "default",
+      "source_line": 1548,
+      "expected_regex": "^(?:/?|.*/)b$"
+    },
+    {
+      "id": "re28",
+      "kind": "regex-witness",
+      "pattern": "a**",
+      "path": "ax",
+      "options": "default",
+      "source_line": 1549,
+      "expected_regex": "^a.*.*$"
+    },
+    {
+      "id": "re29",
+      "kind": "regex-witness",
+      "pattern": "**a",
+      "path": "xa",
+      "options": "default",
+      "source_line": 1550,
+      "expected_regex": "^.*.*a$"
+    },
+    {
+      "id": "re30",
+      "kind": "regex-witness",
+      "pattern": "a**b",
+      "path": "axb",
+      "options": "default",
+      "source_line": 1551,
+      "expected_regex": "^a.*.*b$"
+    },
+    {
+      "id": "re31",
+      "kind": "regex-witness",
+      "pattern": "***",
+      "path": "xx",
+      "options": "default",
+      "source_line": 1552,
+      "expected_regex": "^.*.*.*$"
+    },
+    {
+      "id": "re32",
+      "kind": "regex-witness",
+      "pattern": "/a**",
+      "path": "/ax",
+      "options": "default",
+      "source_line": 1553,
+      "expected_regex": "^/a.*.*$"
+    },
+    {
+      "id": "re33",
+      "kind": "regex-witness",
+      "pattern": "/**a",
+      "path": "/xa",
+      "options": "default",
+      "source_line": 1554,
+      "expected_regex": "^/.*.*a$"
+    },
+    {
+      "id": "re34",
+      "kind": "regex-witness",
+      "pattern": "/a**b",
+      "path": "/axb",
+      "options": "default",
+      "source_line": 1555,
+      "expected_regex": "^/a.*.*b$"
+    },
+    {
+      "id": "re35",
+      "kind": "regex-witness",
+      "pattern": "{a,b}",
+      "path": "a",
+      "options": "default",
+      "source_line": 1556,
+      "expected_regex": "^(?:a|b)$"
+    },
+    {
+      "id": "re36",
+      "kind": "regex-witness",
+      "pattern": "{a,{b,c}}",
+      "path": "a",
+      "options": "default",
+      "source_line": 1557,
+      "expected_regex": "^(?:a|(?:b|c))$"
+    },
+    {
+      "id": "re37",
+      "kind": "regex-witness",
+      "pattern": "{{a,b},{c,d}}",
+      "path": "a",
+      "options": "default",
+      "source_line": 1558,
+      "expected_regex": "^(?:(?:a|b)|(?:c|d))$"
+    },
+    {
       "id": "match1",
       "kind": "matches",
       "pattern": "a",

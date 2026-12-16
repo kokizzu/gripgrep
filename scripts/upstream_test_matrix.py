@@ -24,8 +24,8 @@ LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
 RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
-    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 197 pinned globset match, syntax-error, token-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
-    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 223 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 197 have equivalent CLI cases.",
+    "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 236 pinned globset match, syntax-error, token-witness, regex-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
+    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 273 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 236 have equivalent CLI cases.",
     "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
     "ignore-walking": "Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows.",
@@ -51,11 +51,15 @@ INTERNAL_ONLY_COVERAGE = {
     "matcher-api",
 }
 GLOB_API_INTERNAL_TESTS = {
+    "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
+    "allow_unclosed_class_empty1", "allow_unclosed_class_empty2", "allow_unclosed_class_many",
+    "allow_unclosed_class_negated_empty", "allow_unclosed_class_negated_unclosed", "allow_unclosed_class_single",
     "basename_empty", "basename_parent_component", "class_excludes_separator",
     "class_excludes_separator_range", "class_includes_separator", "class_separator_range", "rseq2", "rseq4",
     "matchalt9", "matchalt10", "matchalt16", "matchbackslash4", "matchbackslash5",
     "matchbackslash6", "matchnot5", "matchnot18", "matchnot19", "matchnot24",
     "matchnot30", "matchpat3", "matchpat5", "matchpat6", "matchpat7", "matchrec6",
+    "re13", "re_empty",
     "matchrec8", "matchrec26",
 }
 

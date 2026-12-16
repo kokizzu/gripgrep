@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 
-INVOCATION = re.compile(r"\b(matches|nmatches|syntaxerr|syntax)!\s*\(")
+INVOCATION = re.compile(r"\b(matches|nmatches|syntaxerr|syntax|toregex)!\s*\(")
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CHAR_LITERAL = r"'(?:\\.|[^'\\])*'"
 TOKEN = re.compile(
@@ -55,9 +55,13 @@ def split_arguments(source: str) -> list[str]:
 
 def rust_string(expression: str) -> str:
     expression = expression.strip()
-    raw = re.fullmatch(r'r(#+)?"([\s\S]*)"\1', expression)
-    if raw:
-        return raw.group(2)
+    raw_prefix = re.match(r'^r(#+)?"', expression)
+    if raw_prefix:
+        hashes = raw_prefix.group(1) or ""
+        closing = '"' + hashes
+        if not expression.endswith(closing):
+            raise ValueError(f"unterminated Rust raw string, got {expression!r}")
+        return expression[raw_prefix.end():-len(closing)]
     if len(expression) < 2 or expression[0] != '"' or expression[-1] != '"':
         raise ValueError(f"expected Rust string literal, got {expression!r}")
     body = expression[1:-1]
@@ -140,6 +144,122 @@ def syntax_witness(pattern: str, expected_tokens: str) -> str:
     return "".join(witness)
 
 
+def find_glob_class_close(pattern: str, start: int) -> int:
+    index = start + 1
+    if index < len(pattern) and pattern[index] in "!^":
+        index += 1
+    if index < len(pattern) and pattern[index] == "]":
+        index += 1
+    while index < len(pattern):
+        if pattern.startswith("[:", index):
+            posix_end = pattern.find(":]", index + 2)
+            if posix_end >= 0:
+                index = posix_end + 2
+                continue
+        if pattern[index] == "]":
+            return index
+        index += 1
+    return -1
+
+
+def glob_class_pattern_witness(contents: str) -> str:
+    if contents.startswith("[:"):
+        posix_end = contents.find(":]")
+        if posix_end >= 0:
+            name = contents[2:posix_end]
+            witnesses = {
+                "alnum": "a", "alpha": "A", "blank": " ", "cntrl": "\t",
+                "digit": "0", "graph": "!", "lower": "a", "print": " ",
+                "punct": "!", "space": " ", "upper": "A", "xdigit": "0",
+            }
+            if name in witnesses:
+                return witnesses[name]
+    negated = contents.startswith(("!", "^"))
+    if negated:
+        contents = contents[1:]
+    if contents.startswith("]"):
+        positive = "]"
+    elif contents.startswith("-"):
+        positive = "-"
+    elif len(contents) >= 3 and contents[1] == "-":
+        positive = contents[0]
+    elif contents:
+        positive = contents[0]
+    else:
+        raise ValueError("cannot choose a witness for an empty glob class")
+    if not negated:
+        return positive
+    for candidate in "x0A!_ z9-":
+        if candidate not in contents:
+            return candidate
+    raise ValueError(f"could not choose a witness outside glob class {contents!r}")
+
+
+def find_glob_alternate(pattern: str, start: int) -> tuple[str, int]:
+    depth = 1
+    first_separator = -1
+    index = start + 1
+    escaped = False
+    while index < len(pattern):
+        char = pattern[index]
+        if escaped:
+            escaped = False
+            index += 1
+            continue
+        if char == "\\":
+            escaped = True
+        elif char == "[":
+            close = find_glob_class_close(pattern, index)
+            if close >= 0:
+                index = close + 1
+                continue
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                branch_end = first_separator if first_separator >= 0 else index
+                return pattern[start + 1:branch_end], index
+        elif char == "," and depth == 1 and first_separator < 0:
+            first_separator = index
+        index += 1
+    raise ValueError(f"unclosed glob alternate in {pattern!r}")
+
+
+def glob_pattern_witness(pattern: str) -> str:
+    witness: list[str] = []
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\" and index + 1 < len(pattern):
+            witness.append(pattern[index + 1])
+            index += 2
+        elif pattern.startswith("**/", index):
+            index += 3
+        elif pattern.startswith("**", index):
+            witness.append("x")
+            index += 2
+        elif char == "*" or char == "?":
+            witness.append("x")
+            index += 1
+        elif char == "[":
+            close = find_glob_class_close(pattern, index)
+            if close < 0:
+                raise ValueError(f"cannot make a CLI witness for unclosed class {pattern!r}")
+            witness.append(glob_class_pattern_witness(pattern[index + 1:close]))
+            index = close + 1
+        elif char == "{":
+            branch, close = find_glob_alternate(pattern, index)
+            witness.append(glob_pattern_witness(branch))
+            index = close + 1
+        elif char == "}":
+            index += 1
+        else:
+            witness.append(char)
+            index += 1
+    return "".join(witness)
+
+
 def invocation_end(source: str, open_paren: int) -> int:
     depth = 1
     quote: str | None = None
@@ -186,11 +306,23 @@ def extract(source_path: Path) -> list[dict[str, object]]:
             option_name = "default"
         is_syntax_error = match.group(1) == "syntaxerr"
         is_syntax = match.group(1) == "syntax"
+        is_regex = match.group(1) == "toregex"
+        pattern = rust_string(arguments[1])
+        if is_syntax_error:
+            path = ""
+        elif is_syntax:
+            path = syntax_witness(pattern, arguments[2])
+        elif is_regex:
+            path = "" if option_name == "UNCCLS" else glob_pattern_witness(pattern)
+            if option_name == "CASEI":
+                path = path.swapcase()
+        else:
+            path = rust_string(arguments[2])
         case = {
             "id": name,
-            "kind": "syntax-error" if is_syntax_error else "syntax-match" if is_syntax else match.group(1),
-            "pattern": rust_string(arguments[1]),
-            "path": "" if is_syntax_error else syntax_witness(rust_string(arguments[1]), arguments[2]) if is_syntax else rust_string(arguments[2]),
+            "kind": "syntax-error" if is_syntax_error else "syntax-match" if is_syntax else "regex-witness" if is_regex else match.group(1),
+            "pattern": pattern,
+            "path": path,
             "options": option_name,
             "source_line": source.count("\n", 0, match.start()) + 1,
         }
@@ -198,6 +330,8 @@ def extract(source_path: Path) -> list[dict[str, object]]:
             case["expected_error"] = arguments[2]
         if is_syntax:
             case["expected_tokens"] = arguments[2]
+        if is_regex:
+            case["expected_regex"] = rust_string(arguments[2])
         cases.append(case)
     depth_test = re.search(r"(?m)^\s*fn nested_alternates_depth_limit\(\)\s*\{", source)
     if depth_test:

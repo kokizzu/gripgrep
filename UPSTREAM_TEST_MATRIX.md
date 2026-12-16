@@ -19,8 +19,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `compressed-input` | Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; see tests/feature.rs::*invalid* and tests/regression.rs::*error* rows. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
-| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 223 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 197 have equivalent CLI cases. |
-| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 197 pinned globset match, syntax-error, token-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
+| `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 273 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 236 have equivalent CLI cases. |
+| `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 236 pinned globset match, syntax-error, token-witness, regex-witness, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
@@ -426,15 +426,15 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r900` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r93` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r99` | CLI integration | ported | pass | pass |  |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_empty1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_empty2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_many` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_unclosed` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_single` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace1` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace2` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_brace3` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_empty1` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_empty2` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_many` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_empty` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_negated_unclosed` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::allow_unclosed_class_single` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::any2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::basename_class` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
@@ -697,47 +697,47 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_nomatch2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_nomatch3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::posix_nomatch4` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re10` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re11` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re12` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re13` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re14` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re15` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re16` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re17` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re18` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re19` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re20` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re21` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re22` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re23` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re24` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re25` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re26` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re27` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re28` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re29` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re3` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re30` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re31` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re32` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re33` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re34` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re35` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re36` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re37` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re4` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re5` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re6` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re7` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re8` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re9` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_casei` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash1` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash2` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re10` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re11` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re12` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re13` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re14` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re15` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re16` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re17` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re18` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re19` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re20` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re21` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re22` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re23` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re24` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re25` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re26` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re27` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re28` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re29` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re30` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re31` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re32` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re33` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re34` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re35` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re36` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re37` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re4` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re5` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re6` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re7` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re8` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re9` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_casei` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_empty` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
+| `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::re_slash2` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq1` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq2` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: glob-api-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::glob::tests::rseq3` | Rust unit/doc | ported | pass | not-applicable | Coverage: glob-filtering |

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -25,6 +26,29 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
     option = str(case["options"])
     if case["kind"] == "syntax-match" and name in {"rseq2", "rseq4"}:
         return "internal-only", "GlobBuilder's trailing-slash regex semantics are not expressible by ripgrep CLI's directory-only glob handling"
+    if case["kind"] == "regex-witness" and option == "UNCCLS":
+        return "internal-only", "GlobBuilder's allow_unclosed_class setting has no ripgrep CLI equivalent"
+    if case["kind"] == "regex-witness" and name == "re_empty":
+        return "internal-only", "GlobBuilder accepts an empty pattern, while the CLI rejects empty glob arguments"
+    if case["kind"] == "regex-witness" and name == "re13":
+        return "internal-only", "GlobBuilder's trailing-slash regex semantics are not expressible by ripgrep CLI's directory-only glob handling"
+    if case["kind"] == "regex-witness":
+        expected_regex = str(case["expected_regex"]).removeprefix("(?-u)")
+
+        def decode_bytes(match: re.Match[str]) -> str:
+            values = re.findall(r"\\x([0-9a-fA-F]{2})", match.group(0))
+            try:
+                return re.escape(bytes(int(value, 16) for value in values).decode("utf-8"))
+            except UnicodeDecodeError:
+                return match.group(0)
+
+        expected_regex = re.sub(r"(?:\\x[0-9a-fA-F]{2})+", decode_bytes, expected_regex)
+        try:
+            expected_match = re.fullmatch(expected_regex, path) is not None
+        except re.error as error:
+            return "fail", f"cannot evaluate pinned regex witness: {error}"
+        if not expected_match:
+            return "fail", f"the pinned Rust regex does not match generated witness {path!r}"
     if case["kind"] == "depth-limit":
         case_root = root / f"{number:04d}-{name}"
         case_root.mkdir()
@@ -113,7 +137,7 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
         observed = any(line.startswith(relative + "/") for line in normalized)
     else:
         observed = relative in normalized
-    expected = case["kind"] in {"matches", "syntax-match"}
+    expected = case["kind"] in {"matches", "syntax-match", "regex-witness"}
     if completed.returncode not in (0, 1):
         detail = completed.stderr.decode("utf-8", errors="replace").strip()
         return "fail", f"gg exited {completed.returncode}: {detail}"
