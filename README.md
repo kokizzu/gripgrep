@@ -106,6 +106,10 @@ that executable when the command exits.
   then streams output from available `gzip`, `bzip2`, `xz`, `lz4`, `brotli`,
   `zstd`, or `uncompress` programs. Missing decoder programs leave input
   untouched; `--no-search-zip` disables decompression.
+- `--pre COMMAND` searches each file's preprocessor output, connecting the file
+  to the command's stdin and appending its path argument. Repeated `--pre-glob`
+  patterns limit which files invoke it; stdin is not preprocessed, and `--pre`
+  takes precedence over `--search-zip`.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`

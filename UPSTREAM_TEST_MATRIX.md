@@ -273,8 +273,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::no_ignore` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_ignore_hidden` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::no_parent_ignore_git` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::preprocessing` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::preprocessing_glob` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::preprocessing` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::preprocessing_glob` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::quiet` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::replace` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::replace_groups` | CLI integration | ported | pass | pass |  |
@@ -1368,8 +1368,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_path_separator` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pcre2` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pcre2_version` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pre` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pre_glob` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pre` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
+| `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pre_glob` | Rust unit/doc | ported | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_pretty` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_quiet` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::defs::test_regex_size_limit` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
@@ -1418,7 +1418,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 59)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/pattern.rs - pattern::patterns_from_reader (line 125)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
-| `Doc-tests grep_cli::crates/cli/src/process.rs - process::CommandReader (line 157)` | Rust unit/doc | pending | pass | not-applicable | Coverage: preprocessor |
+| `Doc-tests grep_cli::crates/cli/src/process.rs - process::CommandReader (line 157)` | Rust unit/doc | ported | pass | not-applicable | Coverage: preprocessor |
 | `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | pending | pass | not-applicable | Coverage: regex-matching |
 | `Doc-tests grep_printer::crates/printer/src/color.rs - color::UserColorSpec (line 136)` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `Doc-tests grep_printer::crates/printer/src/hyperlink/mod.rs - hyperlink::HyperlinkFormat (line 62)` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |

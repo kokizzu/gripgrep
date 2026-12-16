@@ -184,6 +184,49 @@ static int gripgrep_spawn_decompressor(int codec, const char *path, pid_t *pid, 
     return 0;
 }
 
+static int gripgrep_spawn_preprocessor(const char *program, const char *path, pid_t *pid, int *stdout_fd) {
+    int input_fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (input_fd < 0) return -1;
+    int pipefd[2];
+    if (pipe(pipefd) != 0) {
+        close(input_fd);
+        return -1;
+    }
+    if (fcntl(pipefd[0], F_SETFD, FD_CLOEXEC) != 0 || fcntl(pipefd[1], F_SETFD, FD_CLOEXEC) != 0) {
+        close(input_fd);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        return -1;
+    }
+
+    char *argv[] = {(char *)program, (char *)path, NULL};
+    posix_spawn_file_actions_t actions;
+    int error = posix_spawn_file_actions_init(&actions);
+    if (error != 0) {
+        close(input_fd);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        errno = error;
+        return -1;
+    }
+    error = posix_spawn_file_actions_adddup2(&actions, input_fd, STDIN_FILENO);
+    if (error == 0) error = posix_spawn_file_actions_adddup2(&actions, pipefd[1], STDOUT_FILENO);
+    if (error == 0 && input_fd != STDIN_FILENO) error = posix_spawn_file_actions_addclose(&actions, input_fd);
+    if (error == 0) error = posix_spawn_file_actions_addclose(&actions, pipefd[0]);
+    if (error == 0) error = posix_spawn_file_actions_addclose(&actions, pipefd[1]);
+    if (error == 0) error = posix_spawnp(pid, program, &actions, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    close(input_fd);
+    close(pipefd[1]);
+    if (error != 0) {
+        close(pipefd[0]);
+        errno = error;
+        return -1;
+    }
+    *stdout_fd = pipefd[0];
+    return 0;
+}
+
 static int gripgrep_wait_child(gripgrep_decompress_reader *reader) {
     if (reader->waited) return reader->exit_code;
     int status = 0;
@@ -221,6 +264,34 @@ int64_t gripgrep_decompress_open(gripgrep_bytes path) {
         free(c_path);
         return 0;
     }
+    free(c_path);
+    return (int64_t)(intptr_t)reader;
+}
+
+int64_t gripgrep_preprocess_open(gripgrep_bytes command, gripgrep_bytes path) {
+    if (!command.data || command.len <= 0 || !path.data || path.len <= 0
+        || (path.len == 1 && path.data[0] == '-')) return -1;
+    char *c_command = gripgrep_copy_path(command);
+    char *c_path = gripgrep_copy_path(path);
+    if (!c_command || !c_path) {
+        free(c_command);
+        free(c_path);
+        return -1;
+    }
+    gripgrep_decompress_reader *reader = calloc(1, sizeof(*reader));
+    if (!reader) {
+        free(c_command);
+        free(c_path);
+        return -1;
+    }
+    reader->stdout_fd = -1;
+    if (gripgrep_spawn_preprocessor(c_command, c_path, &reader->pid, &reader->stdout_fd) != 0) {
+        free(reader);
+        free(c_command);
+        free(c_path);
+        return -1;
+    }
+    free(c_command);
     free(c_path);
     return (int64_t)(intptr_t)reader;
 }

@@ -1388,6 +1388,65 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf '%s\n' 'binary file matches (found "\0" byte around offset 6)' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+if command -v xz >/dev/null 2>&1 && command -v xzcat >/dev/null 2>&1; then
+    mkdir -p "$TASK_TMP/preprocessor"
+    printf 'needle from compressed input\n' > "$TASK_TMP/preprocessor-source.txt"
+    xz -c "$TASK_TMP/preprocessor-source.txt" > "$TASK_TMP/preprocessor/compressed.xz"
+    printf 'needle from raw input\n' > "$TASK_TMP/preprocessor/raw.txt"
+
+    "$TASK_TMP/gg" --pre xzcat needle "$TASK_TMP/preprocessor/compressed.xz" > "$TASK_TMP/actual"
+    printf 'needle from compressed input\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+    cat > "$TASK_TMP/preprocessor-read-stdin" <<'EOF'
+#!/bin/sh
+cat
+EOF
+    chmod +x "$TASK_TMP/preprocessor-read-stdin"
+    "$TASK_TMP/gg" --pre="$TASK_TMP/preprocessor-read-stdin" needle "$TASK_TMP/preprocessor-source.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    "$TASK_TMP/gg" --pre="$TASK_TMP/preprocessor-read-stdin" needle \
+        "$TASK_TMP/preprocessor-source.txt" 0<&- > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+    cat > "$TASK_TMP/preprocessor-emit-match" <<'EOF'
+#!/bin/sh
+printf 'needle from the preprocessor\n'
+EOF
+    chmod +x "$TASK_TMP/preprocessor-emit-match"
+    printf 'no match here\n' > "$TASK_TMP/preprocessor/no-match.txt"
+    pre_status=0
+    "$TASK_TMP/gg" --pre "$TASK_TMP/preprocessor-emit-match" --no-pre needle \
+        "$TASK_TMP/preprocessor/no-match.txt" > "$TASK_TMP/actual" || pre_status=$?
+    [[ "$pre_status" -eq 1 ]] || { printf 'expected --no-pre exit 1, got %s\n' "$pre_status" >&2; exit 1; }
+    [[ ! -s "$TASK_TMP/actual" ]] || { printf '%s\n' '--no-pre unexpectedly printed output:' >&2; cat "$TASK_TMP/actual" >&2; exit 1; }
+
+    for empty_pre in "" "--pre="; do
+        pre_status=0
+        if [[ "$empty_pre" == "--pre=" ]]; then
+            "$TASK_TMP/gg" --pre "$TASK_TMP/preprocessor-emit-match" "$empty_pre" needle \
+                "$TASK_TMP/preprocessor/no-match.txt" > "$TASK_TMP/actual" || pre_status=$?
+        else
+            "$TASK_TMP/gg" --pre "$TASK_TMP/preprocessor-emit-match" --pre "$empty_pre" needle \
+                "$TASK_TMP/preprocessor/no-match.txt" > "$TASK_TMP/actual" || pre_status=$?
+        fi
+        [[ "$pre_status" -eq 1 ]] || { printf 'expected empty --pre to disable preprocessing (exit 1), got %s\n' "$pre_status" >&2; exit 1; }
+        [[ ! -s "$TASK_TMP/actual" ]] || { printf '%s\n' 'empty --pre unexpectedly printed output:' >&2; cat "$TASK_TMP/actual" >&2; exit 1; }
+    done
+
+    xz -c "$TASK_TMP/preprocessor-source.txt" > "$TASK_TMP/preprocessor/other.archive"
+    (
+        cd "$TASK_TMP/preprocessor"
+        "$TASK_TMP/gg" --pre xzcat --pre-glob '*.xz' --pre-glob '*.archive' -n needle | LC_ALL=C sort > "$TASK_TMP/actual"
+    )
+    printf 'compressed.xz:1:needle from compressed input\nother.archive:1:needle from compressed input\nraw.txt:1:needle from raw input\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+fi
+
+"$TASK_TMP/gg" --help > "$TASK_TMP/actual"
+rg -Fq -- '--pre COMMAND' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre' >&2; exit 1; }
+rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre-glob' >&2; exit 1; }
+
 "$TASK_TMP/gg" -C1 -A2 5 context-override.txt > "$TASK_TMP/actual"
 printf '4\n5\n6\n7\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
