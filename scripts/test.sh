@@ -938,6 +938,15 @@ head -c 600 /dev/zero > "$TASK_TMP/walk-max-filesize/baz"
 head -c 600 /dev/zero > "$TASK_TMP/walk-max-filesize/a/foo"
 head -c 500 /dev/zero > "$TASK_TMP/walk-max-filesize/a/bar"
 head -c 200 /dev/zero > "$TASK_TMP/walk-max-filesize/a/baz"
+mkdir -p "$TASK_TMP/walk-incremental-max-filesize/dir" \
+    "$TASK_TMP/walk-incremental-max-filesize-links"
+: > "$TASK_TMP/walk-incremental-max-filesize/empty"
+printf '12345' > "$TASK_TMP/walk-incremental-max-filesize/at-limit"
+printf '123456' > "$TASK_TMP/walk-incremental-max-filesize/over-limit"
+: > "$TASK_TMP/walk-incremental-max-filesize/dir/descendant"
+printf 'target contents are much longer than the size limit' \
+    > "$TASK_TMP/walk-incremental-max-filesize-links/target"
+ln -s target "$TASK_TMP/walk-incremental-max-filesize-links/link"
 mkdir -p "$TASK_TMP/walk-max-filesize-filter/a/skipdir"
 head -c 400 /dev/zero > "$TASK_TMP/walk-max-filesize-filter/keep"
 : > "$TASK_TMP/walk-max-filesize-filter/skip"
@@ -4023,6 +4032,31 @@ for size in 0 500 50000; do
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 done
 
+# Ported from ignore::incremental::tests::max_filesize.
+(
+    cd "$TASK_TMP/walk-incremental-max-filesize"
+    printf 'at-limit\ndir/descendant\nempty\n' \
+        > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-max-filesize 0 \
+        --sort path --max-filesize 5 --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-max-filesize-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-max-filesize-gg"
+)
+
+# Ported from ignore::incremental::tests::max_filesize_respects_follow_links.
+(
+    cd "$TASK_TMP/walk-incremental-max-filesize-links"
+    : > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-incremental-max-filesize-follow 1 \
+        --sort path --max-filesize 10 --files -L
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-max-filesize-follow-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-incremental-max-filesize-follow-gg"
+)
+
 # Ported from ignore::walk::tests::max_filesize_respects_filter_entry.
 for size in none 0 500; do
     options=(--glob '!**/skip' --glob '!**/skipdir/**')
@@ -4688,6 +4722,9 @@ expect_upstream_walk_status upstream-walk-ignored-broken-symlink 1 \
     -L "$TASK_TMP/walk-ignored-broken-symlink"
 expect_upstream_walk_status upstream-walk-ignored-broken-symlink-one-thread 1 \
     -L -j1 "$TASK_TMP/walk-ignored-broken-symlink"
+# Ported from ignore::incremental::tests::max_filesize_does_not_stat_ignored_file.
+expect_upstream_walk_status upstream-walk-ignored-broken-symlink-max-filesize 1 \
+    -L --max-filesize 0 "$TASK_TMP/walk-ignored-broken-symlink"
 expect_upstream_walk_status upstream-walk-hidden-broken-symlink 1 \
     -L "$TASK_TMP/walk-hidden-broken-symlink"
 expect_upstream_walk_status upstream-walk-hidden-broken-symlink-one-thread 1 \
