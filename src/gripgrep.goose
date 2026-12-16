@@ -249,6 +249,7 @@ root struct SearchOptions {
     EncodingMode:             i64 = ENCODING_AUTO,
     StartAnchor:              bool,
     EndAnchor:                bool,
+    AbsoluteStartAnchor:      bool,
     BoundaryMarker:           u8[>..],
     Hidden:                   bool,
     FollowSymlinks:           bool,
@@ -957,6 +958,15 @@ fn normalize_outer_word_boundaries(options: SearchOptions&) {
     options.RegexWordBoundaries = true;
 }
 
+fn normalize_absolute_start_anchor(options: SearchOptions&) {
+    if options.FixedStrings || options.PatternSet { return; }
+    let pattern = options.Pattern;
+    let prefix_length = if pattern.len >= 5 && pattern[..5] == "(?-u)" { 5 } else { 0 };
+    let body = pattern[prefix_length..];
+    if body.len < 2 || body[..2] != "\\A" { return; }
+    options.AbsoluteStartAnchor = true;
+}
+
 fn append_regex_pattern(output: u8[>..]&, pattern: const u8[:]) {
     let body = regex_pattern_body(pattern);
     var index = 0;
@@ -1046,6 +1056,7 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
         append_marker_pattern(pattern, marker);
         pattern.append("(?:");
         var body = regex_pattern_body(options.Pattern);
+        if options.AbsoluteStartAnchor && body.len >= 2 && body[..2] == "\\A" { body = body[2..]; }
         let start_anchor, end_anchor, valid_anchors = analyze_line_anchors(body);
         if valid_anchors {
             if start_anchor { body = body[1..]; }
@@ -1059,7 +1070,8 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
     if options.StartAnchor { append_marker_pattern(pattern, marker); }
     pattern.append("(?:");
     var body = regex_pattern_body(options.Pattern);
-    if options.StartAnchor { body = body[1..]; }
+    if options.AbsoluteStartAnchor && body.len >= 2 && body[..2] == "\\A" { body = body[2..]; }
+    if options.StartAnchor && body.len > 0 && body[0] == '^' { body = body[1..]; }
     if options.EndAnchor { body = body[..body.len - 1]; }
     append_regex_pattern(pattern, body);
     pattern.push(')');
@@ -2418,7 +2430,8 @@ fn process_line(
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
     if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
-    var selected = matches_line(text, options, expression);
+    var selected = options.AbsoluteStartAnchor && options.InvertMatch;
+    if !options.AbsoluteStartAnchor || line_number == 1 { selected = matches_line(text, options, expression); }
     if selected && max_count_reached(options, file_matches) { selected = false; }
     if options.StopOnNonmatch && file_matches > 0 && !selected {
         context.Stopped = true;
@@ -2540,7 +2553,7 @@ fn process_chunk(
 
 fn count_binary_chunk(
     chunk:       const u8[:], line: u8[>..]&, file_matches: i64&,
-    match_count: i64&,
+    match_count: i64&, line_number: i64&,
     options:     const SearchOptions&, expression: regex::Regex&,
 ) {
     var start = 0;
@@ -2552,13 +2565,16 @@ fn count_binary_chunk(
         }
         let newline = start + relative_newline;
         line.append(chunk[start..newline]);
-        if matches_line(line, options, expression) && !max_count_reached(options, file_matches) {
+        var selected = options.AbsoluteStartAnchor && options.InvertMatch;
+        if !options.AbsoluteStartAnchor || line_number == 1 { selected = matches_line(line, options, expression); }
+        if selected && !max_count_reached(options, file_matches) {
             file_matches += 1;
             if options.Count && (options.CountMatches || options.OnlyMatching) {
                 match_count += if options.InvertMatch { 1 } else { count_line_matches(line, options, expression) };
             }
         }
         line = [];
+        line_number += 1;
         start = newline + 1;
     }
 }
@@ -2588,6 +2604,7 @@ fn search_binary_file(
     var offset = 0;
     var line: u8[>..] = [];
     var file_matches = 0;
+    var line_number = 1;
     state.MatchCount = 0;
     while true {
         var chunk: u8[>..] = [];
@@ -2607,10 +2624,12 @@ fn search_binary_file(
         if count == 0 { break; }
         offset += count;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        count_binary_chunk(chunk, line, file_matches, state.MatchCount, options, expression);
+        count_binary_chunk(chunk, line, file_matches, state.MatchCount, line_number, options, expression);
     }
     finish_decompress_reader(path, decompress_handle, state);
-    if line.len > 0 && matches_line(line, options, expression) && !max_count_reached(options, file_matches) {
+    var selected = options.AbsoluteStartAnchor && options.InvertMatch;
+    if line.len > 0 && (!options.AbsoluteStartAnchor || line_number == 1) { selected = matches_line(line, options, expression); }
+    if line.len > 0 && selected && !max_count_reached(options, file_matches) {
         file_matches += 1;
         if options.Count && (options.CountMatches || options.OnlyMatching) {
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(line, options, expression) };
@@ -3214,9 +3233,9 @@ fn search_stdin(
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
             binary_mode = true;
             nul_offset = input_offset + relative_nul;
-            count_binary_chunk(chunk[safe_bytes..], line, file_matches, state.MatchCount, options, expression);
+            count_binary_chunk(chunk[safe_bytes..], line, file_matches, state.MatchCount, next_line, options, expression);
         } else if binary_mode {
-            count_binary_chunk(chunk, line, file_matches, state.MatchCount, options, expression);
+            count_binary_chunk(chunk, line, file_matches, state.MatchCount, next_line, options, expression);
         } else {
             process_chunk(path, show_filename, chunk, line, next_line, next_offset,
                 options, expression, file_matches, state, context, output);
@@ -3237,7 +3256,7 @@ fn search_stdin(
         if final_chunk.len > 0 {
             if options.Json { state.JsonFileBytesSearched += final_chunk.len; }
             if binary_mode {
-                count_binary_chunk(final_chunk, line, file_matches, state.MatchCount, options, expression);
+                count_binary_chunk(final_chunk, line, file_matches, state.MatchCount, next_line, options, expression);
             } else {
                 process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
                     options, expression, file_matches, state, context, output);
@@ -3252,7 +3271,9 @@ fn search_stdin(
             if end > 0 && line[end - 1] == record_terminator(options) { end -= 1; }
             if options.Crlf && end > 0 && line[end - 1] == '\r' { end -= 1; }
             let text = line[..end];
-            if matches_line(text, options, expression) {
+            var selected = options.AbsoluteStartAnchor && options.InvertMatch;
+            if !options.AbsoluteStartAnchor || next_line == 1 { selected = matches_line(text, options, expression); }
+            if selected {
                 file_matches += 1;
                 if options.Count && (options.CountMatches || options.OnlyMatching) {
                     state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
@@ -5089,6 +5110,7 @@ fn main() {
         }
     }
     normalize_outer_word_boundaries(options);
+    normalize_absolute_start_anchor(options);
     if options.ReplacementSet { collect_capture_names(options.Pattern, options.CaptureNames); }
 
     var path_data: u8[>..]      = [];
@@ -5140,7 +5162,7 @@ fn main() {
             report_error("line anchors are supported only at outer pattern boundaries without top-level alternation");
             exit(2);
         }
-        options.StartAnchor = start_anchor;
+        options.StartAnchor = start_anchor || options.AbsoluteStartAnchor;
         options.EndAnchor = end_anchor;
         if options.StartAnchor || options.EndAnchor {
             options.BoundaryMarker = default_boundary_marker(options.StartAnchor, options.EndAnchor);
