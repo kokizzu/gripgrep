@@ -137,6 +137,16 @@ def extract(source_path: Path) -> list[dict[str, object]]:
         if is_syntax_error:
             case["expected_error"] = arguments[2]
         cases.append(case)
+    depth_test = re.search(r"(?m)^\s*fn nested_alternates_depth_limit\(\)\s*\{", source)
+    if depth_test:
+        cases.append({
+            "id": "nested_alternates_depth_limit",
+            "kind": "depth-limit",
+            "pattern": "",
+            "path": "a",
+            "options": "default",
+            "source_line": source.count("\n", 0, depth_test.start()) + 1,
+        })
     if not cases:
         raise ValueError(f"no glob match examples found in {source_path}")
     return cases

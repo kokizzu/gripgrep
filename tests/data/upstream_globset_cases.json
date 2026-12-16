@@ -1466,6 +1466,14 @@
       "path": "-",
       "options": "default",
       "source_line": 1784
+    },
+    {
+      "id": "nested_alternates_depth_limit",
+      "kind": "depth-limit",
+      "pattern": "",
+      "path": "a",
+      "options": "default",
+      "source_line": 1432
     }
   ]
 }

@@ -23,6 +23,29 @@ def run_case(binary: Path, root: Path, case: dict[str, object], number: int) -> 
     path = str(case["path"])
     pattern = str(case["pattern"])
     option = str(case["options"])
+    if case["kind"] == "depth-limit":
+        case_root = root / f"{number:04d}-{name}"
+        case_root.mkdir()
+        (case_root / path).write_text("probe\n", encoding="utf-8")
+        environment = os.environ.copy()
+        environment.pop("RIPGREP_CONFIG_PATH", None)
+        for depth, should_match in ((100, True), (101, False), (14_000, False)):
+            nested = "{" * depth + path + "}" * depth
+            completed = subprocess.run(
+                [str(binary), "--files", "--hidden", "--no-ignore", "--glob", "/" + nested, "."],
+                cwd=case_root,
+                env=environment,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            diagnostic = completed.stderr.decode("utf-8", errors="replace").lower()
+            matched = completed.returncode == 0 and bool(completed.stdout.strip())
+            if should_match and not matched:
+                return "fail", f"depth {depth} should match; exit {completed.returncode}: {diagnostic.strip()}"
+            if not should_match and (completed.returncode != 2 or "glob" not in diagnostic):
+                return "fail", f"depth {depth} should be rejected as a glob; exit {completed.returncode}: {diagnostic.strip()}"
+        return "pass", "accepted depth 100; rejected depths 101 and 14000"
     if case["kind"] == "syntax-error":
         case_root = root / f"{number:04d}-{name}"
         case_root.mkdir()
