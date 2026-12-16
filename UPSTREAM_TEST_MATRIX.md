@@ -30,7 +30,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
-| `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, and scripts/test.sh's line-buffer EOF, final-terminator, and empty-line cases. |
+| `line-buffer-internals` | Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases. |
+| `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's line-buffer EOF, final-terminator, and empty-line cases. |
 | `matcher-api` | Internal-only: ripgrep's Rust Matcher trait is not part of the Goose command interface. Its matching semantics map to regex-matching cases. |
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows. |
@@ -995,23 +996,23 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_basics2` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_basics3` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_basics4` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert4` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_none` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit4` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit5` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert3` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_convert4` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_none` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit3` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit4` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_binary_quit5` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_empty` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity1` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity2` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity3` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_small_capacity` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_zero_capacity` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::replace` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_limited_capacity3` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_small_capacity` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::buffer_zero_capacity` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::line_buffer::tests::replace` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: line-buffer-internals |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::lines::tests::line_count` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::lines::tests::line_iter` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::lines::tests::line_iter_empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: line-search |

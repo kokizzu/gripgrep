@@ -151,6 +151,35 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "printer-api-internals"
                 )
 
+    def test_line_buffer_private_cases_map_to_internal_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::line_buffer::tests::"
+        )
+        names = (
+            "buffer_zero_capacity",
+            "buffer_small_capacity",
+            "buffer_limited_capacity1",
+            "buffer_limited_capacity2",
+            "buffer_limited_capacity3",
+            "buffer_binary_none",
+            "buffer_binary_quit1",
+            "buffer_binary_quit2",
+            "buffer_binary_quit3",
+            "buffer_binary_quit4",
+            "buffer_binary_quit5",
+            "buffer_binary_convert1",
+            "buffer_binary_convert2",
+            "buffer_binary_convert3",
+            "buffer_binary_convert4",
+            "replace",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "line-buffer-internals"
+                )
+
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
