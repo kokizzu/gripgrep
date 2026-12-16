@@ -163,6 +163,10 @@ mkdir -p "$TASK_TMP/ignore-exclude/.git/info"
 printf 'foo\n' > "$TASK_TMP/ignore-exclude/.git/info/exclude"
 : > "$TASK_TMP/ignore-exclude/foo"
 : > "$TASK_TMP/ignore-exclude/bar"
+mkdir -p "$TASK_TMP/ignore-recursive/foo/bar"
+: > "$TASK_TMP/ignore-recursive/.git"
+printf '**/bar/*\n' > "$TASK_TMP/ignore-recursive/.gitignore"
+printf 'quux\n' > "$TASK_TMP/ignore-recursive/foo/bar/baz"
 mkdir -p "$TASK_TMP/worktree/repo/.git/info" "$TASK_TMP/worktree/repo/.git/worktrees/repotree" "$TASK_TMP/worktree/repotree"
 printf 'ignored\n' > "$TASK_TMP/worktree/repo/.git/info/exclude"
 printf '../..\n' > "$TASK_TMP/worktree/repo/.git/worktrees/repotree/commondir"
@@ -647,6 +651,30 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 printf 'ignore-require-git/bar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+set +e
+(
+    cd "$TASK_TMP/ignore-recursive"
+    "$TASK_TMP/gg" -l quux > "$TASK_TMP/actual"
+)
+status=$?
+set -e
+[[ "$status" -ne 0 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected recursive ignore to exclude the nested file from repo root, got status %s\n' "$status" >&2
+    exit 1
+}
+set +e
+(
+    cd "$TASK_TMP/ignore-recursive/foo"
+    "$TASK_TMP/gg" -l quux > "$TASK_TMP/actual"
+)
+status=$?
+set -e
+[[ "$status" -ne 0 && ! -s "$TASK_TMP/actual" ]] || {
+    printf 'expected ancestor recursive ignore to exclude the nested file, got status %s\n' "$status" >&2
+    cat "$TASK_TMP/actual" >&2
+    exit 1
+}
 
 (
     cd "$TASK_TMP"

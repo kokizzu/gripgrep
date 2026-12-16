@@ -156,18 +156,20 @@ struct WorkPath {
 }
 
 struct IgnoreRule {
-    Include:         bool = false,
-    DirectoryOnly:   bool = false,
-    Anchored:        bool = false,
-    HasSlash:        bool = false,
-    CaseInsensitive: bool = false,
-    BaseStart:       i64  = 0,
-    BaseEnd:         i64  = 0,
-    PatternStart:    i64  = 0,
-    PatternEnd:      i64  = 0,
-    TypeRank:        i64  = 0,
-    Depth:           i64  = 0,
-    Sequence:        i64  = 0,
+    Include:          bool = false,
+    DirectoryOnly:    bool = false,
+    Anchored:         bool = false,
+    HasSlash:         bool = false,
+    CaseInsensitive:  bool = false,
+    MatchPrefixStart: i64  = 0,
+    MatchPrefixEnd:   i64  = 0,
+    BaseStart:        i64  = 0,
+    BaseEnd:          i64  = 0,
+    PatternStart:     i64  = 0,
+    PatternEnd:       i64  = 0,
+    TypeRank:         i64  = 0,
+    Depth:            i64  = 0,
+    Sequence:         i64  = 0,
 }
 
 struct CaptureName { Name: const u8[:], Index: i64 }
@@ -833,6 +835,20 @@ fn ignore_rule_matches(
     let relative, inside = relative_to_base(path, rules_text[rule.BaseStart..rule.BaseEnd]);
     if !inside || relative.len == 0 { return false; }
     let pattern = rules_text[rule.PatternStart..rule.PatternEnd];
+    let prefix = rules_text[rule.MatchPrefixStart..rule.MatchPrefixEnd];
+    if prefix.len > 0 {
+        var match_path: u8[>..] = [];
+        match_path.append(prefix);
+        match_path.push('/');
+        match_path.append(relative);
+        if ignore_rule_matches_one(rule, pattern, match_path, is_directory) { return true; }
+        for slash in match_path.len {
+            if match_path[slash] == '/' && ignore_rule_matches_one(rule, pattern, match_path[..slash], true) {
+                return true;
+            }
+        }
+        return false;
+    }
     if ignore_rule_matches_one(rule, pattern, relative, is_directory) { return true; }
     for slash in relative.len {
         if relative[slash] == '/' && ignore_rule_matches_one(rule, pattern, relative[..slash], true) { return true; }
@@ -3720,6 +3736,7 @@ fn ignore_file_line(
         if line.len > 0 && line[line.len - 1] == '\\' { line = line[..line.len - 1]; }
     }
     var inherited_all = false;
+    var match_prefix: u8[>..] = [];
     if inherited_prefix.len > 0 && (anchored || find(line, "/") >= 0) {
         if line == inherited_prefix {
             if !directory_only { return; }
@@ -3731,6 +3748,8 @@ fn ignore_file_line(
             && line[inherited_prefix.len] == '/' {
             line = line[inherited_prefix.len + 1..];
             anchored = true;
+        } else if line.len >= 3 && line[..3] == "**/" {
+            match_prefix.append(inherited_prefix);
         } else {
             return;
         }
@@ -3746,6 +3765,9 @@ fn ignore_file_line(
     rule.Depth = depth;
     state.IgnoreSequence += 1;
     rule.Sequence = state.IgnoreSequence;
+    rule.MatchPrefixStart = state.IgnoreText.len;
+    state.IgnoreText.append(match_prefix);
+    rule.MatchPrefixEnd = state.IgnoreText.len;
     rule.BaseStart = state.IgnoreText.len;
     state.IgnoreText.append(base);
     rule.BaseEnd = state.IgnoreText.len;
