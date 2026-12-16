@@ -4127,6 +4127,20 @@ diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'null-data.txt:bar\000' > "$TASK_TMP/expected"
 diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+printf 'foo\r\nbar\000' > "$TASK_TMP/data/crlf-null-data-precedence.txt"
+expect_upstream_walk_result crlf-then-null-data-precedence 1 \
+    --crlf --null-data '^bar' "$TASK_TMP/data/crlf-null-data-precedence.txt"
+
+printf 'foo\000bar\r\n' > "$TASK_TMP/data/null-data-crlf-precedence.txt"
+expect_upstream_walk_result null-data-then-crlf-precedence 1 \
+    --null-data --crlf '^bar' "$TASK_TMP/data/null-data-crlf-precedence.txt"
+
+printf 'foo\000bar\n' > "$TASK_TMP/data/null-data-no-crlf-precedence.txt"
+expect_upstream_walk_result null-data-then-no-crlf 0 \
+    --null-data --no-crlf '^foo$' "$TASK_TMP/data/null-data-no-crlf-precedence.txt"
+expect_upstream_walk_result null-data-crlf-no-crlf-precedence 1 \
+    --null-data --crlf --no-crlf '^foo$' "$TASK_TMP/data/null-data-no-crlf-precedence.txt"
+
 "$TASK_TMP/gg" --null-data --with-filename -C 1 hit null-data-context.txt > "$TASK_TMP/actual"
 rg --null-data --no-heading --with-filename -C 1 hit null-data-context.txt > "$TASK_TMP/expected"
 diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"

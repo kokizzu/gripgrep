@@ -6861,8 +6861,10 @@ fn main() {
             options.Null = true;
         } else if !after_double_dash && argument == "--null-data" {
             options.NullData = true;
+            options.Crlf = false;
         } else if !after_double_dash && argument == "--crlf" {
             options.Crlf = true;
+            options.NullData = false;
         } else if !after_double_dash && argument == "--no-crlf" {
             options.Crlf = false;
         } else if !after_double_dash && argument == "--stop-on-nonmatch" {
