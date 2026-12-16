@@ -1519,6 +1519,27 @@ expect_printer_two_path_search_output printer-heading-multiple \
 expect_printer_two_path_search_output printer-no-heading-multiple \
     $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\nsherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
     --no-heading
+expect_printer_output printer-invert \
+    $'2:Holmeses, success in the province of detective work must always\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --line-number --invert-match Sherlock
+expect_printer_output printer-invert-multiline \
+    $'2:Holmeses, success in the province of detective work must always\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --multiline --line-number --invert-match '(?s:.{0})Sherlock'
+expect_printer_output printer-invert-context \
+    $'1-For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n3-be, to a very large extent, the result of luck. Sherlock Holmes\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --line-number --invert-match --before-context=1 --after-context=1 Sherlock
+expect_printer_output printer-invert-context-multiline \
+    $'1-For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n3-be, to a very large extent, the result of luck. Sherlock Holmes\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --multiline --line-number --invert-match --before-context=1 --after-context=1 '(?s:.{0})Sherlock'
+expect_printer_output printer-invert-context-multiline-max-count \
+    $'1-For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n3-be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --multiline --line-number --invert-match --before-context=1 --after-context=1 --max-count=1 '(?s:.{0})Sherlock'
+expect_printer_output printer-invert-context-only-matching \
+    $'1-Sherlock\n2:Holmeses, success in the province of detective work must always\n3-Sherlock\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --only-matching --line-number --invert-match --before-context=1 --after-context=1 Sherlock
+expect_printer_output printer-invert-context-only-matching-multiline \
+    $'1-Sherlock\n2:Holmeses, success in the province of detective work must always\n3-Sherlock\n4:can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6:and exhibited clearly, with a label attached.\n' \
+    --multiline --only-matching --line-number --invert-match --before-context=1 --after-context=1 '(?s:.{0})Sherlock'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
@@ -3048,6 +3069,19 @@ jq -e -s 'length == 4 and .[0].type == "begin" and .[1].type == "match" and .[1]
 
 "$TASK_TMP/gg" --json --multiline -C1 '\.a[0-9]\n\.b[0-9]|\.c[0-9]' json-multiline.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 7 and .[1].type == "context" and .[1].data.lines.text == "pre\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == ".a1\n.b2 .a3\n.b4\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 4 and .[2].data.submatches[0].match.text == ".a1\n.b2" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 7 and .[2].data.submatches[1].match.text == ".a3\n.b4" and .[2].data.submatches[1].start == 8 and .[2].data.submatches[1].end == 15 and .[3].data.lines.text == ".c5\n" and .[3].data.absolute_offset == 20 and .[4].type == "context" and .[4].data.lines.text == "post\n" and .[4].data.absolute_offset == 24 and .[5].type == "end" and .[6].type == "summary"' "$TASK_TMP/actual" > /dev/null
+
+(
+    cd "$TASK_TMP/data"
+    run_isolated_rg --json --multiline -C1 --invert-match Sherlock sherlock
+) > "$TASK_TMP/invert-json-expected"
+(
+    cd "$TASK_TMP/data"
+    "$TASK_TMP/gg" --json --multiline -C1 --invert-match Sherlock sherlock
+) > "$TASK_TMP/invert-json-actual"
+jq -s -S -c '[.[] | select(.type == "match" or .type == "context") | {type, data: {lines: .data.lines.text, line_number: .data.line_number, absolute_offset: .data.absolute_offset, submatches: [.data.submatches[]? | {start, end, match: .match.text}]}}]' "$TASK_TMP/invert-json-expected" > "$TASK_TMP/invert-json-expected-events"
+jq -s -S -c '[.[] | select(.type == "match" or .type == "context") | {type, data: {lines: .data.lines.text, line_number: .data.line_number, absolute_offset: .data.absolute_offset, submatches: [.data.submatches[]? | {start, end, match: .match.text}]}}]' "$TASK_TMP/invert-json-actual" > "$TASK_TMP/invert-json-actual-events"
+diff -u "$TASK_TMP/invert-json-expected-events" "$TASK_TMP/invert-json-actual-events"
+jq -e -s '[.[] | select(.type == "match") | .data.line_number] == [2, 4, 5, 6] and [.[] | select(.type == "context") | .data.line_number] == [1, 3] and ([.[] | select(.type == "match") | .data.submatches] | all(. == [])) and ([.[] | select(.type == "end") | .data.stats] | all(.matched_lines == 4 and .matches == 0))' "$TASK_TMP/invert-json-actual" > /dev/null
 
 "$TASK_TMP/gg" --json --multiline -C1 -r '[$0]' '\.a[0-9]\n\.b[0-9]|\.c[0-9]' json-multiline.txt > "$TASK_TMP/actual"
 jq -e -s '.[2].data.submatches[0].replacement.text == "[.a1\n.b2]" and .[2].data.submatches[1].replacement.text == "[.a3\n.b4]" and .[3].data.submatches[0].replacement.text == "[.c5]"' "$TASK_TMP/actual" > /dev/null

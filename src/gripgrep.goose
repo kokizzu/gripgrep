@@ -2831,7 +2831,7 @@ fn emit_json_line(
     format_int(row, absolute_offset);
     row.append(",\"submatches\":[");
     var separator = false;
-    if !context_line && !options.InvertMatch {
+    if (!context_line && !options.InvertMatch) || (context_line && options.InvertMatch) {
         var text = raw_line;
         if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
         if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
@@ -3110,8 +3110,58 @@ fn search_multiline_json(
     var groups:  MultiLineGroup[>..]  = [];
     collect_multiline_records(data, options, records);
     collect_multiline_matches(data, records, options, expression, matches);
-    let limited_matches = limit_multiline_matches(matches, options.MaxCount);
-    matches = copy(limited_matches);
+    if !options.InvertMatch {
+        let limited_matches = limit_multiline_matches(matches, options.MaxCount);
+        matches = copy(limited_matches);
+    } else {
+        var is_match:   bool[>..] = [];
+        var is_context: bool[>..] = [];
+        is_match.resize(records.len, false);
+        is_context.resize(records.len, false);
+        for matched in matches {
+            for line_index in matched.StartLine..matched.EndLine + 1 { is_match[line_index] = true; }
+        }
+        var selected_lines = 0;
+        for line_index in records.len {
+            if is_match[line_index] {
+                is_match[line_index] = false;
+            } else if max_count_reached(options, selected_lines) {
+                is_match[line_index] = false;
+            } else {
+                is_match[line_index] = true;
+                selected_lines += 1;
+            }
+        }
+        file_matches = selected_lines;
+        if file_matches > 0 { state.AnyMatch = true; }
+        state.JsonFileMatchedLines += file_matches;
+        for line_index in records.len {
+            if !is_match[line_index] { continue; }
+            let before_start = max(0, line_index - options.BeforeContext);
+            let after_end = min(records.len - 1, line_index + options.AfterContext);
+            if options.BeforeContext > 0 {
+                for context_index in before_start..line_index {
+                    if !is_match[context_index] { is_context[context_index] = true; }
+                }
+            }
+            if options.AfterContext > 0 {
+                for context_index in line_index + 1..after_end + 1 {
+                    if !is_match[context_index] { is_context[context_index] = true; }
+                }
+            }
+        }
+        for line_index in records.len {
+            let record = records[line_index];
+            if is_match[line_index] {
+                emit_json_line(path, data[record.Start..record.End], line_index + 1, record.Start,
+                    false, options, expression, state, output);
+            } else if is_context[line_index] {
+                emit_json_line(path, data[record.Start..record.End], line_index + 1, record.Start,
+                    true, options, expression, state, output);
+            }
+        }
+        return;
+    }
     group_multiline_matches(matches, groups);
     file_matches = matches.len;
     if matches.len > 0 { state.AnyMatch = true; }
@@ -3310,29 +3360,65 @@ fn search_multiline_standard(
     var groups:  MultiLineGroup[>..]  = [];
     collect_multiline_records(data, options, records);
     collect_multiline_matches(data, records, options, expression, matches);
-    let limited_matches = limit_multiline_matches(matches, options.MaxCount);
-    matches = copy(limited_matches);
+    if !options.InvertMatch {
+        let limited_matches = limit_multiline_matches(matches, options.MaxCount);
+        matches = copy(limited_matches);
+    }
     group_multiline_matches(matches, groups);
-    file_matches = matches.len;
-    if matches.len > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
-    if options.Stats && !options.Json { state.StatsMatches += matches.len; }
-    if options.Count && (options.CountMatches || options.OnlyMatching) { state.MatchCount = matches.len; }
-    if options.Quiet && !options.Stats && matches.len > 0 && !options.FilesWithoutMatch { exit(0); }
     var is_match:   bool[>..] = [];
     var is_context: bool[>..] = [];
     is_match.resize(records.len, false);
     is_context.resize(records.len, false);
     for group in groups {
         for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
-        let before_start = max(0, group.StartLine - options.BeforeContext);
-        let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
-        if options.BeforeContext > 0 {
-            for line_index in before_start..group.StartLine { is_context[line_index] = true; }
-        }
-        if options.AfterContext > 0 {
-            for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
+        if !options.InvertMatch {
+            let before_start = max(0, group.StartLine - options.BeforeContext);
+            let after_end = min(records.len - 1, group.EndLine + options.AfterContext);
+            if options.BeforeContext > 0 {
+                for line_index in before_start..group.StartLine { is_context[line_index] = true; }
+            }
+            if options.AfterContext > 0 {
+                for line_index in group.EndLine + 1..after_end + 1 { is_context[line_index] = true; }
+            }
         }
     }
+    if options.InvertMatch {
+        var selected_lines = 0;
+        for line_index in records.len {
+            if is_match[line_index] {
+                is_match[line_index] = false;
+            } else if max_count_reached(options, selected_lines) {
+                is_match[line_index] = false;
+            } else {
+                is_match[line_index] = true;
+                selected_lines += 1;
+            }
+        }
+        file_matches = selected_lines;
+        for line_index in records.len {
+            if !is_match[line_index] { continue; }
+            let before_start = max(0, line_index - options.BeforeContext);
+            let after_end = min(records.len - 1, line_index + options.AfterContext);
+            if options.BeforeContext > 0 {
+                for context_index in before_start..line_index {
+                    if !is_match[context_index] { is_context[context_index] = true; }
+                }
+            }
+            if options.AfterContext > 0 {
+                for context_index in line_index + 1..after_end + 1 {
+                    if !is_match[context_index] { is_context[context_index] = true; }
+                }
+            }
+        }
+    } else {
+        file_matches = matches.len;
+    }
+    if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
+    if options.Stats && !options.Json { state.StatsMatches += if options.InvertMatch { file_matches } else { matches.len }; }
+    if options.Count && (options.CountMatches || options.OnlyMatching) {
+        state.MatchCount = if options.InvertMatch { file_matches } else { matches.len };
+    }
+    if options.Quiet && !options.Stats && file_matches > 0 && !options.FilesWithoutMatch { exit(0); }
     if options.Passthru {
         for line_index in records.len {
             if !is_match[line_index] { is_context[line_index] = true; }
@@ -3375,7 +3461,7 @@ fn search_multiline_standard(
         if merge_replaced_groups && skip_merged_group_line[line_index] { continue; }
         if !is_match[line_index] && !is_context[line_index] { continue; }
         let line_number = line_index + 1;
-        if !options.Vimgrep && (!options.OnlyMatching || options.BeforeContext > 0 || options.AfterContext > 0) {
+        if context_enabled(options) && !options.Vimgrep && (!options.OnlyMatching || options.BeforeContext > 0 || options.AfterContext > 0) {
             separate_context_group(context, line_number, options, output);
         }
         let record = records[line_index];
@@ -3413,8 +3499,8 @@ fn search_multiline_standard(
             context.PrintedAny = true;
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
-            print_line_marked(path, show_filename, line_number, record.Start, data[record.Start..record.End], true, 0,
-                options, expression, output);
+            print_context_line(path, show_filename, line_number, record.Start,
+                data[record.Start..record.End], options, expression, output);
         }
         context.LastPrinted = last_printed_line;
     }
@@ -3539,7 +3625,7 @@ fn print_only_matching(
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path_at(row, path, options, line_number, match_start + 1);
-            row.push(if options.Null { 0 } else { ':' });
+            row.push(if options.Null { 0 } else if context_line { '-' } else { ':' });
         }
         if options.LineNumber {
             append_line_number(row, line_number, options);
@@ -3565,6 +3651,23 @@ fn print_only_matching(
         append_output(output, row);
         offset = match_end;
         last_end = match_end;
+    }
+}
+
+fn print_context_line(
+    path:            const u8[:], show_filename: bool, line_number: i64,
+    absolute_offset: i64, raw_line: const u8[:], options: const SearchOptions&,
+    expression:      regex::Regex&, output: u8[>..]&,
+) {
+    if options.OnlyMatching && options.InvertMatch {
+        var text = raw_line;
+        if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+        if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
+        print_only_matching(path, show_filename, line_number, absolute_offset, text,
+            options, expression, output, true, options.Crlf);
+    } else {
+        print_line_marked(path, show_filename, line_number, absolute_offset, raw_line,
+            true, 0, options, expression, output);
     }
 }
 
@@ -3687,7 +3790,8 @@ fn emit_before_context(
                 emit_json_line(path, raw, number, context.BeforeOffsets[number_index], true, options, expression, state, output);
             } else {
                 separate_context_group(context, number, options, output);
-                print_line_marked(path, show_filename, number, context.BeforeOffsets[number_index], context.BeforeText[start..end], true, 0, options, expression, output);
+                print_context_line(path, show_filename, number, context.BeforeOffsets[number_index],
+                    context.BeforeText[start..end], options, expression, output);
             }
             context.LastPrinted = number;
         }
@@ -3786,7 +3890,8 @@ fn process_line(
             emit_json_line(path, raw_line, line_number, absolute_offset, true, options, expression, state, output);
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
-            print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, true, 0, options, expression, output);
+            print_context_line(path, show_filename, line_number, absolute_offset,
+                raw_line, options, expression, output);
         }
         context.LastPrinted = line_number;
         context.PrintedAny = true;
@@ -3797,7 +3902,8 @@ fn process_line(
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
             separate_context_group(context, line_number, options, output);
-            print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, true, 0, options, expression, output);
+            print_context_line(path, show_filename, line_number, absolute_offset,
+                raw_line, options, expression, output);
         }
         context.LastPrinted = line_number;
     }
