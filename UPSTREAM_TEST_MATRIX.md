@@ -16,7 +16,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | Coverage key | Goose CLI cases or internal-only reason |
 | --- | --- |
 | `cli-options` | Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows. |
-| `compressed-input` | Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows. |
+| `compressed-input` | Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files. |
+| `decompression-matcher-internals` | Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
 | `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
 | `glob-api-internals` | Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases. |
@@ -777,11 +778,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::matches_all_suffix` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-internals |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::set_does_not_remember` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `unittests src/lib.rs [globset-bc54bc9929a02454]::tests::set_works` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::empty_matcher_without_defaults_matches_nothing` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::ignores_unassociated_extensions` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::last_matching_command_takes_precedence` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matches_associated_extensions` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matching_uses_full_extension_not_substring` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::empty_matcher_without_defaults_matches_nothing` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::ignores_unassociated_extensions` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::last_matching_command_takes_precedence` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: decompression-matcher-internals |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matches_associated_extensions` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::decompress::tests::matching_uses_full_extension_not_substring` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::backslash` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::carriage` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::empty` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
@@ -1412,7 +1413,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests globset::crates/globset/src/lib.rs - (line 50)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `Doc-tests globset::crates/globset/src/lib.rs - GlobSet::matches_all (line 385)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
 | `Doc-tests globset::crates/globset/src/lib.rs - escape (line 1143)` | Rust unit/doc | pending | pass | not-applicable | Coverage: glob-filtering |
-| `Doc-tests grep_cli::crates/cli/src/decompress.rs - decompress::DecompressionReader (line 395)` | Rust unit/doc | pending | pass | not-applicable | Coverage: compressed-input |
+| `Doc-tests grep_cli::crates/cli/src/decompress.rs - decompress::DecompressionReader (line 395)` | Rust unit/doc | ported | pass | pass | Coverage: compressed-input |
 | `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::escape (line 21)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/escape.rs - escape::unescape (line 62)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 51)` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |

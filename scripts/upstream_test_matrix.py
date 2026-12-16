@@ -32,7 +32,8 @@ COVERAGE_DESCRIPTIONS = {
     "file-types": "Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows.",
     "ignore-cache": "Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases.",
     "cli-options": "Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows.",
-    "compressed-input": "Goose CLI behavior: archive/decompression selection; see tests/misc.rs::compressed_* rows.",
+    "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
+    "decompression-matcher-internals": "Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI.",
     "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, and tests/regression.rs::*replace* rows.",
     "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, and tests/regression.rs::*regex* or *look* rows.",
@@ -48,7 +49,7 @@ COVERAGE_DESCRIPTIONS = {
 }
 INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
-    "matcher-api",
+    "matcher-api", "decompression-matcher-internals",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -110,6 +111,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
         return "ignore-walking"
     if "[grep_cli-" in target:
         if name.startswith("decompress::"):
+            if name.endswith("last_matching_command_takes_precedence"):
+                return "decompression-matcher-internals"
             return "compressed-input"
         if name.startswith(("hostname::", "human::")):
             return "statistics"
