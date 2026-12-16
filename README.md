@@ -153,10 +153,10 @@ This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions or provide parallel search,
 PCRE2 or general Unicode regex semantics. Unicode simple case folding for
 regex literals uses the pinned `regex-syntax 0.8.12` Unicode 16.0.0 table;
-Unicode character classes and properties are not implemented, and word
-boundaries remain ASCII byte-based. The regex engine is byte-oriented, so
-`--no-unicode` disables the literal-fold expansion and `--unicode` re-enables
-it. The
+Unicode character classes, properties, and nested set classes are not
+implemented, and word boundaries remain ASCII byte-based. The regex engine is
+byte-oriented, so `--no-unicode` disables literal-fold expansion and
+`--unicode` re-enables it. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
 CLI compatibility, but the Goose backend currently searches sequentially.
 Global Git exclude files are loaded, and command-line glob patterns support

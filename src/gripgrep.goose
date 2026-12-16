@@ -1931,34 +1931,97 @@ fn regex_hex_escape_is_zero(pattern: const u8[:], start: i64) -> bool {
         }
         return has_digit && cursor < pattern.len && pattern[cursor] == '}';
     }
+    if pattern[start + 1] == 'u' {
+        if start + 6 > pattern.len { return false; }
+        for offset in 2..6 {
+            if hex_digit(pattern[start + offset]) != 0 { return false; }
+        }
+        return true;
+    }
     if pattern[start + 1] != 'x' || digits_start + 1 >= pattern.len { return false; }
     return hex_digit(pattern[digits_start]) == 0 && hex_digit(pattern[digits_start + 1]) == 0;
 }
 
+fn regex_escape_length(pattern: const u8[:], start: i64) -> i64 {
+    if start + 1 >= pattern.len { return 1; }
+    let escaped = pattern[start + 1];
+    if escaped == 'u' {
+        let _, consumed, valid = parse_unicode_regex_escape(pattern, start);
+        if valid { return consumed; }
+    } else if escaped == 'x' {
+        if start + 2 < pattern.len && pattern[start + 2] == '{' {
+            var index = start + 3;
+            while index < pattern.len && pattern[index] != '}' { index += 1; }
+            if index < pattern.len { return index + 1 - start; }
+        }
+        if start + 4 <= pattern.len { return 4; }
+    }
+    return 2;
+}
+
+fn regex_escape_is_nul(pattern: const u8[:], start: i64) -> bool {
+    if start + 1 >= pattern.len { return false; }
+    let escaped = pattern[start + 1];
+    if escaped == '0' { return true; }
+    if escaped == 'x' && regex_hex_escape_is_zero(pattern, start) { return true; }
+    if escaped == 'u' {
+        let codepoint, _, valid = parse_unicode_regex_escape(pattern, start);
+        return valid && codepoint == 0;
+    }
+    return false;
+}
+
+fn regex_class_contains_only_nul(pattern: const u8[:], start: i64) -> bool, i64 {
+    var index = start + 1;
+    var depth = 1;
+    while index < pattern.len {
+        if pattern[index] == '\\' {
+            index += regex_escape_length(pattern, index);
+        } else if pattern[index] == '[' {
+            depth += 1;
+            index += 1;
+        } else if pattern[index] == ']' {
+            depth -= 1;
+            index += 1;
+            if depth == 0 { break; }
+        } else {
+            index += 1;
+        }
+    }
+    if depth != 0 { return false, pattern.len; }
+    let end = index;
+    if start + 1 < end && pattern[start + 1] == '^' { return false, end; }
+    var has_nul = false;
+    var has_other = false;
+    index = start + 1;
+    while index < end - 1 {
+        if pattern[index] == '\\' {
+            if regex_escape_is_nul(pattern, index) { has_nul = true; }
+            else { has_other = true; }
+            index += regex_escape_length(pattern, index);
+        } else if pattern[index] == '[' {
+            has_other = true;
+            index += 1;
+        } else {
+            has_other = true;
+            index += 1;
+        }
+    }
+    return has_nul && !has_other, end;
+}
+
 fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
     var index = 0;
-    var in_class = false;
-    var negated_class = false;
     while index < pattern.len {
-        if pattern[index] == '\\' && index + 1 < pattern.len {
-            let escaped = pattern[index + 1];
-            let is_zero_hex = (escaped == 'x' || escaped == 'u') && regex_hex_escape_is_zero(pattern, index);
-            let is_zero_unicode = escaped == 'u' && index + 2 < pattern.len
-                && pattern[index + 2] == '{' && regex_hex_escape_is_zero(pattern, index);
-            if (!in_class || !negated_class)
-                && (is_zero_hex || is_zero_unicode || escaped == '0') { return true; }
-            index += 2;
-            continue;
-        }
-        if in_class {
-            if pattern[index] == ']' { in_class = false; negated_class = false; }
-            index += 1;
+        if pattern[index] == '\\' {
+            if regex_escape_is_nul(pattern, index) { return true; }
+            index += regex_escape_length(pattern, index);
             continue;
         }
         if pattern[index] == '[' {
-            in_class = true;
-            negated_class = index + 1 < pattern.len && pattern[index + 1] == '^';
-            index += if negated_class { 2 } else { 1 };
+            let only_nul, end = regex_class_contains_only_nul(pattern, index);
+            if only_nul { return true; }
+            index = max(index + 1, end);
             continue;
         }
         index += 1;

@@ -446,6 +446,7 @@ mkdir -p "$TASK_TMP/data/pathsep-root/foo"
 printf 'separator hit\n' > "$TASK_TMP/data/pathsep-root/foo/bar"
 printf 'prefix\000Needle after nul\n' > "$TASK_TMP/data/binary-with-match.txt"
 printf 'foo\n' > "$TASK_TMP/data/nul-pattern.txt"
+printf 'a\n' > "$TASK_TMP/data/nul-class.txt"
 printf '\xff\xfe\x00\x62' > "$TASK_TMP/data/encoding-utf16le.txt"
 printf '\xff\xfeA\x00B\x00' > "$TASK_TMP/data/encoding-offset-utf16le.txt"
 printf '\xff\xfe\x28\x04\x35\x04\x40\x04\x3b\x04\x3e\x04\x3a\x04\x20\x00\x25\x04\x3e\x04\x3b\x04\x3c\x04\x41\x04' > "$TASK_TMP/data/encoding-russian-utf16le.txt"
@@ -2192,16 +2193,57 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (
     cd "$TASK_TMP/data"
-    if "$TASK_TMP/gg" --with-filename 'foo\x00?' nul-pattern.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then status=0; else status=$?; fi
-    [[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
-        printf 'expected binary-mode NUL regex to fail, got status %s\n' "$status" >&2
-        cat "$TASK_TMP/actual" >&2
+    for pattern in '\x00' 'a\x00' '\x00b' 'a\x00b' '\x00|ab' 'ab|\x00' \
+        '\x00?' '(\x00)' '[\x00]' '\u0000' '\u{0}'; do
+        for runner in run_isolated_rg run_isolated_gg; do
+            if "$runner" --with-filename "$pattern" nul-pattern.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+                status=0
+            else
+                status=$?
+            fi
+            [[ "$status" -eq 2 && ! -s "$TASK_TMP/actual" ]] || {
+                printf 'expected %s to reject NUL-requiring pattern %s with status 2, got %s\n' \
+                    "$runner" "$pattern" "$status" >&2
+                exit 1
+            }
+            rg -iq 'NUL byte' "$TASK_TMP/error" || {
+                printf '%s rejected NUL-pattern case for an unrelated reason: %s\n' \
+                    "$runner" "$pattern" >&2
+                exit 1
+            }
+        done
+    done
+    if run_isolated_rg --with-filename '[^[^\x00]]' nul-pattern.txt \
+        > "$TASK_TMP/nested-class-rg" 2> "$TASK_TMP/nested-class-rg-error"; then
+        nested_rg_status=0
+    else
+        nested_rg_status=$?
+    fi
+    if run_isolated_gg --with-filename '[^[^\x00]]' nul-pattern.txt \
+        > "$TASK_TMP/nested-class-gg" 2> "$TASK_TMP/nested-class-gg-error"; then
+        nested_gg_status=0
+    else
+        nested_gg_status=$?
+    fi
+    [[ "$nested_rg_status" -eq 2 && "$nested_gg_status" -eq 2 \
+        && ! -s "$TASK_TMP/nested-class-rg" && ! -s "$TASK_TMP/nested-class-gg" ]] || {
+        printf 'expected both programs to reject the nested NUL class, got rg=%s gg=%s\n' \
+            "$nested_rg_status" "$nested_gg_status" >&2
         exit 1
     }
+    rg -iq 'NUL byte' "$TASK_TMP/nested-class-rg-error"
+    if rg -iq 'NUL byte' "$TASK_TMP/nested-class-gg-error"; then
+        printf 'expected Goose nested-class rejection to remain a regex syntax difference\n' >&2
+        exit 1
+    fi
     "$TASK_TMP/gg" --with-filename -a 'foo\x00?' nul-pattern.txt > "$TASK_TMP/actual"
     printf 'nul-pattern.txt:foo\n' > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
-    "$TASK_TMP/gg" --with-filename '[^\x00]' nul-pattern.txt > "$TASK_TMP/actual"
+    run_isolated_rg '[^\x00]' nul-class.txt > "$TASK_TMP/expected"
+    run_isolated_gg '[^\x00]' nul-class.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    run_isolated_rg '[\x00a]' nul-class.txt > "$TASK_TMP/expected"
+    run_isolated_gg '[\x00a]' nul-class.txt > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
