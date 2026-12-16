@@ -29,7 +29,7 @@ COVERAGE_DESCRIPTIONS = {
     "glob-internals": "Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helper assertions map to path display and relative-path behavior in tests/feature.rs::f275_pathsep and tests/regression.rs::*path* rows.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's path/parent, negation, and whitespace fixtures.",
-    "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
+    "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
     "file-types": "Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows.",
     "ignore-cache": "Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases.",
     "cli-options": "Goose CLI behavior: option parsing, precedence, config, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows.",
@@ -108,7 +108,11 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "path-helpers"
         if name.startswith(("default_types::", "types::")):
             return "file-types"
-        if name == "gitignore::tests::invalid_utf8_preserves_later_patterns":
+        if name in {
+            "gitignore::tests::empty_builder_preserves_root",
+            "gitignore::tests::invalid_utf8_preserves_later_patterns",
+            "gitignore::tests::root_directory",
+        }:
             return "ignore-api-internals"
         if name.startswith("incremental::") and any(token in name for token in ("compiled_matchers_are_reused", "compiled_multi")):
             return "ignore-cache"

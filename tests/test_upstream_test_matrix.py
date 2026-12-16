@@ -100,6 +100,12 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "ignore-api-internals")
 
+    def test_gitignore_root_builder_cases_map_to_api_coverage(self) -> None:
+        prefix = "unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::"
+        for name in ("empty_builder_preserves_root", "root_directory"):
+            with self.subTest(name=name):
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-api-internals")
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)
