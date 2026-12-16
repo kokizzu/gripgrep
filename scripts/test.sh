@@ -518,6 +518,8 @@ mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
     "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-prefix/foo" \
     "$TASK_TMP/pathutil-prefix/foobar" "$TASK_TMP/pathutil-ext"
 mkdir -p "$TASK_TMP/glob-case"
+mkdir -p "$TASK_TMP/globset-works/src/grep/src" "$TASK_TMP/globset-works/src/a" \
+    "$TASK_TMP/globset-works/tests" "$TASK_TMP/globset-memory"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/plain"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-basic/file.rs"
@@ -550,6 +552,17 @@ printf 'secret\n' > "$TASK_TMP/pathutil-prefix/foo/.gitignore"
 : > "$TASK_TMP/pathutil-ext/plain"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.HTML"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.html"
+: > "$TASK_TMP/globset-works/foo.c"
+: > "$TASK_TMP/globset-works/src/foo.c"
+: > "$TASK_TMP/globset-works/foo.rs"
+: > "$TASK_TMP/globset-works/tests/foo.rs"
+: > "$TASK_TMP/globset-works/src/foo.rs"
+: > "$TASK_TMP/globset-works/src/grep/src/main.rs"
+: > "$TASK_TMP/globset-works/src/lib.rs"
+: > "$TASK_TMP/globset-works/src/a/b.c"
+: > "$TASK_TMP/globset-memory/ZfooZquuxZ"
+: > "$TASK_TMP/globset-memory/XbarX"
+: > "$TASK_TMP/globset-memory/nada"
 
 (
     cd "$TASK_TMP/null-files"
@@ -1547,6 +1560,29 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     printf '../foobar/secret\n' > "$TASK_TMP/pathutil-prefix-trailing-known"
     compare_file_list_set pathutil-prefix-trailing "$TASK_TMP/pathutil-prefix-trailing-expected" \
         "$TASK_TMP/pathutil-prefix-trailing-actual" "$TASK_TMP/pathutil-prefix-trailing-known"
+)
+
+(
+    cd "$TASK_TMP/globset-works"
+    run_isolated_rg --sort path --files --glob 'src/**/*.rs' --glob '*.c' --glob 'src/lib.rs' \
+        > "$TASK_TMP/globset-works-expected"
+    run_isolated_gg --sort path --files --glob 'src/**/*.rs' --glob '*.c' --glob 'src/lib.rs' \
+        > "$TASK_TMP/globset-works-actual"
+    printf '%s\n' 'foo.c' 'src/a/b.c' 'src/foo.c' 'src/foo.rs' 'src/grep/src/main.rs' 'src/lib.rs' \
+        > "$TASK_TMP/globset-works-known"
+    compare_file_list_set globset-works "$TASK_TMP/globset-works-expected" \
+        "$TASK_TMP/globset-works-actual" "$TASK_TMP/globset-works-known"
+)
+
+(
+    cd "$TASK_TMP/globset-memory"
+    run_isolated_rg --sort path --files --glob '*foo*' --glob '*bar*' --glob '*quux*' \
+        > "$TASK_TMP/globset-memory-expected"
+    run_isolated_gg --sort path --files --glob '*foo*' --glob '*bar*' --glob '*quux*' \
+        > "$TASK_TMP/globset-memory-actual"
+    printf '%s\n' 'XbarX' 'ZfooZquuxZ' > "$TASK_TMP/globset-memory-known"
+    compare_file_list_set globset-memory "$TASK_TMP/globset-memory-expected" \
+        "$TASK_TMP/globset-memory-actual" "$TASK_TMP/globset-memory-known"
 )
 
 "$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"

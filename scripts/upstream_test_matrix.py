@@ -25,8 +25,8 @@ RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
     "glob-filtering": "Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
-    "glob-api-internals": "Internal-only: these GlobBuilder examples depend on API settings or path values not expressible through the ripgrep CLI (empty paths, empty patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, or builder-only options). All 275 extracted glob cases are retained in tests/data/upstream_globset_cases.json; 238 have equivalent CLI cases.",
-    "glob-internals": "Internal-only: Rust Glob APIs for literal, basename-token/literal, extension, required-extension, prefix, suffix extraction, and GlobSet prefilter metadata are not exposed by the Goose CLI. These are implementation optimizations; their user-visible matching semantics are covered by glob-filtering cases.",
+    "glob-api-internals": "Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, builder-only options, parent-component matcher candidates, empty GlobSets, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases.",
+    "glob-internals": "Internal-only: Rust Glob/GlobSet prefilter APIs and Rust Debug formatting are not exposed by the Goose CLI. This covers literal, basename-token/literal, extension, required-extension, prefix/suffix extraction, GlobSet prefilter metadata, and GlobSet builder debug output; user-visible matching semantics are covered by glob-filtering cases.",
     "path-helpers": "Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, and global excludesFile tilde-expansion fixtures.",
     "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
@@ -65,6 +65,11 @@ GLOB_API_INTERNAL_TESTS = {
     "re13", "re_empty",
     "matchrec8", "matchrec26",
 }
+GLOBSET_API_INTERNAL_TESTS = {
+    "tests::basename_regex_parent_component", "tests::default_set_is_empty_works",
+    "tests::empty_set_works", "tests::escape",
+}
+GLOBSET_INTERNAL_TESTS = {"tests::debug"}
 
 
 def unit_doc_coverage_key(identifier: str) -> str:
@@ -98,6 +103,10 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[globset-" in target:
         if name.startswith("pathutil::"):
             return "path-helpers"
+        if name in GLOBSET_API_INTERNAL_TESTS:
+            return "glob-api-internals"
+        if name in GLOBSET_INTERNAL_TESTS:
+            return "glob-internals"
         if name.startswith("glob::tests::") and name.rsplit("::", 1)[-1] in GLOB_API_INTERNAL_TESTS:
             return "glob-api-internals"
         if name.startswith("glob::tests::extract_"):
