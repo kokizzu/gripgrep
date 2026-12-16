@@ -37,7 +37,12 @@ def build_fixture(root: Path, cases: list[dict[str, object]]) -> set[str]:
         pattern = str(case["pattern"])
         if not pattern.endswith("\n"):
             pattern += "\n"
-        (case_root / ".gitignore").write_text(pattern, encoding="utf-8")
+        ignore_root = PurePosixPath(str(case.get("ignore_root", ".")))
+        if ignore_root.is_absolute() or ".." in ignore_root.parts:
+            raise ValueError(f"ignore root must stay inside its fixture: {case_id}")
+        pattern_root = case_root.joinpath(*ignore_root.parts)
+        pattern_root.mkdir(parents=True, exist_ok=True)
+        (pattern_root / ".gitignore").write_text(pattern, encoding="utf-8")
 
         relative = PurePosixPath(str(case["path"]))
         if relative.is_absolute() or ".." in relative.parts:
