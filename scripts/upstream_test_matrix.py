@@ -150,7 +150,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
                 return "decompression-matcher-internals"
             return "compressed-input"
         if name.startswith("hostname::"):
-            return "statistics"
+            return "hyperlink-output"
         if name.startswith("human::"):
             return "cli-options"
         if name.startswith("process::"):

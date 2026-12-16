@@ -797,7 +797,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nothing_simple` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::nul` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::tab` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
-| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::hostname::tests::print_hostname` | Rust unit/doc | pending | pass | not-applicable | Coverage: statistics |
+| `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::hostname::tests::print_hostname` | Rust unit/doc | pending | pass | not-applicable | Coverage: hyperlink-output |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_empty` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_non_digit` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `unittests src/lib.rs [grep_cli-e0f186df6af815e0]::human::tests::invalid_overflow` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
