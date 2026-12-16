@@ -475,6 +475,15 @@ expect_context_option_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_context_mode_output() {
+    local label="$1"
+    local expected="$2"
+    shift 2
+    expect_printer_file_parity "$label" "$TASK_TMP/data/context-mode.txt" "$@"
+    diff -u "$expected" "$TASK_TMP/$label-rg"
+    diff -u "$expected" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_two_context_search_output() {
     local label="$1"
     local expected="$2"
@@ -546,6 +555,7 @@ printf 'aaaaab\nabcacabcab\n' > "$TASK_TMP/data/search-edges.txt"
 printf 'abc\n' > "$TASK_TMP/data/empty-match.txt"
 printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\ngap-one\ngap-two\nhit last\nafter-last\n' > "$TASK_TMP/data/context.txt"
 printf '1\n2\n3\n4\n5\n6\n7\n8\n9\n' > "$TASK_TMP/data/context-override.txt"
+printf '%s\n' {1..31} > "$TASK_TMP/data/context-mode.txt"
 printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in detective work.\n' > "$TASK_TMP/data/max-bytes.txt"
@@ -3847,6 +3857,28 @@ expect_context_option_output upstream-before-context-passthru-after-context \
 expect_context_option_output upstream-before-context-after-passthru \
     $'1\n2\n3\n4\n5\n' --passthru -B5 5
 
+# Port flags::defs::test_context with the CLI's combined context mode.
+printf '16\n' > "$TASK_TMP/context-mode-zero"
+printf '%s\n' {11..21} > "$TASK_TMP/context-mode-five"
+printf '%s\n' {6..26} > "$TASK_TMP/context-mode-ten"
+printf '%s\n' {1..31} > "$TASK_TMP/context-mode-all"
+expect_context_mode_output upstream-context-default "$TASK_TMP/context-mode-zero" 16
+context_option_index=0
+for option in '--context 5' '--context=5' '-C 5' '-C5'; do
+    read -r -a context_args <<< "$option"
+    context_option_index=$((context_option_index + 1))
+    expect_context_mode_output "upstream-context-form-$context_option_index" \
+        "$TASK_TMP/context-mode-five" "${context_args[@]}" 16
+done
+expect_context_mode_output upstream-context-repeat-last-wins \
+    "$TASK_TMP/context-mode-ten" -C5 -C10 16
+expect_context_mode_output upstream-context-repeat-zero \
+    "$TASK_TMP/context-mode-zero" -C5 -C0 16
+expect_context_mode_output upstream-context-passthru-after-context \
+    "$TASK_TMP/context-mode-all" -C5 --passthru 16
+expect_context_mode_output upstream-context-after-passthru \
+    "$TASK_TMP/context-mode-five" --passthru -C5 16
+
 expect_printer_file_parity upstream-byte-offset-disable-last \
     "$TASK_TMP/data/context-override.txt" --byte-offset --no-byte-offset 5
 printf '5\n' > "$TASK_TMP/expected"
@@ -3905,9 +3937,11 @@ expect_context_option_output upstream-after-context-usize-max \
     $'5\n6\n7\n8\n9\n' --after-context "$context_usize_max" 5
 expect_context_option_output upstream-before-context-usize-max \
     $'1\n2\n3\n4\n5\n' --before-context "$context_usize_max" 5
+expect_context_mode_output upstream-context-usize-max \
+    "$TASK_TMP/context-mode-all" --context "$context_usize_max" 16
 
 if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 64 ]]; then
-    for context_flag in --after-context --before-context; do
+    for context_flag in --after-context --before-context --context; do
         context_flag_name=${context_flag#--}
         rg_status=0
         gg_status=0
@@ -4108,13 +4142,29 @@ diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --threads 1 --no-heading -C 1 -- hit context.txt alpha.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+"$TASK_TMP/gg" -A1 foo context-separators.txt > "$TASK_TMP/actual"
+printf 'foo\nctx\n--\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 "$TASK_TMP/gg" -A1 --context-separator AAA foo context-separators.txt > "$TASK_TMP/actual"
 printf 'foo\nctx\nAAA\nfoo\nctx\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator XYZ foo context-separators.txt > "$TASK_TMP/actual"
+rg --no-heading -A1 --context-separator XYZ -- foo context-separators.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -A1 --context-separator '' foo context-separators.txt > "$TASK_TMP/actual"
 printf 'foo\nctx\n\nfoo\nctx\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator='\xFF' foo context-separators.txt > "$TASK_TMP/actual"
+rg --no-heading -A1 --context-separator='\xFF' -- foo context-separators.txt > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+"$TASK_TMP/gg" -A1 --context-separator '\xFF' foo context-separators.txt > "$TASK_TMP/actual"
+rg --no-heading -A1 --context-separator '\xFF' -- foo context-separators.txt > "$TASK_TMP/expected"
+diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -A1 --no-context-separator foo context-separators.txt > "$TASK_TMP/actual"
 printf 'foo\nctx\nfoo\nctx\n' > "$TASK_TMP/expected"
@@ -4126,6 +4176,32 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -A1 --no-context-separator --context-separator AAA foo context-separators.txt > "$TASK_TMP/actual"
 printf 'foo\nctx\nAAA\nfoo\nctx\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+rg_status=0
+gg_status=0
+if rg --context-separator=$'\xff' --files > "$TASK_TMP/context-separator-invalid-rg" \
+    2> "$TASK_TMP/context-separator-invalid-rg-error"; then
+    rg_status=0
+else
+    rg_status=$?
+fi
+if "$TASK_TMP/gg" --context-separator=$'\xff' --files > "$TASK_TMP/context-separator-invalid-gg" \
+    2> "$TASK_TMP/context-separator-invalid-gg-error"; then
+    gg_status=0
+else
+    gg_status=$?
+fi
+[[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+    printf 'expected raw invalid UTF-8 context separators to exit 2; got rg=%s gg=%s\n' \
+        "$rg_status" "$gg_status" >&2
+    exit 1
+}
+sed -E 's/^[^:]+: //' "$TASK_TMP/context-separator-invalid-rg-error" \
+    > "$TASK_TMP/context-separator-invalid-rg-normalized"
+sed -E 's/^[^:]+: //' "$TASK_TMP/context-separator-invalid-gg-error" \
+    > "$TASK_TMP/context-separator-invalid-gg-normalized"
+diff -u "$TASK_TMP/context-separator-invalid-rg-normalized" \
+    "$TASK_TMP/context-separator-invalid-gg-normalized"
 
 "$TASK_TMP/gg" -n -A1 --field-context-separator '!!' hit field-separators.txt > "$TASK_TMP/actual"
 printf '2:hit\n3!!after\n' > "$TASK_TMP/expected"
@@ -4142,6 +4218,30 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --count-matches --with-filename the count-matches.txt > "$TASK_TMP/actual"
 printf 'count-matches.txt:3\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+count_case=0
+for count_flags in '--count' '-c' '--count-matches --count' '--count-matches -c'; do
+    read -r -a count_args <<< "$count_flags"
+    count_case=$((count_case + 1))
+    count_label="upstream-count-$count_case"
+    expect_printer_file_parity "$count_label" "$TASK_TMP/data/count-matches.txt" \
+        --with-filename "${count_args[@]}" the
+    printf '%s:2\n' "$TASK_TMP/data/count-matches.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$count_label-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$count_label-gg"
+done
+
+count_case=0
+for count_flags in '--count --count-matches' '-c --count-matches'; do
+    read -r -a count_args <<< "$count_flags"
+    count_case=$((count_case + 1))
+    count_label="upstream-count-matches-$count_case"
+    expect_printer_file_parity "$count_label" "$TASK_TMP/data/count-matches.txt" \
+        --with-filename "${count_args[@]}" the
+    printf '%s:3\n' "$TASK_TMP/data/count-matches.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$count_label-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$count_label-gg"
+done
 
 "$TASK_TMP/gg" --count-matches --invert-match --with-filename the count-matches.txt > "$TASK_TMP/actual"
 printf 'count-matches.txt:1\n' > "$TASK_TMP/expected"

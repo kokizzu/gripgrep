@@ -6220,6 +6220,16 @@ fn decode_path_separator(value: const u8[:]) -> u8[>..] {
     return decoded;
 }
 
+fn set_context_separator(value: const u8[:], options: SearchOptions&) -> bool {
+    if !valid_utf8(value) {
+        report_error("error parsing flag --context-separator: separator must be valid UTF-8 (use escape sequences to provide a separator that is not valid UTF-8)");
+        return false;
+    }
+    options.ContextSeparator = decode_path_separator(value);
+    options.ContextSeparatorEnabled = true;
+    return true;
+}
+
 fn set_path_separator(value: const u8[:], options: SearchOptions&) -> bool {
     let separator = decode_path_separator(value);
     if separator.len > 1 {
@@ -6835,6 +6845,7 @@ fn main() {
             options.IncludeZero = false;
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
+            options.CountMatches = false;
         } else if !after_double_dash && argument == "--count-matches" {
             options.Count = true;
             options.CountMatches = true;
@@ -6966,13 +6977,9 @@ fn main() {
         } else if !after_double_dash && argument == "--context-separator" {
             index += 1;
             if index >= argv.len { report_error("--context-separator requires text"); exit(2); }
-            options.ContextSeparator = [];
-            options.ContextSeparator.append(argv[index]);
-            options.ContextSeparatorEnabled = true;
+            if !set_context_separator(argv[index], options) { exit(2); }
         } else if !after_double_dash && argument.len >= 20 && argument[..20] == "--context-separator=" {
-            options.ContextSeparator = [];
-            options.ContextSeparator.append(argument[20..]);
-            options.ContextSeparatorEnabled = true;
+            if !set_context_separator(argument[20..], options) { exit(2); }
         } else if !after_double_dash && argument == "--no-context-separator" {
             options.ContextSeparatorEnabled = false;
         } else if !after_double_dash && argument == "--dfa-size-limit" {
