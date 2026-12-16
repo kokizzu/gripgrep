@@ -2271,6 +2271,27 @@ cat > "$TASK_TMP/expected" <<'EOF'
 binary-report/hay: binary file matches (found "\0" byte around offset 3)
 EOF
 diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    expect_upstream_walk_result binary-auto-after-binary 1 \
+        --binary --no-binary foo binary-report
+    [[ ! -s "$TASK_TMP/binary-auto-after-binary-gg" ]]
+    expect_upstream_walk_result binary-after-auto 0 \
+        --no-binary --binary foo binary-report
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/binary-after-auto-gg"
+    expect_upstream_walk_result text-after-binary 0 \
+        --binary -a foo binary-report
+    printf 'binary-report/hay:foo\000bar\nbinary-report/hay:foo\000baz\n' \
+        > "$TASK_TMP/expected-text"
+    diff -a -u "$TASK_TMP/expected-text" "$TASK_TMP/text-after-binary-gg"
+    expect_upstream_walk_result binary-after-text 0 \
+        -a --binary foo binary-report
+    diff -a -u "$TASK_TMP/expected" "$TASK_TMP/binary-after-text-gg"
+    expect_upstream_walk_result auto-after-text 1 \
+        -a --no-binary foo binary-report
+    [[ ! -s "$TASK_TMP/auto-after-text-gg" ]]
+)
 (
     cd "$TASK_TMP"
     "$TASK_TMP/gg" -uuu foo binary-report > "$TASK_TMP/actual"

@@ -6707,6 +6707,9 @@ fn main() {
         } else if !after_double_dash && argument == "--binary" {
             options.Text = false;
             options.BinarySearchAndSuppress = true;
+        } else if !after_double_dash && argument == "--no-binary" {
+            options.Text = false;
+            options.BinarySearchAndSuppress = false;
         } else if !after_double_dash && argument == "--no-encoding" {
             options.EncodingMode = ENCODING_AUTO;
         } else if !after_double_dash && (argument == "--encoding" || argument == "-E") {
