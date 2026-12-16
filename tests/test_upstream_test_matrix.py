@@ -254,6 +254,7 @@ class UnitDocResultTests(unittest.TestCase):
             "no_read_permissions",
             "panic_in_parallel",
             "panic_in_parallel_builder",
+            "regular_file_excludes_pipes",
         )
         for name in names:
             with self.subTest(name=name):

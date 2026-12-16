@@ -94,6 +94,33 @@ expect_upstream_walk_status() {
     fi
 }
 
+expect_upstream_walk_result() {
+    local label="$1"
+    local expected_status="$2"
+    shift 2
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg "$@" > "$TASK_TMP/$label-rg" 2> "$TASK_TMP/$label-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg "$@" > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$expected_status" && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected %s exit=%s; got rg=%s gg=%s\n' \
+            "$label" "$expected_status" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
+    sed -E 's/^[^:]+: //' "$TASK_TMP/$label-rg-error" > "$TASK_TMP/$label-rg-error-normalized"
+    sed -E 's/^[^:]+: //' "$TASK_TMP/$label-gg-error" > "$TASK_TMP/$label-gg-error-normalized"
+    diff -u "$TASK_TMP/$label-rg-error-normalized" "$TASK_TMP/$label-gg-error-normalized"
+}
+
 expect_bad_max_filesize() {
     local size="$1"
     local message="$2"
@@ -721,6 +748,22 @@ ln -s nowhere "$TASK_TMP/walk-ignored-broken-symlink/broken"
 ln -s nowhere "$TASK_TMP/walk-hidden-broken-symlink/.hbroken"
 printf '.hbroken\n' > "$TASK_TMP/walk-broken-symlink-root/.ignore"
 ln -s nowhere "$TASK_TMP/walk-broken-symlink-root/.hbroken"
+mkdir -p "$TASK_TMP/walk-symlinks/a/b"
+: > "$TASK_TMP/walk-symlinks/a/b/foo"
+ln -s a/b "$TASK_TMP/walk-symlinks/z"
+mkdir -p "$TASK_TMP/walk-symlink-loop/a/b"
+: > "$TASK_TMP/walk-symlink-loop/a/b/foo"
+ln -s .. "$TASK_TMP/walk-symlink-loop/a/b/c"
+mkdir -p "$TASK_TMP/walk-symlink-loop-above-root/outside" \
+    "$TASK_TMP/walk-symlink-loop-above-root/root/deep"
+: > "$TASK_TMP/walk-symlink-loop-above-root/outside/stray"
+: > "$TASK_TMP/walk-symlink-loop-above-root/root/file"
+ln -s "$TASK_TMP/walk-symlink-loop-above-root" \
+    "$TASK_TMP/walk-symlink-loop-above-root/root/deep/up"
+mkdir -p "$TASK_TMP/walk-symlink-outside/outside" \
+    "$TASK_TMP/walk-symlink-outside/root"
+: > "$TASK_TMP/walk-symlink-outside/outside/stray"
+ln -s ../outside "$TASK_TMP/walk-symlink-outside/root/link"
 mkdir -p "$TASK_TMP/symlink-explicit-files"
 printf 'Sherlock one\nSherlock two\n' > "$TASK_TMP/symlink-explicit-files/sherlock"
 ln -s sherlock "$TASK_TMP/symlink-explicit-files/sym1"
@@ -4475,6 +4518,62 @@ expect_upstream_walk_status upstream-walk-broken-symlink-root-one-thread 2 \
     printf 'baz/sherlock:Sherlock Holmes\n' > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
+
+# Ported from ignore::walk::tests::symlinks. Goose exposes the same file-list
+# view, so the no-follow and follow cases can be compared directly.
+(
+    cd "$TASK_TMP/walk-symlinks"
+    printf 'a/b/foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-symlinks-no-follow 0 --sort path --files
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlinks-no-follow-rg"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlinks-no-follow-gg"
+
+    printf 'a/b/foo\nz/foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-symlinks-follow 0 -L --sort path --files
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlinks-follow-rg"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlinks-follow-gg"
+)
+
+# Ported from ignore::walk::tests::symlink_loop. The file makes loop behavior
+# observable through --files, which does not print directory entries.
+(
+    cd "$TASK_TMP/walk-symlink-loop"
+    printf 'a/b/foo\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-symlink-loop 2 -L --sort path --files
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-loop-rg"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-loop-gg"
+)
+
+# Ported from ignore::walk::tests::{symlink_loop_above_root,
+# symlink_loop_above_root_no_ignores}.
+(
+    cd "$TASK_TMP/walk-symlink-loop-above-root/root"
+    printf 'file\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-symlink-loop-above-root 2 \
+        -L --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-symlink-loop-above-root-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-symlink-loop-above-root-gg"
+
+    expect_upstream_walk_result upstream-walk-symlink-loop-above-root-no-ignores 2 \
+        -L --no-ignore --sort path --files
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-symlink-loop-above-root-no-ignores-rg"
+    diff -u "$TASK_TMP/expected-known" \
+        "$TASK_TMP/upstream-walk-symlink-loop-above-root-no-ignores-gg"
+)
+
+# Ported from ignore::walk::tests::symlink_outside_root_is_followed.
+(
+    cd "$TASK_TMP/walk-symlink-outside/root"
+    printf 'link/stray\n' > "$TASK_TMP/expected-known"
+    expect_upstream_walk_result upstream-walk-symlink-outside-root 0 \
+        -L --sort path --files
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-outside-root-rg"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/upstream-walk-symlink-outside-root-gg"
+)
+
 (
     cd "$TASK_TMP/count-zero"
     if "$TASK_TMP/gg" --count nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi
