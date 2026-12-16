@@ -160,6 +160,17 @@ class UnitDocResultTests(unittest.TestCase):
             unit_doc_coverage_key(prefix + "alternation"), "regex-literal-internals"
         )
 
+    def test_regex_matcher_private_cases_map_to_internal_coverage(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
+            "::matcher::tests::"
+        )
+        for name in ("candidate_lines", "line_terminator_error"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "regex-matcher-internals"
+                )
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)

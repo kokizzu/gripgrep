@@ -189,6 +189,52 @@ expect_printer_input_output_nul() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_input_output_nul_escaped() {
+    local label="$1"
+    local input_escapes="$2"
+    local expected="$3"
+    shift 3
+    printf '%b' "$input_escapes" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg"
+    printf '%s\0' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
+expect_printer_input_result() {
+    local label="$1"
+    local input="$2"
+    local expected_status="$3"
+    local expected="$4"
+    shift 4
+    local rg_status=0
+    local gg_status=0
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    if run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$expected_status" && "$gg_status" -eq "$expected_status" ]] || {
+        printf 'expected %s ripgrep and gg status %s; got rg=%s gg=%s\n' \
+            "$label" "$expected_status" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_path_output() {
     local label="$1"
     local expected="$2"
@@ -2980,6 +3026,26 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --smart-case Word smart-case.txt > "$TASK_TMP/actual"
 printf 'Word\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from the pinned grep_regex::matcher unit tests through the CLI.
+expect_printer_input_result upstream-regex-matcher-word \
+    $'abc -2 foo\n' 0 $'abc -2 foo\n' -w -e -2
+expect_printer_input_result upstream-regex-matcher-word-boundary \
+    $'abc -2 foo\n' 1 '' '\b-2\b'
+expect_printer_input_result upstream-regex-matcher-line-terminator \
+    $'abc\nxyz\n' 1 '' 'abc\sxyz'
+expect_printer_input_result upstream-regex-matcher-multiline-terminator \
+    $'abc\nxyz\n' 0 $'abc\nxyz\n' --multiline 'abc\sxyz'
+expect_printer_input_result upstream-regex-matcher-crlf-disabled \
+    $'abc\r\n' 1 '' --multiline 'abc$'
+expect_printer_input_result upstream-regex-matcher-crlf-enabled \
+    $'abc\r\n' 0 $'abc\r\n' --crlf --multiline 'abc$'
+expect_printer_input_output_nul_escaped upstream-regex-matcher-nul-terminator \
+    'x\0abc\0y\0' abc --null-data '^abc$'
+expect_printer_input_result upstream-regex-matcher-smart-case \
+    $'ABC\n' 0 $'ABC\n' --smart-case abc
+expect_printer_input_result upstream-regex-matcher-smart-case-mixed \
+    $'ABC\n' 1 '' --smart-case aBc
 
 (
     cd "$TASK_TMP/config-test"

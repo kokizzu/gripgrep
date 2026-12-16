@@ -38,8 +38,9 @@ COVERAGE_DESCRIPTIONS = {
     "decompression-matcher-internals": "Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI.",
     "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
-    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust AstAnalysis::various and ban::various cases (smart case, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences).",
+    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, and multiline patterns; see tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences).",
     "regex-literal-internals": "Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark.",
+    "regex-matcher-internals": "Internal-only: candidate_lines inspects the private literal-prefilter candidate result (and is ignored upstream pending that optimization); line_terminator_error tests RegexMatcherBuilder's construction-time error. Goose exposes neither internal API, while public word, case, and line-terminator behavior is covered through the CLI.",
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI and wrapper lifecycle do not exist in Goose. Public PCRE2 compatibility is exhaustively enumerated in the 387 Optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
@@ -55,7 +56,7 @@ COVERAGE_DESCRIPTIONS = {
 INTERNAL_ONLY_COVERAGE = {
     "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
-    "escape-api-internals", "printer-api-internals", "regex-literal-internals",
+    "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
 }
 GLOB_API_INTERNAL_TESTS = {
     "allow_unclosed_class_brace1", "allow_unclosed_class_brace2", "allow_unclosed_class_brace3",
@@ -163,6 +164,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_regex-" in target:
         if name.startswith("literal::tests::"):
             return "regex-literal-internals"
+        if name in {"matcher::tests::candidate_lines", "matcher::tests::line_terminator_error"}:
+            return "regex-matcher-internals"
         return "regex-matching"
     if "[grep_pcre2-" in target:
         return "pcre2-wrapper"
