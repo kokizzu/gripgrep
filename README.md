@@ -102,6 +102,10 @@ that executable when the command exits.
   pattern files, including fixed-string pattern files with `-Ff`.
 - Ordered input path lists from `--in PATH` (LF/CRLF) and `--in0 PATH` (NUL);
   stdin is rejected when more than one input source tries to consume it.
+- `-z` / `--search-zip` detects supported compressed suffixes and magic headers,
+  then streams output from available `gzip`, `bzip2`, `xz`, `lz4`, `brotli`,
+  `zstd`, or `uncompress` programs. Missing decoder programs leave input
+  untouched; `--no-search-zip` disables decompression.
 - `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
   `--hidden`.
 - `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
@@ -136,8 +140,8 @@ that executable when the command exits.
   currently covers common languages rather than ripgrep's full registry.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not follow all ripgrep option conventions, search compressed input, or
-provide parallel search, PCRE2, or Unicode regex semantics and case folding.
+does not follow all ripgrep option conventions or provide parallel search,
+PCRE2, or Unicode regex semantics and case folding.
 The regex engine is byte-oriented; `--no-unicode` is accepted because that is
 the engine's current mode, and `--unicode` is not implemented. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for

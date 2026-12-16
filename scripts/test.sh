@@ -13,6 +13,7 @@ else
 fi
 mkdir -p "$TASK_TMP/data/sub" "$TASK_TMP/data/.hidden-dir"
 mkdir -p "$TASK_TMP/config-test"
+mkdir -p "$TASK_TMP/compressed"
 mkdir -p "$TASK_TMP/glob-brace/.git"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
 mkdir -p "$TASK_TMP/ignore-case/.git"
@@ -80,6 +81,11 @@ printf 'A\n' > "$TASK_TMP/data/encoding-label-ascii.txt"
 printf 'Sherlock\nSHERLOCK\n' > "$TASK_TMP/config-test/sherlock"
 printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/config-test/config-value"
 printf '# persistent options\n--ignore-case\n' > "$TASK_TMP/config-test/.ripgreprc"
+cat "$ROOT/tests/data/sherlock.gz" > "$TASK_TMP/compressed/sherlock.gz"
+cat "$ROOT/tests/data/sherlock.gz" > "$TASK_TMP/compressed/sherlock"
+printf 'Sherlock survives content sniffing.\n' > "$TASK_TMP/compressed/plain"
+printf 'prefix\000needle after nul\n' > "$TASK_TMP/compressed/binary"
+gzip -c "$TASK_TMP/compressed/binary" > "$TASK_TMP/compressed/binary.gz"
 : > "$TASK_TMP/glob-brace/.git/description"
 : > "$TASK_TMP/glob-brace/.git/packed-refs"
 : > "$TASK_TMP/glob-brace/bar.py"
@@ -1134,6 +1140,25 @@ glob_status=0
 "$TASK_TMP/gg" --no-ignore --hidden --files --glob '{}' > "$TASK_TMP/actual" || glob_status=$?
 [[ "$glob_status" -eq 1 ]]
 [[ ! -s "$TASK_TMP/actual" ]]
+
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nbe, to a very large extent, the result of luck. Sherlock Holmes\n' > "$TASK_TMP/expected"
+"$TASK_TMP/gg" -z Sherlock "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" --search-zip Sherlock "$TASK_TMP/compressed/sherlock" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'Sherlock survives content sniffing.\n' > "$TASK_TMP/expected"
+"$TASK_TMP/gg" -z Sherlock "$TASK_TMP/compressed/plain" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+glob_status=0
+"$TASK_TMP/gg" -z --no-search-zip Sherlock "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/actual" || glob_status=$?
+[[ "$glob_status" -eq 1 ]]
+[[ ! -s "$TASK_TMP/actual" ]]
+"$TASK_TMP/gg" --no-search-zip -z Sherlock "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/actual"
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nbe, to a very large extent, the result of luck. Sherlock Holmes\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -z needle "$TASK_TMP/compressed/binary.gz" > "$TASK_TMP/actual"
+printf '%s\n' 'binary file matches (found "\0" byte around offset 6)' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -C1 -A2 5 context-override.txt > "$TASK_TMP/actual"
 printf '4\n5\n6\n7\n' > "$TASK_TMP/expected"

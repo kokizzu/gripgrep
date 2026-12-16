@@ -240,7 +240,7 @@ def cargo_env(scratch: Path) -> dict[str, str]:
     test_tmp = test_temp_dir(scratch)
     home = scratch / "test-home"
     (home / ".config").mkdir(parents=True, exist_ok=True)
-    return {
+    env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": str(home),
         "TMPDIR": str(test_tmp),
@@ -255,6 +255,10 @@ def cargo_env(scratch: Path) -> dict[str, str]:
         "LANG": "C.UTF-8",
         "LC_ALL": "C.UTF-8",
     }
+    codec_marker_dir = os.environ.get("GRIPGREP_TEST_CODEC_MARKER_DIR")
+    if codec_marker_dir:
+        env["GRIPGREP_TEST_CODEC_MARKER_DIR"] = codec_marker_dir
+    return env
 
 
 def install_toolchain(version: str) -> None:

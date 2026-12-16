@@ -211,17 +211,17 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/misc.rs::case_insensitive` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::columns` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::compressed_brotli` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::compressed_bzip2` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_bzip2` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::compressed_failing_gzip` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::compressed_gzip` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_gzip_by_magic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_gzip` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_gzip_by_magic` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::compressed_lz4` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::compressed_lzma` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_magic_plain_passthru` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_lzma` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_magic_plain_passthru` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::compressed_magic_requires_search_zip` | CLI integration | ported | pass | pass |  |
-| `tests/misc.rs::compressed_uncompress` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_xz` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/misc.rs::compressed_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/misc.rs::compressed_uncompress` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_xz` | CLI integration | ported | pass | pass |  |
+| `tests/misc.rs::compressed_zstd` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::context` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::context_line_numbers` | CLI integration | ported | pass | pass |  |
 | `tests/misc.rs::count` | CLI integration | ported | pass | pass |  |
@@ -388,7 +388,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r3179_global_gitignore_cwd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3180_look_around_panic` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
 | `tests/regression.rs::r3275_git_global_config_env` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
-| `tests/regression.rs::r3382_truncated_zstd` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r3382_truncated_zstd` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3503` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3527` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r3591_excludes_file_inner_tilde` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
