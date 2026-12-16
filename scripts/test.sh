@@ -999,9 +999,10 @@ mkdir -p "$TASK_TMP/walk-from-iter/a/b/c" "$TASK_TMP/walk-from-iter/d/e/f" \
 : > "$TASK_TMP/walk-from-iter/a/b/foo"
 : > "$TASK_TMP/walk-from-iter/d/e/f/foo"
 : > "$TASK_TMP/walk-from-iter/x/y/foo"
-mkdir -p "$TASK_TMP/walk-max-depth/a/b/c"
+mkdir -p "$TASK_TMP/walk-max-depth/a/b/c" "$TASK_TMP/walk-max-depth/a/.hidden"
 : > "$TASK_TMP/walk-max-depth/foo"
 : > "$TASK_TMP/walk-max-depth/a/foo"
+: > "$TASK_TMP/walk-max-depth/a/.hidden/file"
 : > "$TASK_TMP/walk-max-depth/a/b/foo"
 : > "$TASK_TMP/walk-max-depth/a/b/c/foo"
 mkdir -p "$TASK_TMP/walk-max-depth-ignore/leaf"
@@ -4201,6 +4202,24 @@ for depth in 1 2 3; do
     run_isolated_rg --sort path --max-depth "$depth" --files \
         "$TASK_TMP/walk-max-depth" > "$TASK_TMP/expected"
     run_isolated_gg --sort path --max-depth "$depth" --files \
+        "$TASK_TMP/walk-max-depth" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+done
+
+# Port the CLI-visible hidden-directory depth boundary from
+# incremental::tests::hidden_directories_outside_depth_limits.
+for depth in 2 3; do
+    case "$depth" in
+        2) printf '%s\n' "$TASK_TMP/walk-max-depth/a/foo" \
+            "$TASK_TMP/walk-max-depth/foo" > "$TASK_TMP/expected-known" ;;
+        3) printf '%s\n' "$TASK_TMP/walk-max-depth/a/.hidden/file" \
+            "$TASK_TMP/walk-max-depth/a/b/foo" "$TASK_TMP/walk-max-depth/a/foo" \
+            "$TASK_TMP/walk-max-depth/foo" > "$TASK_TMP/expected-known" ;;
+    esac
+    run_isolated_rg --hidden --sort path --max-depth "$depth" --files \
+        "$TASK_TMP/walk-max-depth" > "$TASK_TMP/expected"
+    run_isolated_gg --hidden --sort path --max-depth "$depth" --files \
         "$TASK_TMP/walk-max-depth" > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
