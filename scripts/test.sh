@@ -3698,6 +3698,32 @@ expect_context_option_output upstream-before-context-passthru-after-context \
 expect_context_option_output upstream-before-context-after-passthru \
     $'1\n2\n3\n4\n5\n' --passthru -B5 5
 
+expect_printer_file_parity upstream-byte-offset-disable-last \
+    "$TASK_TMP/data/context-override.txt" --byte-offset --no-byte-offset 5
+printf '5\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-byte-offset-disable-last-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-byte-offset-disable-last-gg"
+expect_printer_file_parity upstream-byte-offset-enable-after-disable \
+    "$TASK_TMP/data/context-override.txt" --no-byte-offset -b 5
+printf '8:5\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-byte-offset-enable-after-disable-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-byte-offset-enable-after-disable-gg"
+
+for option in -s --case-sensitive; do
+    expect_printer_file_parity "upstream-case-sensitive-$option" \
+        "$TASK_TMP/data/smart-case.txt" "$option" word
+    printf 'word\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-case-sensitive-$option-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-case-sensitive-$option-gg"
+done
+expect_printer_file_parity upstream-case-sensitive-overrides-ignore-case \
+    "$TASK_TMP/data/smart-case.txt" -i -s word
+printf 'word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" \
+    "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-rg"
+diff -u "$TASK_TMP/expected" \
+    "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-gg"
+
 context_usize_max=18446744073709551615
 if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
     context_usize_max=4294967295

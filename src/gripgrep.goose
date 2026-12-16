@@ -6755,6 +6755,8 @@ fn main() {
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-b" || argument == "--byte-offset") {
             options.ByteOffset = true;
+        } else if !after_double_dash && argument == "--no-byte-offset" {
+            options.ByteOffset = false;
         } else if !after_double_dash && (argument == "-N" || argument == "--no-line-number") {
             options.LineNumber = false;
         } else if !after_double_dash && argument == "--column" {
