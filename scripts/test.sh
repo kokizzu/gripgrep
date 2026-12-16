@@ -3296,6 +3296,10 @@ expect_printer_input_output upstream-searcher-glue-regression-3593 \
     $'a\nb\nfoo\nc\nfoo\nd\n' $'1:0:a\n2:2:b\n3-4-foo\n' \
     --line-number --byte-offset --invert-match --max-count=2 --after-context=1 '\Afoo'
 
+# Ported from grep_searcher::searcher::uft8_bom_sniffing (issue 1638).
+expect_printer_input_output upstream-searcher-utf8-bom-sniffing \
+    $'\xef\xbb\xbffoo' $'0:foo\n' --byte-offset --no-line-number foo
+
 (
     cd "$TASK_TMP/config-test"
     RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" sherlock sherlock > "$TASK_TMP/actual"
