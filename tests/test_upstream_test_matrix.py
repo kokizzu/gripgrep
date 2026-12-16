@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.upstream_test_matrix import (
+    unit_doc_coverage_key,
     update_glob_port_results,
     update_narrow_test_result,
     update_unit_doc_results,
@@ -86,6 +87,12 @@ class GlobPortResultTests(unittest.TestCase):
 
 
 class UnitDocResultTests(unittest.TestCase):
+    def test_gitignore_path_parent_cases_map_to_cli_or_api_coverage(self) -> None:
+        prefix = "tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-test]::"
+        self.assertEqual(unit_doc_coverage_key(prefix + "test_files_in_root"), "ignore-walking")
+        self.assertEqual(unit_doc_coverage_key(prefix + "test_dirs_in_deep"), "ignore-walking")
+        self.assertEqual(unit_doc_coverage_key(prefix + "test_path_should_be_under_root"), "ignore-api-internals")
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)

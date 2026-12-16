@@ -19,6 +19,7 @@ mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ig
 mkdir -p "$TASK_TMP/ignore-case/.git"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
 mkdir -p "$TASK_TMP/ignore-bom/.git"
+mkdir -p "$TASK_TMP/ignore-path-parent-matrix/.git" "$TASK_TMP/ignore-path-parent-matrix/parent_dir"
 printf 'quiet\nNeedle three\nneedle four\n' > "$TASK_TMP/data/alpha.txt"
 printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
@@ -49,6 +50,20 @@ printf 'test\n' > "$TASK_TMP/ignore-case/MYFILE"
 printf '\357\273\277ignored.txt\n' > "$TASK_TMP/ignore-bom/.gitignore"
 : > "$TASK_TMP/ignore-bom/ignored.txt"
 : > "$TASK_TMP/ignore-bom/visible.txt"
+cp "$ROOT/tests/data/upstream_gitignore_path_or_parents.gitignore" "$TASK_TMP/ignore-path-parent-matrix/.gitignore"
+for first in 0 1 2 3; do
+    for second in 0 1 2 3; do
+        suffix="${first}${second}"
+        : > "$TASK_TMP/ignore-path-parent-matrix/file_root_${suffix}"
+        : > "$TASK_TMP/ignore-path-parent-matrix/parent_dir/file_deep_${suffix}"
+        mkdir -p "$TASK_TMP/ignore-path-parent-matrix/dir_root_${suffix}/child_dir"
+        mkdir -p "$TASK_TMP/ignore-path-parent-matrix/parent_dir/dir_deep_${suffix}/child_dir"
+        : > "$TASK_TMP/ignore-path-parent-matrix/dir_root_${suffix}/file"
+        : > "$TASK_TMP/ignore-path-parent-matrix/dir_root_${suffix}/child_dir/file"
+        : > "$TASK_TMP/ignore-path-parent-matrix/parent_dir/dir_deep_${suffix}/file"
+        : > "$TASK_TMP/ignore-path-parent-matrix/parent_dir/dir_deep_${suffix}/child_dir/file"
+    done
+done
 printf 'foo\\/\n' > "$TASK_TMP/ignore-escaped-slash/.ignore"
 printf 'test\n' > "$TASK_TMP/ignore-escaped-slash/foo/bar"
 printf '!nested-ignored.txt\n' > "$TASK_TMP/ignore-tree/sub/.ignore"
@@ -719,6 +734,13 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     cd "$TASK_TMP"
     rg --sort path --files ignore-bom > "$TASK_TMP/expected"
     "$TASK_TMP/gg" --sort path --files ignore-bom > "$TASK_TMP/actual"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    rg --sort path --files ignore-path-parent-matrix > "$TASK_TMP/expected"
+    "$TASK_TMP/gg" --sort path --files ignore-path-parent-matrix > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

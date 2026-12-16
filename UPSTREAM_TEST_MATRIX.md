@@ -25,7 +25,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `glob-internals` | Internal-only: Rust GlobSet literal-prefix and prefilter APIs are not exposed by the Goose CLI. Their public result semantics map to glob-filtering cases. |
 | `hyperlink-output` | Goose CLI behavior: OSC 8 hyperlink formatting. The upstream CLI suite has no standalone case; add focused Goose-only regression coverage for this user-visible behavior. |
 | `ignore-cache` | Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases. |
-| `ignore-walking` | Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, and tests/regression.rs::*gitignore* rows. |
+| `ignore-walking` | Goose CLI behavior: hidden files, ignore files, repository boundaries, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, and the upstream path/parent rule matrix in tests/data/upstream_gitignore_path_or_parents.gitignore. |
+| `ignore-api-internals` | Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. |
 | `json-output` | Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row. |
 | `json-printer-internals` | Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches. |
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, and tests/max_bytes.rs::* rows. |
@@ -1285,11 +1286,11 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::symlink_loop_above_root_no_ignores` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::symlink_outside_root_is_followed` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::symlinks` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_dirs_in_deep` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_dirs_in_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_deep` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_path_should_be_under_root` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_dirs_in_deep` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_dirs_in_root` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_deep` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_files_in_root` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
+| `tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-69ff4afef4c0ab83]::test_path_should_be_under_root` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |
 | `tests/gitignore_skip_bom.rs [gitignore_skip_bom-76c43f072d7a5989]::gitignore_skip_bom` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::basic` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
 | `unittests crates/core/main.rs [rg-adec4f15ac163288]::flags::config::tests::error` | Rust unit/doc | pending | pass | not-applicable | Coverage: cli-options |
