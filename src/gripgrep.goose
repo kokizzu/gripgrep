@@ -928,6 +928,7 @@ fn usage() {
     write_stdout("Search text files recursively with Goose regex or fixed strings.\n\n");
     write_stdout("  -e PATTERN       Set the search pattern\n");
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
+    write_stdout("      --no-fixed-strings  Treat patterns as regular expressions\n");
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
     write_stdout("  -P, --pcre2          Use the PCRE2 regex engine\n");
@@ -1002,6 +1003,7 @@ fn usage() {
     write_stdout("  -G, --glob-not GLOB  Exclude paths with a glob\n");
     write_stdout("      --iglob GLOB     Match a glob without ASCII case sensitivity\n");
     write_stdout("      --glob-case-insensitive\n");
+    write_stdout("      --no-glob-case-insensitive\n");
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
     write_stdout("      --sortr path      Sort files by path in reverse order\n");
@@ -6965,6 +6967,8 @@ fn main() {
             options.RegexEngine = REGEX_ENGINE_DEFAULT;
         } else if !after_double_dash && (argument == "-F" || argument == "--fixed-strings") {
             options.FixedStrings = true;
+        } else if !after_double_dash && argument == "--no-fixed-strings" {
+            options.FixedStrings = false;
         } else if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
             options.IgnoreCase = true;
             options.SmartCase = false;
@@ -7130,6 +7134,8 @@ fn main() {
             if !select_file_type(argument[2..], false, options) { exit(2); }
         } else if !after_double_dash && argument == "--glob-case-insensitive" {
             options.GlobCaseInsensitive = true;
+        } else if !after_double_dash && argument == "--no-glob-case-insensitive" {
+            options.GlobCaseInsensitive = false;
         } else if !after_double_dash && (argument == "--iglob" || argument == "-iglob") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a glob")); exit(2); }

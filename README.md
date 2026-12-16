@@ -25,7 +25,8 @@ that executable when the command exits.
 
 ## Supported search options
 
-- Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
+- Regular-expression search, or literal matching with `-F` / `--fixed-strings`;
+  `--no-fixed-strings` restores regex matching when options are combined.
 - Fixed-width `\uNNNN` and braced `\u{...}` escapes are translated to literal
   Unicode scalars outside character classes; ASCII escapes also work inside
   classes, and escaped regex metacharacters remain literal.
@@ -99,7 +100,8 @@ that executable when the command exits.
 - `--trim` removes leading ASCII whitespace from printed lines; `--no-trim`
   disables it.
 - Include/exclude path globs (`-g`, `-G`, `--glob-not`), case-insensitive
-  globs (`--iglob`, `--glob-case-insensitive`), and nested `.gitignore`,
+  globs (`--iglob`, `--glob-case-insensitive`, reset by
+  `--no-glob-case-insensitive`), and nested `.gitignore`,
   `.ignore`, and `.rgignore` rules. `.git/info/exclude` is also honored; `--no-ignore-exclude`
   disables it and `--ignore-exclude` restores it. `.gitignore` applies only
   inside a Git repository by default; `--no-require-git` also applies it outside,

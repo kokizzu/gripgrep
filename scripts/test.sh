@@ -1310,6 +1310,7 @@ printf 'secret\n' > "$TASK_TMP/pathutil-prefix/foo/.gitignore"
 : > "$TASK_TMP/pathutil-ext/plain"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.HTML"
 printf 'Sherlock\n' > "$TASK_TMP/glob-case/file.html"
+printf 'Sherlock\n' > "$TASK_TMP/glob-case/-glob.special"
 : > "$TASK_TMP/globset-works/foo.c"
 : > "$TASK_TMP/globset-works/src/foo.c"
 : > "$TASK_TMP/globset-works/foo.rs"
@@ -3044,6 +3045,73 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --sort path --glob-case-insensitive --glob '*.html' Sherlock "$TASK_TMP/glob-case" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::{test_glob, test_glob_case_insensitive, test_glob_not}.
+(
+    cd "$TASK_TMP/glob-case"
+    for glob_option in '--glob *.html' '--glob=*.html' '-g *.html' '-g*.html'; do
+        read -r -a glob_args <<< "$glob_option"
+        run_isolated_rg --sort path --files "${glob_args[@]}" > "$TASK_TMP/expected"
+        run_isolated_gg --sort path --files "${glob_args[@]}" > "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    done
+    for glob_option in '--glob -glob.special' '--glob=-glob.special' '-g -glob.special' '-g-glob.special'; do
+        read -r -a glob_args <<< "$glob_option"
+        run_isolated_rg --sort path --files "${glob_args[@]}" > "$TASK_TMP/expected"
+        run_isolated_gg --sort path --files "${glob_args[@]}" > "$TASK_TMP/actual"
+        printf '%s\n' '-glob.special' > "$TASK_TMP/glob-leading-dash-expected"
+        diff -u "$TASK_TMP/glob-leading-dash-expected" "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/glob-leading-dash-expected" "$TASK_TMP/expected"
+    done
+    run_isolated_rg --sort path --files --glob-case-insensitive --glob '*.html' \
+        --no-glob-case-insensitive > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --glob-case-insensitive --glob '*.html' \
+        --no-glob-case-insensitive > "$TASK_TMP/actual"
+    printf '%s\n' 'file.html' > "$TASK_TMP/glob-sensitive-expected"
+    diff -u "$TASK_TMP/glob-sensitive-expected" "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/glob-sensitive-expected" "$TASK_TMP/expected"
+    run_isolated_rg --sort path --files --no-glob-case-insensitive \
+        --glob-case-insensitive --glob '*.html' > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --no-glob-case-insensitive \
+        --glob-case-insensitive --glob '*.html' > "$TASK_TMP/actual"
+    printf '%s\n' 'file.HTML' 'file.html' > "$TASK_TMP/glob-insensitive-expected"
+    diff -u "$TASK_TMP/glob-insensitive-expected" "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/glob-insensitive-expected" "$TASK_TMP/expected"
+
+    for glob_option in '--glob-not *.html' '--glob-not=*.html' '-G *.html' '-G*.html'; do
+        read -r -a glob_args <<< "$glob_option"
+        run_isolated_rg --sort path --files "${glob_args[@]}" > "$TASK_TMP/expected"
+        run_isolated_gg --sort path --files "${glob_args[@]}" > "$TASK_TMP/actual"
+        printf '%s\n' '-glob.special' 'file.HTML' > "$TASK_TMP/glob-not-html-expected"
+        diff -u "$TASK_TMP/glob-not-html-expected" "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/glob-not-html-expected" "$TASK_TMP/expected"
+    done
+    for glob_option in '--glob-not -glob.special' '--glob-not=-glob.special' \
+        '-G -glob.special' '-G-glob.special'; do
+        read -r -a glob_args <<< "$glob_option"
+        run_isolated_rg --sort path --files "${glob_args[@]}" > "$TASK_TMP/expected"
+        run_isolated_gg --sort path --files "${glob_args[@]}" > "$TASK_TMP/actual"
+        printf '%s\n' 'file.HTML' 'file.html' > "$TASK_TMP/glob-not-leading-dash-expected"
+        diff -u "$TASK_TMP/glob-not-leading-dash-expected" "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/glob-not-leading-dash-expected" "$TASK_TMP/expected"
+    done
+    run_isolated_rg --sort path --files --glob-not='!file.html' > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --glob-not='!file.html' > "$TASK_TMP/actual"
+    printf '%s\n' 'file.html' > "$TASK_TMP/glob-not-negated-value-expected"
+    diff -u "$TASK_TMP/glob-not-negated-value-expected" "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/glob-not-negated-value-expected" "$TASK_TMP/expected"
+
+    run_isolated_rg --sort path --files -G'*.HTML' -gfile.HTML -Gfile.html > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files -G'*.HTML' -gfile.HTML -Gfile.html > "$TASK_TMP/actual"
+    printf '%s\n' 'file.HTML' > "$TASK_TMP/glob-not-order-expected"
+    diff -u "$TASK_TMP/glob-not-order-expected" "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/glob-not-order-expected" "$TASK_TMP/expected"
+    run_isolated_rg --sort path --files -g -glob.special -G file.HTML -g file.html > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files -g -glob.special -G file.HTML -g file.html > "$TASK_TMP/actual"
+    printf '%s\n' '-glob.special' 'file.html' > "$TASK_TMP/glob-order-expected"
+    diff -u "$TASK_TMP/glob-order-expected" "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/glob-order-expected" "$TASK_TMP/expected"
+)
+
 # Ported from ignore::overrides::tests::{empty, simple, only_ignores,
 # precedence, gitignore, allow_directories, case_insensitive,
 # default_case_sensitive} through the public CLI.
@@ -3437,8 +3505,15 @@ printf 'needle visible under parent rule\n' > parent-tree/visible.txt
 rg --no-heading -n -- needle parent-tree | LC_ALL=C sort > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_fixed_strings, including both option orders.
 "$TASK_TMP/gg" -F -c 'a+b' literal.txt > "$TASK_TMP/actual"
 printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-filename -F --no-fixed-strings 'a+b' literal.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-filename -F --no-fixed-strings 'a+b' literal.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -F -n aaab search-edges.txt > "$TASK_TMP/actual"
