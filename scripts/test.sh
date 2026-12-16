@@ -163,6 +163,12 @@ mkdir -p "$TASK_TMP/ignore-exclude/.git/info"
 printf 'foo\n' > "$TASK_TMP/ignore-exclude/.git/info/exclude"
 : > "$TASK_TMP/ignore-exclude/foo"
 : > "$TASK_TMP/ignore-exclude/bar"
+mkdir -p "$TASK_TMP/worktree/repo/.git/info" "$TASK_TMP/worktree/repo/.git/worktrees/repotree" "$TASK_TMP/worktree/repotree"
+printf 'ignored\n' > "$TASK_TMP/worktree/repo/.git/info/exclude"
+printf '../..\n' > "$TASK_TMP/worktree/repo/.git/worktrees/repotree/commondir"
+printf 'gitdir: repo/.git/worktrees/repotree\n' > "$TASK_TMP/worktree/repotree/.git"
+: > "$TASK_TMP/worktree/repotree/ignored"
+: > "$TASK_TMP/worktree/repotree/not-ignored"
 mkdir -p "$TASK_TMP/global-config-home" "$TASK_TMP/global-config-xdg"
 mkdir -p "$TASK_TMP/global-excludes/.git" "$TASK_TMP/global-excludes/foo"
 printf 'foo2\n' > "$TASK_TMP/global-excludes/excludes"
@@ -553,6 +559,58 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     "$TASK_TMP/gg" --sort path --files --no-ignore-exclude ignore-exclude > "$TASK_TMP/actual"
 )
 printf 'ignore-exclude/bar\nignore-exclude/foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP/worktree"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
+printf 'repotree/not-ignored\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf 'gitdir: %s\n' "$TASK_TMP/worktree/repo/.git/worktrees/repotree" > "$TASK_TMP/worktree/repotree/.git"
+(
+    cd "$TASK_TMP/worktree"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf '%s\n' "$TASK_TMP/worktree/repo/.git" > "$TASK_TMP/worktree/repo/.git/worktrees/repotree/commondir"
+printf 'absolute-ignored\n' >> "$TASK_TMP/worktree/repo/.git/info/exclude"
+: > "$TASK_TMP/worktree/repotree/absolute-ignored"
+(
+    cd "$TASK_TMP/worktree"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
+printf 'repotree/not-ignored\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+mkdir -p "$TASK_TMP/worktree-missing/repo/.git/worktrees/repotree" "$TASK_TMP/worktree-missing/repotree"
+printf 'gitdir: repo/.git/worktrees/repotree\n' > "$TASK_TMP/worktree-missing/repotree/.git"
+: > "$TASK_TMP/worktree-missing/repotree/ignored"
+: > "$TASK_TMP/worktree-missing/repotree/not-ignored"
+(
+    cd "$TASK_TMP/worktree-missing"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
+printf 'repotree/ignored\nrepotree/not-ignored\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+mkdir -p "$TASK_TMP/worktree-invalid/repotree"
+: > "$TASK_TMP/worktree-invalid/repotree/ignored"
+: > "$TASK_TMP/worktree-invalid/repotree/not-ignored"
+printf 'garbage\n' > "$TASK_TMP/worktree-invalid/repotree/.git"
+(
+    cd "$TASK_TMP/worktree-invalid"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
+printf 'repotree/ignored\nrepotree/not-ignored\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'gitdir: garbage\n' > "$TASK_TMP/worktree-invalid/repotree/.git"
+(
+    cd "$TASK_TMP/worktree-invalid"
+    "$TASK_TMP/gg" --sort path --files repotree > "$TASK_TMP/actual"
+)
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 (

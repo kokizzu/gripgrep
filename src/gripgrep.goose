@@ -4039,12 +4039,74 @@ fn directory_depth(path: const u8[:]) -> i64 {
     return depth;
 }
 
+fn read_first_line(path: const u8[:], line: u8[>..]&) -> bool {
+    var contents: u8[>..] = [];
+    let count = read_file(path, 0, 4096, contents);
+    if count <= 0 { return false; }
+    let newline = find(contents, "\n");
+    let end = if newline < 0 { contents.len } else { newline };
+    var first = contents[..end];
+    if first.len > 0 && first[first.len - 1] == '\r' { first = first[..first.len - 1]; }
+    line.append(first);
+    return true;
+}
+
+fn absolute_path(path: const u8[:]) -> u8[>..] {
+    var result: u8[>..] = [];
+    if path.len > 0 && path[0] == '/' {
+        result.append(path);
+        return result;
+    }
+    var cwd_buffer: u8[4096] = [0; 4096];
+    getcwd(cwd_buffer, 4096);
+    var cwd_len = 0;
+    while cwd_len < cwd_buffer.len && cwd_buffer[cwd_len] != 0 { cwd_len += 1; }
+    if cwd_len == 0 || cwd_len == cwd_buffer.len {
+        result.append(path);
+        return result;
+    }
+    result.append(cwd_buffer[..cwd_len]);
+    if path.len > 0 {
+        if result[result.len - 1] != '/' { result.push('/'); }
+        result.append(path);
+    }
+    return result;
+}
+
+fn resolve_git_exclude_path(repo_path: const u8[:], exclude_path: u8[>..]&) -> bool {
+    let git_marker = append_child_path(repo_path, ".git");
+    var common_dir: u8[>..] = [];
+    if is_dir(git_marker) {
+        common_dir = absolute_path(git_marker);
+    } else {
+        var git_marker_line: u8[>..] = [];
+        if !read_first_line(git_marker, git_marker_line)
+            || git_marker_line.len < 8 || git_marker_line[..8] != "gitdir: " {
+            return false;
+        }
+        let git_dir = absolute_path(git_marker_line[8..]);
+        let commondir_file = append_child_path(git_dir, "commondir");
+        var commondir_line: u8[>..] = [];
+        if !read_first_line(commondir_file, commondir_line) { return false; }
+        if commondir_line.len > 0 && commondir_line[0] == '.' {
+            common_dir = append_child_path(git_dir, commondir_line);
+        } else {
+            common_dir = absolute_path(commondir_line);
+        }
+    }
+    exclude_path.append(append_child_path(common_dir, "info/exclude"));
+    return true;
+}
+
 fn load_directory_ignores(path: const u8[:], no_require_git: bool, state: SearchState&) {
     if state.NoIgnoreFiles { return; }
     let depth = directory_depth(path);
     let git_marker = append_child_path(path, ".git");
     if !state.NoIgnoreVCS && !no_ignore_exclude_enabled && (is_dir(git_marker) || file_exists(git_marker)) {
-        load_ignore_file(path, ".git/info/exclude", IGNORE_RANK_GIT_EXCLUDE, depth, no_require_git, state);
+        var exclude_path: u8[>..] = [];
+        if resolve_git_exclude_path(path, exclude_path) {
+            load_ignore_file(path, exclude_path, IGNORE_RANK_GIT_EXCLUDE, depth, no_require_git, state);
+        }
     }
     if !state.NoIgnoreVCS { load_ignore_file(path, ".gitignore", IGNORE_RANK_GITIGNORE, depth, no_require_git, state); }
     if !state.NoIgnoreDot {

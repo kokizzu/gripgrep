@@ -336,7 +336,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/regression.rs::r1401_look_ahead_only_matching_1` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1401_look_ahead_only_matching_2` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1412_look_behind_no_replacement` | CLI integration | ported | pass | pass |  |
-| `tests/regression.rs::r1446_respect_excludes_in_worktree` | CLI integration | pending | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-integration-gg-gg.log |
+| `tests/regression.rs::r1446_respect_excludes_in_worktree` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1537` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r1559` | CLI integration | ported | pass | pass |  |
 | `tests/regression.rs::r156` | CLI integration | ported | pass | pass |  |
@@ -1082,7 +1082,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::exclude_lowest` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::explicit_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_exclude` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_info_exclude_in_linked_worktree` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::git_info_exclude_in_linked_worktree` | Rust unit/doc | ported | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_allowed_no_git` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::gitignore_no_git` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
