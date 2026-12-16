@@ -3606,7 +3606,11 @@ fn print_line_marked(
         let match_start, _ = find_search_match(text, 0, options, expression);
         if match_start >= 0 { row.append("\x1b[K"); }
     }
-    row.push(record_terminator(options));
+    if options.Crlf && options.ColorAlways && !options.NullData {
+        row.append("\r\n");
+    } else {
+        row.push(record_terminator(options));
+    }
     append_output(output, row);
 }
 
@@ -3838,6 +3842,7 @@ fn process_line(
     if options.Crlf && text.len > 0 && text[text.len - 1] == '\r' { text = text[..text.len - 1]; }
     var selected = options.AbsoluteStartAnchor && options.InvertMatch;
     if !options.AbsoluteStartAnchor || line_number == 1 { selected = matches_line(text, options, expression); }
+    let matched_before_limit = selected;
     if selected && max_count_reached(options, file_matches) { selected = false; }
     if options.StopOnNonmatch && file_matches > 0 && !selected {
         context.Stopped = true;
@@ -3916,8 +3921,22 @@ fn process_line(
         } else {
             ensure_heading(path, show_filename, options, state, context, output);
             separate_context_group(context, line_number, options, output);
-            print_context_line(path, show_filename, line_number, absolute_offset,
-                raw_line, options, expression, output);
+            if matched_before_limit && !options.InvertMatch {
+                if options.OnlyMatching {
+                    print_only_matching(path, show_filename, line_number, absolute_offset, text,
+                        options, expression, output, false, crlf_terminated);
+                } else if options.Vimgrep {
+                    print_vimgrep_line(path, show_filename, line_number, absolute_offset, text,
+                        options, expression, output);
+                } else {
+                    let match_start = first_match_start(text, options, expression);
+                    print_line_marked(path, show_filename, line_number, absolute_offset, raw_line,
+                        false, match_start + 1, options, expression, output);
+                }
+            } else {
+                print_context_line(path, show_filename, line_number, absolute_offset,
+                    raw_line, options, expression, output);
+            }
         }
         context.LastPrinted = line_number;
     }

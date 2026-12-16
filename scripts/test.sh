@@ -158,6 +158,22 @@ expect_printer_input_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_nonempty_equal() {
+    local label="$1"
+    local input="$2"
+    shift 2
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"
+    [[ -s "$TASK_TMP/$label-rg" ]] || {
+        printf '%s\n' "expected non-empty ripgrep output for $label" >&2
+        return 1
+    }
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg"
+    diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
+}
+
 expect_printer_path_output() {
     local label="$1"
     local expected="$2"
@@ -1635,6 +1651,21 @@ expect_printer_output printer-only-matching-max-columns-preview-multiline-across
 expect_printer_output printer-path-disabled \
     $'1:For the Doctor Watsons of this world, as opposed to the Sherlock\n5:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --line-number Watson
+expect_printer_input_output printer-regression-after-context-with-match \
+    $'a\nb\nc\nd\ne\nd\ne\nd\ne\nd\ne\n' \
+    $'4:d\n5-e\n6:d\n' \
+    --max-count=1 --line-number --after-context=2 d
+expect_printer_input_output printer-regression-crlf-preserve \
+    $'hello\nworld\r\n' \
+    $'hello\nworld\r\n' \
+    --crlf .
+expect_printer_input_output printer-regression-crlf-preserve-replacement \
+    $'hello\nworld\r\n' \
+    $'hello\nworld\r\n' \
+    --crlf '--replace=$0' .
+expect_printer_nonempty_equal printer-regression-empty-crlf-color \
+    $'\n' \
+    --crlf --color=always 'x?'
 
 "$TASK_TMP/gg" -o --column -n 'Sherlock|Watson' columns.txt > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'

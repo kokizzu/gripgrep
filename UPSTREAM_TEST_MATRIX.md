@@ -920,9 +920,9 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::per_match_multi_line2_only_first_line` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::per_match_multi_line3` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::per_match_multi_line3_only_first_line` | Rust unit/doc | internal-only | not-applicable | not-applicable | Coverage: printer-api-internals |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_after_context_with_match` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_crlf_preserve` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
-| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_search_empty_with_crlf` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_after_context_with_match` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_crlf_preserve` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
+| `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::regression_search_empty_with_crlf` | Rust unit/doc | ported | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement_max_columns` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
 | `unittests src/lib.rs [grep_printer-022e0d01467e35ce]::standard::tests::replacement_max_columns_preview1` | Rust unit/doc | pending | pass | not-applicable | Coverage: printer-output |
