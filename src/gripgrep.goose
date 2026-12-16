@@ -1741,6 +1741,57 @@ fn append_utf8_codepoint(output: u8[>..]&, codepoint: i64) {
     }
 }
 
+fn parse_unicode_regex_escape(pattern: const u8[:], start: i64) -> i64, i64, bool {
+    if start + 2 >= pattern.len || pattern[start] != '\\' || pattern[start + 1] != 'u' {
+        return 0, 0, false;
+    }
+    var codepoint: i64 = 0;
+    if pattern[start + 2] == '{' {
+        var index = start + 3;
+        var digits = 0;
+        while index < pattern.len && pattern[index] != '}' {
+            let digit = hex_digit(pattern[index]);
+            if digit < 0 || digits >= 6 { return 0, 0, false; }
+            codepoint = codepoint * 16 + digit;
+            digits += 1;
+            index += 1;
+        }
+        if digits == 0 || index >= pattern.len || pattern[index] != '}' { return 0, 0, false; }
+        if codepoint > 0x10ffff || (codepoint >= 0xd800 && codepoint <= 0xdfff) { return 0, 0, false; }
+        return codepoint, index + 1 - start, true;
+    }
+    if start + 6 > pattern.len { return 0, 0, false; }
+    for offset in 2..6 {
+        let digit = hex_digit(pattern[start + offset]);
+        if digit < 0 { return 0, 0, false; }
+        codepoint = codepoint * 16 + digit;
+    }
+    if codepoint >= 0xd800 && codepoint <= 0xdfff { return 0, 0, false; }
+    return codepoint, 6, true;
+}
+
+fn regex_hex_character(value: i64) -> u8 {
+    if value < 10 { return ('0' + value) as u8; }
+    return ('a' + value - 10) as u8;
+}
+
+fn append_regex_literal_codepoint(output: u8[>..]&, codepoint: i64) {
+    if codepoint < 0x20 || codepoint == 0x7f {
+        output.append("\\x");
+        output.push(regex_hex_character((codepoint >> 4) & 0xf));
+        output.push(regex_hex_character(codepoint & 0xf));
+    } else if codepoint < 0x80 && (
+        codepoint == '.' || codepoint == '^' || codepoint == '$' || codepoint == '*' || codepoint == '+'
+        || codepoint == '?' || codepoint == '(' || codepoint == ')' || codepoint == '[' || codepoint == ']'
+        || codepoint == '{' || codepoint == '}' || codepoint == '|' || codepoint == '\\'
+    ) {
+        output.push('\\');
+        output.push(codepoint as u8);
+    } else {
+        append_utf8_codepoint(output, codepoint);
+    }
+}
+
 fn escape_diagnostic_text(message: const u8[:]) -> u8[>..] {
     var escaped: u8[>..] = [];
     var index = 0;
@@ -1817,8 +1868,21 @@ fn append_regex_pattern_mode(
                 index += 1;
             }
         } else if body[index] == '\\' && index + 1 < body.len {
-            output.append(body[index..index + 2]);
-            index += 2;
+            let codepoint, consumed, is_unicode = parse_unicode_regex_escape(body, index);
+            if is_unicode && (!in_class || codepoint < 0x80) {
+                var literal: u8[>..] = [];
+                append_regex_literal_codepoint(literal, codepoint);
+                if unicode_case_insensitive && !in_class
+                    && append_unicode_casefold_literal(output, literal, 0, literal.len, codepoint) {
+                    index += consumed;
+                } else {
+                    output.append(literal);
+                    index += consumed;
+                }
+            } else {
+                output.append(body[index..index + 2]);
+                index += 2;
+            }
         } else if multiline_anchors && !in_class && body[index] == '^' {
             output.append(if crlf { "(?:\\r?\\n|" } else { "(?:\\n|" });
             append_marker_pattern(output, marker);
@@ -6055,6 +6119,14 @@ fn smart_case_ignore_case(pattern: const u8[:]) -> bool {
     while index < pattern.len {
         let byte = pattern[index];
         if byte == '\\' {
+            let codepoint, consumed, is_unicode = parse_unicode_regex_escape(pattern, index);
+            if is_unicode {
+                if codepoint >= 0x80 { return false; }
+                if codepoint >= 'A' && codepoint <= 'Z' { return false; }
+                has_literal = true;
+                index += consumed;
+                continue;
+            }
             index += 1;
             if index >= pattern.len { break; }
             let escaped = pattern[index];

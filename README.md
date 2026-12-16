@@ -26,6 +26,9 @@ that executable when the command exits.
 ## Supported search options
 
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`.
+- Fixed-width `\uNNNN` and braced `\u{...}` escapes are translated to literal
+  Unicode scalars outside character classes; ASCII escapes also work inside
+  classes, and escaped regex metacharacters remain literal.
 - Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
   matching with `-w` / `--word-regexp`.
 - NUL-terminated input records with `--null-data`.

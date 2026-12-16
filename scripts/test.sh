@@ -665,6 +665,8 @@ printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
 printf 'tEsT\ntesting\nnot-test\n' > "$TASK_TMP/data/regex-word-boundary.txt"
 printf "peshwaship 're seminomata\n" > "$TASK_TMP/data/regex-word-boundary-space.txt"
 printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
+printf 'foo\nFoo\nfoO\nFOO\nfoo\\\nFOO\\\nfoo1\nFOO1\nfooX\nFOOX\nfooa\nFOOA\nfooA\nFOOA\nfoo\t\nfoo\\S\nFOO\\S\naBc1\nabc1\nABc1\naa\nAA\nAa\n' > "$TASK_TMP/data/smart-case-rust-ast.txt"
+printf 'literal dot: .\nregex metachar: a\n' > "$TASK_TMP/data/unicode-escape-meta.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/pass"
 printf 'far\n' > "$TASK_TMP/data/max-depth/one/too/many"
@@ -3010,6 +3012,61 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -S Éclair unicode-smart-case.txt > "$TASK_TMP/actual"
 printf 'Éclair\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for pattern in '' 'foo' 'Foo' 'foO' 'foo\\' 'foo\w' 'foo\S' \
+    'foo[a-z]' 'foo[A-Z]' 'foo[\S\t]' 'foo\\S' 'aBc\w' 'a\u0061' '[\u0061]' \
+    '\u0041a' 'a\u{61}'; do
+    run_isolated_rg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
+        > "$TASK_TMP/expected"
+    [[ -s "$TASK_TMP/expected" ]] || {
+        printf 'expected the Rust reference to match smart-case pattern: %s\n' "$pattern" >&2
+        exit 1
+    }
+    run_isolated_gg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
+        > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+for pattern in '\u00E9clair' '\u{E9}clair'; do
+    run_isolated_rg "$pattern" "$TASK_TMP/data/unicode-smart-case.txt" > "$TASK_TMP/expected"
+    run_isolated_gg "$pattern" "$TASK_TMP/data/unicode-smart-case.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+run_isolated_rg -i '\u{E9}clair' "$TASK_TMP/data/unicode-smart-case.txt" > "$TASK_TMP/expected"
+run_isolated_gg -i '\u{E9}clair' "$TASK_TMP/data/unicode-smart-case.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+run_isolated_rg '\u002e' "$TASK_TMP/data/unicode-escape-meta.txt" > "$TASK_TMP/expected"
+run_isolated_gg '\u002e' "$TASK_TMP/data/unicode-escape-meta.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for pattern in 'foo\p{Ll}' '\p{Ll}'; do
+    run_isolated_rg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
+        > "$TASK_TMP/expected"
+    if run_isolated_gg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/regex-property-error"; then
+        printf 'expected Goose to report the documented unsupported Unicode property: %s\n' \
+            "$pattern" >&2
+        exit 1
+    else
+        property_status=$?
+    fi
+    [[ "$property_status" -eq 2 ]] || {
+        printf 'expected Unicode property error status 2, got %s\n' "$property_status" >&2
+        exit 1
+    }
+    rg -Fq 'unsupported escape' "$TASK_TMP/regex-property-error"
+    if [[ "$pattern" == 'foo\p{Ll}' ]]; then
+        rg -Fq 'in (?i)foo\p{Ll}' "$TASK_TMP/regex-property-error"
+    else
+        rg -Fq 'in \p{Ll}' "$TASK_TMP/regex-property-error"
+        if rg -Fq '(?i)' "$TASK_TMP/regex-property-error"; then
+            printf 'smart case treated a Unicode property name as a literal: %s\n' "$pattern" >&2
+            exit 1
+        fi
+    fi
+done
 
 "$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"
 printf 'max-depth/one/pass:far\n' > "$TASK_TMP/expected"
