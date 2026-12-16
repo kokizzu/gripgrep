@@ -651,9 +651,10 @@ struct GlobRule {
 }
 
 struct FileTypeDef {
-    Name:    const u8[:],
-    Pattern: const u8[:],
-    Active:  bool = true,
+    Name:          const u8[:],
+    Pattern:       const u8[:],
+    HasAlternates: bool,
+    Active:        bool = true,
 }
 
 struct FileTypeSelection {
@@ -1220,7 +1221,12 @@ fn glob_matches_path_case(pattern: const u8[:], path: const u8[:], anchored: boo
 }
 
 fn add_file_type_rule(options: SearchOptions&, name: const u8[:], pattern: const u8[:]) {
-    options.TypeDefinitions.push(FileTypeDef { Name: name, Pattern: pattern, Active: true });
+    options.TypeDefinitions.push(FileTypeDef {
+        Name:          name,
+        Pattern:       pattern,
+        HasAlternates: find(pattern, "{") >= 0,
+        Active:        true,
+    });
 }
 
 fn add_default_file_types(options: SearchOptions&) {
@@ -1290,9 +1296,17 @@ fn add_file_type_definition(specification: const u8[:], options: SearchOptions&)
     }
     let name = specification[..separator];
     let definition = specification[separator + 1..];
-    if definition.len >= 8 && definition[..8] == "include:" {
+    let is_include = definition.len >= 8 && definition[..8] == "include:";
+    if !is_include && find(definition, ":") >= 0 {
+        report_error(str("invalid file type definition: ", specification));
+        return false;
+    }
+    if is_include {
         let names = definition[8..];
-        if names.len == 0 { report_error(str("invalid file type definition: ", specification)); return false; }
+        if names.len == 0 || find(names, ":") >= 0 {
+            report_error(str("invalid file type definition: ", specification));
+            return false;
+        }
         var included_names: const u8[:][>..] = [];
         var start = 0;
         while start < names.len {
@@ -1339,7 +1353,7 @@ fn file_type_matches(path: const u8[:], name: const u8[:], options: const Search
     for index in options.TypeDefinitions.len {
         let definition = options.TypeDefinitions[index];
         if !definition.Active || (name != "all" && definition.Name != name) { continue; }
-        if glob_match_from(definition.Pattern, 0, filename, 0) { return true; }
+        if file_type_glob_matches(definition.Pattern, filename, definition.HasAlternates) { return true; }
     }
     return false;
 }
@@ -5372,6 +5386,24 @@ fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: 
         }
         cursor += 1;
     }
+}
+
+fn file_type_glob_matches(pattern: const u8[:], filename: const u8[:], has_alternates: bool) -> bool {
+    if !has_alternates { return glob_match_from(pattern, 0, filename, 0); }
+    var expanded_data: u8[>..]         = [];
+    var expanded_refs: PatternRef[>..] = [];
+    expand_glob_alternatives(pattern, expanded_data, expanded_refs);
+    for reference in expanded_refs {
+        if glob_match_from(
+            expanded_data[reference.Start..reference.Start + reference.Length],
+            0,
+            filename,
+            0,
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 fn add_command_glob(value: const u8[:], default_include: bool, case_insensitive: bool, options: SearchOptions&) -> bool {

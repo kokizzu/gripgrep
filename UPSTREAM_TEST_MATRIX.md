@@ -20,7 +20,8 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `decompression-matcher-internals` | Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI. |
 | `diagnostics` | Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue. |
 | `escape-api-internals` | Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI. |
-| `file-types` | Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows. |
+| `file-types` | Goose CLI behavior: type listing and ordering, custom definitions, included types, alias matching, and include/exclude precedence; see tests/misc.rs::*type* and tests/feature.rs::*type* rows plus the pinned matching cases in scripts/test.sh. The Goose CLI currently lists 28 built-in type names compared with ripgrep's 231. |
+| `file-type-api-internals` | Internal-only: `TypesBuilder::add_def` tests verify that its private definitions remain unchanged after invalid input. The CLI exits immediately on an invalid `--type-add`, so it cannot expose post-error builder state; invalid-definition diagnostics are checked through the CLI. |
 | `glob-api-internals` | Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, per-glob separator settings, parent-component matcher candidates, empty GlobSets, GlobSet match indexes and `matches_all` results, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases. |
 | `glob-filtering` | Goose CLI behavior: -g include/exclude, glob case, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json, alongside tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*. |
 | `glob-internals` | Internal-only: Rust Glob/GlobSet prefilter APIs and Rust Debug formatting are not exposed by the Goose CLI. This covers literal, basename-token/literal, extension, required-extension, prefix/suffix extraction, GlobSet prefilter metadata, and GlobSet builder debug output; user-visible matching semantics are covered by glob-filtering cases. |
@@ -1242,26 +1243,26 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::file_name_trailing_dot` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::hidden_trailing_dot` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::pathutil::tests::strip_prefix_component_boundary` | Rust unit/doc | ported | pass | pass | Coverage: path-helpers |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match1` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match10` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match11` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match2` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match3` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match4` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match5` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match6` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match7` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match8` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match9` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot1` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot2` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot3` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot4` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot5` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot6` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot7` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot8` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
-| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::test_invalid_defs` | Rust unit/doc | pending | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match1` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match10` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match11` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match2` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match3` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match4` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match5` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match6` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match7` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match8` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::match9` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot1` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot2` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot3` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot4` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot5` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot6` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot7` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::matchnot8` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
+| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::test_invalid_defs` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: file-type-api-internals |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::broken_symlink_follow_links_error` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::broken_symlink_root_follow_links_error` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::walk::tests::custom_ignore` | Rust unit/doc | pending | pass | not-applicable | Coverage: ignore-walking |

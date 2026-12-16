@@ -233,6 +233,13 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "searcher-config-internals"
                 )
 
+    def test_invalid_type_builder_definition_maps_to_internal_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [ignore-870a608db37e3249]"
+            "::types::tests::test_invalid_defs"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-internals")
+
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"

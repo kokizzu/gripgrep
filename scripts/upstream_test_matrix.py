@@ -30,7 +30,8 @@ COVERAGE_DESCRIPTIONS = {
     "path-helpers": "Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, and global excludesFile tilde-expansion fixtures.",
     "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
-    "file-types": "Goose CLI behavior: file-type selection and type defaults; see tests/misc.rs::*type* and tests/feature.rs::*type* rows.",
+    "file-types": "Goose CLI behavior: type listing and ordering, custom definitions, included types, alias matching, and include/exclude precedence; see tests/misc.rs::*type* and tests/feature.rs::*type* rows plus the pinned matching cases in scripts/test.sh. The Goose CLI currently lists 28 built-in type names compared with ripgrep's 231.",
+    "file-type-api-internals": "Internal-only: `TypesBuilder::add_def` tests verify that its private definitions remain unchanged after invalid input. The CLI exits immediately on an invalid `--type-add`, so it cannot expose post-error builder state; invalid-definition diagnostics are checked through the CLI.",
     "ignore-cache": "Internal-only: Rust incremental matcher reuse and cache identity are implementation details. User-visible ignore results map to ignore-walking cases.",
     "cli-options": "Goose CLI behavior: option parsing, precedence, config, invalid UTF-8 pattern diagnostics for -e, positional and -f patterns, and help-visible options; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
     "escape-api-internals": "Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI.",
@@ -62,7 +63,7 @@ INTERNAL_ONLY_COVERAGE = {
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
-    "searcher-config-internals",
+    "searcher-config-internals", "file-type-api-internals",
 }
 LINE_BUFFER_INTERNAL_TESTS = {
     "line_buffer::tests::buffer_zero_capacity", "line_buffer::tests::buffer_small_capacity",
@@ -162,6 +163,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[ignore-" in target:
         if name.startswith("pathutil::"):
             return "path-helpers"
+        if name == "types::tests::test_invalid_defs":
+            return "file-type-api-internals"
         if name.startswith(("default_types::", "types::")):
             return "file-types"
         if name in {

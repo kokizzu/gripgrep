@@ -158,6 +158,66 @@ expect_printer_input_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_upstream_file_type_match() {
+    local label="$1"
+    local filename="$2"
+    local expected_match="$3"
+    shift 3
+    local root="$TASK_TMP/$label-root"
+    local path="$root/$filename"
+    local rg_status=0
+    local gg_status=0
+    mkdir -p "$root"
+    printf 'needle\n' > "$path"
+    if RIPGREP_CONFIG_PATH=/dev/null run_isolated_rg --files-with-matches \
+        "$@" needle "$root" \
+        > "$TASK_TMP/$label-rg"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if RIPGREP_CONFIG_PATH=/dev/null run_isolated_gg --files-with-matches \
+        "$@" needle "$root" \
+        > "$TASK_TMP/$label-gg"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    local expected_status=1
+    local expected_output="$TASK_TMP/$label-expected"
+    : > "$expected_output"
+    if [[ "$expected_match" == yes ]]; then
+        expected_status=0
+        printf '%s\n' "$path" > "$expected_output"
+    fi
+    [[ "$rg_status" -eq "$expected_status" && "$gg_status" -eq "$expected_status" ]] || {
+        printf 'expected %s to match=%s; got rg=%s gg=%s\n' \
+            "$label" "$expected_match" "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    diff -u "$expected_output" "$TASK_TMP/$label-rg"
+    diff -u "$expected_output" "$TASK_TMP/$label-gg"
+}
+
+expect_bad_file_type_definition() {
+    local label="$1"
+    local definition="$2"
+    local expected_error="$3"
+    local status=0
+    if "$TASK_TMP/gg" --type-add "$definition" --type-list \
+        > "$TASK_TMP/$label-out" 2> "$TASK_TMP/$label-error"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 2 ]] || {
+        printf 'expected invalid type definition %q to exit 2, got %s\n' \
+            "$definition" "$status" >&2
+        return 1
+    }
+    rg -q "$expected_error" "$TASK_TMP/$label-error"
+}
+
 expect_printer_nonempty_equal() {
     local label="$1"
     local input="$2"
@@ -1992,6 +2052,58 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' --type-add 'combo:include:wat,py' -t combo Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
 printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from ignore::types::tests::match1-match11 and matchnot1-matchnot8.
+UPSTREAM_TYPE_DEFS=(
+    --type-add 'html:*.html'
+    --type-add 'html:*.htm'
+    --type-add 'rust:*.rs'
+    --type-add 'js:*.js'
+    --type-add 'py:*.py'
+    --type-add 'python:*.py'
+    --type-add 'foo:*.{rs,foo}'
+    --type-add 'combo:include:html,rust'
+)
+expect_upstream_file_type_match upstream-types-match1 lib.rs yes "${UPSTREAM_TYPE_DEFS[@]}" -t rust
+expect_upstream_file_type_match upstream-types-match2 index.html yes "${UPSTREAM_TYPE_DEFS[@]}" -t html
+expect_upstream_file_type_match upstream-types-match3 index.htm yes "${UPSTREAM_TYPE_DEFS[@]}" -t html
+expect_upstream_file_type_match upstream-types-match4 main.rs yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t html -t rust
+expect_upstream_file_type_match upstream-types-match5 index.html yes "${UPSTREAM_TYPE_DEFS[@]}"
+expect_upstream_file_type_match upstream-types-match6 index.html yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -T rust
+expect_upstream_file_type_match upstream-types-match7 main.foo yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t foo -T rust
+expect_upstream_file_type_match upstream-types-match8 index.html yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t combo
+expect_upstream_file_type_match upstream-types-match9 lib.rs yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t combo
+expect_upstream_file_type_match upstream-types-match10 main.py yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t py
+expect_upstream_file_type_match upstream-types-match11 main.py yes \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t python
+expect_upstream_file_type_match upstream-types-matchnot1 index.html no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t rust
+expect_upstream_file_type_match upstream-types-matchnot2 main.rs no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -T rust
+expect_upstream_file_type_match upstream-types-matchnot3 main.rs no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t foo -T rust
+expect_upstream_file_type_match upstream-types-matchnot4 main.rs no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t rust -T foo
+expect_upstream_file_type_match upstream-types-matchnot5 main.foo no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t rust -T foo
+expect_upstream_file_type_match upstream-types-matchnot6 leftpad.js no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t combo
+expect_upstream_file_type_match upstream-types-matchnot7 index.html no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t py
+expect_upstream_file_type_match upstream-types-matchnot8 doc.md no \
+    "${UPSTREAM_TYPE_DEFS[@]}" -t python
+expect_bad_file_type_definition upstream-types-invalid-unknown \
+    'combo:include:html,qwerty' 'unrecognized file type: qwerty'
+expect_bad_file_type_definition upstream-types-invalid-format \
+    'combo:foobar:html,rust' 'invalid file type definition'
+expect_bad_file_type_definition upstream-types-invalid-empty \
+    '' 'invalid file type definition'
 
 (
     cd "$TASK_TMP/pathutil-names"
