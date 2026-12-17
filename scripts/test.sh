@@ -632,7 +632,11 @@ mkdir -p "$TASK_TMP/config-test"
 mkdir -p "$TASK_TMP/compressed"
 mkdir -p "$TASK_TMP/glob-brace/.git"
 mkdir -p "$TASK_TMP/ignore-tree/build" "$TASK_TMP/ignore-tree/sub" "$TASK_TMP/ignore-tree/.hidden-dir"
-mkdir -p "$TASK_TMP/ignore-case/.git"
+mkdir -p "$TASK_TMP/ignore-case/.git" "$TASK_TMP/ignore-case-unicode"
+printf 'café.txt\n' > "$TASK_TMP/ignore-case-unicode/.gitignore"
+touch "$TASK_TMP/ignore-case-unicode/café.txt" \
+    "$TASK_TMP/ignore-case-unicode/CAFÉ.txt" \
+    "$TASK_TMP/ignore-case-unicode/CAFé.txt"
 mkdir -p "$TASK_TMP/ignore-escaped-slash/foo"
 mkdir -p "$TASK_TMP/ignore-bom/.git"
 mkdir -p "$TASK_TMP/ignore-tilde/home" "$TASK_TMP/ignore-tilde/literal~dir" "$TASK_TMP/ignore-tilde/repo/.git"
@@ -1419,7 +1423,10 @@ mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
     "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-hidden/.dir." \
     "$TASK_TMP/pathutil-prefix/foo" \
     "$TASK_TMP/pathutil-prefix/foobar" "$TASK_TMP/pathutil-ext"
-mkdir -p "$TASK_TMP/glob-case"
+mkdir -p "$TASK_TMP/glob-case" "$TASK_TMP/glob-case-unicode"
+touch "$TASK_TMP/glob-case-unicode/café.txt" \
+    "$TASK_TMP/glob-case-unicode/CAFÉ.txt" \
+    "$TASK_TMP/glob-case-unicode/CAFé.txt"
 mkdir -p "$TASK_TMP/globset-works/src/grep/src" "$TASK_TMP/globset-works/src/a" \
     "$TASK_TMP/globset-works/tests" "$TASK_TMP/globset-memory"
 mkdir -p "$TASK_TMP/globset-docs/single/foo" "$TASK_TMP/globset-docs/multiple/src/bar/baz"
@@ -7568,6 +7575,29 @@ fi
     rg --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/expected"
     "$TASK_TMP/gg" --ignore-file-case-insensitive --sort path --files > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/ignore-case-unicode"
+    run_isolated_rg --no-ignore-parent --ignore-file-case-insensitive --sort path --files \
+        > "$TASK_TMP/expected"
+    run_isolated_gg --no-ignore-parent --ignore-file-case-insensitive --sort path --files \
+        > "$TASK_TMP/actual"
+    printf 'CAFÉ.txt\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+(
+    cd "$TASK_TMP/glob-case-unicode"
+    printf 'CAFé.txt\ncafé.txt\n' > "$TASK_TMP/expected-known"
+    for glob_option in '--iglob café.txt' '--glob-case-insensitive --glob café.txt'; do
+        read -r -a glob_args <<< "$glob_option"
+        run_isolated_rg --no-ignore-parent --sort path --files "${glob_args[@]}" \
+            > "$TASK_TMP/expected"
+        run_isolated_gg --no-ignore-parent --sort path --files "${glob_args[@]}" \
+            > "$TASK_TMP/actual"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+    done
 )
 (
     cd "$TASK_TMP"

@@ -217,7 +217,9 @@ This is an early port with known compatibility gaps:
   case-insensitive class-range expansion recognizes `\u` endpoints; other
   escaped endpoints are not expanded by that folding path.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
-  property table. Case-insensitive path glob matching folds ASCII only.
+  property table. Case-insensitive path globs fold ASCII only; non-ASCII case
+  pairs such as `é`/`É` remain distinct, matching pinned globset's byte-mode
+  case-insensitive regex generation.
 - The Goose standard regex engine does not implement `\b` or `\B` assertions
   internally. The CLI translates leading or trailing assertions at the outer
   pattern boundary when there is no top-level alternation; inner and
