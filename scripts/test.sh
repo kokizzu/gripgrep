@@ -2823,9 +2823,9 @@ for pretty_option in --pretty -p; do
         exit 1
     }
 done
-run_isolated_rg --pretty --no-heading -N --color=never Sherlock \
+run_isolated_rg --pretty --no-heading -N --color=never --sort path Sherlock \
     "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-override-rg"
-run_isolated_gg --pretty --no-heading -N --color=never Sherlock \
+run_isolated_gg --pretty --no-heading -N --color=never --sort path Sherlock \
     "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-override-gg"
 diff -u "$TASK_TMP/pretty-override-rg" "$TASK_TMP/pretty-override-gg"
 expect_printer_two_context_search_output printer-context-break-multiple-no-heading \
