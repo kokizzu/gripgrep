@@ -97,7 +97,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden -L --follow --no-follow --no-ignore --no-ignore-vcs --no-ignore-dot --no-ignore-parent --ignore-file --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --no-ignore-vcs --no-ignore-dot --no-ignore-parent --ignore-file --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -1025,7 +1025,8 @@ fn usage() {
     write_stdout("      --no-encoding    Reset encoding detection to auto\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
     write_stdout("  -v, --invert-match   Select non-matching lines\n");
-    write_stdout("      --hidden         Search hidden files and directories\n");
+    write_stdout("  -., --hidden         Search hidden files and directories\n");
+    write_stdout("      --no-hidden      Skip hidden files and directories\n");
     write_stdout("  -L, --follow         Follow symbolic links while traversing\n");
     write_stdout("      --no-follow      Stop following symbolic links\n");
     write_stdout("      --one-file-system  Skip directories on other file systems\n");
@@ -1044,6 +1045,24 @@ fn usage() {
     write_stdout("      --no-config      Do not read RIPGREP_CONFIG_PATH\n");
     write_stdout("  -h, --help           Show this help\n");
     write_stdout("      --version        Show version information\n");
+}
+
+fn usage_short() {
+    write_stdout("Usage: gg [OPTIONS] PATTERN [PATH ...]\n");
+    write_stdout("Search text files recursively with Goose regex or fixed strings.\n\n");
+    write_stdout("Options:\n");
+    write_stdout("  -h                   Show this concise help\n");
+    write_stdout("      --help           Show detailed help\n");
+    write_stdout("  -e, --regexp PATTERN Search pattern\n");
+    write_stdout("  -F, --fixed-strings  Treat patterns as literals\n");
+    write_stdout("  -i, --ignore-case    Ignore case distinctions\n");
+    write_stdout("  -n, --line-number    Show line numbers\n");
+    write_stdout("  -., --hidden         Search hidden files and directories\n");
+    write_stdout("      --no-hidden      Skip hidden files and directories\n");
+    write_stdout("      --files          List files instead of searching\n");
+    write_stdout("      --json           Print search results as JSON Lines\n");
+    write_stdout("      --version        Show version information\n");
+    write_stdout("Use --help for the full option list.\n");
 }
 
 fn parse_generate_mode(value: const u8[:]) -> i64 {
@@ -1071,13 +1090,13 @@ fn write_generated_output(mode: i64) {
         write_stdout(GENERATED_OPTION_WORDS);
         write_stdout(")\n  compadd -Q -- $opts\n  _files\n}\ncompdef _gg gg\n");
     } else if mode == GENERATE_FISH {
-        write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
+        write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
         write_stdout(GENERATED_OPTION_WORDS);
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
-        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
 
@@ -6949,7 +6968,17 @@ fn main() {
             continue;
         }
         if !after_double_dash && (argument == "-h" || argument == "--help") {
-            usage();
+            var help_mode: i64 = if argument == "-h" { 1 } else { 2 };
+            var help_index = index + 1;
+            while help_index < argv.len {
+                let later_argument = argv[help_index];
+                if later_argument == "--" { break; }
+                if later_argument == "-h" { help_mode = 1; }
+                else if later_argument == "--help" { help_mode = 2; }
+                help_index += 1;
+            }
+            if help_mode == 1 { usage_short(); }
+            else { usage(); }
             exit(0);
         }
         if !after_double_dash && argument == "--version" {
@@ -7412,6 +7441,10 @@ fn main() {
             if !valid { exit(2); }
             set_both_context(options, count);
         } else if !after_double_dash && argument == "--hidden" {
+            options.Hidden = true;
+        } else if !after_double_dash && argument == "--no-hidden" {
+            options.Hidden = false;
+        } else if !after_double_dash && argument == "-." {
             options.Hidden = true;
         } else if !after_double_dash && (argument == "-z" || argument == "--search-zip") {
             options.SearchZip = true;

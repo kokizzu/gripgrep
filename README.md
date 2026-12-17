@@ -92,6 +92,9 @@ that executable when the command exits.
 - `--generate man|complete-bash|complete-zsh|complete-fish|complete-powershell|complete-nushell`
   emits a compact Goose manual or basic shell completion for supported options;
   these do not include ripgrep's full flag metadata.
+- `-h` shows concise help and `--help` shows the full option list; if both are
+  present, the last help form determines which output is shown. `--hidden` / `-.`
+  includes hidden paths, and `--no-hidden` restores the default filtering.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
   also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;

@@ -3563,6 +3563,67 @@ printf 'Sherlock\n' > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --no-filename --json --no-json Sherlock "$TASK_TMP/glob-case/file.html" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_heading through forced-filename output.
+mkdir -p "$TASK_TMP/heading-case"
+printf 'Sherlock\n' > "$TASK_TMP/heading-case/alpha.txt"
+printf 'Sherlock\n' > "$TASK_TMP/heading-case/beta.txt"
+for heading_case in default enabled disabled enabled-then-disabled disabled-then-enabled; do
+    heading_args=()
+    case "$heading_case" in
+        enabled) heading_args=(--heading) ;;
+        disabled) heading_args=(--no-heading) ;;
+        enabled-then-disabled) heading_args=(--heading --no-heading) ;;
+        disabled-then-enabled) heading_args=(--no-heading --heading) ;;
+    esac
+    run_isolated_rg --threads 1 -H "${heading_args[@]}" Sherlock \
+        "$TASK_TMP/heading-case/alpha.txt" "$TASK_TMP/heading-case/beta.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --threads 1 -H "${heading_args[@]}" Sherlock \
+        "$TASK_TMP/heading-case/alpha.txt" "$TASK_TMP/heading-case/beta.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+# Ported from flags::defs::test_hidden, including the short form and negation.
+mkdir -p "$TASK_TMP/hidden-case/.inside"
+printf 'Sherlock\n' > "$TASK_TMP/hidden-case/visible.txt"
+printf 'Sherlock\n' > "$TASK_TMP/hidden-case/.hidden.txt"
+printf 'Sherlock\n' > "$TASK_TMP/hidden-case/.inside/deep.txt"
+for hidden_case in default enabled short enabled-then-disabled disabled-then-enabled; do
+    hidden_args=()
+    case "$hidden_case" in
+        enabled) hidden_args=(--hidden) ;;
+        short) hidden_args=(-.) ;;
+        enabled-then-disabled) hidden_args=(-. --no-hidden) ;;
+        disabled-then-enabled) hidden_args=(--no-hidden -.) ;;
+    esac
+    run_isolated_rg --threads 1 --no-heading "${hidden_args[@]}" Sherlock "$TASK_TMP/hidden-case" > "$TASK_TMP/expected"
+    run_isolated_gg --threads 1 --no-heading "${hidden_args[@]}" Sherlock "$TASK_TMP/hidden-case" > "$TASK_TMP/actual"
+    LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/hidden-expected.sorted"
+    LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/hidden-actual.sorted"
+    diff -u "$TASK_TMP/hidden-expected.sorted" "$TASK_TMP/hidden-actual.sorted"
+done
+
+# Ported from flags::defs::test_help: -h and --help differ, and the last wins.
+run_isolated_rg -h > "$TASK_TMP/rg-help-short"
+run_isolated_rg --help > "$TASK_TMP/rg-help-long"
+if cmp -s "$TASK_TMP/rg-help-short" "$TASK_TMP/rg-help-long"; then
+    printf 'ripgrep short and long help unexpectedly match\n' >&2
+    exit 1
+fi
+run_isolated_gg -h > "$TASK_TMP/gg-help-short"
+run_isolated_gg --help > "$TASK_TMP/gg-help-long"
+if cmp -s "$TASK_TMP/gg-help-short" "$TASK_TMP/gg-help-long"; then
+    printf 'gg short and long help unexpectedly match\n' >&2
+    exit 1
+fi
+run_isolated_rg -h --help > "$TASK_TMP/rg-help-long-last"
+run_isolated_gg -h --help > "$TASK_TMP/gg-help-long-last"
+diff -u "$TASK_TMP/rg-help-long" "$TASK_TMP/rg-help-long-last" >/dev/null
+diff -u "$TASK_TMP/gg-help-long" "$TASK_TMP/gg-help-long-last"
+run_isolated_rg --help -h > "$TASK_TMP/rg-help-short-last"
+run_isolated_gg --help -h > "$TASK_TMP/gg-help-short-last"
+diff -u "$TASK_TMP/rg-help-short" "$TASK_TMP/rg-help-short-last" >/dev/null
+diff -u "$TASK_TMP/gg-help-short" "$TASK_TMP/gg-help-short-last"
+
 "$TASK_TMP/gg" -F -n aaab search-edges.txt > "$TASK_TMP/actual"
 printf '1:aaaaab\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
