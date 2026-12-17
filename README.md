@@ -79,9 +79,9 @@ that executable when the command exits.
   warning and error status; `--no-messages` suppresses that warning and file
   I/O error text while preserving the error status. Pattern syntax diagnostics
   remain visible, and `--messages` restores suppressed messages.
-- `--stats` prints match, line, file, byte, and elapsed-time statistics; it
-  continues collecting them with `--quiet` and respects `--max-count` when
-  accounting for searched bytes.
+- `--stats` prints match, line, file, byte, and elapsed-time statistics;
+  `--no-stats` disables them. Statistics are still collected with `--quiet` and
+  respect `--max-count` when accounting for searched bytes.
 - Per-file match limits with `-m N` / `--max-count N`, including count and
   context output.
 - `--max-bytes NUM` stops reading each file or stdin after the configured byte
@@ -197,7 +197,8 @@ implemented, and word boundaries remain ASCII byte-based. The regex engine is
 byte-oriented, so `--no-unicode` disables literal-fold expansion and
 `--unicode` re-enables it. The
 `-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
-CLI compatibility, but the Goose backend currently searches sequentially.
+CLI compatibility; `0` selects the default heuristic. The Goose backend
+currently searches sequentially.
 Global Git exclude files are loaded, and command-line glob patterns support
 comma-separated brace alternatives. Line anchors are supported at the outer
 boundaries of ordinary single-line expressions (`^x`, `x$`, and `^x$`). Under
@@ -211,9 +212,10 @@ Case folding is ASCII-only. Binary detection scans throughout each file. A
 directly named binary file reports a summary when it matches; recursive search
 stops after a match before a binary byte and prints a warning. `--binary` and
 `-uuu` search binary input and report matching files without printing raw bytes.
-Use `-a` / `--text` to bypass binary detection. Smart case treats non-ASCII
-patterns as case-sensitive because the current regex engine does not support
-Unicode case properties or folding.
+Use `-a` / `--text` to bypass binary detection, and `--no-text` to restore
+automatic detection. Smart case treats non-ASCII patterns as case-sensitive
+because the current regex engine does not support Unicode case properties or
+folding.
 ANSI color support is partial: forced color styles paths with ripgrep's default
 magenta, and `--colors=path:none` disables that style. The `line:none` reset
 and the erase-to-end-of-line cleanup marker for `match:bg:*` are implemented;

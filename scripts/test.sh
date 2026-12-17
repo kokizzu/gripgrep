@@ -250,6 +250,32 @@ compare_sort_cli() {
     fi
 }
 
+compare_search_option_output() {
+    local label="$1"
+    shift
+    local rg_status=0 gg_status=0
+    if run_isolated_rg "$@" foo "$TASK_TMP/data/stats.txt" \
+        > "$TASK_TMP/$label-rg" 2> "$TASK_TMP/$label-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg "$@" foo "$TASK_TMP/data/stats.txt" \
+        > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$gg_status" ]] || {
+        printf '%s: exit status differs (rg=%s gg=%s)\n' \
+            "$label" "$rg_status" "$gg_status" >&2
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-rg-error" >&2
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-gg-error" >&2
+        return 1
+    }
+    diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg"
+}
+
 expect_invalid_utf8_pattern() {
     local label="$1"
     shift
@@ -4021,6 +4047,11 @@ for generation_case in \
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--no-stats' "$TASK_TMP/generated"
+            rg -q -- '--no-text' "$TASK_TMP/generated"
+            rg -q -- '--stop-on-nonmatch' "$TASK_TMP/generated"
+            rg -q -- '--threads' "$TASK_TMP/generated"
+            rg -q -- '-j' "$TASK_TMP/generated"
             rg -q -- '--no-sort-files' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
@@ -4030,6 +4061,10 @@ for generation_case in \
             rg -q -- '-l no-include-zero ' "$TASK_TMP/generated"
             rg -q -- '-l no-invert-match ' "$TASK_TMP/generated"
             rg -q -- '-l no-multiline-dotall ' "$TASK_TMP/generated"
+            rg -q -- '-l no-stats ' "$TASK_TMP/generated"
+            rg -q -- '-l no-text ' "$TASK_TMP/generated"
+            rg -q -- '-l stop-on-nonmatch ' "$TASK_TMP/generated"
+            rg -q -- '-s j -l threads ' "$TASK_TMP/generated"
             rg -q -- '-l no-sort-files ' "$TASK_TMP/generated"
             rg -q -- '-l pretty ' "$TASK_TMP/generated"
             rg -q -- '-l regex-size-limit ' "$TASK_TMP/generated"
@@ -4039,6 +4074,10 @@ for generation_case in \
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--no-stats' "$TASK_TMP/generated"
+            rg -q -- '--no-text' "$TASK_TMP/generated"
+            rg -q -- '--stop-on-nonmatch' "$TASK_TMP/generated"
+            rg -Fq -- '--threads(-j): int' "$TASK_TMP/generated"
             rg -q -- '--no-sort-files' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
@@ -4622,6 +4661,8 @@ rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does n
 rg -Fq -- '--regex-size-limit SIZE' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --regex-size-limit' >&2; exit 1; }
 rg -Fq -- '-p, --pretty' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pretty' >&2; exit 1; }
 rg -Fq -- '--no-sort-files' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-sort-files' >&2; exit 1; }
+rg -Fq -- '--no-stats' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-stats' >&2; exit 1; }
+rg -Fq -- '--no-text' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-text' >&2; exit 1; }
 for buffer_option in --line-buffered --no-line-buffered --block-buffered --no-block-buffered; do
     rg -Fq -- "$buffer_option" "$TASK_TMP/actual" || {
         printf '%s\n' "--help does not list $buffer_option" >&2
@@ -6476,6 +6517,27 @@ if rg -q '^foo2$' "$TASK_TMP/actual"; then
     printf 'max-count context search continued past its requested context\n' >&2
     exit 1
 fi
+
+# Ported from flags::defs::test_stats and test_threads.
+compare_search_option_output stats-disabled --stats --no-stats
+compare_search_option_output threads-long --threads 5
+compare_search_option_output threads-short-separated -j 5
+compare_search_option_output threads-short-attached -j5
+compare_search_option_output threads-last-wins -j5 -j10
+compare_search_option_output threads-zero-long --threads 0
+compare_search_option_output threads-zero-short -j0
+RIPGREP_THREADS=0 compare_search_option_output threads-zero-environment
+
+# Ported from flags::defs::test_text; disabling --text restores binary detection.
+run_isolated_rg --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-rg"
+run_isolated_gg --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-gg"
+diff -a -u "$TASK_TMP/no-text-rg" "$TASK_TMP/no-text-gg"
+run_isolated_rg -a --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-reset-rg"
+run_isolated_gg -a --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-reset-gg"
+diff -a -u "$TASK_TMP/no-text-reset-rg" "$TASK_TMP/no-text-reset-gg"
+run_isolated_rg --binary --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-after-binary-rg"
+run_isolated_gg --binary --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-after-binary-gg"
+diff -a -u "$TASK_TMP/no-text-after-binary-rg" "$TASK_TMP/no-text-after-binary-gg"
 
 "$TASK_TMP/gg" --dfa-size-limit 10 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"

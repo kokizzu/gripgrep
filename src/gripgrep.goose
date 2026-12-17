@@ -108,7 +108,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --pretty -p --regex-size-limit --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth -j --threads --one-file-system --no-one-file-system --quiet --pretty -p --regex-size-limit --stats --no-stats --stop-on-nonmatch --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --no-text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -993,6 +993,7 @@ fn usage() {
     write_stdout("      --json          Print search results as JSON Lines\n");
     write_stdout("      --no-json       Restore standard text output\n");
     write_stdout("      --stats         Print search statistics\n");
+    write_stdout("      --no-stats      Do not print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("      --max-bytes NUM  Search at most NUM bytes from each file or stdin\n");
     write_stdout("      --max-filesize SIZE  Skip files larger than SIZE (K, M, or G suffixes)\n");
@@ -1040,6 +1041,7 @@ fn usage() {
     write_stdout("      --sort-files      Alias for --sort path\n");
     write_stdout("      --no-sort-files  Disable --sort-files\n");
     write_stdout("  -a, --text           Search binary files as text\n");
+    write_stdout("      --no-text       Restore automatic binary detection\n");
     write_stdout("  -E, --encoding TYPE  Decode text encodings; auto detects a BOM\n");
     write_stdout("      --no-encoding    Reset encoding detection to auto\n");
     write_stdout("      --mmap, --no-mmap Select memory mapping behavior (results are unchanged)\n");
@@ -1124,6 +1126,7 @@ fn write_generated_output(mode: i64) {
         write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l in -r -d 'Read newline-delimited input paths'\ncomplete -c gg -l in0 -r -d 'Read NUL-delimited input paths'\ncomplete -c gg -l include-zero -d 'Include zero counts'\ncomplete -c gg -l no-include-zero -d 'Omit zero counts'\ncomplete -c gg -l invert-match -d 'Select non-matching lines'\ncomplete -c gg -l no-invert-match -d 'Restore normal matching'\ncomplete -c gg -l multiline-dotall -d 'Enable dot-all mode for multiline search'\ncomplete -c gg -l no-multiline-dotall -d 'Disable dot-all mode'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
         write_stdout("complete -c gg -s p -l pretty -d 'Enable colors, headings, and line numbers'\n");
         write_stdout("complete -c gg -l regex-size-limit -r -d 'Set the compiled regex size limit'\n");
+        write_stdout("complete -c gg -l stats -d 'Print search statistics'\ncomplete -c gg -l no-stats -d 'Disable search statistics'\ncomplete -c gg -l stop-on-nonmatch -d 'Stop after a non-match following a match'\ncomplete -c gg -s j -l threads -r -d 'Set the requested thread count'\ncomplete -c gg -s a -l text -d 'Search binary files as text'\ncomplete -c gg -l no-text -d 'Restore automatic binary detection'\n");
         write_stdout("complete -c gg -l sort -r -d 'Sort by path, modified, accessed, or created time'\ncomplete -c gg -l sortr -r -d 'Sort in reverse order'\ncomplete -c gg -l sort-files -d 'Sort results by file path'\ncomplete -c gg -l no-sort-files -d 'Disable file sorting'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
@@ -1132,6 +1135,7 @@ fn write_generated_output(mode: i64) {
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
         write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n");
+        write_stdout("  --stats # Print search statistics\n  --no-stats # Disable search statistics\n  --stop-on-nonmatch # Stop after a non-match following a match\n  --threads(-j): int # Set the requested thread count\n  --text(-a) # Search binary files as text\n  --no-text # Restore automatic binary detection\n");
         write_stdout("  --sort: string # Sort by path, modified, accessed, or created time\n  --sortr: string # Sort in reverse order\n  --sort-files # Deprecated alias for --sort path\n  --no-sort-files # Disable file sorting\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
@@ -7066,6 +7070,9 @@ fn main() {
         } else if !after_double_dash && (argument == "-a" || argument == "--text") {
             options.Text = true;
             options.BinarySearchAndSuppress = false;
+        } else if !after_double_dash && argument == "--no-text" {
+            options.Text = false;
+            options.BinarySearchAndSuppress = false;
         } else if !after_double_dash && argument == "--binary" {
             options.Text = false;
             options.BinarySearchAndSuppress = true;
@@ -7207,6 +7214,8 @@ fn main() {
             options.LoggingMode = LOGGING_MODE_TRACE;
         } else if !after_double_dash && argument == "--stats" {
             options.Stats = true;
+        } else if !after_double_dash && argument == "--no-stats" {
+            options.Stats = false;
         } else if !after_double_dash && argument == "--include-zero" {
             options.IncludeZero = true;
         } else if !after_double_dash && argument == "--no-include-zero" {
@@ -7485,26 +7494,19 @@ fn main() {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a thread count")); exit(2); }
             let count, valid = parse_context_count(argv[index], argument);
-            if !valid || count <= 0 {
-                if valid { report_error(str(argument, " requires a positive thread count")); }
+            if !valid {
                 exit(2);
             }
             options.ThreadCount = count;
             options.ThreadsSet = true;
         } else if !after_double_dash && argument.len >= 10 && argument[..10] == "--threads=" {
             let count, valid = parse_context_count(argument[10..], "--threads");
-            if !valid || count <= 0 {
-                if valid { report_error("--threads requires a positive thread count"); }
-                exit(2);
-            }
+            if !valid { exit(2); }
             options.ThreadCount = count;
             options.ThreadsSet = true;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-j" {
             let count, valid = parse_attached_context_count(argument, "-j");
-            if !valid || count <= 0 {
-                if valid { report_error("-j requires a positive thread count"); }
-                exit(2);
-            }
+            if !valid { exit(2); }
             options.ThreadCount = count;
             options.ThreadsSet = true;
         } else if !after_double_dash && argument.len > 2 && argument[..2] == "-A" {
@@ -7724,10 +7726,7 @@ fn main() {
         var environment_threads: u8[>..] = [];
         if env("RIPGREP_THREADS", environment_threads) {
             let count, valid = parse_context_count(environment_threads, "RIPGREP_THREADS");
-            if !valid || count <= 0 {
-                if valid { report_error("RIPGREP_THREADS requires a positive thread count"); }
-                exit(2);
-            }
+            if !valid { exit(2); }
             options.ThreadCount = count;
         }
     }
