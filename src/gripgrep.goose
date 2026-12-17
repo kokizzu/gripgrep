@@ -15,6 +15,7 @@ extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
 extern fn gripgrep_path_os_error(path: const u8[:], output: u8[512]&, capacity: i64) -> i64;
+extern fn gripgrep_list_dir(path: const u8[:], output: u8[>..]&) -> i32;
 extern fn gripgrep_symlink_loop_ancestor(path: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
 extern fn gripgrep_encoding_label_kind(value: const u8[:]) -> i64;
 extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
@@ -15518,7 +15519,7 @@ fn main() {
             }
         }
         pending.append(path);
-        pending.push('\n');
+        pending.push(0);
     }
     let search_started_ns = monotonic_ns();
     var pending_index = 0;
@@ -15537,7 +15538,7 @@ fn main() {
             }
         }
         let path_start = pending_index + header_length;
-        let path_end_offset = find(pending[path_start..], "\n");
+        let path_end_offset = find(pending[path_start..], "\0");
         if path_end_offset < 0 { report_error("internal path queue is invalid"); exit(2); }
         let path_end = path_start + path_end_offset;
         path.append(pending[path_start..path_end]);
@@ -15564,7 +15565,7 @@ fn main() {
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
             if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
-            if !list_dir(path, names) {
+            if gripgrep_list_dir(path, names) == 0 {
                 report_io_error(str("cannot list ", path));
                 state.HadError = true;
                 continue;
@@ -15572,7 +15573,7 @@ fn main() {
             var child_pending: u8[>..] = [];
             var name_start = 0;
             for name_end in names.len {
-                if names[name_end] != '\n' { continue; }
+                if names[name_end] != 0 { continue; }
                 let name = names[name_start..name_end];
                 name_start = name_end + 1;
                 if name.len == 0 { continue; }
@@ -15618,7 +15619,7 @@ fn main() {
                         }
                     }
                     child_pending.append(child);
-                    child_pending.push('\n');
+                    child_pending.push(0);
                 }
             }
             if child_pending.len > 0 {

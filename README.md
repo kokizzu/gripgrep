@@ -262,8 +262,6 @@ This is an early port with known compatibility gaps:
   rendering are not.
 - Generated man pages and shell completions are compact Goose output; they do
   not reproduce ripgrep's full flag metadata.
-- Paths containing newline characters are not supported by the current
-  directory queue.
 
 Global Git exclude files are loaded, and command-line glob patterns support
 comma-separated brace alternatives. OSC-8 hyperlinks support ripgrep's built-in

@@ -1,9 +1,13 @@
 #define _GNU_SOURCE
 
+#include "goose.h"
+
 #include <errno.h>
+#include <dirent.h>
 #include <stdint.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -12,6 +16,73 @@ typedef struct {
     const uint8_t *data;
     int64_t len;
 } gripgrep_bytes;
+
+static int gripgrep_compare_directory_names(const void *left, const void *right) {
+    const char *const *left_name = left;
+    const char *const *right_name = right;
+    return strcmp(*left_name, *right_name);
+}
+
+int32_t gripgrep_list_dir(gripgrep_bytes input, gs_rref output) {
+    if (!input.data || input.len <= 0 || memchr(input.data, '\0', (size_t)input.len)) return 0;
+    if ((uint64_t)input.len >= SIZE_MAX) return 0;
+    char *path = malloc((size_t)input.len + 1);
+    if (!path) return 0;
+    memcpy(path, input.data, (size_t)input.len);
+    path[input.len] = '\0';
+
+    DIR *directory = opendir(path);
+    free(path);
+    if (!directory) return 0;
+
+    char **entries = NULL;
+    size_t count = 0;
+    size_t capacity = 0;
+    int success = 1;
+    for (;;) {
+        errno = 0;
+        struct dirent *entry = readdir(directory);
+        if (!entry) {
+            if (errno != 0) success = 0;
+            break;
+        }
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+        if (count == capacity) {
+            size_t next_capacity = capacity == 0 ? 16 : capacity * 2;
+            if (next_capacity < capacity || next_capacity > SIZE_MAX / sizeof(*entries)) {
+                success = 0;
+                break;
+            }
+            char **next_entries = realloc(entries, next_capacity * sizeof(*entries));
+            if (!next_entries) {
+                success = 0;
+                break;
+            }
+            entries = next_entries;
+            capacity = next_capacity;
+        }
+        entries[count] = strdup(entry->d_name);
+        if (!entries[count]) {
+            success = 0;
+            break;
+        }
+        count += 1;
+    }
+    closedir(directory);
+
+    if (success) {
+        qsort(entries, count, sizeof(*entries), gripgrep_compare_directory_names);
+        for (size_t index = 0; index < count; index += 1) {
+            size_t length = strlen(entries[index]);
+            uint8_t delimiter = 0;
+            gs_bld_append(output, entries[index], length);
+            gs_bld_append(output, &delimiter, 1);
+        }
+    }
+    for (size_t index = 0; index < count; index += 1) free(entries[index]);
+    free(entries);
+    return success;
+}
 
 static pthread_mutex_t gripgrep_parallel_output_mutex = PTHREAD_MUTEX_INITIALIZER;
 static int64_t gripgrep_parallel_printed_bytes;

@@ -1756,6 +1756,21 @@ cmp -s "$TASK_TMP/expected-error" "$TASK_TMP/error" || {
     exit 1
 }
 
+# Newlines are valid filename bytes on Unix; they must not split the traversal
+# queue or the directory-entry list.
+newline_root="$TASK_TMP/path"$'\n'"root"
+newline_tree="$TASK_TMP/newline-tree"
+newline_file=$'line\nbreak.txt'
+mkdir -p "$newline_root" "$newline_tree"
+printf 'needle in newline root\n' > "$newline_root/root.txt"
+printf 'needle in newline file\n' > "$newline_tree/$newline_file"
+run_isolated_rg --no-heading -n needle "$newline_root" > "$TASK_TMP/expected"
+run_isolated_gg --no-heading -n needle "$newline_root" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg --no-heading -n needle "$newline_tree" > "$TASK_TMP/expected"
+run_isolated_gg --no-heading -n needle "$newline_tree" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 set +e
 "$TASK_TMP/gg" --no-messages '[' "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
 status=$?
