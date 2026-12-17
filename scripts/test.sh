@@ -1373,7 +1373,8 @@ touch -a -d '2001-01-01 00:00:00 UTC' "$TASK_TMP/sort-accessed/a"
 touch -a -d '2001-01-02 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/c"
 touch -a -d '2001-01-03 00:00:00 UTC' "$TASK_TMP/sort-accessed/b"
 touch -a -d '2001-01-04 00:00:00 UTC' "$TASK_TMP/sort-accessed/dir/d"
-mkdir -p "$TASK_TMP/filetypes-basic" "$TASK_TMP/filetypes-lang" "$TASK_TMP/filetypes-custom"
+mkdir -p "$TASK_TMP/filetypes-basic" "$TASK_TMP/filetypes-lang" \
+    "$TASK_TMP/filetypes-custom" "$TASK_TMP/filetypes-rustdoc"
 mkdir -p "$TASK_TMP/pathutil-names/foo" "$TASK_TMP/pathutil-names/foo\bar" \
     "$TASK_TMP/pathutil-hidden/dir" "$TASK_TMP/pathutil-hidden/.dir." \
     "$TASK_TMP/pathutil-prefix/foo" \
@@ -1391,6 +1392,11 @@ printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/plain"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.py"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.rs"
 printf 'Sherlock\n' > "$TASK_TMP/filetypes-custom/file.wat"
+: > "$TASK_TMP/filetypes-rustdoc/foo.rs"
+: > "$TASK_TMP/filetypes-rustdoc/foo.c"
+: > "$TASK_TMP/filetypes-rustdoc/x.foo"
+: > "$TASK_TMP/filetypes-rustdoc/x.bar"
+: > "$TASK_TMP/filetypes-rustdoc/x.cpp"
 : > "$TASK_TMP/pathutil-names/single"
 : > "$TASK_TMP/pathutil-names/foo/bar"
 : > "$TASK_TMP/pathutil-names/foo\bar/baz"
@@ -3435,6 +3441,44 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --sort path --type-add 'wat:*.wat' --type-add 'combo:include:wat,py' -t combo Sherlock "$TASK_TMP/filetypes-custom" > "$TASK_TMP/actual"
 printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from the four ignore::types documentation examples.
+run_isolated_rg --sort path --files --type rust "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-rust-rg"
+run_isolated_gg --sort path --files --type rust "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-rust-gg"
+printf '%s\n' "$TASK_TMP/filetypes-rustdoc/foo.rs" > "$TASK_TMP/rustdoc-types-rust-expected"
+diff -u "$TASK_TMP/rustdoc-types-rust-expected" "$TASK_TMP/rustdoc-types-rust-rg"
+diff -u "$TASK_TMP/rustdoc-types-rust-expected" "$TASK_TMP/rustdoc-types-rust-gg"
+
+run_isolated_rg --sort path --files --type-not c "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-negate-rg"
+run_isolated_gg --sort path --files --type-not c "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-negate-gg"
+printf '%s\n' "$TASK_TMP/filetypes-rustdoc/foo.rs" \
+    "$TASK_TMP/filetypes-rustdoc/x.bar" "$TASK_TMP/filetypes-rustdoc/x.cpp" \
+    "$TASK_TMP/filetypes-rustdoc/x.foo" > "$TASK_TMP/rustdoc-types-negate-expected"
+diff -u "$TASK_TMP/rustdoc-types-negate-expected" "$TASK_TMP/rustdoc-types-negate-rg"
+diff -u "$TASK_TMP/rustdoc-types-negate-expected" "$TASK_TMP/rustdoc-types-negate-gg"
+
+run_isolated_rg --sort path --files --type-add 'foo:*.foo' --type-add 'bar:*.bar' \
+    --type foo "$TASK_TMP/filetypes-rustdoc" > "$TASK_TMP/rustdoc-types-custom-rg"
+run_isolated_gg --sort path --files --type-add 'foo:*.foo' --type-add 'bar:*.bar' \
+    --type foo "$TASK_TMP/filetypes-rustdoc" > "$TASK_TMP/rustdoc-types-custom-gg"
+printf '%s\n' "$TASK_TMP/filetypes-rustdoc/x.foo" > "$TASK_TMP/rustdoc-types-custom-expected"
+diff -u "$TASK_TMP/rustdoc-types-custom-expected" "$TASK_TMP/rustdoc-types-custom-rg"
+diff -u "$TASK_TMP/rustdoc-types-custom-expected" "$TASK_TMP/rustdoc-types-custom-gg"
+
+run_isolated_rg --sort path --files --type-add 'foo:*.foo' \
+    --type-add 'bar:include:foo,cpp' --type bar "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-include-rg"
+run_isolated_gg --sort path --files --type-add 'foo:*.foo' \
+    --type-add 'bar:include:foo,cpp' --type bar "$TASK_TMP/filetypes-rustdoc" \
+    > "$TASK_TMP/rustdoc-types-include-gg"
+printf '%s\n' "$TASK_TMP/filetypes-rustdoc/x.cpp" \
+    "$TASK_TMP/filetypes-rustdoc/x.foo" > "$TASK_TMP/rustdoc-types-include-expected"
+diff -u "$TASK_TMP/rustdoc-types-include-expected" "$TASK_TMP/rustdoc-types-include-rg"
+diff -u "$TASK_TMP/rustdoc-types-include-expected" "$TASK_TMP/rustdoc-types-include-gg"
 
 # Ported from flags::defs::{test_type, test_type_add, test_type_clear,
 # test_type_list, test_type_not} through file-selection and type-list behavior.
