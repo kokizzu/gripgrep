@@ -1303,6 +1303,8 @@ printf "peshwaship 're seminomata\n" > "$TASK_TMP/data/regex-word-boundary-space
 printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
 printf 'kelvin\nKelvin\nKelvin\n1elvin\n' > "$TASK_TMP/data/unicode-class-kelvin.txt"
 printf 'Àx\nàx\nÞx\nþx\n' > "$TASK_TMP/data/unicode-class-range.txt"
+printf 'a\nA\né\nÉ\nK\n7\n_\nΩ\nω\nfooα\n𐐨\n𐐀\n中\n' \
+    > "$TASK_TMP/data/unicode-property.txt"
 printf 'foo\nFoo\nfoO\nFOO\nfoo\\\nFOO\\\nfoo1\nFOO1\nfooX\nFOOX\nfooa\nFOOA\nfooA\nFOOA\nfoo\t\nfoo\\S\nFOO\\S\naBc1\nabc1\nABc1\naa\nAA\nAa\n' > "$TASK_TMP/data/smart-case-rust-ast.txt"
 printf 'literal dot: .\nregex metachar: a\n' > "$TASK_TMP/data/unicode-escape-meta.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
@@ -5941,32 +5943,30 @@ run_isolated_rg '\u002e' "$TASK_TMP/data/unicode-escape-meta.txt" > "$TASK_TMP/e
 run_isolated_gg '\u002e' "$TASK_TMP/data/unicode-escape-meta.txt" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-for pattern in 'foo\p{Ll}' '\p{Ll}'; do
-    run_isolated_rg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
-        > "$TASK_TMP/expected"
-    if run_isolated_gg --smart-case "$pattern" "$TASK_TMP/data/smart-case-rust-ast.txt" \
-        > "$TASK_TMP/actual" 2> "$TASK_TMP/regex-property-error"; then
-        printf 'expected Goose to report the documented unsupported Unicode property: %s\n' \
-            "$pattern" >&2
-        exit 1
-    else
-        property_status=$?
-    fi
-    [[ "$property_status" -eq 2 ]] || {
-        printf 'expected Unicode property error status 2, got %s\n' "$property_status" >&2
-        exit 1
-    }
-    rg -Fq 'unsupported escape' "$TASK_TMP/regex-property-error"
-    if [[ "$pattern" == 'foo\p{Ll}' ]]; then
-        rg -Fq 'in (?i)foo\p{Ll}' "$TASK_TMP/regex-property-error"
-    else
-        rg -Fq 'in \p{Ll}' "$TASK_TMP/regex-property-error"
-        if rg -Fq '(?i)' "$TASK_TMP/regex-property-error"; then
-            printf 'smart case treated a Unicode property name as a literal: %s\n' "$pattern" >&2
-            exit 1
-        fi
-    fi
+for pattern in '\p{Ll}'; do
+    run_isolated_rg -s "$pattern" "$TASK_TMP/data/unicode-property.txt" > "$TASK_TMP/expected"
+    run_isolated_gg -s "$pattern" "$TASK_TMP/data/unicode-property.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 done
+
+for pattern in '\p{Ll}' '\p{Lowercase_Letter}' '\p{gc=Ll}' \
+    '\p{General_Category=Ll}' '\p{Letter}' '\pL' '\p{Lu}' '\p{Nd}' '\P{Lu}' 'foo\p{Ll}'; do
+    run_isolated_rg --smart-case "$pattern" "$TASK_TMP/data/unicode-property.txt" \
+        > "$TASK_TMP/expected"
+    run_isolated_gg --smart-case "$pattern" "$TASK_TMP/data/unicode-property.txt" \
+        > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+run_isolated_rg -i '\p{Ll}' "$TASK_TMP/data/unicode-property.txt" > "$TASK_TMP/expected"
+run_isolated_gg -i '\p{Ll}' "$TASK_TMP/data/unicode-property.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+run_isolated_rg --smart-case -e '\p{Ll}' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/expected"
+run_isolated_gg --smart-case -e '\p{Ll}' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 # Ported from flags::defs::test_max_depth: aliases, attached forms, and precedence.
 "$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"
