@@ -1931,6 +1931,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_ignore_file: repeated files preserve their order and precedence.
 for fixture in custom-ignore custom-ignore-over-ignore custom-ignore-precedence; do
     (
         cd "$TASK_TMP/$fixture"
@@ -3045,6 +3046,28 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --sort path --glob-case-insensitive --glob '*.html' Sherlock "$TASK_TMP/glob-case" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_iglob, including separate/equal forms with a leading dash.
+mkdir -p "$TASK_TMP/iglob-forms"
+: > "$TASK_TMP/iglob-forms/-foo.special"
+: > "$TASK_TMP/iglob-forms/-FOO.SPECIAL"
+: > "$TASK_TMP/iglob-forms/unrelated.txt"
+printf '%s\n' '-FOO.SPECIAL' '-foo.special' > "$TASK_TMP/iglob-forms-known"
+printf '%s\n' '-FOO.SPECIAL' '-foo.special' 'unrelated.txt' > "$TASK_TMP/iglob-default-known"
+(
+    cd "$TASK_TMP/iglob-forms"
+    run_isolated_rg --sort path --files > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files > "$TASK_TMP/actual"
+    compare_file_list_set iglob-default "$TASK_TMP/expected" "$TASK_TMP/actual" \
+        "$TASK_TMP/iglob-default-known"
+    for iglob_option in '--iglob -foo.special' '--iglob=-foo.special'; do
+        read -r -a iglob_args <<< "$iglob_option"
+        run_isolated_rg --sort path --files "${iglob_args[@]}" > "$TASK_TMP/expected"
+        run_isolated_gg --sort path --files "${iglob_args[@]}" > "$TASK_TMP/actual"
+        compare_file_list_set iglob-leading-dash "$TASK_TMP/expected" \
+            "$TASK_TMP/actual" "$TASK_TMP/iglob-forms-known"
+    done
+)
+
 # Ported from flags::defs::{test_glob, test_glob_case_insensitive, test_glob_not}.
 (
     cd "$TASK_TMP/glob-case"
@@ -4106,6 +4129,30 @@ diff -u "$TASK_TMP/expected" \
     "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-rg"
 diff -u "$TASK_TMP/expected" \
     "$TASK_TMP/upstream-case-sensitive-overrides-ignore-case-gg"
+
+# Ported from flags::defs::test_ignore_case through CLI output and reset order.
+expect_printer_file_parity upstream-ignore-case-default \
+    "$TASK_TMP/data/smart-case.txt" --no-filename word
+printf 'word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-default-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-default-gg"
+for option in -i --ignore-case; do
+    expect_printer_file_parity "upstream-ignore-case-$option" \
+        "$TASK_TMP/data/smart-case.txt" --no-filename "$option" word
+    printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-$option-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-$option-gg"
+done
+expect_printer_file_parity upstream-ignore-case-then-sensitive \
+    "$TASK_TMP/data/smart-case.txt" --no-filename -i -s word
+printf 'word\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-then-sensitive-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-ignore-case-then-sensitive-gg"
+expect_printer_file_parity upstream-sensitive-then-ignore-case \
+    "$TASK_TMP/data/smart-case.txt" --no-filename -s -i word
+printf 'Word\nword\nWORD\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-sensitive-then-ignore-case-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/upstream-sensitive-then-ignore-case-gg"
 
 # Ported from flags::defs::test_block_buffered and test_line_buffered.
 expect_context_option_output upstream-block-buffered \
