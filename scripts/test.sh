@@ -3556,6 +3556,23 @@ for generation_case in \
         complete-zsh) if [[ -x /usr/bin/zsh ]]; then /usr/bin/zsh -n "$TASK_TMP/generated"; fi ;;
         complete-fish) if [[ -x /usr/bin/fish ]]; then /usr/bin/fish -n "$TASK_TMP/generated"; fi ;;
     esac
+    case "$generation_kind" in
+        complete-bash|complete-zsh|complete-powershell)
+            rg -q -- '--in0' "$TASK_TMP/generated"
+            rg -q -- '--no-include-zero' "$TASK_TMP/generated"
+            rg -q -- '--no-invert-match' "$TASK_TMP/generated"
+            ;;
+        complete-fish)
+            rg -q -- '-l in0 ' "$TASK_TMP/generated"
+            rg -q -- '-l no-include-zero ' "$TASK_TMP/generated"
+            rg -q -- '-l no-invert-match ' "$TASK_TMP/generated"
+            ;;
+        complete-nushell)
+            rg -q -- '--in0: string' "$TASK_TMP/generated"
+            rg -q -- '--no-include-zero' "$TASK_TMP/generated"
+            rg -q -- '--no-invert-match' "$TASK_TMP/generated"
+            ;;
+    esac
     "$TASK_TMP/gg" "--generate=$generation_kind" > "$TASK_TMP/generated-equals"
     diff -u "$TASK_TMP/generated" "$TASK_TMP/generated-equals"
 done
@@ -3795,6 +3812,29 @@ fi
 [[ "$status" -eq 0 ]] || { printf 'expected absolute-start search exit 0, got %s\n' "$status" >&2; exit 1; }
 printf '1:foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_invert_match, including the negated reset.
+mkdir -p "$TASK_TMP/invert-match"
+printf 'hit\nkeep\n' > "$TASK_TMP/invert-match/input.txt"
+for invert_case in default long short short-then-reset; do
+    invert_args=()
+    case "$invert_case" in
+        long) invert_args=(--invert-match) ;;
+        short) invert_args=(-v) ;;
+        short-then-reset) invert_args=(-v --no-invert-match) ;;
+    esac
+    run_isolated_rg --no-filename "${invert_args[@]}" hit \
+        "$TASK_TMP/invert-match/input.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-filename "${invert_args[@]}" hit \
+        "$TASK_TMP/invert-match/input.txt" > "$TASK_TMP/actual"
+    if [[ "$invert_case" == long || "$invert_case" == short ]]; then
+        printf 'keep\n' > "$TASK_TMP/invert-known"
+    else
+        printf 'hit\n' > "$TASK_TMP/invert-known"
+    fi
+    diff -u "$TASK_TMP/invert-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/invert-known" "$TASK_TMP/actual"
+done
 
 "$TASK_TMP/gg" -n -v '\Afoo' absolute-start.txt > "$TASK_TMP/actual"
 printf '2:foo\n' > "$TASK_TMP/expected"
@@ -5467,6 +5507,7 @@ set -e
 printf '1:For the Doctor Watsons of this world, as opposed to the Sherlock\n2:Holmeses, success in the province of detective work must always\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_in_in0, covering line/NUL lists and path forms.
 "$TASK_TMP/gg" -l match --in input-list-crlf.txt > "$TASK_TMP/actual"
 printf 'input-one.txt\ninput-two.txt\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -5475,6 +5516,30 @@ printf 'input-two.txt\ninput-one.txt\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -l match input-three.txt --in input-list-crlf.txt > "$TASK_TMP/actual"
 printf 'input-three.txt\ninput-one.txt\ninput-two.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in=input-list-crlf.txt > "$TASK_TMP/actual"
+printf 'input-one.txt\ninput-two.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in0=input-list-nul.txt > "$TASK_TMP/actual"
+printf 'input-two.txt\ninput-one.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'input-three.txt\n' > -input-list-dashed.txt
+printf 'input-two.txt\0' > -input-list-nul-dashed.txt
+"$TASK_TMP/gg" -l match --in -input-list-dashed.txt > "$TASK_TMP/actual"
+printf 'input-three.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in=-input-list-dashed.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in0 -input-list-nul-dashed.txt > "$TASK_TMP/actual"
+printf 'input-two.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+"$TASK_TMP/gg" -l match --in0=-input-list-nul-dashed.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'input-three.txt\n' | "$TASK_TMP/gg" -l match --in - > "$TASK_TMP/actual"
+printf 'input-three.txt\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'input-two.txt\0' | "$TASK_TMP/gg" -l match --in0 - > "$TASK_TMP/actual"
+printf 'input-two.txt\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 set +e
 "$TASK_TMP/gg" -l match --in input-list-bad.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
@@ -6013,6 +6078,7 @@ if [[ -d /sys/kernel && -r /sys/kernel/uevent_seqnum ]] && \
     )
 fi
 
+# Ported from flags::defs::test_include_zero: count mode includes zero totals and resets.
 (
     cd "$TASK_TMP/count-zero"
     if "$TASK_TMP/gg" --count nada > "$TASK_TMP/actual"; then status=0; else status=$?; fi

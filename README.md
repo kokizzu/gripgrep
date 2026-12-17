@@ -95,6 +95,8 @@ that executable when the command exits.
 - `-h` shows concise help and `--help` shows the full option list; if both are
   present, the last help form determines which output is shown. `--hidden` / `-.`
   includes hidden paths, and `--no-hidden` restores the default filtering.
+- `-v` / `--invert-match` selects nonmatching lines; `--no-invert-match` restores
+  regular matching. `--in` and `--in0` read line- or NUL-delimited file lists.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
   also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
