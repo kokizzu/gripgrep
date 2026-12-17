@@ -75,6 +75,16 @@ that executable when the command exits.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
   exit statuses, including file-only modes; with `--json`, it emits only the
   final summary event.
+- Parallel file search with `-j` / `--threads` and `RIPGREP_THREADS`; an explicit
+  CLI value takes precedence over the environment, and `0` selects an automatic
+  worker count based on available CPUs (capped at 12). Supported plain file
+  searches distribute files across workers. Modes that need ordered or shared
+  output fall back to one thread, including path sorting, quiet and heading
+  output, context, file enumeration, hyperlinks, replacement, preprocessors,
+  compressed input, mmap, PCRE2, custom field separators, and line-buffered
+  output. Stdin and a single explicitly named file also run on one thread.
+  The current 32-bit Linux Goose runtime aborts when it creates workers, so
+  32-bit builds always use the sequential path.
 - OSC 8 hyperlinks with `--hyperlink-format`, built-in aliases, custom
   `{path}`, `{host}`, `{line}`, `{column}`, and `{wslprefix}` variables, and
   `--hostname-bin`; hyperlinks follow color/terminal enablement rules.
@@ -232,8 +242,10 @@ This is an early port with known compatibility gaps:
   alternatives, including CRLF input.
 - `--dfa-size-limit` and `--regex-size-limit` validate their arguments, but
   Goose's regex engine does not enforce corresponding size caps.
-- `-j` / `--threads` and `RIPGREP_THREADS` are parsed and validated, with `0`
-  selecting the default heuristic, but the Goose backend searches sequentially.
+- The parallel implementation currently supports the default regex engine and
+  plain per-file output. Unsupported output or input modes fall back to the
+  sequential path as listed above; unlike ripgrep, this port does not yet
+  parallelize stdin, a single named file, PCRE2, or context output.
 - The pinned encoding labels and aliases are accepted for files and stdin.
   Legacy conversion uses system `iconv`, so malformed or uncommon byte
   sequences may differ by platform.

@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
-Measured: 2026-12-17 13:21 +08
-Source commit: ced4ddd
+Measured: 2026-12-17 23:02 +08
+Source commit: 2f8e7d4 plus parallel-search implementation, implicit-path fix, and shared-flag cleanup
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -11,12 +11,16 @@ Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
 All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
 needle; the regex was needle|target-[0-9]{2}. Context mode used `-C 1` with the fixed pattern.
+Goose was measured with `-j1`, `-j4`, and its default thread count
+(12); ripgrep and GNU grep used their defaults. Context mode
+requested both Goose thread counts, and debug output confirmed that context
+search fell back to one thread.
 The corpus has 24 files, each with 25000 lines
 (600000 lines total), and 11990520 bytes on disk.
 Fixed search matched 5928 lines; regex search matched 8304
 lines; context output contained 23711 lines, including group
 separators. Outputs were sorted and compared byte-for-byte before timing. One
-warm-up run preceded 7 measured runs per tool. Timings use wall-clock nanoseconds
+warm-up run preceded 7 measured runs per tool/mode combination. Timings use wall-clock nanoseconds
 with the file cache warm; output was discarded during timing. The median and
 range are reported. This is a single-host CLI comparison, not a broad workload
 suite.
@@ -25,39 +29,57 @@ suite.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
-| Fixed string: grip/gg | 36.663 | 36.069–39.352 | 311.9 |
-| Fixed string: rg | 6.762 | 6.364–7.967 | 1691.0 |
-| Fixed string: GNU grep | 3.238 | 2.979–3.526 | 3531.4 |
-| Regex: grip/gg | 46.177 | 45.081–46.741 | 247.6 |
-| Regex: rg | 7.096 | 6.797–8.030 | 1611.6 |
-| Regex: GNU grep | 3.409 | 2.933–3.817 | 3354.7 |
-| Context (-C 1): grip/gg | 52.766 | 51.608–58.707 | 216.7 |
-| Context (-C 1): rg | 7.114 | 6.881–7.984 | 1607.4 |
-| Context (-C 1): GNU grep | 3.372 | 2.838–3.454 | 3391.0 |
+| Fixed string: grip/gg -j1 | 47.280 | 36.347–50.437 | 241.9 |
+| Fixed string: grip/gg -j4 | 20.569 | 18.020–21.545 | 555.9 |
+| Fixed string: grip/gg default (-j12) | 27.369 | 24.528–32.184 | 417.8 |
+| Fixed string: rg | 8.212 | 6.414–9.267 | 1392.4 |
+| Fixed string: GNU grep | 3.672 | 2.970–4.171 | 3113.8 |
+| Regex: grip/gg -j1 | 57.882 | 48.015–62.203 | 197.6 |
+| Regex: grip/gg -j4 | 24.917 | 21.188–27.480 | 458.9 |
+| Regex: grip/gg default (-j12) | 33.958 | 26.848–40.246 | 336.7 |
+| Regex: rg | 8.480 | 6.677–9.063 | 1348.5 |
+| Regex: GNU grep | 3.544 | 3.201–4.294 | 3226.5 |
+| Context (-C 1): grip/gg -j1 | 58.925 | 55.490–67.448 | 194.1 |
+| Context (-C 1): grip/gg -j4 request, fallback to -j1 | 64.757 | 56.693–66.828 | 176.6 |
+| Context (-C 1): rg | 8.689 | 7.189–12.339 | 1316.0 |
+| Context (-C 1): GNU grep | 3.653 | 2.989–4.230 | 3130.7 |
 
-For fixed-string search, grip/gg was 5.42x the rg median and 11.32x
-the GNU grep median. For regex search, it was 6.51x the rg median and
-13.55x the GNU grep median. These measurements identify optimization
-opportunities for the Goose implementation. For `-C 1` context search, it was
-7.42x the rg median and 15.65x the GNU grep median.
+The `-j1` / `-j4` median-time ratio was 2.30x for fixed
+search and 2.32x for regex search; values above 1 indicate a lower
+`-j4` median. At `-j4`, fixed search took 2.50x the
+rg median and 5.60x the GNU grep median. Regex search took
+2.94x the rg median and 7.03x the GNU grep median.
+The automatic `-j12` median was 1.33x
+the `-j4` median for fixed search and
+1.36x for regex search, so the automatic count
+did not select the fastest setting on this 24-file workload.
+These figures show the measured scaling on this workload and host; they do not
+predict speedup for other file sizes, storage, or CPU counts. In context mode,
+the `-j4` request used the sequential fallback and took 7.45x
+the rg median and 17.73x the GNU grep median.
 
 Raw samples in nanoseconds (run order):
 
-- grip/gg: 39352021 37064039 36068881 36828892 36105283 36163675 36662618
-- rg: 7420682 6762474 6744494 6414335 7967036 6364264 6836756
-- grep: 3240738 3421373 3238149 3132545 2979311 3199387 3525766
+- grip/gg -j1: 39511050 49800490 47280171 47293552 36347195 39537102 50436827
+- grip/gg -j4: 20569258 21335289 21018850 21544594 20525146 19182990 18020048
+- grip/gg default: 28565364 27250988 32183722 24527754 28676508 24701279 27369352
+- rg: 9006844 7756240 8212392 9267441 6413733 8003727 8971793
+- grep: 3135725 3890005 4171293 3247538 3675450 2970111 3672330
 
 Raw regex samples in nanoseconds (run order):
 
-- grip/gg: 45864868 46328971 45917600 45080567 46176597 46741452 46357391
-- rg: 6926028 7752841 6796825 7619547 8029629 7021031 7095533
-- grep: 3702521 3274360 3525766 2933460 3408703 3248359 3816604
+- grip/gg -j1: 59369019 57881779 57163429 57275722 48015171 60782398 62203476
+- grip/gg -j4: 27480455 27147406 25854210 22188721 24916905 21188444 24105433
+- grip/gg default: 36616252 34099914 40245851 26847547 32123710 27713361 33957680
+- rg: 9063105 8779638 8544412 8479520 6676921 6741842 8178022
+- grep: 3544116 3761712 3619029 3218068 3201236 3543116 4294007
 
 Raw `-C 1` context samples in nanoseconds (run order):
 
-- grip/gg: 58707348 51608445 51824480 51861811 53592979 53273980 52766257
-- rg: 6971100 7983957 7923785 7114083 6973469 7264188 6881387
-- grep: 3122346 3432193 3453824 3116485 3372152 3373262 2838097
+- grip/gg -j1: 62537195 65795373 67448278 55490444 58925107 56192793 57581131
+- grip/gg -j4 request (sequential fallback): 56692937 66827712 64756515 64979001 64986651 57108418 59877623
+- rg: 8983934 8688976 11406319 7209795 7827942 7188675 12339014
+- grep: 3652560 4061420 4091571 4230395 2989061 3131485 3297329
 
 This report measures fixed-string, regex, and one-line-context plain-text
 search, not every ripgrep feature. See README.md for the current compatibility

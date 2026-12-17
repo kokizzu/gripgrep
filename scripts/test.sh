@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep output order stable; make test-parallel-search covers the parallel path.
+export RIPGREP_THREADS=1
+
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-test.XXXXXX")
 JJ_TMP=$(mktemp -d "/dev/shm/gripgrep-jj-test.XXXXXX")
@@ -7092,6 +7095,7 @@ compare_search_option_output threads-last-wins -j5 -j10
 compare_search_option_output threads-zero-long --threads 0
 compare_search_option_output threads-zero-short -j0
 RIPGREP_THREADS=0 compare_search_option_output threads-zero-environment
+GRIPGREP_PARALLEL_TEST_BINARY="$TASK_TMP/gg" bash "$ROOT/scripts/test-parallel-search.sh"
 
 # Ported from flags::defs::test_text; disabling --text restores binary detection.
 run_isolated_rg --no-text -n match "$TASK_TMP/data/binary-late.txt" > "$TASK_TMP/no-text-rg"

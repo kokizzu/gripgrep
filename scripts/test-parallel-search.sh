@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-parallel-test.XXXXXX")
+trap 'rm -rf -- "$TASK_TMP"' EXIT
+BIN=${GRIPGREP_PARALLEL_TEST_BINARY:-$TASK_TMP/gg}
+
+if [[ -z "${GRIPGREP_PARALLEL_TEST_BINARY:-}" ]]; then
+    bash "$ROOT/scripts/gripgrep.sh" build "$BIN"
+elif [[ ! -x "$BIN" ]]; then
+    printf 'parallel test binary is not executable: %s\n' "$BIN" >&2
+    exit 2
+fi
+EXPECTED_WORKER_COUNT=2
+if [[ "${GRIPGREP_TEST_BITS:-64}" == 32 ]]; then
+    EXPECTED_WORKER_COUNT=1
+fi
+mkdir -p "$TASK_TMP/fixture"
+printf 'hit alpha\nmiss alpha\n' > "$TASK_TMP/fixture/alpha.txt"
+printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
+
+(
+    cd "$TASK_TMP/fixture"
+    RIPGREP_THREADS=1 "$BIN" --threads 2 --debug --no-heading -n hit . \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/debug"
+    RIPGREP_THREADS=2 "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/env-actual" 2> "$TASK_TMP/env-debug"
+    RIPGREP_THREADS=2 "$BIN" --threads 1 --debug --no-heading -n hit . \
+        > "$TASK_TMP/single-actual" 2> "$TASK_TMP/single-debug"
+    RIPGREP_THREADS=1 "$BIN" --threads 2 --debug --no-heading -n hit \
+        > "$TASK_TMP/implicit-actual" 2> "$TASK_TMP/implicit-debug"
+    RIPGREP_THREADS=2 "$BIN" --sort path --debug --no-heading -n hit . \
+        > "$TASK_TMP/sorted-actual" 2> "$TASK_TMP/sorted-debug"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --debug --no-heading -n -C 1 hit . \
+        > "$TASK_TMP/context-actual" 2> "$TASK_TMP/context-debug"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --json hit . > "$TASK_TMP/json"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --stats -n hit . > "$TASK_TMP/stats"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -C 1 hit . > "$TASK_TMP/context-expected"
+)
+
+printf './alpha.txt:1:hit alpha\n./beta.txt:2:hit beta\n' > "$TASK_TMP/expected"
+printf 'alpha.txt:1:hit alpha\nbeta.txt:2:hit beta\n' > "$TASK_TMP/implicit-expected"
+LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
+LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
+diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/actual.sorted"
+rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/debug"
+LC_ALL=C sort "$TASK_TMP/implicit-expected" > "$TASK_TMP/implicit-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/implicit-actual" > "$TASK_TMP/implicit-actual.sorted"
+diff -u "$TASK_TMP/implicit-expected.sorted" "$TASK_TMP/implicit-actual.sorted"
+rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/implicit-debug"
+
+LC_ALL=C sort "$TASK_TMP/env-actual" > "$TASK_TMP/env-actual.sorted"
+diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/env-actual.sorted"
+rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/env-debug"
+LC_ALL=C sort "$TASK_TMP/single-actual" > "$TASK_TMP/single-actual.sorted"
+diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/single-actual.sorted"
+rg -Fq 'using 1 thread(s)' "$TASK_TMP/single-debug"
+LC_ALL=C sort "$TASK_TMP/sorted-actual" > "$TASK_TMP/sorted-actual.sorted"
+diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/sorted-actual.sorted"
+rg -Fq 'using 1 thread(s)' "$TASK_TMP/sorted-debug"
+
+diff -u "$TASK_TMP/context-expected" "$TASK_TMP/context-actual"
+rg -Fq 'using 1 thread(s)' "$TASK_TMP/context-debug"
+
+jq -es '[.[] | select(.type == "match")] | length == 2' "$TASK_TMP/json"
+jq -e 'select(.type == "summary") | .data.stats.matches == 2 and .data.stats.searches == 2 and .data.stats.searches_with_match == 2' "$TASK_TMP/json"
+rg -q '^2 matches$' "$TASK_TMP/stats"
+rg -q '^2 matched lines$' "$TASK_TMP/stats"
+rg -q '^2 files contained matches$' "$TASK_TMP/stats"
+rg -q '^2 files searched$' "$TASK_TMP/stats"
+
+printf 'parallel search regression passed\n'

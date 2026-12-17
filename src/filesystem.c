@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -11,6 +12,48 @@ typedef struct {
     const uint8_t *data;
     int64_t len;
 } gripgrep_bytes;
+
+static pthread_mutex_t gripgrep_parallel_output_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int64_t gripgrep_parallel_printed_bytes;
+
+void gripgrep_parallel_stats_reset(void) {
+    pthread_mutex_lock(&gripgrep_parallel_output_mutex);
+    gripgrep_parallel_printed_bytes = 0;
+    pthread_mutex_unlock(&gripgrep_parallel_output_mutex);
+}
+
+void gripgrep_parallel_stats_add(int64_t bytes) {
+    pthread_mutex_lock(&gripgrep_parallel_output_mutex);
+    gripgrep_parallel_printed_bytes += bytes;
+    pthread_mutex_unlock(&gripgrep_parallel_output_mutex);
+}
+
+int64_t gripgrep_parallel_stats_total(void) {
+    pthread_mutex_lock(&gripgrep_parallel_output_mutex);
+    int64_t total = gripgrep_parallel_printed_bytes;
+    pthread_mutex_unlock(&gripgrep_parallel_output_mutex);
+    return total;
+}
+
+int64_t gripgrep_parallel_write_stdout(gripgrep_bytes input) {
+    if (input.len < 0 || (input.len > 0 && !input.data)) return -EINVAL;
+    if (input.len == 0) return 0;
+
+    pthread_mutex_lock(&gripgrep_parallel_output_mutex);
+    int64_t written = 0;
+    while (written < input.len) {
+        ssize_t count = write(STDOUT_FILENO, input.data + written, (size_t)(input.len - written));
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) {
+            int error = count < 0 ? errno : EIO;
+            pthread_mutex_unlock(&gripgrep_parallel_output_mutex);
+            return -error;
+        }
+        written += count;
+    }
+    pthread_mutex_unlock(&gripgrep_parallel_output_mutex);
+    return written;
+}
 
 int64_t gripgrep_path_os_error(
     gripgrep_bytes input, uint8_t *output, int64_t capacity

@@ -31,6 +31,10 @@ extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output:
 extern fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64;
 extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64;
 extern fn gripgrep_pcre2_close(handle: i64);
+extern fn gripgrep_parallel_write_stdout(data: const u8[:]) -> i64;
+extern fn gripgrep_parallel_stats_reset();
+extern fn gripgrep_parallel_stats_add(bytes: i64);
+extern fn gripgrep_parallel_stats_total() -> i64;
 
 fn stdin_is_readable() -> bool {
     if isatty(0) != 0 { return false; }
@@ -4438,6 +4442,7 @@ let ENCODING_XUSERDEFINED = 41;
 var plain_stats_enabled:        bool = false;
 var plain_stats_bytes_printed:  i64  = 0;
 var stdout_line_buffered:       bool = false;
+var parallel_worker_mode:       bool = false;
 var no_require_git_enabled:     bool = false;
 var no_ignore_exclude_enabled:  bool = false;
 var no_messages_enabled:        bool = false;
@@ -4643,6 +4648,95 @@ root struct SearchOptions {
     GlobCaseInsensitive:         bool,
     IgnoreFiles:                 const u8[:][>..],
     CaptureNames:                CaptureName[>..],
+}
+
+struct ParallelJob {
+    Stop:         bool,
+    ShowFilename: bool,
+    Implicit:     bool,
+    PathLength:   i64,
+    Path:         u8[4096],
+}
+
+struct ParallelResult {
+    Finished:               bool,
+    AnyMatch:               bool,
+    HadError:               bool,
+    SearchedAny:            bool,
+    StatsSearches:          i64,
+    StatsSearchesWithMatch: i64,
+    StatsBytesSearched:     i64,
+    StatsMatchedLines:      i64,
+    StatsMatches:           i64,
+    JsonSearches:           i64,
+    JsonSearchesWithMatch:  i64,
+    JsonBytesSearched:      i64,
+    JsonBytesPrinted:       i64,
+    JsonMatchedLines:       i64,
+    JsonMatches:            i64,
+    JsonElapsedNs:          i64,
+}
+
+struct ParallelSearchConfig {
+    Pattern:                     u8[65536],
+    PatternLength:               i64,
+    PatternSet:                  bool,
+    NoPatterns:                  bool,
+    FixedStrings:                bool,
+    IgnoreCase:                  bool,
+    NoUnicode:                   bool,
+    WordRegexp:                  bool,
+    RegexStartBoundary:          i64,
+    RegexEndBoundary:            i64,
+    RegexBoundaryASCII:          bool,
+    LineRegexp:                  bool,
+    InvertMatch:                 bool,
+    Passthru:                    bool,
+    StopOnNonmatch:              bool,
+    LineNumber:                  bool,
+    Column:                      bool,
+    ByteOffset:                  bool,
+    Vimgrep:                     bool,
+    Count:                       bool,
+    CountMatches:                bool,
+    IncludeZero:                 bool,
+    ColorAlways:                 bool,
+    ColorNever:                  bool,
+    ColorPathNone:               bool,
+    ColorMatchBackground:        bool,
+    ColorMatchDisabled:          bool,
+    ColorLineNone:               bool,
+    BinarySearchAndSuppress:     bool,
+    Json:                        bool,
+    Stats:                       bool,
+    FilesWithMatches:            bool,
+    FilesWithoutMatch:           bool,
+    Null:                        bool,
+    NullData:                    bool,
+    Crlf:                        bool,
+    Multiline:                   bool,
+    MultilineDotall:             bool,
+    MultilineAnchors:            bool,
+    MultilineAnchorExactOffsets: bool,
+    OnlyMatching:                bool,
+    Trim:                        bool,
+    MaxColumnsPreview:           bool,
+    Text:                        bool,
+    EncodingMode:                i64,
+    StartAnchor:                 bool,
+    EndAnchor:                   bool,
+    AbsoluteStartAnchor:         bool,
+    BoundaryMarker:              u8[16],
+    BoundaryMarkerLength:        i64,
+    SuppressFilename:            bool,
+    ImplicitPath:                bool,
+    MaxCount:                    i64,
+    MaxBytes:                    i64,
+    MaxFilesize:                 u64,
+    MaxFilesizeSet:              bool,
+    MaxColumns:                  i64,
+    PathSeparator:               u8,
+    PathSeparatorSet:            bool,
 }
 
 root struct SearchState {
@@ -9938,6 +10032,7 @@ fn matches_line(text: const u8[:], options: const SearchOptions&, expression: re
 }
 
 fn flush_output(output: u8[>..]&) {
+    if parallel_worker_mode { return; }
     if output.len > 0 && (stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES) {
         write_stdout(output);
         output = [];
@@ -10148,7 +10243,10 @@ fn append_line_number(row: u8[>..]&, line_number: i64, options: const SearchOpti
 }
 
 fn append_output(output: u8[>..]&, value: const u8[:]) {
-    if plain_stats_enabled { plain_stats_bytes_printed += value.len; }
+    if plain_stats_enabled {
+        if parallel_worker_mode { gripgrep_parallel_stats_add(value.len); }
+        else { plain_stats_bytes_printed += value.len; }
+    }
     output.append(value);
     if stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
@@ -12368,6 +12466,272 @@ fn process_file_path(
         state.AnyMatch = true;
     } else {
         search_file(path, show_filename, implicit, options, expression, state, output);
+    }
+}
+
+fn parallel_search_supported(options: const SearchOptions&) -> bool {
+    return options.RegexEngine == REGEX_ENGINE_DEFAULT && options.Pcre2Handle == 0
+        && !options.SortPaths && !options.Quiet && !options.Heading && !context_enabled(options)
+        && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
+        && options.Preprocessor.len == 0 && !options.SearchZip && !options.Mmap
+        && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet
+        && !stdout_line_buffered && options.Pattern.len <= 65536
+        && options.BoundaryMarker.len <= 16;
+}
+
+fn copy_parallel_search_config(
+    options: const SearchOptions&, config: ParallelSearchConfig&,
+) -> bool {
+    if options.Pattern.len > config.Pattern.len || options.BoundaryMarker.len > config.BoundaryMarker.len {
+        return false;
+    }
+    config.PatternLength = options.Pattern.len;
+    for index in options.Pattern.len { config.Pattern[index] = options.Pattern[index]; }
+    config.PatternSet = options.PatternSet;
+    config.NoPatterns = options.NoPatterns;
+    config.FixedStrings = options.FixedStrings;
+    config.IgnoreCase = options.IgnoreCase;
+    config.NoUnicode = options.NoUnicode;
+    config.WordRegexp = options.WordRegexp;
+    config.RegexStartBoundary = options.RegexStartBoundary;
+    config.RegexEndBoundary = options.RegexEndBoundary;
+    config.RegexBoundaryASCII = options.RegexBoundaryASCII;
+    config.LineRegexp = options.LineRegexp;
+    config.InvertMatch = options.InvertMatch;
+    config.Passthru = options.Passthru;
+    config.StopOnNonmatch = options.StopOnNonmatch;
+    config.LineNumber = options.LineNumber;
+    config.Column = options.Column;
+    config.ByteOffset = options.ByteOffset;
+    config.Vimgrep = options.Vimgrep;
+    config.Count = options.Count;
+    config.CountMatches = options.CountMatches;
+    config.IncludeZero = options.IncludeZero;
+    config.ColorAlways = options.ColorAlways;
+    config.ColorNever = options.ColorNever;
+    config.ColorPathNone = options.ColorPathNone;
+    config.ColorMatchBackground = options.ColorMatchBackground;
+    config.ColorMatchDisabled = options.ColorMatchDisabled;
+    config.ColorLineNone = options.ColorLineNone;
+    config.BinarySearchAndSuppress = options.BinarySearchAndSuppress;
+    config.Json = options.Json;
+    config.Stats = options.Stats;
+    config.FilesWithMatches = options.FilesWithMatches;
+    config.FilesWithoutMatch = options.FilesWithoutMatch;
+    config.Null = options.Null;
+    config.NullData = options.NullData;
+    config.Crlf = options.Crlf;
+    config.Multiline = options.Multiline;
+    config.MultilineDotall = options.MultilineDotall;
+    config.MultilineAnchors = options.MultilineAnchors;
+    config.MultilineAnchorExactOffsets = options.MultilineAnchorExactOffsets;
+    config.OnlyMatching = options.OnlyMatching;
+    config.Trim = options.Trim;
+    config.MaxColumnsPreview = options.MaxColumnsPreview;
+    config.Text = options.Text;
+    config.EncodingMode = options.EncodingMode;
+    config.StartAnchor = options.StartAnchor;
+    config.EndAnchor = options.EndAnchor;
+    config.AbsoluteStartAnchor = options.AbsoluteStartAnchor;
+    config.BoundaryMarkerLength = options.BoundaryMarker.len;
+    for index in options.BoundaryMarker.len { config.BoundaryMarker[index] = options.BoundaryMarker[index]; }
+    config.SuppressFilename = options.SuppressFilename;
+    config.ImplicitPath = options.ImplicitPath;
+    config.MaxCount = options.MaxCount;
+    config.MaxBytes = options.MaxBytes;
+    config.MaxFilesize = options.MaxFilesize;
+    config.MaxFilesizeSet = options.MaxFilesizeSet;
+    config.MaxColumns = options.MaxColumns;
+    config.PathSeparator = options.PathSeparator;
+    config.PathSeparatorSet = options.PathSeparatorSet;
+    return true;
+}
+
+fn initialize_parallel_search_options(config: ParallelSearchConfig, options: SearchOptions&) {
+    options.PatternStorage.append(config.Pattern[..config.PatternLength]);
+    options.Pattern = options.PatternStorage;
+    options.PatternSet = config.PatternSet;
+    options.NoPatterns = config.NoPatterns;
+    options.FixedStrings = config.FixedStrings;
+    options.IgnoreCase = config.IgnoreCase;
+    options.NoUnicode = config.NoUnicode;
+    options.WordRegexp = config.WordRegexp;
+    options.RegexStartBoundary = config.RegexStartBoundary;
+    options.RegexEndBoundary = config.RegexEndBoundary;
+    options.RegexBoundaryASCII = config.RegexBoundaryASCII;
+    options.LineRegexp = config.LineRegexp;
+    options.InvertMatch = config.InvertMatch;
+    options.Passthru = config.Passthru;
+    options.StopOnNonmatch = config.StopOnNonmatch;
+    options.LineNumber = config.LineNumber;
+    options.Column = config.Column;
+    options.ByteOffset = config.ByteOffset;
+    options.Vimgrep = config.Vimgrep;
+    options.Count = config.Count;
+    options.CountMatches = config.CountMatches;
+    options.IncludeZero = config.IncludeZero;
+    options.ColorAlways = config.ColorAlways;
+    options.ColorNever = config.ColorNever;
+    options.ColorPathNone = config.ColorPathNone;
+    options.ColorMatchBackground = config.ColorMatchBackground;
+    options.ColorMatchDisabled = config.ColorMatchDisabled;
+    options.ColorLineNone = config.ColorLineNone;
+    options.BinarySearchAndSuppress = config.BinarySearchAndSuppress;
+    options.Json = config.Json;
+    options.Stats = config.Stats;
+    options.FilesWithMatches = config.FilesWithMatches;
+    options.FilesWithoutMatch = config.FilesWithoutMatch;
+    options.Null = config.Null;
+    options.NullData = config.NullData;
+    options.Crlf = config.Crlf;
+    options.Multiline = config.Multiline;
+    options.MultilineDotall = config.MultilineDotall;
+    options.MultilineAnchors = config.MultilineAnchors;
+    options.MultilineAnchorExactOffsets = config.MultilineAnchorExactOffsets;
+    options.OnlyMatching = config.OnlyMatching;
+    options.Trim = config.Trim;
+    options.MaxColumnsPreview = config.MaxColumnsPreview;
+    options.Text = config.Text;
+    options.EncodingMode = config.EncodingMode;
+    options.StartAnchor = config.StartAnchor;
+    options.EndAnchor = config.EndAnchor;
+    options.AbsoluteStartAnchor = config.AbsoluteStartAnchor;
+    options.BoundaryMarker.append(config.BoundaryMarker[..config.BoundaryMarkerLength]);
+    options.SuppressFilename = config.SuppressFilename;
+    options.ImplicitPath = config.ImplicitPath;
+    options.MaxCount = config.MaxCount;
+    options.MaxBytes = config.MaxBytes;
+    options.MaxFilesize = config.MaxFilesize;
+    options.MaxFilesizeSet = config.MaxFilesizeSet;
+    options.MaxColumns = config.MaxColumns;
+    options.PathSeparator = config.PathSeparator;
+    options.PathSeparatorSet = config.PathSeparatorSet;
+    if regex_word_unicode_enabled(options)
+        && (options.WordRegexp || options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0) {
+        options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
+    }
+    if options.FixedStrings {
+        for _ in 256 { options.SkipTable.push(options.Pattern.len); }
+        for pattern_index in options.Pattern.len {
+            if pattern_index + 1 >= options.Pattern.len { continue; }
+            let byte = if options.IgnoreCase { lower_ascii(options.Pattern[pattern_index]) } else { options.Pattern[pattern_index] };
+            options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
+        }
+    }
+}
+
+fn parallel_merge_result(state: SearchState&, result: ParallelResult) {
+    state.AnyMatch = state.AnyMatch || result.AnyMatch;
+    state.HadError = state.HadError || result.HadError;
+    state.SearchedAny = state.SearchedAny || result.SearchedAny;
+    state.StatsSearches += result.StatsSearches;
+    state.StatsSearchesWithMatch += result.StatsSearchesWithMatch;
+    state.StatsBytesSearched += result.StatsBytesSearched;
+    state.StatsMatchedLines += result.StatsMatchedLines;
+    state.StatsMatches += result.StatsMatches;
+    state.JsonSearches += result.JsonSearches;
+    state.JsonSearchesWithMatch += result.JsonSearchesWithMatch;
+    state.JsonBytesSearched += result.JsonBytesSearched;
+    state.JsonBytesPrinted += result.JsonBytesPrinted;
+    state.JsonMatchedLines += result.JsonMatchedLines;
+    state.JsonMatches += result.JsonMatches;
+    state.JsonElapsedNs += result.JsonElapsedNs;
+}
+
+fn parallel_send_result(result: ParallelResult) {
+    while !qput(result) { sleep_ms(1); }
+}
+
+thread_fn parallel_search_worker(config: ParallelSearchConfig) {
+    var options = SearchOptions { .. };
+    initialize_parallel_search_options(config, options);
+    var compile_error: u8[>..] = [];
+    let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { report_error(compile_error); }
+
+    loop {
+        let job = qget<ParallelJob>();
+        if job.Stop {
+            parallel_send_result(ParallelResult { Finished: true, .. });
+            break;
+        }
+        var path: u8[>..] = [];
+        path.append(job.Path[..job.PathLength]);
+        var state = SearchState { .. };
+        var output: u8[>..] = [];
+        if compile_error.len == 0 {
+            process_file_path(path, job.ShowFilename, job.Implicit, options, expression, state, output);
+            if gripgrep_parallel_write_stdout(output) != output.len { state.HadError = true; }
+        } else {
+            state.HadError = true;
+        }
+        parallel_send_result(ParallelResult {
+            AnyMatch:               state.AnyMatch,
+            HadError:               state.HadError,
+            SearchedAny:            state.SearchedAny,
+            StatsSearches:          state.StatsSearches,
+            StatsSearchesWithMatch: state.StatsSearchesWithMatch,
+            StatsBytesSearched:     state.StatsBytesSearched,
+            StatsMatchedLines:      state.StatsMatchedLines,
+            StatsMatches:           state.StatsMatches,
+            JsonSearches:           state.JsonSearches,
+            JsonSearchesWithMatch:  state.JsonSearchesWithMatch,
+            JsonBytesSearched:      state.JsonBytesSearched,
+            JsonBytesPrinted:       state.JsonBytesPrinted,
+            JsonMatchedLines:       state.JsonMatchedLines,
+            JsonMatches:            state.JsonMatches,
+            JsonElapsedNs:          state.JsonElapsedNs,
+            ..
+        });
+    }
+}
+
+fn parallel_add_worker(workers: i64[>..]&, config: ParallelSearchConfig) {
+    workers.push(thread_spawn(parallel_search_worker, config));
+}
+
+fn parallel_add_job(job: ParallelJob, state: SearchState&) {
+    while !qput(job) { parallel_merge_result(state, qget<ParallelResult>()); }
+}
+
+fn parallel_stop_workers(workers: const i64[:], state: SearchState&) {
+    for _ in workers.len {
+        while !qput(ParallelJob { Stop: true, .. }) {
+            parallel_merge_result(state, qget<ParallelResult>());
+        }
+    }
+    var finished_workers = 0;
+    while finished_workers < workers.len {
+        let result = qget<ParallelResult>();
+        if result.Finished { finished_workers += 1; }
+        else { parallel_merge_result(state, result); }
+    }
+    for worker in workers { thread_wait(worker); }
+}
+
+fn make_parallel_job(
+    path: const u8[:], show_filename: bool, implicit: bool,
+) -> ParallelJob, bool {
+    if path.len > 4096 { return ParallelJob { .. }, false; }
+    var job = ParallelJob { ShowFilename: show_filename, Implicit: implicit, PathLength: path.len, .. };
+    for index in path.len { job.Path[index] = path[index]; }
+    return job, true;
+}
+
+fn process_parallel_job_sequential(
+    job:   ParallelJob, options: const SearchOptions&, expression: regex::Regex&,
+    state: SearchState&, output: u8[>..]&,
+) {
+    var path: u8[>..] = [];
+    path.append(job.Path[..job.PathLength]);
+    process_file_path(path, job.ShowFilename, job.Implicit, options, expression, state, output);
+}
+
+fn log_thread_count(options: const SearchOptions&, count: i64) {
+    let level = if options.LoggingMode == LOGGING_MODE_DEBUG { "DEBUG" }
+        else if options.LoggingMode == LOGGING_MODE_TRACE { "TRACE" } else { "" };
+    if level.len > 0 {
+        write_stderr(str("gg: ", level, "|gripgrep|using ", count, " thread(s)\n"));
     }
 }
 
@@ -15031,6 +15395,16 @@ fn main() {
         options.IgnoreCase = smart_case_ignore_case(options.Pattern);
     }
     if options.SortPaths && !validate_sort_support(options.SortKind) { exit(2); }
+    if options.ThreadCount == 0 {
+        let available_threads = hardware_threads();
+        options.ThreadCount = if available_threads > 0 { min(available_threads, 12) } else { 1 };
+    }
+    // Goose's current 32-bit Linux runtime aborts when it tries to create a worker.
+    // Keep 32-bit builds functional by selecting the sequential search path.
+    if sysconf(106) == 32 { options.ThreadCount = 1; }
+    if options.SortPaths { options.ThreadCount = 1; }
+    if paths.len == 1 && (paths[0] == "-" || !is_dir(paths[0])) { options.ThreadCount = 1; }
+    for path in paths { if path == "-" { options.ThreadCount = 1; } }
     stdout_line_buffered = options.BufferMode == BUFFER_LINE
         || (options.BufferMode == BUFFER_AUTO && isatty(1) != 0);
     if options.LineRegexp {
@@ -15092,6 +15466,19 @@ fn main() {
     var sorted_paths:     WorkPath[>..] = [];
     var sorted_path_data: u8[>..]       = [];
     var sorted_path_order = 0;
+    var parallel_config = ParallelSearchConfig { .. };
+    var parallel_requested = options.ThreadCount > 1 && parallel_search_supported(options)
+        && copy_parallel_search_config(options, parallel_config);
+    if !parallel_requested { options.ThreadCount = 1; }
+    var parallel_workers: i64[>..] = [];
+    var parallel_started = false;
+    var parallel_first_job = ParallelJob { .. };
+    var parallel_has_first_job = false;
+    var parallel_thread_count_logged = false;
+    if !parallel_requested {
+        log_thread_count(options, 1);
+        parallel_thread_count_logged = true;
+    }
     var has_relative_root = false;
     for path_index in paths.len {
         let path = paths[path_index];
@@ -15245,7 +15632,52 @@ fn main() {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed && file_type_allowed(path, false, options) {
                 if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortKind, sorted_path_order); }
-                else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
+                else if parallel_requested {
+                    let job, valid_job = make_parallel_job(path, show_filename, implicit);
+                    if !valid_job {
+                        if parallel_started {
+                            parallel_stop_workers(parallel_workers, state);
+                            parallel_started = false;
+                            parallel_worker_mode = false;
+                            plain_stats_bytes_printed = gripgrep_parallel_stats_total();
+                        }
+                        if parallel_has_first_job {
+                            process_parallel_job_sequential(parallel_first_job, options, expression, state, output);
+                            parallel_has_first_job = false;
+                        }
+                        parallel_requested = false;
+                        if !parallel_thread_count_logged {
+                            log_thread_count(options, 1);
+                            parallel_thread_count_logged = true;
+                        }
+                        process_file_path(path, show_filename, implicit, options, expression, state, output);
+                    } else if !parallel_started {
+                        if !parallel_has_first_job {
+                            parallel_first_job = job;
+                            parallel_has_first_job = true;
+                        } else {
+                            qlimit<ParallelJob>(64);
+                            qlimit<ParallelResult>(64);
+                            gripgrep_parallel_stats_reset();
+                            parallel_worker_mode = true;
+                            parallel_add_worker(parallel_workers, parallel_config);
+                            parallel_add_worker(parallel_workers, parallel_config);
+                            parallel_started = true;
+                            log_thread_count(options, options.ThreadCount);
+                            parallel_thread_count_logged = true;
+                            parallel_add_job(parallel_first_job, state);
+                            parallel_has_first_job = false;
+                            parallel_add_job(job, state);
+                        }
+                    } else {
+                        if parallel_workers.len < options.ThreadCount {
+                            parallel_add_worker(parallel_workers, parallel_config);
+                        }
+                        parallel_add_job(job, state);
+                    }
+                } else {
+                    process_file_path(path, show_filename, implicit, options, expression, state, output);
+                }
             }
         } else {
             if options.FollowSymlinks && path_is_symlink(path) {
@@ -15255,6 +15687,19 @@ fn main() {
             }
             state.HadError = true;
         }
+    }
+    if parallel_started {
+        parallel_stop_workers(parallel_workers, state);
+        parallel_worker_mode = false;
+        plain_stats_bytes_printed = gripgrep_parallel_stats_total();
+        parallel_started = false;
+    } else if parallel_has_first_job {
+        process_parallel_job_sequential(parallel_first_job, options, expression, state, output);
+        parallel_has_first_job = false;
+    }
+    if !parallel_thread_count_logged {
+        log_thread_count(options, 1);
+        parallel_thread_count_logged = true;
     }
     if options.SortPaths {
         work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortKind, options.SortReverse);
