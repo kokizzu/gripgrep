@@ -712,6 +712,7 @@ printf 'needle nested\n' > "$TASK_TMP/data/sub/beta.txt"
 printf 'needle hidden\n' > "$TASK_TMP/data/.hidden.txt"
 printf 'needle secret\n' > "$TASK_TMP/data/.hidden-dir/secret.txt"
 printf 'a+b\nab\na+b\n' > "$TASK_TMP/data/literal.txt"
+printf 'needle xneedle needleneedle\nNEEDLE\nnone\n' > "$TASK_TMP/fixed-search-offsets.txt"
 printf 'aaaaab\nabcacabcab\n' > "$TASK_TMP/data/search-edges.txt"
 printf 'abc\n' > "$TASK_TMP/data/empty-match.txt"
 printf 'before-one\nalpha hit omega\nbetween-one\nhit twice hit\nbetween-two\ngap-one\ngap-two\nhit last\nafter-last\n' > "$TASK_TMP/data/context.txt"
@@ -4466,6 +4467,29 @@ rg --no-filename -F --no-fixed-strings 'a+b' literal.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Fixed-string search must resume after each match and preserve case behavior.
+run_isolated_rg --no-heading --no-filename --fixed-strings --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename --fixed-strings --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/actual"
+printf 'needle\nneedle\nneedle\nneedle\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg --no-heading --no-filename --fixed-strings --ignore-case --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename --fixed-strings --ignore-case --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/actual"
+printf 'needle\nneedle\nneedle\nneedle\nNEEDLE\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg --no-heading --no-filename --fixed-strings --word-regexp --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename --fixed-strings --word-regexp --only-matching \
+    needle ../fixed-search-offsets.txt > "$TASK_TMP/actual"
+printf 'needle\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 # Ported from flags::defs::test_generate, including generation-mode precedence.
