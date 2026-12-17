@@ -1225,6 +1225,7 @@ printf 'match one\n' > "$TASK_TMP/data/input-one.txt"
 printf 'match two\n' > "$TASK_TMP/data/input-two.txt"
 printf 'match three\n' > "$TASK_TMP/data/input-three.txt"
 printf 'foo and bar\nfz\n' > "$TASK_TMP/data/pattern-multiple.txt"
+printf 'foo\n-foo\nbar\nquux\n' > "$TASK_TMP/data/regexp-flags.txt"
 printf 'fz\n' > "$TASK_TMP/data/pattern-single.txt"
 printf 'input-one.txt\r\ninput-two.txt' > "$TASK_TMP/data/input-list-crlf.txt"
 printf 'input-two.txt\0input-one.txt\0' > "$TASK_TMP/data/input-list-nul.txt"
@@ -2676,8 +2677,8 @@ expect_printer_path_output printer-no-heading \
     $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --with-filename --no-heading --no-line-number Watson
 for pretty_option in --pretty -p; do
-    run_isolated_rg "$pretty_option" Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-rg"
-    run_isolated_gg "$pretty_option" Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-gg"
+    run_isolated_rg "$pretty_option" --sort path Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-rg"
+    run_isolated_gg "$pretty_option" --sort path Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-gg"
     sed -E 's/\x1B\[[0-9;]*[mGK]//g' "$TASK_TMP/pretty-rg" > "$TASK_TMP/pretty-rg-visible"
     sed -E 's/\x1B\[[0-9;]*[mGK]//g' "$TASK_TMP/pretty-gg" > "$TASK_TMP/pretty-gg-visible"
     diff -u "$TASK_TMP/pretty-rg-visible" "$TASK_TMP/pretty-gg-visible"
@@ -4360,6 +4361,45 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf '%s\n' 'binary file matches (found "\0" byte around offset 6)' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_search_zip: enabling search-zip clears a prior
+# preprocessor, and a later --pre disables search-zip.
+cat > "$TASK_TMP/preprocessor-emit-needle" <<'EOF'
+#!/bin/sh
+printf 'needle from the preprocessor\n'
+EOF
+chmod +x "$TASK_TMP/preprocessor-emit-needle"
+run_isolated_rg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    --search-zip Sherlock "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-rg"
+run_isolated_gg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    --search-zip Sherlock "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-gg"
+diff -u "$TASK_TMP/search-zip-order-rg" "$TASK_TMP/search-zip-order-gg"
+rg -q 'Sherlock' "$TASK_TMP/search-zip-order-gg"
+run_isolated_rg --no-heading --no-filename --search-zip --pre "$TASK_TMP/preprocessor-emit-needle" \
+    needle "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-rg"
+run_isolated_gg --no-heading --no-filename --search-zip --pre "$TASK_TMP/preprocessor-emit-needle" \
+    needle "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-gg"
+diff -u "$TASK_TMP/search-zip-order-rg" "$TASK_TMP/search-zip-order-gg"
+printf 'needle from the preprocessor\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/search-zip-order-gg"
+run_isolated_rg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    --no-search-zip needle "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-rg"
+run_isolated_gg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    --no-search-zip needle "$TASK_TMP/compressed/sherlock.gz" > "$TASK_TMP/search-zip-order-gg"
+diff -u "$TASK_TMP/search-zip-order-rg" "$TASK_TMP/search-zip-order-gg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/search-zip-order-gg"
+search_zip_status=0
+run_isolated_rg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    -z --no-search-zip needle "$TASK_TMP/compressed/sherlock.gz" \
+    > "$TASK_TMP/search-zip-order-rg" || search_zip_status=$?
+[[ "$search_zip_status" -eq 1 ]]
+search_zip_status=0
+run_isolated_gg --no-heading --no-filename --pre "$TASK_TMP/preprocessor-emit-needle" \
+    -z --no-search-zip needle "$TASK_TMP/compressed/sherlock.gz" \
+    > "$TASK_TMP/search-zip-order-gg" || search_zip_status=$?
+[[ "$search_zip_status" -eq 1 ]]
+diff -u "$TASK_TMP/search-zip-order-rg" "$TASK_TMP/search-zip-order-gg"
+[[ ! -s "$TASK_TMP/search-zip-order-gg" ]]
+
 if command -v xz >/dev/null 2>&1 && command -v xzcat >/dev/null 2>&1; then
     mkdir -p "$TASK_TMP/preprocessor"
     printf 'needle from compressed input\n' > "$TASK_TMP/preprocessor-source.txt"
@@ -5690,6 +5730,12 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'max-columns-matches.txt:foo\nmax-columns-matches.txt:[Omitted long line with 2 matches]\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_replace: long form with a dash-leading value.
+run_isolated_rg --no-filename --replace -foo foo replace.txt > "$TASK_TMP/replace-dash-rg"
+run_isolated_gg --no-filename --replace -foo foo replace.txt > "$TASK_TMP/replace-dash-gg"
+printf '%s\n' '-foo -foo -foo' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/replace-dash-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/replace-dash-gg"
 "$TASK_TMP/gg" --no-filename -r -foo foo replace.txt > "$TASK_TMP/actual"
 printf '%s\n' '-foo -foo -foo' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -5971,6 +6017,54 @@ set -e
 [[ "$status" -eq 2 ]] || { printf 'expected repeated stdin search error exit 2, got %s\n' "$status" >&2; exit 1; }
 rg -q 'stdin has already been consumed' "$TASK_TMP/error"
 
+# Ported from flags::defs::test_regexp: regexp aliases, dash-leading values,
+# repeated expressions, and mixed regexp/pattern-file sources.
+printf 'foo\nfoo\n' > "$TASK_TMP/expected"
+for regexp_case in long-separate long-equals short-separate short-attached; do
+    case "$regexp_case" in
+        long-separate) regexp_args=(--regexp foo) ;;
+        long-equals) regexp_args=(--regexp=foo) ;;
+        short-separate) regexp_args=(-e foo) ;;
+        short-attached) regexp_args=(-efoo) ;;
+    esac
+    run_isolated_rg --no-heading --no-filename --only-matching "${regexp_args[@]}" \
+        "$TASK_TMP/data/regexp-flags.txt" > "$TASK_TMP/regexp-flags-rg"
+    run_isolated_gg --no-heading --no-filename --only-matching "${regexp_args[@]}" \
+        "$TASK_TMP/data/regexp-flags.txt" > "$TASK_TMP/regexp-flags-gg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-gg"
+done
+printf '%s\n' '-foo' > "$TASK_TMP/expected"
+for regexp_case in long-separate long-equals short-separate short-attached; do
+    case "$regexp_case" in
+        long-separate) regexp_args=(--regexp -foo) ;;
+        long-equals) regexp_args=(--regexp=-foo) ;;
+        short-separate) regexp_args=(-e -foo) ;;
+        short-attached) regexp_args=(-e-foo) ;;
+    esac
+    run_isolated_rg --no-heading --no-filename --only-matching "${regexp_args[@]}" \
+        "$TASK_TMP/data/regexp-flags.txt" > "$TASK_TMP/regexp-flags-rg"
+    run_isolated_gg --no-heading --no-filename --only-matching "${regexp_args[@]}" \
+        "$TASK_TMP/data/regexp-flags.txt" > "$TASK_TMP/regexp-flags-gg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-gg"
+done
+printf 'foo\nbar\n' > "$TASK_TMP/expected"
+run_isolated_rg --no-heading --no-filename --only-matching --regexp=foo --regexp bar \
+    pattern-multiple.txt > "$TASK_TMP/regexp-flags-rg"
+run_isolated_gg --no-heading --no-filename --only-matching --regexp=foo --regexp bar \
+    pattern-multiple.txt > "$TASK_TMP/regexp-flags-gg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-gg"
+run_isolated_rg --no-heading --no-filename --only-matching -efoo -f pattern-file.txt -equux \
+    pattern-multiple.txt > "$TASK_TMP/regexp-flags-rg"
+run_isolated_gg --no-heading --no-filename --only-matching -efoo -f pattern-file.txt -equux \
+    pattern-multiple.txt > "$TASK_TMP/regexp-flags-gg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/regexp-flags-gg"
+
+# The invalid UTF-8 regexp case from flags::defs::test_regexp is covered by
+# expect_invalid_utf8_pattern below.
 "$TASK_TMP/gg" --no-filename -e foo -e bar --only-matching pattern-multiple.txt > "$TASK_TMP/actual"
 printf 'foo\nbar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

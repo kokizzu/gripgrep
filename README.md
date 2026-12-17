@@ -141,8 +141,9 @@ that executable when the command exits.
   untouched; `--no-search-zip` disables decompression.
 - `--pre COMMAND` searches each file's preprocessor output, connecting the file
   to the command's stdin and appending its path argument. Repeated `--pre-glob`
-  patterns limit which files invoke it; stdin is not preprocessed, and `--pre`
-  takes precedence over `--search-zip`.
+  patterns limit which files invoke it; stdin is not preprocessed.
+  `--search-zip` clears a previously configured `--pre`; a later nonempty
+  `--pre` disables `--search-zip`.
 - `--no-ignore` disables VCS, global, dotfile, parent, and local-exclude rules;
   `--ignore` resets those switches. Hidden paths remain controlled by
   `--hidden`.

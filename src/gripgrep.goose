@@ -5406,6 +5406,11 @@ fn set_preprocessor(value: const u8[:], options: SearchOptions&) {
     if value.len > 0 { options.SearchZip = false; }
 }
 
+fn enable_search_zip(options: SearchOptions&) {
+    options.SearchZip = true;
+    options.Preprocessor = "";
+}
+
 fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     if value == "auto" { options.EncodingMode = ENCODING_AUTO; }
     else if value == "none" { options.EncodingMode = ENCODING_NONE; }
@@ -6923,7 +6928,7 @@ fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool 
         } else if flag == 'v' { options.InvertMatch = true; }
         else if flag == 'w' { options.WordRegexp = true; }
         else if flag == 'x' { options.LineRegexp = true; }
-        else if flag == 'z' { options.SearchZip = true; }
+        else if flag == 'z' { enable_search_zip(options); }
         else { return false; }
     }
     return true;
@@ -7488,7 +7493,7 @@ fn main() {
         } else if !after_double_dash && argument == "-." {
             options.Hidden = true;
         } else if !after_double_dash && (argument == "-z" || argument == "--search-zip") {
-            options.SearchZip = true;
+            enable_search_zip(options);
         } else if !after_double_dash && argument == "--no-search-zip" {
             options.SearchZip = false;
         } else if !after_double_dash && argument == "--pre" {
