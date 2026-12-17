@@ -36,7 +36,8 @@ that executable when the command exits.
 - Unicode simple case-insensitive folding for regex literals with `-i` /
   `--ignore-case`, case-sensitive search with `-s` / `--case-sensitive`, and
   ASCII smart case with `-S` / `--smart-case`. `--no-unicode` disables Unicode
-  folding and `--unicode` re-enables it.
+  folding and `--unicode` re-enables it; `--no-pcre2-unicode` and
+  `--pcre2-unicode` are aliases with the same ordering behavior.
 - `RIPGREP_CONFIG_PATH` reads one argument per line before command-line options;
   blank lines and comments are ignored, and `--no-config` disables the file.
 - Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match

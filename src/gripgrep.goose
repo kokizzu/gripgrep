@@ -97,7 +97,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -945,8 +945,8 @@ fn usage() {
     write_stdout("      --engine ENGINE  Select default, pcre2, or auto\n");
     write_stdout("      --auto-hybrid-regex  Use PCRE2 when the default engine rejects a pattern\n");
     write_stdout("      --no-auto-hybrid-regex  Disable automatic PCRE2 fallback\n");
-    write_stdout("      --no-unicode    Disable Unicode-aware case folding\n");
-    write_stdout("      --unicode       Enable Unicode-aware case folding (default)\n");
+    write_stdout("      --no-unicode / --no-pcre2-unicode  Disable Unicode-aware case folding\n");
+    write_stdout("      --unicode / --pcre2-unicode  Enable Unicode-aware case folding (default)\n");
     write_stdout("  -s, --case-sensitive  Search case sensitively\n");
     write_stdout("  -S, --smart-case     Search case insensitively for lowercase patterns\n");
     write_stdout("      --null-data     Treat NUL bytes as record terminators\n");
@@ -7067,9 +7067,9 @@ fn main() {
         } else if !after_double_dash && (argument == "-s" || argument == "--case-sensitive") {
             options.IgnoreCase = false;
             options.SmartCase = false;
-        } else if !after_double_dash && argument == "--unicode" {
+        } else if !after_double_dash && (argument == "--unicode" || argument == "--pcre2-unicode") {
             options.NoUnicode = false;
-        } else if !after_double_dash && argument == "--no-unicode" {
+        } else if !after_double_dash && (argument == "--no-unicode" || argument == "--no-pcre2-unicode") {
             options.NoUnicode = true;
         } else if !after_double_dash && (argument == "-n" || argument == "--line-number") {
             options.LineNumber = true;

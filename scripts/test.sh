@@ -1340,6 +1340,23 @@ printf 'Sherlock\n' > "$TASK_TMP/glob-case/-glob.special"
 )
 
 (
+    cd "$TASK_TMP"
+    # Ported from flags::defs::test_null: default, --null, and -0 pathname separators.
+    run_isolated_rg --files null-files > "$TASK_TMP/expected"
+    run_isolated_gg --files null-files > "$TASK_TMP/actual"
+    printf 'null-files/sherlock\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    for flag in --null -0; do
+        run_isolated_rg "$flag" --files null-files > "$TASK_TMP/expected"
+        run_isolated_gg "$flag" --files null-files > "$TASK_TMP/actual"
+        printf 'null-files/sherlock\0' > "$TASK_TMP/expected-known"
+        diff -a -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+        diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    done
+)
+
+(
     cd "$TASK_TMP/null-match"
     "$TASK_TMP/gg" --null --files-with-matches Sherlock > "$TASK_TMP/actual"
     printf 'sherlock\0' > "$TASK_TMP/expected"
@@ -5667,6 +5684,25 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --no-filename --no-unicode --unicode -i K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
 printf 'K\nk\nK\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_no_pcre2_unicode and test_no_unicode.
+run_isolated_rg --no-filename -i --no-pcre2-unicode K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/expected"
+run_isolated_gg --no-filename -i --no-pcre2-unicode K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
+printf 'K\nk\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for options in \
+    '--no-pcre2-unicode --pcre2-unicode' \
+    '--no-unicode --pcre2-unicode' \
+    '--no-pcre2-unicode --unicode'; do
+    read -r -a flags <<< "$options"
+    run_isolated_rg --no-filename -i "${flags[@]}" K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-filename -i "${flags[@]}" K "$TASK_TMP/data/unicode-case-fold.txt" > "$TASK_TMP/actual"
+    printf 'K\nk\nK\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
 
 printf '%s\n' '#!/usr/bin/env bash' '' 'zero=one' '' 'a=one' '' 'if true; then' $'\ta=(' $'\t\ta' $'\t\tb' $'\t\tc' $'\t)' $'\ttrue' 'fi' '' 'a=two' '' 'b=one' '});' > "$TASK_TMP/data/regression-r2095.txt"
 "$TASK_TMP/gg" --line-number --multiline --only-matching --replace '${value}' \
