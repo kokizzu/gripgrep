@@ -1305,6 +1305,8 @@ printf 'kelvin\nKelvin\nKelvin\n1elvin\n' > "$TASK_TMP/data/unicode-class-kelv
 printf 'Àx\nàx\nÞx\nþx\n' > "$TASK_TMP/data/unicode-class-range.txt"
 printf 'a\nA\né\nÉ\nK\n7\n_\nΩ\nω\nfooα\n𐐨\n𐐀\n中\n' \
     > "$TASK_TMP/data/unicode-property.txt"
+printf 'α\nβ\nΩ\nあ\nア\nー\n・\n中\nA\n7\n' \
+    > "$TASK_TMP/data/unicode-script-property.txt"
 printf 'ABC\nabc\n7\n_\né\n中\n©\n😀\n \t\na‍b\n\u0378\n' \
     > "$TASK_TMP/data/unicode-binary-property.txt"
 printf 'foo\nFoo\nfoO\nFOO\nfoo\\\nFOO\\\nfoo1\nFOO1\nfooX\nFOOX\nfooa\nFOOA\nfooA\nFOOA\nfoo\t\nfoo\\S\nFOO\\S\naBc1\nabc1\nABc1\naa\nAA\nAa\n' > "$TASK_TMP/data/smart-case-rust-ast.txt"
@@ -6023,6 +6025,37 @@ for pattern in '\p{Alphabetic}' '\p{alpha}' '\p{ahex}' '\p{White_Space}' \
     fi
     if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
         printf 'Unicode binary property parity mismatch: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
+
+for pattern in '\p{Greek}' '\p{Grek}' '\p{sc=Greek}' \
+    '\p{Script=Grek}' '\p{sc:Greek}' '\P{sc=Greek}' \
+    '\p{sc!=Greek}' '\P{sc!=Greek}' \
+    '\p{scx=Hira}' '\p{Script_Extensions=Hiragana}' \
+    '\p{scx:Hira}' '\P{scx=Hira}' '[\p{scx=Hira}0-9]' \
+    '[\P{scx!=Hira}0-9]'; do
+    rg_status=0
+    if run_isolated_rg -s "$pattern" "$TASK_TMP/data/unicode-script-property.txt" \
+        > "$TASK_TMP/expected"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    gg_status=0
+    if run_isolated_gg -s "$pattern" "$TASK_TMP/data/unicode-script-property.txt" \
+        > "$TASK_TMP/actual"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if [[ "$rg_status" -gt 1 || "$gg_status" -gt 1 || "$rg_status" -ne "$gg_status" ]]; then
+        printf 'Unicode script property exit mismatch: %s (rg=%s gg=%s)\n' \
+            "$pattern" "$rg_status" "$gg_status" >&2
+        exit 1
+    fi
+    if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+        printf 'Unicode script property parity mismatch: %s\n' "$pattern" >&2
         exit 1
     fi
 done

@@ -1,12 +1,14 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-pcre2-integration-test Run all upstream integration cases with PCRE2 enabled' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-pcre2-integration-32-test Run the 32-bit-only PCRE2 integration case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean-prune-scratch SCRATCH=/tmp/... Remove reviewed task scratch' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
+	@printf '%s\n' '  make unicode-script-properties  Import Unicode 16 Script and Script_Extensions ranges and aliases'
+	@printf '%s\n' '  make check-unicode-script-properties Verify imported Unicode 16 Script and Script_Extensions data'
 	@printf '%s\n' '  make unicode-general-category-table Import Unicode 16 General_Category ranges and aliases'
 	@printf '%s\n' '  make check-unicode-general-category-table Verify imported Unicode 16 General_Category data'
 	@printf '%s\n' '  make unicode-binary-property-table Import Unicode 16 binary-property ranges and aliases'
@@ -39,10 +41,10 @@ run:
 	@test -n "$(ARGS)" || (printf '%s\n' 'Usage: make run ARGS="PATTERN [PATH ...]"' >&2; exit 2)
 	@bash scripts/gripgrep.sh run $(ARGS)
 
-test: test-upstream-matrix check-unicode-general-category-table check-unicode-binary-property-table
+test: test-upstream-matrix check-unicode-general-category-table check-unicode-binary-property-table check-unicode-script-properties
 	@bash scripts/test.sh
 
-test-32: build-32 test-upstream-matrix check-unicode-general-category-table check-unicode-binary-property-table
+test-32: build-32 test-upstream-matrix check-unicode-general-category-table check-unicode-binary-property-table check-unicode-script-properties
 	@GRIPGREP_TEST_BINARY="$(abspath $(UPSTREAM_TEST_BINARY_32))" GRIPGREP_TEST_BITS=32 bash scripts/test.sh
 
 test-upstream-matrix:
@@ -60,6 +62,8 @@ UNICODE_PROPERTIES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/
 UNICODE_GENERAL_CATEGORY_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/general_category.rs))
 UNICODE_PROPERTY_VALUES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/property_values.rs))
 UNICODE_PROPERTY_NAMES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/property_names.rs))
+UNICODE_SCRIPT_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/script.rs))
+UNICODE_SCRIPT_EXTENSION_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/script_extension.rs))
 
 unicode-casefold-table:
 	@test -n "$(UNICODE_CASEFOLD_SOURCE)" -a -f "$(UNICODE_CASEFOLD_SOURCE)" || (printf '%s\n' 'Set UNICODE_CASEFOLD_SOURCE to regex-syntax 0.8.12 unicode_tables/case_folding_simple.rs' >&2; exit 2)
@@ -81,6 +85,15 @@ unicode-binary-property-table:
 
 check-unicode-binary-property-table:
 	@python3 scripts/generate_unicode_binary_properties.py "$(UNICODE_PROPERTIES_SOURCE)" "$(UNICODE_PROPERTY_NAMES_SOURCE)" src/gripgrep.goose --check
+
+unicode-script-properties:
+	@test -n "$(UNICODE_SCRIPT_SOURCE)" -a -f "$(UNICODE_SCRIPT_SOURCE)" || (printf '%s\n' 'Set UNICODE_SCRIPT_SOURCE to regex-syntax 0.8.12 unicode_tables/script.rs' >&2; exit 2)
+	@test -n "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" -a -f "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" || (printf '%s\n' 'Set UNICODE_SCRIPT_EXTENSION_SOURCE to regex-syntax 0.8.12 unicode_tables/script_extension.rs' >&2; exit 2)
+	@test -n "$(UNICODE_PROPERTY_VALUES_SOURCE)" -a -f "$(UNICODE_PROPERTY_VALUES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTY_VALUES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_values.rs' >&2; exit 2)
+	@python3 scripts/generate_unicode_script_properties.py "$(UNICODE_SCRIPT_SOURCE)" "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose
+
+check-unicode-script-properties:
+	@python3 scripts/generate_unicode_script_properties.py "$(UNICODE_SCRIPT_SOURCE)" "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose --check
 
 # Performance comparison
 BENCH_BINARY ?=
