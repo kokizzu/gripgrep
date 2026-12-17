@@ -2720,6 +2720,19 @@ expect_printer_input_output printer-max-matches-multiline-alternative \
     $'line 2\nline 3 x\nline 2\nline 3 x\n' \
     $'line 2\nline 3 x\n' \
     --multiline --max-count=1 $'line 2\nline 3|x\nline 2\n'
+# Ported from flags::defs::test_only_matching: disabled by default, enabled by -o and --only-matching.
+run_isolated_rg --no-filename foo "$TASK_TMP/data/line-regexp" > "$TASK_TMP/expected"
+run_isolated_gg --no-filename foo "$TASK_TMP/data/line-regexp" > "$TASK_TMP/actual"
+printf 'foo\nfoobar\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+for flag in --only-matching -o; do
+    run_isolated_rg --no-filename "$flag" foo "$TASK_TMP/data/line-regexp" > "$TASK_TMP/expected"
+    run_isolated_gg --no-filename "$flag" foo "$TASK_TMP/data/line-regexp" > "$TASK_TMP/actual"
+    printf 'foo\nfoo\n' > "$TASK_TMP/expected-known"
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
 expect_printer_output printer-only-matching \
     $'1:9:Doctor Watsons\n1:57:Sherlock\n3:49:Sherlock\n' \
     --only-matching --column --line-number 'Doctor Watsons|Sherlock'
@@ -3596,6 +3609,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
+# Ported from flags::defs::test_path_separator: byte escapes, reset ordering, and invalid widths.
 "$TASK_TMP/gg" -F separator --path-separator Z pathsep-root > "$TASK_TMP/actual"
 printf 'pathsep-rootZfooZbar:separator hit\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -5987,6 +6001,12 @@ rg -q 'stdin has already been consumed' "$TASK_TMP/error"
 
 "$TASK_TMP/gg" -n --passthru foo passthru.txt > "$TASK_TMP/actual"
 printf '1-\n2:foo\n3-bar\n4:foobar\n5-\n6-baz\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+# Ported from flags::defs::test_passthru: the long alias also enables passthrough output.
+run_isolated_rg -n --passthrough foo passthru.txt > "$TASK_TMP/expected"
+run_isolated_gg -n --passthrough foo passthru.txt > "$TASK_TMP/actual"
+printf '1-\n2:foo\n3-bar\n4:foobar\n5-\n6-baz\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -n --passthru -e foo -e bar passthru.txt > "$TASK_TMP/actual"
 printf '1-\n2:foo\n3:bar\n4:foobar\n5-\n6-baz\n' > "$TASK_TMP/expected"

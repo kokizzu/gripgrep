@@ -50,8 +50,9 @@ that executable when the command exits.
   or path-to-content separators (`--null`).
 - Before and after context (`-A`, `-B`, `-C`, and their long forms); specific
   `-A` / `-B` values override `-C` regardless of argument order, as in ripgrep.
-- `--passthru` prints every input line, marking non-matching lines as context;
-  a later context option overrides it, matching ripgrep's option ordering.
+- `--passthru` / `--passthrough` print every input line, marking non-matching
+  lines as context; a later context option overrides this mode, matching
+  ripgrep's option ordering.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.

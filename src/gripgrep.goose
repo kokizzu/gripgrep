@@ -97,7 +97,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -1001,7 +1001,7 @@ fn usage() {
     write_stdout("  -A, --after-context N  Print N lines after each match\n");
     write_stdout("  -B, --before-context N Print N lines before each match\n");
     write_stdout("  -C, --context N        Print N lines before and after each match\n");
-    write_stdout("      --passthru      Print all lines, marking non-matches as context\n");
+    write_stdout("      --passthru / --passthrough  Print all lines, marking non-matches as context\n");
     write_stdout("      --stop-on-nonmatch  Stop after the first non-match following a match\n");
     write_stdout("      --no-require-git  Respect .gitignore outside a Git repository\n");
     write_stdout("      --require-git     Require a Git repository for .gitignore rules\n");
@@ -7271,7 +7271,7 @@ fn main() {
             var value = argument[2..];
             if value[0] == '=' { value = value[1..]; }
             if !add_command_glob(value, true, false, options) { exit(2); }
-        } else if !after_double_dash && argument == "--passthru" {
+        } else if !after_double_dash && (argument == "--passthru" || argument == "--passthrough") {
             set_passthru(options);
         } else if !after_double_dash && (argument == "-A" || argument == "--after-context") {
             index += 1;
