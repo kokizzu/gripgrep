@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.upstream_test_matrix import (
     is_codec_bootstrap_scratch,
+    make_matrix,
     unit_doc_coverage_key,
     update_glob_port_results,
+    update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
     update_pcre2_narrow_test_result,
@@ -64,6 +66,63 @@ class NarrowTestResultTests(unittest.TestCase):
     def test_failure_keeps_the_case_pending(self) -> None:
         matrix = self.run_update("FAILED", False)
         self.assertIn("| CLI integration | pending | pass | fail |", matrix)
+
+
+class ExpectedDifferenceIntegrationResultTests(unittest.TestCase):
+    test_id = "tests/feature.rs::f362_exceeds_regex_size_limit"
+
+    def test_broad_nonzero_assertion_does_not_erase_known_behavior_difference(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-integration-matrix-test-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            matrix.write_text(
+                f"| `{self.test_id}` | CLI integration | expected-difference | pass | not-run | Goose has fixed regex compiler limits. |\n"
+                f"| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | ported | platform-gated | platform-gated | Requires 32-bit target. |\n",
+                encoding="utf-8",
+            )
+            output = "test feature::f362_exceeds_regex_size_limit ... ok\n"
+            result = update_integration_results(
+                matrix, output, Path(temporary) / "gg.log", "gg"
+            )
+            self.assertEqual(result, (1, 0, 0, 0))
+            updated = matrix.read_text(encoding="utf-8")
+            self.assertIn(
+                "| CLI integration | expected-difference | pass | pass |",
+                updated,
+            )
+            self.assertIn("Goose has fixed regex compiler limits.", updated)
+
+    def test_known_goose_difference_is_recorded_without_failing_the_suite(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-integration-matrix-test-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            matrix.write_text(
+                f"| `{self.test_id}` | CLI integration | expected-difference | pass | not-run | Goose has fixed regex compiler limits. |\n"
+                f"| `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | ported | platform-gated | platform-gated | Requires 32-bit target. |\n",
+                encoding="utf-8",
+            )
+            output = "test feature::f362_exceeds_regex_size_limit ... FAILED\n"
+            result = update_integration_results(
+                matrix, output, Path(temporary) / "gg.log", "gg"
+            )
+            self.assertEqual(result, (0, 0, 1, 0))
+            updated = matrix.read_text(encoding="utf-8")
+            self.assertIn(
+                "| CLI integration | expected-difference | pass | expected-difference |",
+                updated,
+            )
+            self.assertIn("Goose has fixed regex compiler limits.", updated)
+
+    def test_matrix_generation_preserves_known_expected_difference(self) -> None:
+        generated = make_matrix(
+            "fixture",
+            [("tests/feature.rs", "f362_exceeds_regex_size_limit")],
+            {"feature::f362_exceeds_regex_size_limit"},
+            [],
+        )
+        self.assertIn(
+            "| `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | expected-difference | not-run | not-run |",
+            generated,
+        )
+        self.assertIn("no configurable regex-size limit", generated)
 
 
 class Pcre2IntegrationResultTests(unittest.TestCase):

@@ -59,10 +59,9 @@ that executable when the command exits.
   lines as context; a later context option overrides this mode, matching
   ripgrep's option ordering.
 - Custom context-group separators and match/context field separators.
-- `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
-  regex engine has no DFA size cap to tune.
-- `--regex-size-limit` validates the compiled-regex size value and `K`/`M`/`G`
-  suffixes; Goose's regex engine currently has no matching size cap to tune.
+- `--dfa-size-limit` and `--regex-size-limit` validate byte values and `K`/`M`/`G`
+  suffixes. The bundled Goose regex engine does not expose configurable limits,
+  so these values do not change its fixed compile bounds.
 - `-E` / `--encoding` supports raw bytes with `none`, UTF-8/16, Shift-JIS,
   EUC-JP, Windows-1250 through 1258 and 874, IBM866, ISO-8859-2/-3/-4/-5/-6/
   7/-8/-8-I/-10/-13/-14/-15/-16, GBK/GB18030, Big5, EUC-KR, ISO-2022-JP,
@@ -241,8 +240,13 @@ This is an early port with known compatibility gaps:
   expressions without a top-level alternation, `^`/`$` work at the outer
   boundaries. Multiline mode also supports anchors inside groups and
   alternatives, including CRLF input.
-- `--dfa-size-limit` and `--regex-size-limit` validate their arguments, but
-  Goose's regex engine does not enforce corresponding size caps.
+- Goose v2026.5's bundled regex engine has fixed compile bounds (10,000
+  instructions, 10,000 DFA states, and 50,000,000 DFA-build work units), but
+  does not expose per-command size-limit controls or ripgrep's NFA fallback.
+  Consequently `--dfa-size-limit` cannot constrain a run to the requested cap,
+  and `--regex-size-limit=10K '[0-9]\\w+'` is a known expected difference:
+  ripgrep rejects that pattern while Goose compiles it. The regression suite
+  checks this difference explicitly.
 - The parallel implementation currently supports the default regex engine and
   plain per-file output. Unsupported output or input modes fall back to the
   sequential path as listed above; unlike ripgrep, this port does not yet

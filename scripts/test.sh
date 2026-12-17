@@ -337,6 +337,29 @@ expect_printer_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_regex_size_limit_difference() {
+    local path="$1"
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg --regex-size-limit 10K '[0-9]\w+' "$path" > "$TASK_TMP/regex-size-limit-rg" 2> "$TASK_TMP/regex-size-limit-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --regex-size-limit 10K '[0-9]\w+' "$path" > "$TASK_TMP/regex-size-limit-gg" 2> "$TASK_TMP/regex-size-limit-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq 0 ]] || {
+        printf 'expected the pinned --regex-size-limit 10K difference; got rg=%s gg=%s\n' "$rg_status" "$gg_status" >&2
+        return 1
+    }
+    rg -q 'compiled regex exceeds size limit' "$TASK_TMP/regex-size-limit-rg-error"
+    printf '123abc\n' > "$TASK_TMP/regex-size-limit-expected"
+    diff -u "$TASK_TMP/regex-size-limit-expected" "$TASK_TMP/regex-size-limit-gg"
+}
+
 expect_printer_stats_output() {
     local label="$1"
     local expected="$2"
@@ -1376,6 +1399,7 @@ printf 'foo\nctx\nbar\nctx\nfoo\nctx\n' > "$TASK_TMP/data/context-separators.txt
 printf 'before\nhit\nafter\n' > "$TASK_TMP/data/field-separators.txt"
 printf 'the the\nfoo the\nSherlock\n' > "$TASK_TMP/data/count-matches.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/data/dfa-size-limit.txt"
+printf '123abc\n' > "$TASK_TMP/data/regex-size-limit.txt"
 printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
 printf 'tEsT\ntesting\nnot-test\n' > "$TASK_TMP/data/regex-word-boundary.txt"
 printf "peshwaship 're seminomata\n" > "$TASK_TMP/data/regex-word-boundary-space.txt"
@@ -7302,6 +7326,7 @@ set +e
 status=$?
 set -e
 [[ "$status" -eq 2 ]] || { printf 'expected overflowing regex size suffix to exit 2, got %s\n' "$status" >&2; exit 1; }
+expect_regex_size_limit_difference "$TASK_TMP/data/regex-size-limit.txt"
 
 rg --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/expected" 2> "$TASK_TMP/upstream-debug-log"
 "$TASK_TMP/gg" --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/debug-log"

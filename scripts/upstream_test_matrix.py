@@ -19,6 +19,10 @@ INTEGRATION_COUNT = 387
 DEFAULT_REF = "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f"
 UPSTREAM_RUST = "1.96.0"
 DEFAULT_SCRATCH = "/tmp/gripgrep-upstream-tests-3e85c6c1"
+EXPECTED_INTEGRATION_DIFFERENCES = {
+    "tests/feature.rs::f362_exceeds_regex_size_limit":
+        "Goose v2026.5's bundled regex engine has fixed compile limits and no configurable regex-size limit; the pinned 10K case is rejected by ripgrep but compiles in Goose.",
+}
 RGTEST = re.compile(r"\brgtest!\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)", re.S)
 LISTED_TEST = re.compile(r"^\s*(.*?)\s*:\s+test\s*$")
 RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
@@ -565,8 +569,13 @@ def make_matrix(commit: str, integration: list[tuple[str, str]],
     ])
     for path, name in integration:
         module_name = f"{Path(path).stem}::{name}"
+        identifier = f"{path}::{name}"
         if module_name in runnable_integration:
-            rows.append(f"| `{path}::{name}` | CLI integration | pending | not-run | not-run | |")
+            expected_difference = EXPECTED_INTEGRATION_DIFFERENCES.get(identifier)
+            if expected_difference:
+                rows.append(f"| `{identifier}` | CLI integration | expected-difference | not-run | not-run | {expected_difference} |")
+            else:
+                rows.append(f"| `{identifier}` | CLI integration | pending | not-run | not-run | |")
         else:
             rows.append(f"| `{path}::{name}` | CLI integration | pending | platform-gated | platform-gated | Requires 32-bit target; upstream source has `#[cfg(target_pointer_width = \"32\")]` |")
     for target, name in other:
@@ -668,14 +677,16 @@ def check_matrix(ref: str, output: Path, scratch: Path) -> None:
     print(f"Verified {len(expected_cli)} CLI, {len(pcre2)} PCRE2, and {len(expected_other)} Cargo unit/doc test IDs.")
 
 
-def update_integration_results(output: Path, test_output: str, log: Path, role: str) -> tuple[int, int, int]:
+def update_integration_results(
+    output: Path, test_output: str, log: Path, role: str
+) -> tuple[int, int, int, int]:
     results = {match.group(1): match.group(2) for line in test_output.splitlines()
                if (match := RESULT_TEST.match(line))}
     narrow_test = "f362_u64_to_narrow_usize_overflow"
     narrow_missing = not any(name.endswith(narrow_test) for name in results)
     lines = output.read_text(encoding="utf-8").splitlines()
     changed: list[str] = []
-    passed = failed = 0
+    passed = failed = expected_differences = 0
     for line in lines:
         identifier = row_id(line)
         if identifier is None or "| CLI integration |" not in line:
@@ -684,10 +695,19 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
         source_path, _, test_name = identifier.rpartition("::")
         name = f"{Path(source_path).stem}::{test_name}"
         result = results.get(name)
+        parts = line.split("|")
         if result == "ok":
             passed += 1
             result_text = "pass"
-            note = ""
+            note = parts[6].strip() if parts[3].strip() == "expected-difference" else ""
+        elif (
+            result == "FAILED"
+            and role == "gg"
+            and parts[3].strip() == "expected-difference"
+        ):
+            expected_differences += 1
+            result_text = "expected-difference"
+            note = parts[6].strip()
         elif result == "FAILED":
             failed += 1
             result_text = "fail"
@@ -701,7 +721,6 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
         else:
             result_text = "not-run"
             note = f"No result in this run; see {log}"
-        parts = line.split("|")
         if role == "gg" and result_text == "pass" and parts[3].strip() == "pending":
             parts[3] = " ported "
         result_index = 4 if role == "reference" else 5
@@ -718,7 +737,11 @@ def update_integration_results(output: Path, test_output: str, log: Path, role: 
     narrow_result = matrix_narrow_result(lines, role)
     output.write_text("\n".join(changed) + "\n", encoding="utf-8")
     excluded_narrow = int(narrow_missing and narrow_result in ("pass", "fail"))
-    return passed, failed, max(0, total - platform_gated - passed - failed - excluded_narrow)
+    not_run = max(
+        0,
+        total - platform_gated - passed - failed - expected_differences - excluded_narrow,
+    )
+    return passed, failed, expected_differences, not_run
 
 
 def matrix_narrow_result(lines: list[str], role: str) -> str:
@@ -967,15 +990,24 @@ def run_integration(ref: str, binary: Path, output: Path, scratch: Path, role: s
     elapsed = time.monotonic() - started
     with log.open("a", encoding="utf-8") as stream:
         stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
-    passed, failed, not_run = update_integration_results(output, output_text, log, role)
+    passed, failed, expected_differences, not_run = update_integration_results(
+        output, output_text, log, role
+    )
     platform_gated = matrix_platform_gated_count(output.read_text(encoding="utf-8").splitlines(), role)
-    print(f"{role} integration result against {binary}: {passed} passed, {failed} failed, {not_run} runnable not reported, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
+    print(f"{role} integration result against {binary}: {passed} passed, {expected_differences} expected differences, {failed} failed, {not_run} runnable not reported, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
     print(f"Full test log: {log}")
     narrow_reported = any((match := RESULT_TEST.match(line)) and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")
                           for line in output_text.splitlines())
     narrow_previously_run = matrix_narrow_result(output.read_text(encoding="utf-8").splitlines(), role) in ("pass", "fail")
     excluded_narrow = int(not narrow_reported and narrow_previously_run)
-    if exit_code != 0 or passed + failed + not_run != INTEGRATION_COUNT - platform_gated - excluded_narrow or failed or not_run:
+    expected_failure_only = role == "gg" and expected_differences > 0 and failed == 0 and not_run == 0
+    if (
+        (exit_code != 0 and not expected_failure_only)
+        or passed + failed + expected_differences + not_run
+        != INTEGRATION_COUNT - platform_gated - excluded_narrow
+        or failed
+        or not_run
+    ):
         raise RuntimeError(f"expected every Linux-buildable integration case to report a result")
 
 

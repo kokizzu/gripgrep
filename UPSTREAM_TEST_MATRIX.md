@@ -126,7 +126,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `tests/feature.rs::f34_only_matching` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f34_only_matching_line_column` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f362_dfa_size_limit` | CLI integration | ported | pass | pass |  |
-| `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | ported | pass | pass |  |
+| `tests/feature.rs::f362_exceeds_regex_size_limit` | CLI integration | expected-difference | pass | pass | The upstream test only asserts `assert_err()`, so its broad nonzero-status check misses the exact behavior difference. A focused fixture verifies ripgrep exits 2 with a size-limit diagnostic while Goose compiles and matches. |
 | `tests/feature.rs::f362_u64_to_narrow_usize_overflow` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f411_parallel_quiet_search_stats` | CLI integration | ported | pass | pass |  |
 | `tests/feature.rs::f411_parallel_search_stats` | CLI integration | ported | pass | pass |  |
