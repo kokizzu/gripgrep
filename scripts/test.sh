@@ -3639,16 +3639,19 @@ for generation_case in \
             rg -q -- '--in0' "$TASK_TMP/generated"
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
+            rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
             ;;
         complete-fish)
             rg -q -- '-l in0 ' "$TASK_TMP/generated"
             rg -q -- '-l no-include-zero ' "$TASK_TMP/generated"
             rg -q -- '-l no-invert-match ' "$TASK_TMP/generated"
+            rg -q -- '-l no-multiline-dotall ' "$TASK_TMP/generated"
             ;;
         complete-nushell)
             rg -q -- '--in0: string' "$TASK_TMP/generated"
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
+            rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
             ;;
     esac
     "$TASK_TMP/gg" "--generate=$generation_kind" > "$TASK_TMP/generated-equals"
@@ -5843,6 +5846,57 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -A 1 --passthru bar passthru-context.txt > "$TASK_TMP/actual"
 printf 'foo\nbar\nbaz\nquux\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_mmap, test_multiline, and test_multiline_dotall.
+printf 'alpha\nbeta\ngamma\n' > "$TASK_TMP/flag-mode-input.txt"
+assert_search_flag_parity() {
+    local label="$1" expected_status="$2" pattern="$3"
+    local rg_status gg_status
+    shift 3
+    if run_isolated_rg --no-heading --no-filename "$@" "$pattern" \
+        "$TASK_TMP/flag-mode-input.txt" > "$TASK_TMP/expected"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --no-heading --no-filename "$@" "$pattern" \
+        "$TASK_TMP/flag-mode-input.txt" > "$TASK_TMP/actual"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$expected_status" ]] || {
+        printf '%s: expected ripgrep status %s, got %s\n' "$label" \
+            "$expected_status" "$rg_status" >&2
+        return 1
+    }
+    [[ "$gg_status" -eq "$expected_status" ]] || {
+        printf '%s: expected gg status %s, got %s\n' "$label" \
+            "$expected_status" "$gg_status" >&2
+        return 1
+    }
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+}
+
+assert_search_flag_parity mmap-default 0 'alpha|beta'
+assert_search_flag_parity mmap-enabled 0 'alpha|beta' --mmap
+assert_search_flag_parity mmap-disabled 0 'alpha|beta' --no-mmap
+assert_search_flag_parity mmap-enabled-reset 0 'alpha|beta' --mmap --no-mmap
+assert_search_flag_parity mmap-disabled-enabled 0 'alpha|beta' --no-mmap --mmap
+printf 'alpha\nbeta\n' > "$TASK_TMP/mmap-known"
+assert_search_flag_parity mmap-reset-output 0 'alpha|beta' --mmap --no-mmap
+diff -u "$TASK_TMP/mmap-known" "$TASK_TMP/actual"
+
+assert_search_flag_parity multiline-default 1 'alpha\p{Any}+?beta'
+assert_search_flag_parity multiline-long 0 'alpha\p{Any}+?beta' --multiline
+assert_search_flag_parity multiline-short 0 'alpha\p{Any}+?beta' -U
+assert_search_flag_parity multiline-reset 1 'alpha\p{Any}+?beta' -U --no-multiline
+
+assert_search_flag_parity dotall-only 1 'alpha.*beta' --multiline-dotall
+assert_search_flag_parity dotall-multiline-without-dotall 1 'alpha.*beta' --multiline
+assert_search_flag_parity dotall-enabled 0 'alpha.*beta' --multiline --multiline-dotall
+assert_search_flag_parity dotall-reset 1 'alpha.*beta' --multiline --multiline-dotall --no-multiline-dotall
+assert_search_flag_parity dotall-reenabled 0 'alpha.*beta' --multiline --no-multiline-dotall --multiline-dotall
 
 "$TASK_TMP/gg" --with-filename --stop-on-nonmatch '[235]' stop-on-nonmatch.txt > "$TASK_TMP/actual"
 printf 'stop-on-nonmatch.txt:line2\nstop-on-nonmatch.txt:line3\n' > "$TASK_TMP/expected"

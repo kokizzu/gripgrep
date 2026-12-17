@@ -97,7 +97,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --no-ignore-vcs --no-ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --no-ignore-vcs --no-ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -957,7 +957,7 @@ fn usage() {
     write_stdout("      --crlf          Treat CRLF as a line terminator\n");
     write_stdout("      --no-crlf       Treat only LF as a line terminator\n");
     write_stdout("  -U, --multiline     Search across line boundaries\n");
-    write_stdout("      --multiline-dotall  Also let . match line terminators\n");
+    write_stdout("      --multiline-dotall / --no-multiline-dotall  Enable / disable dot-all in multiline mode\n");
     write_stdout("  -i, --ignore-case    Ignore case\n");
     write_stdout("  -n, --line-number    Print line numbers\n");
     write_stdout("  -b, --byte-offset    Print 0-based byte offsets\n");
@@ -1097,13 +1097,13 @@ fn write_generated_output(mode: i64) {
         write_stdout(GENERATED_OPTION_WORDS);
         write_stdout(")\n  compadd -Q -- $opts\n  _files\n}\ncompdef _gg gg\n");
     } else if mode == GENERATE_FISH {
-        write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l in -r -d 'Read newline-delimited input paths'\ncomplete -c gg -l in0 -r -d 'Read NUL-delimited input paths'\ncomplete -c gg -l include-zero -d 'Include zero counts'\ncomplete -c gg -l no-include-zero -d 'Omit zero counts'\ncomplete -c gg -l invert-match -d 'Select non-matching lines'\ncomplete -c gg -l no-invert-match -d 'Restore normal matching'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
+        write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l in -r -d 'Read newline-delimited input paths'\ncomplete -c gg -l in0 -r -d 'Read NUL-delimited input paths'\ncomplete -c gg -l include-zero -d 'Include zero counts'\ncomplete -c gg -l no-include-zero -d 'Omit zero counts'\ncomplete -c gg -l invert-match -d 'Select non-matching lines'\ncomplete -c gg -l no-invert-match -d 'Restore normal matching'\ncomplete -c gg -l multiline-dotall -d 'Enable dot-all mode for multiline search'\ncomplete -c gg -l no-multiline-dotall -d 'Disable dot-all mode'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
         write_stdout(GENERATED_OPTION_WORDS);
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
-        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
 
@@ -2235,7 +2235,7 @@ fn regex_pattern_has_scoped_multiline_flag(pattern: const u8[:]) -> bool {
 
 fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const u8[:]) -> u8[>..] {
     var pattern: u8[>..] = [];
-    if options.MultilineDotall { pattern.append("(?s)"); }
+    if options.Multiline && options.MultilineDotall { pattern.append("(?s)"); }
     if options.IgnoreCase { pattern.append("(?i)"); }
     if options.LineRegexp {
         append_marker_pattern(pattern, marker);
@@ -2266,7 +2266,7 @@ fn regex_pattern_with_line_anchors(options: const SearchOptions&, marker: const 
 
 fn regex_pattern_with_multiline_anchors(options: const SearchOptions&, marker: const u8[:]) -> u8[>..] {
     var pattern: u8[>..] = [];
-    if options.MultilineDotall { pattern.append("(?s)"); }
+    if options.Multiline && options.MultilineDotall { pattern.append("(?s)"); }
     if options.IgnoreCase { pattern.append("(?i)"); }
     append_regex_pattern_mode(
         pattern, options.Pattern, true, options.Crlf, marker, options.IgnoreCase && !options.NoUnicode);
@@ -2282,7 +2282,7 @@ fn search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
     } else if options.StartAnchor || options.EndAnchor {
         pattern = regex_pattern_with_line_anchors(options, options.BoundaryMarker);
     } else {
-        if options.MultilineDotall { pattern.append("(?s)"); }
+        if options.Multiline && options.MultilineDotall { pattern.append("(?s)"); }
         if options.IgnoreCase { pattern.append("(?i)"); }
         append_regex_pattern(pattern, options.Pattern, options.IgnoreCase && !options.NoUnicode);
     }
@@ -2305,7 +2305,7 @@ fn pcre2_search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
 fn pcre2_compile_flags(options: const SearchOptions&) -> i64 {
     var flags: i64 = 2; // PCRE2_MULTILINE gives ^ and $ the regex crate's line semantics.
     if options.IgnoreCase { flags |= 1; }
-    if options.MultilineDotall { flags |= 4; }
+    if options.Multiline && options.MultilineDotall { flags |= 4; }
     if !options.NoUnicode { flags |= 8 | 16; }
     if options.Crlf { flags |= 32; }
     return flags;
@@ -7183,9 +7183,9 @@ fn main() {
         } else if !after_double_dash && argument == "--no-multiline" {
             options.Multiline = false;
         } else if !after_double_dash && argument == "--multiline-dotall" {
-            options.Multiline = true;
             options.MultilineDotall = true;
-            options.StopOnNonmatch = false;
+        } else if !after_double_dash && argument == "--no-multiline-dotall" {
+            options.MultilineDotall = false;
         } else if !after_double_dash && (argument == "-o" || argument == "--only-matching") {
             options.OnlyMatching = true;
         } else if !after_double_dash && argument == "-ow" {

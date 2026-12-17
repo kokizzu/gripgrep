@@ -98,7 +98,9 @@ that executable when the command exits.
 - `-v` / `--invert-match` selects nonmatching lines; `--no-invert-match` restores
   regular matching. `--in` and `--in0` read line- or NUL-delimited file lists.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
-  also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
+  also lets `.` match newline, and `--no-multiline-dotall` restores the default.
+  Dot-all only applies while multiline search is enabled. `--crlf` and
+  `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. The selected engine applies to all patterns.
