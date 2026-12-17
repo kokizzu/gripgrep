@@ -1248,6 +1248,30 @@ but Doctor Watson has to have it taken out for him and dusted,
 EOF
 printf '%s' 'and exhibited clearly, with a label attached.' >> "$TASK_TMP/printer-sherlock.txt"
 cp "$TASK_TMP/printer-sherlock.txt" "$TASK_TMP/data/sherlock"
+
+# Ported from grep_printer and grep_searcher crate documentation examples.
+run_isolated_rg --no-heading --no-filename --line-number Sherlock \
+    "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/printer-doc-rg"
+run_isolated_gg --no-heading --no-filename --line-number Sherlock \
+    "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/printer-doc-gg"
+cat > "$TASK_TMP/printer-doc-expected" <<'EOF'
+1:For the Doctor Watsons of this world, as opposed to the Sherlock
+3:be, to a very large extent, the result of luck. Sherlock Holmes
+EOF
+diff -u "$TASK_TMP/printer-doc-expected" "$TASK_TMP/printer-doc-rg"
+diff -u "$TASK_TMP/printer-doc-expected" "$TASK_TMP/printer-doc-gg"
+
+run_isolated_rg --no-heading --no-filename --line-number --only-matching \
+    'Doctor \w+' "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/searcher-doc-rg"
+run_isolated_gg --no-heading --no-filename --line-number --only-matching \
+    'Doctor \w+' "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/searcher-doc-gg"
+cat > "$TASK_TMP/searcher-doc-expected" <<'EOF'
+1:Doctor Watsons
+5:Doctor Watson
+EOF
+diff -u "$TASK_TMP/searcher-doc-expected" "$TASK_TMP/searcher-doc-rg"
+diff -u "$TASK_TMP/searcher-doc-expected" "$TASK_TMP/searcher-doc-gg"
+
 mkdir -p "$TASK_TMP/data/byte-offset"
 printf 'before Sherlock\nnot match\nSherlock after\n' > "$TASK_TMP/data/byte-offset/sherlock"
 mkdir -p "$TASK_TMP/data/vimgrep"
