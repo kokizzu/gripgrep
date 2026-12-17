@@ -208,11 +208,13 @@ This is an early port with known compatibility gaps:
   Unicode 16 tables are also supported. Script and Script_Extensions properties
   use their separate pinned Unicode 16 tables, with bare script aliases and
   `sc=`/`Script=` or `scx=`/`Script_Extensions=` forms; `:`, `!=`, and `\P`
-  negation are supported in the same property positions. Property escapes in
-  outer-negated classes, binary set operations, and nested classes remain
-  unsupported by the default engine. Negated Unicode properties use case-fold
-  closure with `-i` and smart case, including when unioned with class literals.
-  Ranges using escape forms other than `\u` are not expanded.
+  negation are supported in the same property positions. Unicode classes support
+  nesting, outer negation, and set union, intersection (`&&`), difference (`--`),
+  and symmetric difference (`~~`), including positive and negative Unicode,
+  Perl, and POSIX operands. Negated Unicode properties use case-fold closure
+  with `-i` and smart case, including inside set expressions. Ordinary
+  case-insensitive class-range expansion recognizes `\u` endpoints; other
+  escaped endpoints are not expanded by that folding path.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
 - General regex `\b` assertions are unsupported. Leading or trailing word

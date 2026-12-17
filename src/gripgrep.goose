@@ -6779,6 +6779,506 @@ fn unicode_property_class_end(pattern: const u8[:], start: i64) -> i64 {
     return -1;
 }
 
+recursive fn unicode_class_pattern_end(pattern: const u8[:], start: i64) -> i64 {
+    if start < 0 || start >= pattern.len || pattern[start] != '[' { return -1; }
+    var index = start + 1;
+    if index < pattern.len && pattern[index] == '^' { index += 1; }
+    while index < pattern.len && pattern[index] == '-' { index += 1; }
+    if index < pattern.len && pattern[index] == ']' { index += 1; }
+    while index < pattern.len {
+        if pattern[index] == '\\' {
+            index += regex_escape_length(pattern, index);
+        } else if pattern[index] == '[' {
+            let nested_end = unicode_class_pattern_end(pattern, index);
+            if nested_end < 0 { return -1; }
+            index = nested_end + 1;
+        } else if pattern[index] == ']' {
+            return index;
+        } else {
+            index += utf8_sequence_length(pattern, index);
+        }
+    }
+    return -1;
+}
+
+fn unicode_class_requires_set_parse(
+    pattern: const u8[:], start: i64, end: i64,
+) -> bool {
+    var nested = false;
+    var set_operator = false;
+    var property = false;
+    let outer_negated = start + 1 < end && pattern[start + 1] == '^';
+    var index = start + 1;
+    while index < end {
+        if pattern[index] == '\\' {
+            if index + 1 < end && (pattern[index + 1] == 'p' || pattern[index + 1] == 'P') {
+                property = true;
+            }
+            index += max(regex_escape_length(pattern, index), 1);
+        } else if pattern[index] == '[' {
+            nested = true;
+            index += 1;
+        } else if index + 1 < end
+            && (pattern[index..index + 2] == "&&"
+                || pattern[index..index + 2] == "--"
+                || pattern[index..index + 2] == "~~") {
+                set_operator = true;
+                index += 2;
+            } else {
+                index += utf8_sequence_length(pattern, index);
+            }
+    }
+    return nested || set_operator || (outer_negated && property);
+}
+
+fn unicode_class_ascii_contains(name: const u8[:], codepoint: i64) -> bool, bool {
+    let alpha = (codepoint >= 'A' && codepoint <= 'Z')
+        || (codepoint >= 'a' && codepoint <= 'z');
+    let digit = codepoint >= '0' && codepoint <= '9';
+    let space = codepoint == ' ' || (codepoint >= '\t' && codepoint <= '\r');
+    let graph = codepoint >= 0x21 && codepoint <= 0x7e;
+    let alnum = alpha || digit;
+    if name == "alnum" { return alnum, true; }
+    if name == "alpha" { return alpha, true; }
+    if name == "ascii" { return codepoint <= 0x7f, true; }
+    if name == "blank" { return codepoint == ' ' || codepoint == '\t', true; }
+    if name == "cntrl" { return codepoint <= 0x1f || codepoint == 0x7f, true; }
+    if name == "digit" { return digit, true; }
+    if name == "graph" { return graph, true; }
+    if name == "lower" { return codepoint >= 'a' && codepoint <= 'z', true; }
+    if name == "print" { return codepoint >= 0x20 && codepoint <= 0x7e, true; }
+    if name == "punct" { return graph && !alnum, true; }
+    if name == "space" { return space, true; }
+    if name == "upper" { return codepoint >= 'A' && codepoint <= 'Z', true; }
+    if name == "word" { return alnum || codepoint == '_', true; }
+    if name == "xdigit" {
+        return digit || (codepoint >= 'a' && codepoint <= 'f')
+            || (codepoint >= 'A' && codepoint <= 'F'), true;
+    }
+    return false, false;
+}
+
+fn unicode_class_ascii_ranges(
+    name: const u8[:], negative: bool, case_insensitive: bool,
+) -> i64[>..], bool {
+    var ranges: i64[>..] = [];
+    var range_start = -1;
+    var recognized = false;
+    for codepoint in 128 {
+        let member, valid_name = unicode_class_ascii_contains(name, codepoint);
+        if !valid_name { return ranges, false; }
+        recognized = true;
+        if member && range_start < 0 {
+            range_start = codepoint;
+        } else if !member && range_start >= 0 {
+            ranges.push(range_start);
+            ranges.push(codepoint - 1);
+            range_start = -1;
+        }
+    }
+    if range_start >= 0 {
+        ranges.push(range_start);
+        ranges.push(0x7f);
+    }
+    if !recognized { return ranges, false; }
+    if case_insensitive {
+        let folded = unicode_property_casefold_closure_ranges(ranges, 0, ranges.len / 2);
+        ranges = copy(folded);
+    }
+    if negative {
+        let complemented = unicode_class_ranges_complement(ranges);
+        ranges = copy(complemented);
+    }
+    return ranges, true;
+}
+
+fn unicode_class_perl_ranges(
+    kind: i64, negative: bool, case_insensitive: bool,
+) -> i64[>..] {
+    var ranges: i64[>..] = [];
+    if kind == 0 {
+        let property_kind, first, end = unicode_property_range("Nd");
+        ranges = unicode_class_property_ranges(property_kind, first, end, false, false);
+    } else if kind == 1 {
+        let property_kind, first, end = unicode_property_range("White_Space");
+        ranges = unicode_class_property_ranges(property_kind, first, end, false, false);
+    } else {
+        let alphabetic_kind, alphabetic_first, alphabetic_end = unicode_property_range("Alphabetic");
+        let marks_kind, marks_first, marks_end = unicode_property_range("M");
+        let digit_kind, digit_first, digit_end = unicode_property_range("Nd");
+        let connector_kind, connector_first, connector_end = unicode_property_range("Pc");
+        let join_kind, join_first, join_end = unicode_property_range("Join_Control");
+        let alphabetic_marks = unicode_class_ranges_union(
+            unicode_class_property_ranges(alphabetic_kind, alphabetic_first, alphabetic_end, false, false),
+            unicode_class_property_ranges(marks_kind, marks_first, marks_end, false, false),
+        );
+        let with_digits = unicode_class_ranges_union(
+            alphabetic_marks,
+            unicode_class_property_ranges(digit_kind, digit_first, digit_end, false, false),
+        );
+        let with_connector = unicode_class_ranges_union(
+            with_digits,
+            unicode_class_property_ranges(connector_kind, connector_first, connector_end, false, false),
+        );
+        let with_join = unicode_class_ranges_union(
+            with_connector,
+            unicode_class_property_ranges(join_kind, join_first, join_end, false, false),
+        );
+        ranges = copy(with_join);
+    }
+    if case_insensitive {
+        let folded = unicode_property_casefold_closure_ranges(ranges, 0, ranges.len / 2);
+        ranges = copy(folded);
+    }
+    if negative {
+        let complemented = unicode_class_ranges_complement(ranges);
+        ranges = copy(complemented);
+    }
+    return ranges;
+}
+
+fn unicode_class_ascii_id(name: const u8[:]) -> i64 {
+    if name == "alnum" { return 1; }
+    if name == "alpha" { return 2; }
+    if name == "ascii" { return 3; }
+    if name == "blank" { return 4; }
+    if name == "cntrl" { return 5; }
+    if name == "digit" { return 6; }
+    if name == "graph" { return 7; }
+    if name == "lower" { return 8; }
+    if name == "print" { return 9; }
+    if name == "punct" { return 10; }
+    if name == "space" { return 11; }
+    if name == "upper" { return 12; }
+    if name == "word" { return 13; }
+    if name == "xdigit" { return 14; }
+    return 0;
+}
+
+fn unicode_class_ascii_name(kind: i64) -> const u8[:] {
+    if kind == 1 { return "alnum"; }
+    if kind == 2 { return "alpha"; }
+    if kind == 3 { return "ascii"; }
+    if kind == 4 { return "blank"; }
+    if kind == 5 { return "cntrl"; }
+    if kind == 6 { return "digit"; }
+    if kind == 7 { return "graph"; }
+    if kind == 8 { return "lower"; }
+    if kind == 9 { return "print"; }
+    if kind == 10 { return "punct"; }
+    if kind == 11 { return "space"; }
+    if kind == 12 { return "upper"; }
+    if kind == 13 { return "word"; }
+    if kind == 14 { return "xdigit"; }
+    return "";
+}
+
+fn unicode_class_rpn_push_range(tokens: i64[>..]&, range_start: i64, range_end: i64) {
+    tokens.push(1);
+    tokens.push(range_start);
+    tokens.push(range_end);
+}
+
+recursive fn unicode_class_parse_atom_rpn(
+    pattern: const u8[:], index: i64&, tokens: i64[>..]&, valid: bool&,
+) -> i64, i64, i64, i64, bool, i64 {
+    if index >= pattern.len { valid = false; return 0, 0, 0, 0, false, 0; }
+    if pattern[index] == '[' {
+        if index + 1 < pattern.len && pattern[index + 1] == ':' {
+            var class_end = index + 2;
+            while class_end + 1 < pattern.len
+                && !(pattern[class_end] == ':' && pattern[class_end + 1] == ']') {
+                class_end += 1;
+            }
+            if class_end + 1 < pattern.len {
+                var name_start = index + 2;
+                var negative = false;
+                if name_start < class_end && pattern[name_start] == '^' {
+                    negative = true;
+                    name_start += 1;
+                }
+                let class_kind = unicode_class_ascii_id(pattern[name_start..class_end]);
+                if class_kind == 0 { valid = false; return 0, 0, 0, 0, false, 0; }
+                index = class_end + 2;
+                return 4, class_kind, 0, 0, negative, 0;
+            }
+        }
+        unicode_class_parse_bracket_rpn(pattern, index, tokens, valid);
+        return 0, 0, 0, 0, false, 0;
+    }
+    if pattern[index] == '\\' {
+        if index + 1 >= pattern.len { valid = false; return 0, 0, 0, 0, false, 0; }
+        if pattern[index + 1] == 'p' || pattern[index + 1] == 'P' {
+            let escape_end = unicode_property_escape_end(pattern, index);
+            if escape_end < 0 { valid = false; return 0, 0, 0, 0, false, 0; }
+            var name_start = index + 2;
+            var name_end = escape_end;
+            if pattern[index + 2] == '{' { name_start += 1; name_end -= 1; }
+            let name = pattern[name_start..name_end];
+            let kind, first, end = unicode_property_range(name);
+            if kind < 0 || first < 0 { valid = false; index = escape_end; return 0, 0, 0, 0, false, 0; }
+            let negative = (pattern[index + 1] == 'P') != unicode_property_is_not_equal(name);
+            index = escape_end;
+            return 2, kind, first, end, negative, 0;
+        }
+        let escape = pattern[index + 1];
+        if escape == 'd' || escape == 'D' {
+            index += 2;
+            return 3, 0, 0, 0, escape == 'D', 0;
+        }
+        if escape == 's' || escape == 'S' {
+            index += 2;
+            return 3, 1, 0, 0, escape == 'S', 0;
+        }
+        if escape == 'w' || escape == 'W' {
+            index += 2;
+            return 3, 2, 0, 0, escape == 'W', 0;
+        }
+        if escape == 'u' {
+            let value, consumed, is_unicode = parse_unicode_regex_escape(pattern, index);
+            if !is_unicode { valid = false; index += 2; return 0, 0, 0, 0, false, 0; }
+            index += consumed;
+            return 1, value, value, 0, false, value;
+        }
+        if escape == 'x' {
+            var cursor = index + 2;
+            var digits = 0;
+            var value: i64 = 0;
+            var braced = false;
+            if cursor < pattern.len && pattern[cursor] == '{' { braced = true; cursor += 1; }
+            let digit_limit = if braced { 6 } else { 2 };
+            while cursor < pattern.len && digits < digit_limit
+                && (!braced || pattern[cursor] != '}') {
+                let digit = hex_digit(pattern[cursor]);
+                if digit < 0 { break; }
+                value = value * 16 + digit;
+                digits += 1;
+                cursor += 1;
+            }
+            if digits == 0 || value > 0x10ffff
+                || (braced && (cursor >= pattern.len || pattern[cursor] != '}')) {
+                valid = false;
+                index += 2;
+                return 0, 0, 0, 0, false, 0;
+            }
+            if braced { cursor += 1; }
+            if value >= 0xd800 && value <= 0xdfff { valid = false; }
+            index = cursor;
+            return 1, value, value, 0, false, value;
+        }
+        if utf8_sequence_length(pattern, index + 1) > 1 {
+            let length = utf8_sequence_length(pattern, index + 1);
+            let value = decode_utf8_codepoint(pattern, index + 1, length);
+            index += length + 1;
+            return 1, value, value, 0, false, value;
+        }
+        var value: i64 = escape;
+        if escape == 'n' { value = 0x0a; }
+        else if escape == 'r' { value = 0x0d; }
+        else if escape == 't' { value = 0x09; }
+        else if escape == 'f' { value = 0x0c; }
+        else if escape == 'v' { value = 0x0b; }
+        else if escape == 'b' { value = 0x08; }
+        else if escape == '0' { value = 0; }
+        index += 2;
+        return 1, value, value, 0, false, value;
+    }
+    let length = utf8_sequence_length(pattern, index);
+    let value = decode_utf8_codepoint(pattern, index, length);
+    index += length;
+    return 1, value, value, 0, false, value;
+}
+
+recursive fn unicode_class_parse_union_rpn(
+    pattern: const u8[:], index: i64&, tokens: i64[>..]&, has_item: bool, valid: bool&,
+) -> bool {
+    var has_any = has_item;
+    while index < pattern.len && pattern[index] != ']' {
+        if index + 1 < pattern.len
+            && (pattern[index..index + 2] == "&&"
+                || pattern[index..index + 2] == "--"
+                || pattern[index..index + 2] == "~~") { break; }
+        let atom_kind, first, second, third, negative, codepoint =
+            unicode_class_parse_atom_rpn(pattern, index, tokens, valid);
+        if !valid { return has_any; }
+        var final_kind = atom_kind;
+        var arg1 = first;
+        var arg2 = second;
+        var arg3 = third;
+        var final_negative = negative;
+        if atom_kind == 1 && index + 1 < pattern.len && pattern[index] == '-'
+            && pattern[index + 1] != '-' && pattern[index + 1] != ']' {
+            index += 1;
+            let end_kind, _, _, _, _, end_codepoint =
+                unicode_class_parse_atom_rpn(pattern, index, tokens, valid);
+            if !valid || end_kind != 1 || codepoint > end_codepoint {
+                valid = false;
+                return has_any;
+            }
+            arg1 = codepoint;
+            arg2 = end_codepoint;
+        }
+        if final_kind > 0 {
+            tokens.push(final_kind);
+            if final_kind == 1 {
+                tokens.push(arg1);
+                tokens.push(arg2);
+            } else if final_kind == 2 {
+                tokens.push(arg1);
+                tokens.push(arg2);
+                tokens.push(arg3);
+                tokens.push(if final_negative { 1 } else { 0 });
+            } else {
+                tokens.push(arg1);
+                tokens.push(if final_negative { 1 } else { 0 });
+            }
+        }
+        if has_any { tokens.push(10); }
+        has_any = true;
+    }
+    return has_any;
+}
+
+recursive fn unicode_class_parse_bracket_rpn(
+    pattern: const u8[:], index: i64&, tokens: i64[>..]&, valid: bool&,
+) {
+    if index >= pattern.len || pattern[index] != '[' { valid = false; return; }
+    index += 1;
+    var negative = false;
+    if index < pattern.len && pattern[index] == '^' { negative = true; index += 1; }
+    var has_prefix = false;
+    while index < pattern.len && pattern[index] == '-' {
+        if has_prefix { tokens.push(10); }
+        unicode_class_rpn_push_range(tokens, '-', '-');
+        has_prefix = true;
+        index += 1;
+    }
+    if index < pattern.len && pattern[index] == ']' {
+        if has_prefix { tokens.push(10); }
+        unicode_class_rpn_push_range(tokens, ']', ']');
+        has_prefix = true;
+        index += 1;
+    }
+    has_prefix = unicode_class_parse_union_rpn(pattern, index, tokens, has_prefix, valid);
+    if !valid { return; }
+    while index + 1 < pattern.len
+        && (pattern[index..index + 2] == "&&"
+            || pattern[index..index + 2] == "--"
+            || pattern[index..index + 2] == "~~") {
+            var operation: i64 = 11;
+            if pattern[index] == '-' { operation = 12; }
+            else if pattern[index] == '~' { operation = 13; }
+            index += 2;
+            let has_right = unicode_class_parse_union_rpn(pattern, index, tokens, false, valid);
+            if !valid || !has_right { valid = false; return; }
+            tokens.push(operation);
+        }
+    if index >= pattern.len || pattern[index] != ']' { valid = false; return; }
+    index += 1;
+    if negative { tokens.push(14); }
+}
+
+fn unicode_class_rpn_push_set(
+    values: i64[>..]&, starts: i64[>..]&, ends: i64[>..]&, ranges: const i64[:],
+) {
+    starts.push(values.len);
+    values.append(ranges);
+    ends.push(values.len);
+}
+
+fn unicode_class_rpn_apply_operator(
+    operation: i64, values: i64[>..]&, starts: i64[>..]&, ends: i64[>..]&, valid: bool&,
+) {
+    if operation == 14 {
+        if starts.len < 1 { valid = false; return; }
+        let stack_index = starts.len - 1;
+        let start = starts[stack_index];
+        let complemented = unicode_class_ranges_complement(values[start..ends[stack_index]]);
+        values.resize(start, 0);
+        values.append(complemented);
+        ends[stack_index] = values.len;
+        return;
+    }
+    if starts.len < 2 { valid = false; return; }
+    let left_stack_index = starts.len - 2;
+    let left_start = starts[left_stack_index];
+    let left_end = ends[left_stack_index];
+    let right_start = starts[left_stack_index + 1];
+    let right_end = ends[left_stack_index + 1];
+    var combined: i64[>..] = [];
+    if operation == 10 {
+        combined = unicode_class_ranges_union(values[left_start..left_end], values[right_start..right_end]);
+    } else if operation == 11 {
+        combined = unicode_class_ranges_intersect(values[left_start..left_end], values[right_start..right_end]);
+    } else if operation == 12 {
+        combined = unicode_class_ranges_difference(values[left_start..left_end], values[right_start..right_end]);
+    } else {
+        combined = unicode_class_ranges_symmetric_difference(values[left_start..left_end], values[right_start..right_end]);
+    }
+    values.resize(left_start, 0);
+    values.append(combined);
+    starts.resize(left_stack_index + 1, 0);
+    ends.resize(left_stack_index + 1, 0);
+    ends[left_stack_index] = values.len;
+}
+
+fn unicode_class_evaluate_rpn(
+    tokens: const i64[:], case_insensitive: bool,
+) -> i64[>..] {
+    var values: i64[>..] = [];
+    var starts: i64[>..] = [];
+    var ends:   i64[>..] = [];
+    var index = 0;
+    var valid = true;
+    while index < tokens.len {
+        let token = tokens[index];
+        index += 1;
+        if token == 1 {
+            if index + 1 >= tokens.len { return []; }
+            var ranges: i64[>..] = [];
+            unicode_class_ranges_push_scalar(ranges, tokens[index], tokens[index + 1]);
+            index += 2;
+            if case_insensitive {
+                let folded = unicode_property_casefold_closure_ranges(ranges, 0, ranges.len / 2);
+                unicode_class_rpn_push_set(values, starts, ends, folded);
+            } else {
+                unicode_class_rpn_push_set(values, starts, ends, ranges);
+            }
+        } else if token == 2 {
+            if index + 3 >= tokens.len { return []; }
+            let kind = tokens[index];
+            let first = tokens[index + 1];
+            let last = tokens[index + 2];
+            let negative = tokens[index + 3] != 0;
+            index += 4;
+            let ranges = unicode_class_property_ranges(kind, first, last, negative, case_insensitive);
+            unicode_class_rpn_push_set(values, starts, ends, ranges);
+        } else if token == 3 {
+            if index + 1 >= tokens.len { return []; }
+            let kind = tokens[index];
+            let negative = tokens[index + 1] != 0;
+            index += 2;
+            let ranges = unicode_class_perl_ranges(kind, negative, case_insensitive);
+            unicode_class_rpn_push_set(values, starts, ends, ranges);
+        } else if token == 4 {
+            if index + 1 >= tokens.len { return []; }
+            let name = unicode_class_ascii_name(tokens[index]);
+            let negative = tokens[index + 1] != 0;
+            index += 2;
+            let ranges, recognized = unicode_class_ascii_ranges(name, negative, case_insensitive);
+            if !recognized { return []; }
+            unicode_class_rpn_push_set(values, starts, ends, ranges);
+        } else {
+            unicode_class_rpn_apply_operator(token, values, starts, ends, valid);
+            if !valid { return []; }
+        }
+    }
+    if starts.len != 1 { return []; }
+    var result: i64[>..] = [];
+    result.append(values[starts[0]..ends[0]]);
+    return result;
+}
+
 fn escape_diagnostic_text(message: const u8[:]) -> u8[>..] {
     var escaped: u8[>..] = [];
     var index = 0;
@@ -7913,6 +8413,195 @@ fn unicode_property_ranges_sort(ranges: i64[>..]&) {
     }
 }
 
+fn unicode_class_ranges_normalize(ranges: i64[>..]&) {
+    unicode_property_ranges_sort(ranges);
+    var merged_count = 0;
+    var range_index = 0;
+    while range_index < ranges.len / 2 {
+        let range_start = ranges[range_index * 2];
+        let range_end = ranges[range_index * 2 + 1];
+        if merged_count > 0
+            && range_start <= ranges[(merged_count - 1) * 2 + 1] + 1 {
+            if range_end > ranges[(merged_count - 1) * 2 + 1] {
+                ranges[(merged_count - 1) * 2 + 1] = range_end;
+            }
+        } else {
+            ranges[merged_count * 2] = range_start;
+            ranges[merged_count * 2 + 1] = range_end;
+            merged_count += 1;
+        }
+        range_index += 1;
+    }
+    ranges.resize(merged_count * 2, 0);
+}
+
+fn unicode_class_ranges_push_scalar(
+    ranges: i64[>..]&, range_start: i64, range_end: i64,
+) {
+    let first = max(range_start, 0);
+    let last = min(range_end, 0x10ffff);
+    if first > last { return; }
+    if first <= 0xd7ff {
+        ranges.push(first);
+        ranges.push(min(last, 0xd7ff));
+    }
+    if last >= 0xe000 {
+        ranges.push(max(first, 0xe000));
+        ranges.push(last);
+    }
+}
+
+fn unicode_class_ranges_universe() -> i64[>..] {
+    var ranges: i64[>..] = [];
+    ranges.push(0);
+    ranges.push(0xd7ff);
+    ranges.push(0xe000);
+    ranges.push(0x10ffff);
+    return ranges;
+}
+
+fn unicode_class_ranges_complement_domain(
+    source: const i64[:], output: i64[>..]&, domain_start: i64, domain_end: i64,
+) {
+    var cursor = domain_start;
+    for range_index in source.len / 2 {
+        let range_start = max(source[range_index * 2], domain_start);
+        let range_end = min(source[range_index * 2 + 1], domain_end);
+        if range_end < cursor || range_start > domain_end { continue; }
+        if range_start > cursor {
+            output.push(cursor);
+            output.push(range_start - 1);
+        }
+        if range_end >= cursor { cursor = range_end + 1; }
+        if cursor > domain_end { return; }
+    }
+    if cursor <= domain_end {
+        output.push(cursor);
+        output.push(domain_end);
+    }
+}
+
+fn unicode_class_ranges_complement(source: const i64[:]) -> i64[>..] {
+    var result: i64[>..] = [];
+    unicode_class_ranges_complement_domain(source, result, 0, 0xd7ff);
+    unicode_class_ranges_complement_domain(source, result, 0xe000, 0x10ffff);
+    return result;
+}
+
+fn unicode_class_ranges_union(left: const i64[:], right: const i64[:]) -> i64[>..] {
+    var result: i64[>..] = [];
+    result.append(left);
+    result.append(right);
+    unicode_class_ranges_normalize(result);
+    return result;
+}
+
+fn unicode_class_ranges_intersect(left: const i64[:], right: const i64[:]) -> i64[>..] {
+    var result: i64[>..] = [];
+    var left_index = 0;
+    var right_index = 0;
+    while left_index < left.len / 2 && right_index < right.len / 2 {
+        let start = max(left[left_index * 2], right[right_index * 2]);
+        let end = min(left[left_index * 2 + 1], right[right_index * 2 + 1]);
+        if start <= end { result.push(start); result.push(end); }
+        if left[left_index * 2 + 1] < right[right_index * 2 + 1] {
+            left_index += 1;
+        } else {
+            right_index += 1;
+        }
+    }
+    return result;
+}
+
+fn unicode_class_ranges_difference(left: const i64[:], right: const i64[:]) -> i64[>..] {
+    var result: i64[>..] = [];
+    var right_index = 0;
+    for left_index in left.len / 2 {
+        let left_start = left[left_index * 2];
+        let left_end = left[left_index * 2 + 1];
+        var cursor = left_start;
+        while right_index < right.len / 2 && right[right_index * 2 + 1] < cursor {
+            right_index += 1;
+        }
+        var scan = right_index;
+        while scan < right.len / 2 && right[scan * 2] <= left_end {
+            if right[scan * 2] > cursor {
+                result.push(cursor);
+                result.push(right[scan * 2] - 1);
+            }
+            if right[scan * 2 + 1] >= left_end {
+                cursor = left_end + 1;
+                break;
+            }
+            if right[scan * 2 + 1] >= cursor {
+                cursor = right[scan * 2 + 1] + 1;
+            }
+            scan += 1;
+        }
+        if cursor <= left_end { result.push(cursor); result.push(left_end); }
+        right_index = scan;
+    }
+    return result;
+}
+
+fn unicode_class_ranges_symmetric_difference(
+    left: const i64[:], right: const i64[:],
+) -> i64[>..] {
+    let left_only = unicode_class_ranges_difference(left, right);
+    let right_only = unicode_class_ranges_difference(right, left);
+    return unicode_class_ranges_union(left_only, right_only);
+}
+
+fn unicode_class_property_ranges(
+    kind: i64, first: i64, end: i64, negative: bool, case_insensitive: bool,
+) -> i64[>..] {
+    var ranges: i64[>..] = [];
+    var complement = negative;
+    if kind == 2 {
+        ranges.push(0); ranges.push(0x7f);
+    } else if kind == 3 {
+        ranges = unicode_class_ranges_universe();
+    } else if kind == 0 || kind == 4 {
+        for index in first..end {
+            ranges.push(UNICODE_GENERAL_CATEGORY_RANGES[index * 2]);
+            ranges.push(UNICODE_GENERAL_CATEGORY_RANGES[index * 2 + 1]);
+        }
+        if kind == 4 { complement = !complement; }
+    } else if kind == 1 {
+        for index in first..end {
+            ranges.push(UNICODE_BINARY_PROPERTY_RANGES[index * 2]);
+            ranges.push(UNICODE_BINARY_PROPERTY_RANGES[index * 2 + 1]);
+        }
+    } else if kind == 5 {
+        for index in first..end {
+            ranges.push(UNICODE_SCRIPT_RANGES[index * 2]);
+            ranges.push(UNICODE_SCRIPT_RANGES[index * 2 + 1]);
+        }
+    } else if kind == 6 {
+        for index in first..end {
+            ranges.push(UNICODE_SCRIPT_EXTENSIONS_RANGES[index * 2]);
+            ranges.push(UNICODE_SCRIPT_EXTENSIONS_RANGES[index * 2 + 1]);
+        }
+    }
+    if case_insensitive {
+        let folded = unicode_property_casefold_closure_ranges(ranges, 0, ranges.len / 2);
+        ranges = copy(folded);
+    }
+    if complement {
+        let complemented = unicode_class_ranges_complement(ranges);
+        ranges = copy(complemented);
+    }
+    return ranges;
+}
+
+fn append_unicode_class_ranges(output: u8[>..]&, ranges: const i64[:]) {
+    if ranges.len == 0 { output.append("[^\\s\\S]"); return; }
+    output.append("(?:");
+    var has_member = false;
+    append_unicode_property_regions(output, ranges, 0, ranges.len / 2, false, has_member);
+    output.push(')');
+}
+
 fn unicode_property_casefold_closure_ranges(
     ranges: const i64[:], first: i64, end: i64,
 ) -> i64[>..] {
@@ -8275,19 +8964,40 @@ fn append_regex_pattern_mode(
             index += 1;
         } else {
             if body[index] == '[' {
-                let property_class_end = if unicode_enabled
-                    { unicode_property_class_end(body, index) } else { -1 };
-                if property_class_end >= 0 {
-                    append_unicode_property_class_members(
-                        output, body, index, property_class_end, unicode_case_insensitive,
-                    );
-                    index = property_class_end + 1;
+                let set_class_end = if unicode_enabled
+                    { unicode_class_pattern_end(body, index) } else { -1 };
+                if set_class_end >= 0
+                    && unicode_class_requires_set_parse(body, index, set_class_end) {
+                    var class_index = index;
+                    var class_valid = true;
+                    var tokens: i64[>..] = [];
+                    unicode_class_parse_bracket_rpn(body, class_index, tokens, class_valid);
+                    if class_valid && class_index == set_class_end + 1 {
+                        let ranges = unicode_class_evaluate_rpn(tokens, unicode_case_insensitive);
+                        append_unicode_class_ranges(output, ranges);
+                        index = class_index;
+                    } else {
+                        in_class = true;
+                        class_start = index;
+                        class_range_start = -1;
+                        output.push(body[index]);
+                        index += 1;
+                    }
                 } else {
-                    in_class = true;
-                    class_start = index;
-                    class_range_start = -1;
-                    output.push(body[index]);
-                    index += 1;
+                    let property_class_end = if unicode_enabled
+                        { unicode_property_class_end(body, index) } else { -1 };
+                    if property_class_end >= 0 {
+                        append_unicode_property_class_members(
+                            output, body, index, property_class_end, unicode_case_insensitive,
+                        );
+                        index = property_class_end + 1;
+                    } else {
+                        in_class = true;
+                        class_start = index;
+                        class_range_start = -1;
+                        output.push(body[index]);
+                        index += 1;
+                    }
                 }
             } else if body[index] == ']' && in_class {
                 output.push(body[index]);
@@ -8432,6 +9142,16 @@ fn regex_class_contains_only_nul(pattern: const u8[:], start: i64) -> bool, i64 
     return has_nul && !has_other, end;
 }
 
+fn regex_class_set_contains_only_nul(pattern: const u8[:], start: i64, end: i64) -> bool {
+    var index = start;
+    var tokens: i64[>..] = [];
+    var valid = true;
+    unicode_class_parse_bracket_rpn(pattern, index, tokens, valid);
+    if !valid || index != end + 1 { return false; }
+    let ranges = unicode_class_evaluate_rpn(tokens, false);
+    return ranges.len == 2 && ranges[0] == 0 && ranges[1] == 0;
+}
+
 fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
     var index = 0;
     while index < pattern.len {
@@ -8441,6 +9161,12 @@ fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
             continue;
         }
         if pattern[index] == '[' {
+            let set_end = unicode_class_pattern_end(pattern, index);
+            if set_end >= 0 && unicode_class_requires_set_parse(pattern, index, set_end) {
+                if regex_class_set_contains_only_nul(pattern, index, set_end) { return true; }
+                index = set_end + 1;
+                continue;
+            }
             let only_nul, end = regex_class_contains_only_nul(pattern, index);
             if only_nul { return true; }
             index = max(index + 1, end);

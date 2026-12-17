@@ -1307,6 +1307,8 @@ printf 'a\nA\né\nÉ\nK\n7\n_\nΩ\nω\nfooα\n𐐨\n𐐀\n中\n' \
     > "$TASK_TMP/data/unicode-property.txt"
 printf 'A\na\né\nÉ\nk\nK\nK\nΩ\nω\nα\nβ\n7\n_\n' \
     > "$TASK_TMP/data/unicode-casefold-property.txt"
+printf 'a\nb\nc\nd\ng\nh\nx\ny\nz\nA\nC\nG\nΩ\nω\nα\nβ\n·\nʹ\ǹ\nа\nА\n1\n_\n-\n&\n]\né\nÉ\n' \
+    > "$TASK_TMP/data/unicode-class-set.txt"
 printf 'α\nβ\nΩ\nあ\nア\nー\n・\n中\nA\n7\n' \
     > "$TASK_TMP/data/unicode-script-property.txt"
 printf 'ABC\nabc\n7\n_\né\n中\n©\n😀\n \t\na‍b\n\u0378\n' \
@@ -4069,10 +4071,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
         exit 1
     }
     rg -iq 'NUL byte' "$TASK_TMP/nested-class-rg-error"
-    if rg -iq 'NUL byte' "$TASK_TMP/nested-class-gg-error"; then
-        printf 'expected Goose nested-class rejection to remain a regex syntax difference\n' >&2
-        exit 1
-    fi
+    rg -iq 'NUL byte' "$TASK_TMP/nested-class-gg-error"
     "$TASK_TMP/gg" --with-filename -a 'foo\x00?' nul-pattern.txt > "$TASK_TMP/actual"
     printf 'nul-pattern.txt:foo\n' > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -6037,6 +6036,55 @@ run_isolated_rg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
 run_isolated_gg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
     > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for pattern in '[a-z&&b-y&&c-x]' '[[a-z]&&[m-z]]' '[a-w&&[^c-g]z]' \
+    '[\p{Greek}&&\P{Lu}]' '[\p{Greek}--\P{Lu}]' \
+    '[\p{Greek}~~\p{scx:Greek}]' '[[^\p{Greek}]&&[^\p{Lu}]]' \
+    '[\p{Greek}--\p{Lu}]' '[\p{Greek}&&\p{Alphabetic}]' \
+    '[[\p{Greek}]--[\P{Lu}]]' '[[:alpha:]--[:ascii:]]' \
+    '[[\p{Greek}][\p{Cyrillic}]]' '[^[\p{Greek}&&\P{Lu}]]' \
+    '[^\w&&\d]' '[[[^\w]&&[^\d]]]' '[\P{Lu}&&\p{Greek}]'; do
+    rg_status=0
+    if run_isolated_rg "$pattern" "$TASK_TMP/data/unicode-class-set.txt" \
+        > "$TASK_TMP/expected"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    gg_status=0
+    if run_isolated_gg "$pattern" "$TASK_TMP/data/unicode-class-set.txt" \
+        > "$TASK_TMP/actual"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if [[ "$rg_status" -gt 1 || "$gg_status" -gt 1 || "$rg_status" -ne "$gg_status" ]]; then
+        printf 'Unicode class-set exit mismatch: %s (rg=%s gg=%s)\n' \
+            "$pattern" "$rg_status" "$gg_status" >&2
+        exit 1
+    fi
+    if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+        printf 'Unicode class-set mismatch: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
+
+run_isolated_rg -i '[\p{Greek}&&\p{Lu}]' \
+    "$TASK_TMP/data/unicode-class-set.txt" > "$TASK_TMP/expected"
+run_isolated_gg -i '[\p{Greek}&&\p{Lu}]' \
+    "$TASK_TMP/data/unicode-class-set.txt" > "$TASK_TMP/actual"
+if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+    printf '%s\n' 'Case-insensitive Unicode class intersection mismatch' >&2
+    exit 1
+fi
+run_isolated_rg -i '[abc&&b-c]' \
+    "$TASK_TMP/data/unicode-class-set.txt" > "$TASK_TMP/expected"
+run_isolated_gg -i '[abc&&b-c]' \
+    "$TASK_TMP/data/unicode-class-set.txt" > "$TASK_TMP/actual"
+if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+    printf '%s\n' 'Case-insensitive literal class intersection mismatch' >&2
+    exit 1
+fi
 
 for pattern in '\p{Alphabetic}' '\p{alpha}' '\p{ahex}' '\p{White_Space}' \
     '\p{Emoji}' '\p{Join_Control}' '\p{ASCII}' '\p{Assigned}' '\p{Any}' \
