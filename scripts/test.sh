@@ -5511,6 +5511,41 @@ expect_printer_input_result upstream-regex-matcher-word \
     $'abc -2 foo\n' 0 $'abc -2 foo\n' -w -e -2
 expect_printer_input_result upstream-regex-matcher-word-boundary \
     $'abc -2 foo\n' 1 '' '\b-2\b'
+expect_printer_input_result upstream-regex-word-boundary-leading \
+    $'foo\nfoobar\nxfoo\nfoo-bar\néfoo\nfooé\n_foo\n' 0 \
+    $'foo\nfoobar\nfoo-bar\nfooé\n' '\bfoo'
+expect_printer_input_result upstream-regex-word-boundary-trailing \
+    $'foo\nfoobar\nxfoo\nfoo-bar\néfoo\nfooé\n_foo\n' 0 \
+    $'foo\nxfoo\nfoo-bar\néfoo\n_foo\n' 'foo\b'
+expect_printer_input_result upstream-regex-non-word-boundary-leading \
+    $'foo\nfoobar\nxfoo\nfoo-bar\néfoo\nfooé\n_foo\n' 0 \
+    $'xfoo\néfoo\n_foo\n' '\Bfoo'
+expect_printer_input_result upstream-regex-non-word-boundary-trailing \
+    $'foo\nfoobar\nxfoo\nfoo-bar\néfoo\nfooé\n_foo\n' 0 \
+    $'foobar\nfooé\n' 'foo\B'
+expect_printer_input_result upstream-regex-matcher-word-unicode \
+    $'éfoo\nfooé\nfoo\n' 0 $'foo\n' -w foo
+expect_printer_input_result upstream-regex-matcher-word-ascii \
+    $'éfoo\nfooé\nfoo\n' 0 $'éfoo\nfooé\nfoo\n' --no-unicode -w foo
+expect_printer_input_result upstream-regex-word-boundary-leading-ascii \
+    $'foo\nfoobar\nxfoo\nfoo-bar\néfoo\nfooé\n_foo\n' 0 \
+    $'foo\nfoobar\nfoo-bar\néfoo\nfooé\n' --no-unicode '\bfoo'
+expect_printer_input_result upstream-regex-word-boundary-inline-ascii \
+    $'foo\nxfoo\néfoo\nfooé\n_foo\n' 0 $'foo\néfoo\nfooé\n' '(?-u)\bfoo'
+expect_printer_input_result upstream-regex-word-boundary-only \
+    $' foo\nbar\n---\n' 0 $' foo\nbar\n' '\b'
+expect_printer_input_result upstream-regex-non-word-boundary-only \
+    $' foo\nbar\n---\n' 0 $' foo\nbar\n---\n' '\B'
+expect_printer_input_result upstream-regex-escaped-literal-backslash-b \
+    $'\\b\nfoo\\b\n' 0 $'\\b\nfoo\\b\n' '\\b'
+expect_printer_input_result upstream-regex-multiline-word-boundary-lf-anchor \
+    $'foo\nbar\n' 1 '' --multiline '\b^foo$\B'
+expect_printer_input_result upstream-regex-multiline-word-boundary-crlf-anchor \
+    $'foo\r\nbar\r\n' 1 '' --multiline --crlf '\b^foo$\B'
+expect_printer_input_result upstream-regex-multiline-word-boundary-lf-anchor-positive \
+    $'foo\nbar\n' 0 $'foo\n' --multiline '\b^foo$\b'
+expect_printer_input_result upstream-regex-multiline-word-boundary-crlf-anchor-positive \
+    $'foo\r\nbar\r\n' 0 $'foo\r\n' --multiline --crlf '\b^foo$\b'
 expect_printer_input_result upstream-regex-matcher-line-terminator \
     $'abc\nxyz\n' 1 '' 'abc\sxyz'
 expect_printer_input_result upstream-regex-matcher-multiline-terminator \

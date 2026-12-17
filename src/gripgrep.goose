@@ -4540,7 +4540,10 @@ root struct SearchOptions {
     NoUnicode:                   bool,
     SmartCase:                   bool,
     WordRegexp:                  bool,
-    RegexWordBoundaries:         bool,
+    RegexStartBoundary:          i64,
+    RegexEndBoundary:            i64,
+    RegexBoundaryASCII:          bool,
+    UnicodeWordRanges:           i64[>..],
     LineRegexp:                  bool,
     InvertMatch:                 bool,
     Passthru:                    bool,
@@ -4705,7 +4708,7 @@ fn usage() {
     write_stdout("  -e PATTERN       Set the search pattern\n");
     write_stdout("  -F, --fixed-strings  Match a literal string\n");
     write_stdout("      --no-fixed-strings  Treat patterns as regular expressions\n");
-    write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
+    write_stdout("  -w, --word-regexp    Match whole words (Unicode-aware by default)\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
     write_stdout("  -P, --pcre2          Use the PCRE2 regex engine\n");
     write_stdout("      --generate KIND  Generate the man page or shell completion for bash, zsh, fish, PowerShell, or nushell\n");
@@ -6184,15 +6187,71 @@ fn regex_pattern_body(pattern: const u8[:]) -> const u8[:] {
     return pattern;
 }
 
+fn regex_outer_boundary_kind(pattern: const u8[:], start: i64) -> i64 {
+    if start < 0 || start + 1 >= pattern.len || pattern[start] != '\\' { return 0; }
+    if start + 2 < pattern.len && pattern[start + 2] == '{' { return 0; }
+    if pattern[start + 1] == 'b' { return 1; }
+    if pattern[start + 1] == 'B' { return 2; }
+    return 0;
+}
+
+fn regex_outer_end_boundary_kind(pattern: const u8[:], start: i64) -> i64 {
+    let kind = regex_outer_boundary_kind(pattern, start);
+    if kind == 0 { return 0; }
+    var backslashes = 0;
+    var index = start;
+    while index > 0 && pattern[index - 1] == '\\' {
+        backslashes += 1;
+        index -= 1;
+    }
+    if backslashes % 2 != 0 { return 0; }
+    return kind;
+}
+
+fn regex_pattern_has_top_level_alternation(pattern: const u8[:]) -> bool {
+    var depth = 0;
+    var index = 0;
+    while index < pattern.len {
+        if pattern[index] == '\\' {
+            index += min(2, pattern.len - index);
+        } else if pattern[index] == '[' {
+            let class_end = unicode_class_pattern_end(pattern, index);
+            if class_end >= 0 { index = class_end + 1; }
+            else { index += 1; }
+        } else if pattern[index] == '(' {
+            depth += 1;
+            index += 1;
+        } else if pattern[index] == ')' {
+            depth = max(0, depth - 1);
+            index += 1;
+        } else if pattern[index] == '|' && depth == 0 {
+            return true;
+        } else {
+            index += 1;
+        }
+    }
+    return false;
+}
+
 fn normalize_outer_word_boundaries(options: SearchOptions&) {
     if options.FixedStrings || options.PatternSet || options.LineRegexp { return; }
     let pattern = options.Pattern;
     let prefix_length = if pattern.len >= 5 && pattern[..5] == "(?-u)" { 5 } else { 0 };
-    if pattern.len < prefix_length + 5 { return; }
-    if pattern[prefix_length..prefix_length + 2] != "\\b"
-        || pattern[pattern.len - 2..] != "\\b" { return; }
-    options.Pattern = pattern[prefix_length + 2..pattern.len - 2];
-    options.RegexWordBoundaries = true;
+    let body = pattern[prefix_length..];
+    if regex_pattern_has_top_level_alternation(body) { return; }
+    let start_kind = regex_outer_boundary_kind(body, 0);
+    let end_start = body.len - 2;
+    let end_kind = if end_start >= 0
+        { regex_outer_end_boundary_kind(body, end_start) } else { 0 };
+    if start_kind == 0 && end_kind == 0 { return; }
+    var content_start = if start_kind != 0 { 2 } else { 0 };
+    var content_end = body.len;
+    if end_kind != 0 && end_start >= content_start { content_end = end_start; }
+    if content_end < content_start { return; }
+    options.Pattern = body[content_start..content_end];
+    options.RegexStartBoundary = start_kind;
+    options.RegexEndBoundary = end_kind;
+    options.RegexBoundaryASCII = options.NoUnicode || prefix_length > 0;
 }
 
 fn normalize_absolute_start_anchor(options: SearchOptions&) {
@@ -9425,23 +9484,83 @@ fn is_ascii_word_byte(byte: u8) -> bool {
         || (byte >= '0' && byte <= '9') || byte == '_';
 }
 
-fn has_word_boundaries(text: const u8[:], start: i64, end: i64) -> bool {
-    let left_ok = start == 0 || !is_ascii_word_byte(text[start - 1]);
-    let right_ok = end >= text.len || !is_ascii_word_byte(text[end]);
+fn regex_word_unicode_enabled(options: const SearchOptions&) -> bool {
+    if options.NoUnicode || options.RegexBoundaryASCII { return false; }
+    let pattern = options.Pattern;
+    return !(pattern.len >= 5 && pattern[..5] == "(?-u)");
+}
+
+fn regex_word_codepoint_before(text: const u8[:], position: i64, unicode_enabled: bool) -> i64 {
+    if position <= 0 || position > text.len { return -1; }
+    if !unicode_enabled { return text[position - 1]; }
+    var start = position - 1;
+    while start > 0 && text[start] >= 0x80 && text[start] <= 0xbf { start -= 1; }
+    let length = utf8_sequence_length(text, start);
+    if start + length != position { return -1; }
+    return decode_utf8_codepoint(text, start, length);
+}
+
+fn regex_word_codepoint_at(text: const u8[:], position: i64, unicode_enabled: bool) -> i64 {
+    if position < 0 || position >= text.len { return -1; }
+    if !unicode_enabled { return text[position]; }
+    let length = utf8_sequence_length(text, position);
+    return decode_utf8_codepoint(text, position, length);
+}
+
+fn is_regex_word_codepoint(codepoint: i64, ranges: const i64[:]) -> bool {
+    if codepoint < 0 { return false; }
+    if codepoint < 0x80 { return is_ascii_word_byte(codepoint as u8); }
+    var low = 0;
+    var high = ranges.len / 2;
+    while low < high {
+        let middle = (low + high) / 2;
+        let range_start = ranges[middle * 2];
+        let range_end = ranges[middle * 2 + 1];
+        if codepoint < range_start { high = middle; }
+        else if codepoint > range_end { low = middle + 1; }
+        else { return true; }
+    }
+    return false;
+}
+
+fn regex_word_at(
+    text:            const u8[:], position: i64, before: bool, options: const SearchOptions&,
+    unicode_enabled: bool,
+) -> bool {
+    let codepoint = if before
+        { regex_word_codepoint_before(text, position, unicode_enabled) }
+        else { regex_word_codepoint_at(text, position, unicode_enabled) };
+    return is_regex_word_codepoint(codepoint, options.UnicodeWordRanges);
+}
+
+fn has_word_boundaries(text: const u8[:], start: i64, end: i64, options: const SearchOptions&) -> bool {
+    let unicode_enabled = regex_word_unicode_enabled(options);
+    let left_ok = !regex_word_at(text, start, true, options, unicode_enabled);
+    let right_ok = !regex_word_at(text, end, false, options, unicode_enabled);
     return left_ok && right_ok;
 }
 
-fn has_regex_word_boundaries(text: const u8[:], start: i64, end: i64) -> bool {
-    if start == end {
-        let before = start > 0 && is_ascii_word_byte(text[start - 1]);
-        let after = start < text.len && is_ascii_word_byte(text[start]);
-        return before != after;
+fn regex_word_boundary_at(
+    text: const u8[:], position: i64, options: const SearchOptions&, unicode_enabled: bool,
+) -> bool {
+    let before = regex_word_at(text, position, true, options, unicode_enabled);
+    let after = regex_word_at(text, position, false, options, unicode_enabled);
+    return before != after;
+}
+
+fn has_regex_boundary_assertions(
+    text: const u8[:], start: i64, end: i64, options: const SearchOptions&,
+) -> bool {
+    let unicode_enabled = regex_word_unicode_enabled(options);
+    if options.RegexStartBoundary != 0 {
+        let boundary = regex_word_boundary_at(text, start, options, unicode_enabled);
+        if (boundary != (options.RegexStartBoundary == 1)) { return false; }
     }
-    let before = start > 0 && is_ascii_word_byte(text[start - 1]);
-    let first = is_ascii_word_byte(text[start]);
-    let last = is_ascii_word_byte(text[end - 1]);
-    let after = end < text.len && is_ascii_word_byte(text[end]);
-    return before != first && last != after;
+    if options.RegexEndBoundary != 0 {
+        let boundary = regex_word_boundary_at(text, end, options, unicode_enabled);
+        if (boundary != (options.RegexEndBoundary == 1)) { return false; }
+    }
+    return true;
 }
 
 fn find_fixed_word_match(text: const u8[:], offset: i64, options: const SearchOptions&) -> i64, i64 {
@@ -9450,7 +9569,7 @@ fn find_fixed_word_match(text: const u8[:], offset: i64, options: const SearchOp
         let start = fixed_find(text, search_from, options);
         if start < 0 { return -1, -1; }
         let end = start + options.Pattern.len;
-        if has_word_boundaries(text, start, end) { return start, end; }
+        if has_word_boundaries(text, start, end, options) { return start, end; }
         search_from = start + 1;
     }
     return -1, -1;
@@ -9463,21 +9582,27 @@ fn find_word_regex_match(
     while search_from <= text.len {
         let start, end = find_line_regex_match(text, search_from, options, expression);
         if start < 0 { return -1, -1; }
-        if has_word_boundaries(text, start, end) { return start, end; }
+        if has_word_boundaries(text, start, end, options) { return start, end; }
         search_from = start + 1;
     }
     return -1, -1;
 }
 
-fn find_regex_word_boundary_match(
+fn find_regex_boundary_match(
     text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
+    let unicode_enabled = regex_word_unicode_enabled(options);
     var search_from = offset;
     while search_from <= text.len {
         let start, end = find_line_regex_match(text, search_from, options, expression);
         if start < 0 { return -1, -1; }
-        if has_regex_word_boundaries(text, start, end) { return start, end; }
-        search_from = start + 1;
+        let regex_boundaries_match = has_regex_boundary_assertions(text, start, end, options);
+        let word_match = !options.WordRegexp || has_word_boundaries(text, start, end, options);
+        if regex_boundaries_match && word_match { return start, end; }
+        if start >= text.len { return -1, -1; }
+        let next = if unicode_enabled
+            { start + utf8_sequence_length(text, start) } else { start + 1 };
+        search_from = max(start + 1, next);
     }
     return -1, -1;
 }
@@ -9518,7 +9643,9 @@ fn find_search_match(
         if start < 0 { return -1, -1; }
         return start, start + options.Pattern.len;
     }
-    if options.RegexWordBoundaries { return find_regex_word_boundary_match(text, offset, options, expression); }
+    if options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0 {
+        return find_regex_boundary_match(text, offset, options, expression);
+    }
     if options.WordRegexp { return find_word_regex_match(text, offset, options, expression); }
     return find_line_regex_match(text, offset, options, expression);
 }
@@ -10311,6 +10438,38 @@ fn multiline_line_at(records: const MultiLineRecord[:], offset: i64) -> i64 {
     return low;
 }
 
+fn multiline_regex_boundary_positions(
+    data: const u8[:], start: i64, end: i64, options: const SearchOptions&,
+) -> i64, i64 {
+    var boundary_start = start;
+    var boundary_end = end;
+    if !options.MultilineAnchors { return boundary_start, boundary_end; }
+    if regex_has_prefix_anchor(options.Pattern) {
+        if options.Crlf && start + 1 < data.len && data[start..start + 2] == "\r\n" {
+            boundary_start = start + 2;
+        } else if start < data.len && data[start] == '\n' {
+            boundary_start = start + 1;
+        }
+    }
+    if regex_has_suffix_anchor(options.Pattern) {
+        if options.Crlf && end >= 2 && data[end - 2..end] == "\r\n" {
+            boundary_end = end - 2;
+        } else if end > 0 && data[end - 1] == '\n' {
+            boundary_end = end - 1;
+        }
+    }
+    return boundary_start, boundary_end;
+}
+
+fn multiline_regex_boundaries_match(
+    data: const u8[:], start: i64, end: i64, options: const SearchOptions&,
+) -> bool {
+    let boundary_start, boundary_end = multiline_regex_boundary_positions(data, start, end, options);
+    let regex_match = has_regex_boundary_assertions(data, boundary_start, boundary_end, options);
+    let word_match = !options.WordRegexp || has_word_boundaries(data, boundary_start, boundary_end, options);
+    return regex_match && word_match;
+}
+
 fn collect_multiline_matches(
     data:       const u8[:], records: const MultiLineRecord[:], options: const SearchOptions&,
     expression: regex::Regex&, matches: MultiLineMatch[>..]&,
@@ -10385,6 +10544,15 @@ fn collect_multiline_matches(
                 start, end = find_search_match(data, offset + 1, options, expression);
             }
             if start < 0 { break; }
+        }
+        if options.MultilineAnchors
+            && (options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0 || options.WordRegexp)
+            && !multiline_regex_boundaries_match(data, start, end, options) {
+            if start >= data.len { break; }
+            let advance = if regex_word_unicode_enabled(options)
+                { utf8_sequence_length(data, start) } else { 1 };
+            offset = start + max(1, advance) + 1;
+            continue;
         }
         var first_line = multiline_line_at(records, start);
         if options.MultilineAnchors && start < data.len && data[start] == '\n' {
@@ -14821,6 +14989,10 @@ fn main() {
     }
     normalize_outer_word_boundaries(options);
     normalize_absolute_start_anchor(options);
+    if regex_word_unicode_enabled(options)
+        && (options.WordRegexp || options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0) {
+        options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
+    }
     if options.ReplacementSet { collect_capture_names(options.Pattern, options.CaptureNames); }
 
     var path_data: u8[>..]      = [];

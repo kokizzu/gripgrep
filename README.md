@@ -30,9 +30,10 @@ that executable when the command exits.
 - Fixed-width `\uNNNN` and braced `\u{...}` escapes are translated to literal
   Unicode scalars outside character classes; ASCII escapes also work inside
   classes, and escaped regex metacharacters remain literal.
-- Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
-  matching with `-w` / `--word-regexp`; when both are supplied, the last
-  boundary option wins.
+- Whole-line matching with `-x` / `--line-regexp` and whole-word matching
+  with `-w` / `--word-regexp`; word checks are Unicode-aware by default and
+  ASCII-only with `--no-unicode`. When both are supplied, the last boundary
+  option wins.
 - NUL-terminated input records with `--null-data`.
 - Unicode simple case-insensitive folding for regex literals and character
   classes, including ranges with raw Unicode or `\u` endpoints, using `-i` /
@@ -217,11 +218,13 @@ This is an early port with known compatibility gaps:
   escaped endpoints are not expanded by that folding path.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
-- General regex `\b` assertions are unsupported. Leading or trailing word
-  boundaries are approximated with ASCII byte checks; interior assertions
-  remain unsupported. For ordinary single-line expressions without a
-  top-level alternation, `^`/`$` work at the outer boundaries. Multiline mode
-  also supports anchors inside groups and alternatives, including CRLF input.
+- Leading or trailing `\b` and `\B` assertions work at the outer pattern
+  boundary when there is no top-level alternation; interior and branch-local
+  assertions remain unsupported. Boundary classification follows Unicode `\w`
+  by default and ASCII rules with `--no-unicode`. For ordinary single-line
+  expressions without a top-level alternation, `^`/`$` work at the outer
+  boundaries. Multiline mode also supports anchors inside groups and
+  alternatives, including CRLF input.
 - `--dfa-size-limit` and `--regex-size-limit` validate their arguments, but
   Goose's regex engine does not enforce corresponding size caps.
 - `-j` / `--threads` and `RIPGREP_THREADS` are parsed and validated, with `0`
