@@ -37,7 +37,7 @@ COVERAGE_DESCRIPTIONS = {
     "escape-api-internals": "Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI.",
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --pre/--search-zip precedence and --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "decompression-matcher-internals": "Internal-only: grep_cli's builder API can disable defaults and register arbitrary decompression commands with precedence; Goose exposes no custom decompressor registry. Built-in suffix selection is covered through the CLI.",
-    "statistics": "Goose CLI behavior: human-readable counters and search summaries; see tests/feature.rs::*stats* and tests/misc.rs::*stats* rows.",
+    "statistics": "Goose CLI behavior: human-readable counters, `--stats` summary aggregation across matching and non-matching files, and quiet searches that continue collecting statistics; see stats rows in the Rust matrix and parity checks in scripts/test.sh.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
     "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, and explicit Unicode-property/nested-class differences).",
     "regex-literal-internals": "Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark.",
@@ -49,7 +49,7 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI types and lifecycle are not Goose APIs. User-visible PCRE2 selection, hybrid fallback, captures, and search behavior are checked through the CLI and all 387 optional PCRE2 integration rows.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
-    "printer-api-internals": "Internal-only: Rust printer tests here exercise library-only APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, StandardBuilder per-sink statistics snapshots and stats-only collection, SummaryBuilder's custom count field separator and missing-path errors, an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior), and `per_match`/`per_match_one_line` printer modes. `UserColorSpec::to_color_spec` returns a `termcolor::ColorSpec` object that the CLI cannot expose; parsing and emitted color behavior are covered through `--colors` CLI tests.",
+    "printer-api-internals": "Internal-only: Rust printer tests here exercise library-only APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, direct access to the StandardBuilder Stats struct, SummaryBuilder's custom count field separator (the CLI count format keeps `:` and has no separator option) and missing-path errors, and an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior). The `per_match` cases that print every line of a multiline match have no CLI equivalent; single-line cases and one-line-per-match cases map to `--vimgrep`. `UserColorSpec::to_color_spec` returns a `termcolor::ColorSpec` object that the CLI cannot expose; parsing and emitted color behavior are covered through `--colors` CLI tests.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, regression-3593, and UTF-8 BOM sniffing cases.",
@@ -244,27 +244,15 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_printer-" in target:
         if name == "json::tests::always_begin_end_no_match":
             return "json-printer-internals"
+        if name in {"standard::tests::reports_stats", "standard::tests::reports_stats_multiple"}:
+            return "statistics"
         if name in {
-            "standard::tests::max_columns_multi_line_preview",
-            "standard::tests::max_columns_with_count",
-            "standard::tests::max_columns_with_count_preview_no_match",
-            "standard::tests::max_columns_with_count_preview_one_match",
-            "standard::tests::max_columns_with_count_preview_two_matches",
             "standard::tests::path_terminator",
-            "standard::tests::per_match",
-            "standard::tests::reports_stats",
-            "standard::tests::reports_stats_multiple",
-            "standard::tests::replacement_per_match",
-            "standard::tests::per_match_multi_line1",
-            "standard::tests::per_match_multi_line1_only_first_line",
             "standard::tests::per_match_multi_line2",
-            "standard::tests::per_match_multi_line2_only_first_line",
             "standard::tests::per_match_multi_line3",
-            "standard::tests::per_match_multi_line3_only_first_line",
             "summary::tests::count_path_field_separator",
             "summary::tests::path_with_match_error",
             "summary::tests::path_without_match_error",
-            "summary::tests::quiet_with_stats",
             "util::tests::custom_decimal_format",
             "util::tests::escape_path",
         }:

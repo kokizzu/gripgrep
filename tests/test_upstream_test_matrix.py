@@ -229,14 +229,14 @@ class UnitDocResultTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-api-internals")
 
-    def test_printer_per_match_replacement_maps_to_api_coverage(self) -> None:
+    def test_printer_per_match_replacement_maps_to_cli_coverage(self) -> None:
         identifier = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::standard::tests::replacement_per_match"
         )
-        self.assertEqual(unit_doc_coverage_key(identifier), "printer-api-internals")
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
 
-    def test_printer_sink_stats_map_to_api_coverage(self) -> None:
+    def test_printer_sink_stats_map_to_cli_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::standard::tests::"
@@ -244,10 +244,10 @@ class UnitDocResultTests(unittest.TestCase):
         for name in ("reports_stats", "reports_stats_multiple"):
             with self.subTest(name=name):
                 self.assertEqual(
-                    unit_doc_coverage_key(prefix + name), "printer-api-internals"
+                    unit_doc_coverage_key(prefix + name), "statistics"
                 )
 
-    def test_summary_sink_api_cases_map_to_api_coverage(self) -> None:
+    def test_summary_sink_api_cases_map_to_api_or_cli_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::summary::tests::"
@@ -256,12 +256,14 @@ class UnitDocResultTests(unittest.TestCase):
             "count_path_field_separator",
             "path_with_match_error",
             "path_without_match_error",
-            "quiet_with_stats",
         ):
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "printer-api-internals"
                 )
+        self.assertEqual(
+            unit_doc_coverage_key(prefix + "quiet_with_stats"), "statistics"
+        )
 
     def test_printer_util_helpers_map_to_api_coverage(self) -> None:
         prefix = (

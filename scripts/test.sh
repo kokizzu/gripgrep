@@ -337,6 +337,43 @@ expect_printer_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_stats_output() {
+    local label="$1"
+    local expected="$2"
+    local expected_matches="$3"
+    shift 3
+    run_isolated_rg --no-heading --no-filename "$@" "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$TASK_TMP/printer-sherlock.txt" \
+        > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+    for runner in rg gg; do
+        rg -Fq "$expected_matches matches" "$TASK_TMP/$label-$runner" || {
+            printf '%s: expected stats summary to report %s matches\n' \
+                "$runner" "$expected_matches" >&2
+            return 1
+        }
+        sed -E '/^[0-9]+ matches$/,$d' "$TASK_TMP/$label-$runner" \
+            | sed '${/^$/d;}' > "$TASK_TMP/$label-$runner-visible"
+        diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-$runner-visible"
+    done
+}
+
+expect_stats_output_parity() {
+    local label="$1"
+    shift
+    run_isolated_rg --stats "$@" > "$TASK_TMP/$label-rg"
+    run_isolated_gg --stats "$@" > "$TASK_TMP/$label-gg"
+    for runner in rg gg; do
+        sed -E '/^[0-9]+ matches$/,$d' "$TASK_TMP/$label-$runner" \
+            | sed '${/^$/d;}' > "$TASK_TMP/$label-$runner-visible"
+        rg -e '^[0-9]+ (matches|matched lines|files contained matches|files searched|bytes printed|bytes searched)$' \
+            "$TASK_TMP/$label-$runner" > "$TASK_TMP/$label-$runner-stats"
+    done
+    diff -u "$TASK_TMP/$label-rg-visible" "$TASK_TMP/$label-gg-visible"
+    diff -u "$TASK_TMP/$label-rg-stats" "$TASK_TMP/$label-gg-stats"
+}
+
 expect_printer_input_output() {
     local label="$1"
     local input="$2"
@@ -1403,6 +1440,7 @@ printf 'line1\nline2\nline3\nline4\nline5' > "$TASK_TMP/data/stop-on-nonmatch.tx
 printf 'line1\nline2\n' > "$TASK_TMP/data/stop-on-nonmatch-multiline.txt"
 printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats.txt"
 printf 'foo1\nfoo2\nfoo3\n' > "$TASK_TMP/data/stats-two.txt"
+printf 'zzzzzzzzzz' > "$TASK_TMP/data/stats-unmatched.txt"
 printf 'foo1\nfoo2\nfoo3\nfoo4\nfoo5\n' > "$TASK_TMP/data/stats-max-count.txt"
 printf 'a\nb\nc\na\nb\nc' > "$TASK_TMP/data/max-count-multiline.txt"
 printf 'hello\nworld\n' > "$TASK_TMP/data/multiline-term-replace.txt"
@@ -2939,9 +2977,33 @@ expect_printer_output printer-max-columns \
 expect_printer_output printer-max-columns-preview \
     $'but Doctor Watson has to have it taken out for [... omitted end of long line]\nand exhibited clearly, with a label attached.\n' \
     --max-columns=46 --max-columns-preview 'exhibited|dusted'
+expect_printer_stats_output printer-reports-stats \
+    $'For the Doctor Watsons of this world, as opposed to the Sherlock\nbe, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    3 --stats --no-line-number 'Sherlock|opposed'
+expect_printer_stats_output printer-max-columns-with-count \
+    $'[Omitted long line with 2 matches]\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
+    3 \
+    --stats --max-columns=63 'cigar|ash|dusted'
+expect_printer_stats_output printer-max-columns-preview-count-no-match \
+    $'but Doctor Watson has to have it taken out for [... 0 more matches]\nand exhibited clearly, with a label attached.\n' \
+    2 \
+    --stats --max-columns=46 --max-columns-preview 'exhibited|has to have it'
+expect_printer_stats_output printer-max-columns-preview-count-one-match \
+    $'but Doctor Watson has to have it taken out for [... 1 more match]\nand exhibited clearly, with a label attached.\n' \
+    2 \
+    --stats --max-columns=46 --max-columns-preview 'exhibited|dusted'
+expect_printer_stats_output printer-max-columns-preview-count-two-matches \
+    $'but Doctor Watson has to have it taken out for [... 1 more match]\nand exhibited clearly, with a label attached.\n' \
+    3 \
+    --stats --max-columns=46 --max-columns-preview 'exhibited|dusted|has to have it'
 expect_printer_output printer-max-columns-multiline \
     $'[Omitted long matching line]\nbut Doctor Watson has to have it taken out for him and dusted,\n' \
     --multiline --max-columns=63 '(?s)ash.+dusted'
+expect_printer_stats_output printer-max-columns-multiline-preview \
+    $'can extract a clew from a wisp of straw or a f [... 1 more match]\nbut Doctor Watson has to have it taken out for [... 0 more matches]\nand exhibited clearly, with a label attached.\n' \
+    3 \
+    --stats --multiline --max-columns=46 --max-columns-preview \
+    '(?s)clew|cigar ash.+have it|exhibited'
 expect_printer_output printer-max-matches \
     $'For the Doctor Watsons of this world, as opposed to the Sherlock\n' \
     --max-count=1 Sherlock
@@ -3313,6 +3375,22 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 run_isolated_rg --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/vimgrep-rg"
 run_isolated_gg --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/vimgrep-gg"
 diff -u "$TASK_TMP/vimgrep-rg" "$TASK_TMP/vimgrep-gg"
+
+expect_printer_output printer-per-match-vimgrep \
+    $'1:9:For the Doctor Watsons of this world, as opposed to the Sherlock\n1:57:For the Doctor Watsons of this world, as opposed to the Sherlock\n3:49:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --vimgrep --line-number --column 'Doctor Watsons|Sherlock'
+expect_printer_output printer-per-match-multiline-vimgrep \
+    $'1:9:For the Doctor Watsons of this world, as opposed to the Sherlock\n1:57:For the Doctor Watsons of this world, as opposed to the Sherlock\n3:49:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --vimgrep --multiline --line-number --column '(?s:.{0})(Doctor Watsons|Sherlock)'
+expect_printer_output printer-per-match-multiline-vimgrep-first-line2 \
+    $'1:16:For the Doctor Watsons of this world, as opposed to the Sherlock\n5:12:but Doctor Watson has to have it taken out for him and dusted,\n' \
+    --vimgrep --multiline --line-number --column '(?s)Watson.+?(Holmeses|clearly)'
+expect_printer_output printer-per-match-multiline-vimgrep-first-line3 \
+    $'1:16:For the Doctor Watsons of this world, as opposed to the Sherlock\n2:58:Holmeses, success in the province of detective work must always\n' \
+    --vimgrep --multiline --line-number --column '(?s)Watson.+?Holmeses|always.+?be'
+expect_printer_output printer-replacement-per-match-vimgrep \
+    $'1:For the doctah Watsons MD of this world, as opposed to the doctah  MD\n1:For the doctah Watsons MD of this world, as opposed to the doctah  MD\n3:be, to a very large extent, the result of luck. doctah  MD Holmes\n5:but doctah Watson MD has to have it taken out for him and dusted,\n' \
+    --vimgrep --line-number --no-column --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
 
 mkdir -p "$TASK_TMP/filename-option"
 printf 'needle\n' > "$TASK_TMP/filename-option/one.txt"
@@ -7144,6 +7222,7 @@ if rg -q '^foo[0-9]$' "$TASK_TMP/actual"; then
     printf 'quiet stats output included search results\n' >&2
     exit 1
 fi
+rg -q '^3 matches$' "$TASK_TMP/actual"
 rg -q '3 matched lines' "$TASK_TMP/actual"
 "$TASK_TMP/gg" --stats -m 2 foo stats-max-count.txt > "$TASK_TMP/actual"
 rg -q '^10 bytes searched$' "$TASK_TMP/actual"
@@ -7154,6 +7233,17 @@ if rg -q '^foo2$' "$TASK_TMP/actual"; then
     printf 'max-count context search continued past its requested context\n' >&2
     exit 1
 fi
+expect_stats_output_parity printer-reports-stats-multiple --no-filename foo \
+    "$TASK_TMP/data/stats.txt" "$TASK_TMP/data/stats-unmatched.txt" "$TASK_TMP/data/stats-two.txt"
+rg -q '^6 matches$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+rg -q '^6 matched lines$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+rg -q '^2 files contained matches$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+rg -q '^3 files searched$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+rg -q '^30 bytes printed$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+rg -q '^40 bytes searched$' "$TASK_TMP/printer-reports-stats-multiple-gg"
+expect_stats_output_parity printer-quiet-with-stats --quiet --no-filename foo "$TASK_TMP/data/stats.txt"
+rg -q '^3 matches$' "$TASK_TMP/printer-quiet-with-stats-gg"
+rg -q '^0 bytes printed$' "$TASK_TMP/printer-quiet-with-stats-gg"
 
 # Ported from flags::defs::test_stats and test_threads.
 compare_search_option_output stats-disabled --stats --no-stats

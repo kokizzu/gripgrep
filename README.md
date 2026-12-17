@@ -102,7 +102,8 @@ that executable when the command exits.
 - `--max-filesize SIZE` skips files larger than a byte limit with optional
   uppercase `K`, `M`, or `G` suffixes.
 - `-M NUM` / `--max-columns NUM` omit overlong printed lines;
-  `--max-columns-preview` prints the configured byte prefix with a marker.
+  `--max-columns-preview` prints the configured byte prefix with a marker, and
+  `--stats` adds the number of matches hidden by a truncated line.
 - `-r TEXT` / `--replace TEXT` replace matched text in output, with `$0`,
   numbered and named capture references, and `$$` for a literal dollar sign.
 - `--json` emits JSON Lines begin/match/context/end/summary messages with match

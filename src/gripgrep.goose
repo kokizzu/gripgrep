@@ -9794,6 +9794,24 @@ fn count_line_matches(
     return count_line_matches_after(text, 0, options, expression);
 }
 
+fn count_multiline_preview_matches(
+    matches:     const MultiLineMatch[:], line_index: i64, preview_start: i64, body_end: i64,
+    match_index: i64&,
+) -> i64 {
+    while match_index < matches.len && matches[match_index].StartLine < line_index {
+        match_index += 1;
+    }
+    var count = 0;
+    while match_index < matches.len && matches[match_index].StartLine == line_index {
+        let matched = matches[match_index];
+        if matched.Start >= preview_start && matched.Start < body_end {
+            count += 1;
+        }
+        match_index += 1;
+    }
+    return count;
+}
+
 fn collect_capture_names(pattern: const u8[:], names: CaptureName[>..]&) {
     var index = 0;
     var group_index = 0;
@@ -10036,10 +10054,18 @@ fn append_counted_preview(
     output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
 ) {
     let limit = min(text.len, options.MaxColumns);
+    append_counted_preview_with_remaining(output, text, options, expression,
+        count_line_matches_after(text, limit, options, expression));
+}
+
+fn append_counted_preview_with_remaining(
+    output:     u8[>..]&, text: const u8[:], options: const SearchOptions&,
+    expression: regex::Regex&, remaining: i64,
+) {
+    let limit = min(text.len, options.MaxColumns);
     append_colorized_line_text(output, text[..limit], options, expression, false);
     if text.len > limit {
         var marker: u8[>..] = " [... ";
-        let remaining = count_line_matches_after(text, limit, options, expression);
         format_int(marker, remaining);
         marker.append(if remaining == 1 { " more match]" } else { " more matches]" });
         output.append(marker);
@@ -11204,6 +11230,7 @@ fn search_multiline_standard(
             for line_index in group.StartLine + 1..group.EndLine + 1 { skip_merged_group_line[line_index] = true; }
         }
     }
+    var preview_match_index = 0;
     var context = ContextState { .. };
     for line_index in records.len {
         if merge_replaced_groups && skip_merged_group_line[line_index] { continue; }
@@ -11241,8 +11268,17 @@ fn search_multiline_standard(
                         break;
                     }
                 }
+                var preview_remaining_matches = -1;
+                if options.MaxColumnsPreview && options.MaxColumns > 0 && !options.InvertMatch {
+                    let leading = if options.Trim {
+                        leading_ascii_whitespace_len(data[record.Start..record.BodyEnd])
+                    } else { 0 };
+                    preview_remaining_matches = count_multiline_preview_matches(matches,
+                        line_index, record.Start + leading + options.MaxColumns, record.BodyEnd,
+                        preview_match_index);
+                }
                 print_line_marked(path, show_filename, line_number, record.Start, data[record.Start..record.End], false, column,
-                    options, expression, output);
+                    options, expression, output, preview_remaining_matches);
             }
             context.PrintedAny = true;
         } else {
@@ -11300,9 +11336,10 @@ fn color_printer_uses_crlf(options: const SearchOptions&) -> bool {
 }
 
 fn print_line_marked(
-    path:            const u8[:], show_filename: bool, line_number: i64,
-    absolute_offset: i64, raw_line: const u8[:], context_line: bool, column_number: i64,
-    options:         const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
+    path:                      const u8[:], show_filename: bool, line_number: i64,
+    absolute_offset:           i64, raw_line: const u8[:], context_line: bool, column_number: i64,
+    options:                   const SearchOptions&, expression: regex::Regex&, output: u8[>..]&,
+    preview_remaining_matches: i64,
 ) {
     var text = raw_line;
     if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
@@ -11345,12 +11382,20 @@ fn print_line_marked(
         if options.MaxColumnsPreview {
             if options.ReplacementSet && !context_line {
                 append_replaced_preview(row, display_text, options, expression, output_terminator_length);
-            } else if options.ColorEnabled && !context_line {
-                append_counted_preview(row, display_text, options, expression);
+            } else if ((options.ColorEnabled || options.Stats) && !context_line)
+                || preview_remaining_matches >= 0 {
+                if preview_remaining_matches >= 0 {
+                    append_counted_preview_with_remaining(row, display_text, options,
+                        expression, preview_remaining_matches);
+                } else {
+                    append_counted_preview(row, display_text, options, expression);
+                }
             } else {
                 row.append(display_text[..options.MaxColumns]);
                 row.append(" [... omitted end of long line]");
             }
+        } else if options.Stats && !context_line {
+            row.append(str("[Omitted long line with ", count_line_matches(display_text, options, expression), " matches]"));
         } else if options.ReplacementSet && !context_line {
             row.append(str("[Omitted long line with ", count_line_matches(display_text, options, expression), " matches]"));
         } else {
@@ -11464,7 +11509,7 @@ fn print_context_line(
             options, expression, output, true, options.Crlf);
     } else {
         print_line_marked(path, show_filename, line_number, absolute_offset, raw_line,
-            true, 0, options, expression, output);
+            true, 0, options, expression, output, -1);
     }
 }
 
@@ -11682,7 +11727,8 @@ fn process_line(
                 } else {
                     let match_start = first_match_start(text, options, expression);
                     let column_number = if match_start < 0 { 0 } else { match_start + 1 };
-                    print_line_marked(path, show_filename, line_number, absolute_offset, raw_line, false, column_number, options, expression, output);
+                    print_line_marked(path, show_filename, line_number, absolute_offset, raw_line,
+                        false, column_number, options, expression, output, -1);
                 }
             }
             if context_enabled(options) {
@@ -11718,7 +11764,7 @@ fn process_line(
                 } else {
                     let match_start = first_match_start(text, options, expression);
                     print_line_marked(path, show_filename, line_number, absolute_offset, raw_line,
-                        false, match_start + 1, options, expression, output);
+                        false, match_start + 1, options, expression, output, -1);
                 }
             } else {
                 print_context_line(path, show_filename, line_number, absolute_offset,
