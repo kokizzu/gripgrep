@@ -3516,6 +3516,53 @@ rg --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-filename --no-fixed-strings -F 'a+b' literal.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_generate, including generation-mode precedence.
+for generation_case in \
+    'man|^\.TH GG 1$' \
+    'complete-bash|^complete -F _gg gg$' \
+    'complete-zsh|^#compdef gg$' \
+    'complete-fish|^complete -c gg' \
+    'complete-powershell|^Register-ArgumentCompleter' \
+    'complete-nushell|^export extern "gg"'; do
+    generation_kind=${generation_case%%|*}
+    generation_marker=${generation_case#*|}
+    "$TASK_TMP/gg" --generate "$generation_kind" > "$TASK_TMP/generated"
+    rg -q -- "$generation_marker" "$TASK_TMP/generated"
+    case "$generation_kind" in
+        complete-bash) bash -n "$TASK_TMP/generated" ;;
+        complete-zsh) if [[ -x /usr/bin/zsh ]]; then /usr/bin/zsh -n "$TASK_TMP/generated"; fi ;;
+        complete-fish) if [[ -x /usr/bin/fish ]]; then /usr/bin/fish -n "$TASK_TMP/generated"; fi ;;
+    esac
+    "$TASK_TMP/gg" "--generate=$generation_kind" > "$TASK_TMP/generated-equals"
+    diff -u "$TASK_TMP/generated" "$TASK_TMP/generated-equals"
+done
+"$TASK_TMP/gg" --generate complete-bash --generate=man > "$TASK_TMP/generated-last"
+"$TASK_TMP/gg" --generate man > "$TASK_TMP/generated-man"
+diff -u "$TASK_TMP/generated-man" "$TASK_TMP/generated-last"
+
+if "$TASK_TMP/gg" --generate unsupported > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    printf 'expected an unsupported generation kind to fail\n' >&2
+    exit 1
+else
+    status=$?
+fi
+[[ "$status" -eq 2 ]] || { printf 'expected unsupported generation status 2, got %s\n' "$status" >&2; exit 1; }
+rg -q "choice 'unsupported' is unrecognized" "$TASK_TMP/error"
+
+for later_mode in '-l' '--json --no-json'; do
+    read -r -a mode_args <<< "$later_mode"
+    if "$TASK_TMP/gg" --generate man "${mode_args[@]}" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 2 ]] || { printf 'expected later mode to override generation, got status %s\n' "$status" >&2; exit 1; }
+    rg -q 'a pattern is required' "$TASK_TMP/error"
+done
+printf 'Sherlock\n' > "$TASK_TMP/expected"
+"$TASK_TMP/gg" --no-heading --no-filename --json --no-json Sherlock "$TASK_TMP/glob-case/file.html" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 "$TASK_TMP/gg" -F -n aaab search-edges.txt > "$TASK_TMP/actual"
 printf '1:aaaaab\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

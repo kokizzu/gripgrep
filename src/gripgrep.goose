@@ -90,6 +90,14 @@ const REGEX_ENGINE_AUTO = 2;
 const LOGGING_MODE_NONE = 0;
 const LOGGING_MODE_DEBUG = 1;
 const LOGGING_MODE_TRACE = 2;
+const GENERATE_NONE = 0;
+const GENERATE_MAN = 1;
+const GENERATE_BASH = 2;
+const GENERATE_ZSH = 3;
+const GENERATE_FISH = 4;
+const GENERATE_POWERSHELL = 5;
+const GENERATE_NUSHELL = 6;
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden -L --follow --no-follow --no-ignore --no-ignore-vcs --no-ignore-dot --no-ignore-parent --ignore-file --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -932,6 +940,7 @@ fn usage() {
     write_stdout("  -w, --word-regexp    Match whole ASCII words\n");
     write_stdout("  -x, --line-regexp    Match whole lines\n");
     write_stdout("  -P, --pcre2          Use the PCRE2 regex engine\n");
+    write_stdout("      --generate KIND  Generate the man page or shell completion for bash, zsh, fish, PowerShell, or nushell\n");
     write_stdout("      --engine ENGINE  Select default, pcre2, or auto\n");
     write_stdout("      --auto-hybrid-regex  Use PCRE2 when the default engine rejects a pattern\n");
     write_stdout("      --no-auto-hybrid-regex  Disable automatic PCRE2 fallback\n");
@@ -969,6 +978,7 @@ fn usage() {
     write_stdout("  -q, --quiet          Suppress normal output\n");
     write_stdout("      --no-messages / --messages  Suppress / show some error messages\n");
     write_stdout("      --json          Print search results as JSON Lines\n");
+    write_stdout("      --no-json       Restore standard text output\n");
     write_stdout("      --stats         Print search statistics\n");
     write_stdout("  -m NUM, --max-count NUM  Stop after NUM matches per file\n");
     write_stdout("      --max-bytes NUM  Search at most NUM bytes from each file or stdin\n");
@@ -1034,6 +1044,41 @@ fn usage() {
     write_stdout("      --no-config      Do not read RIPGREP_CONFIG_PATH\n");
     write_stdout("  -h, --help           Show this help\n");
     write_stdout("      --version        Show version information\n");
+}
+
+fn parse_generate_mode(value: const u8[:]) -> i64 {
+    if value == "man" { return GENERATE_MAN; }
+    if value == "complete-bash" { return GENERATE_BASH; }
+    if value == "complete-zsh" { return GENERATE_ZSH; }
+    if value == "complete-fish" { return GENERATE_FISH; }
+    if value == "complete-powershell" { return GENERATE_POWERSHELL; }
+    if value == "complete-nushell" { return GENERATE_NUSHELL; }
+    report_error(str("choice '", value, "' is unrecognized"));
+    return -1;
+}
+
+fn write_generated_output(mode: i64) {
+    if mode == GENERATE_MAN {
+        write_stdout(".TH GG 1\n.SH NAME\ngg \\- recursive text search\n.SH SYNOPSIS\n.B gg [OPTIONS] PATTERN [PATH ...]\n.SH DESCRIPTION\nSearch text files recursively with Goose regex or fixed strings.\n.SH OPTIONS\n.nf\n");
+        usage();
+        write_stdout(".fi\n");
+    } else if mode == GENERATE_BASH {
+        write_stdout("_gg() {\n  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n  local opts=\"");
+        write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout("\"\n  COMPREPLY=( $(compgen -W \"$opts\" -- \"$cur\") )\n}\ncomplete -F _gg gg\n");
+    } else if mode == GENERATE_ZSH {
+        write_stdout("#compdef gg\n_gg() {\n  local -a opts\n  opts=(");
+        write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout(")\n  compadd -Q -- $opts\n  _files\n}\ncompdef _gg gg\n");
+    } else if mode == GENERATE_FISH {
+        write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
+    } else if mode == GENERATE_POWERSHELL {
+        write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
+        write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
+    } else if mode == GENERATE_NUSHELL {
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
+    }
 }
 
 fn report_error(message: const u8[:]) {
@@ -6803,7 +6848,7 @@ fn option_takes_separate_value(argument: const u8[:]) -> bool {
         || argument == "-d" || argument == "--max-depth" || argument == "--maxdepth" || argument == "-j" || argument == "--threads"
         || argument == "--ignore-file" || argument == "--in" || argument == "--in0" || argument == "-f" || argument == "--file"
         || argument == "-Ff" || argument == "-vf" || argument == "-e" || argument == "--regexp"
-        || argument == "--engine";
+        || argument == "--engine" || argument == "--generate";
 }
 
 fn set_regex_engine(value: const u8[:], options: SearchOptions&) -> bool {
@@ -6892,6 +6937,7 @@ fn main() {
     var stdin_consumed = false;
     var input_had_error = false;
     var has_pattern = false;
+    var generate_mode: i64 = GENERATE_NONE;
     var after_double_dash = false;
     var index = 1;
 
@@ -6909,6 +6955,14 @@ fn main() {
         if !after_double_dash && argument == "--version" {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
+        } else if !after_double_dash && argument == "--generate" {
+            index += 1;
+            if index >= argv.len { report_error("--generate requires a value"); exit(2); }
+            generate_mode = parse_generate_mode(argv[index]);
+            if generate_mode < 0 { exit(2); }
+        } else if !after_double_dash && argument.len >= 11 && argument[..11] == "--generate=" {
+            generate_mode = parse_generate_mode(argument[11..]);
+            if generate_mode < 0 { exit(2); }
         } else if !after_double_dash && argument == "--no-config" {
             // Config loading was disabled before argument parsing began.
         } else if !after_double_dash && (argument == "--mmap" || argument == "--no-mmap") {
@@ -7041,6 +7095,10 @@ fn main() {
             options.HostnameBin.append(argument[15..]);
         } else if !after_double_dash && argument == "--json" {
             options.Json = true;
+            generate_mode = GENERATE_NONE;
+        } else if !after_double_dash && argument == "--no-json" {
+            options.Json = false;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && argument == "--debug" {
             options.LoggingMode = LOGGING_MODE_DEBUG;
         } else if !after_double_dash && argument == "--trace" {
@@ -7054,17 +7112,22 @@ fn main() {
         } else if !after_double_dash && (argument == "-c" || argument == "--count") {
             options.Count = true;
             options.CountMatches = false;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && argument == "--count-matches" {
             options.Count = true;
             options.CountMatches = true;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && argument == "--files" {
             options.Files = true;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && (argument == "-l" || argument == "--files-with-matches") {
             options.FilesWithMatches = true;
             options.FilesWithoutMatch = false;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && argument == "--files-without-match" {
             options.FilesWithoutMatch = true;
             options.FilesWithMatches = false;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && (argument == "-0" || argument == "--null") {
             options.Null = true;
         } else if !after_double_dash && argument == "--null-data" {
@@ -7104,6 +7167,7 @@ fn main() {
             options.InvertMatch = true;
         } else if !after_double_dash && argument == "--type-list" {
             options.TypeList = true;
+            generate_mode = GENERATE_NONE;
         } else if !after_double_dash && argument == "--type-add" {
             index += 1;
             if index >= argv.len { report_error("--type-add requires a definition"); exit(2); }
@@ -7508,6 +7572,7 @@ fn main() {
         index += 1;
     }
 
+    if generate_mode != GENERATE_NONE { write_generated_output(generate_mode); exit(0); }
     if options.TypeList { print_file_types(options); exit(0); }
     if !validate_file_type_selections(options) { exit(2); }
 

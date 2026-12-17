@@ -87,7 +87,11 @@ that executable when the command exits.
   numbered and named capture references, and `$$` for a literal dollar sign.
 - `--json` emits JSON Lines begin/match/context/end/summary messages with match
   offsets, replacement data, UTF-8 or Base64 payloads, and CRLF line handling.
-  Multiline matches are grouped into ripgrep-compatible match messages.
+  Multiline matches are grouped into ripgrep-compatible match messages;
+  `--no-json` restores standard text output.
+- `--generate man|complete-bash|complete-zsh|complete-fish|complete-powershell|complete-nushell`
+  emits a compact Goose manual or basic shell completion for supported options;
+  these do not include ripgrep's full flag metadata.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
   also lets `.` match newline. `--crlf` and `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
