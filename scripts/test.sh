@@ -560,12 +560,15 @@ printf 'first\nneedle from stdin\nNEEDLE second\n' > "$TASK_TMP/stdin.txt"
 printf 'tail-without-newline' > "$TASK_TMP/data/no-final-newline.txt"
 printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in detective work.\n' > "$TASK_TMP/data/max-bytes.txt"
 mkdir -p "$TASK_TMP/max-filesize/bytes" "$TASK_TMP/max-filesize/kib" "$TASK_TMP/max-filesize/mib"
+mkdir -p "$TASK_TMP/max-filesize/units"
 printf 'needle%034d' 0 > "$TASK_TMP/max-filesize/bytes/foo"
 printf 'needle%054d' 0 > "$TASK_TMP/max-filesize/bytes/bar"
 head -c 3048 /dev/zero > "$TASK_TMP/max-filesize/kib/foo"
 head -c 4100 /dev/zero > "$TASK_TMP/max-filesize/kib/bar"
 head -c 1000000 /dev/zero > "$TASK_TMP/max-filesize/mib/foo"
 head -c 1400000 /dev/zero > "$TASK_TMP/max-filesize/mib/bar"
+head -c 1024 /dev/zero > "$TASK_TMP/max-filesize/units/exact-1k"
+head -c 1025 /dev/zero > "$TASK_TMP/max-filesize/units/over-1k"
 printf 'HEADER Sherlock\n' > "$TASK_TMP/data/max-bytes-binary.txt"
 for index in {1..1024}; do printf '\000'; done >> "$TASK_TMP/data/max-bytes-binary.txt"
 printf 'ignored.txt\nbuild/\n*.tmp\nspace.txt   \n' > "$TASK_TMP/ignore-tree/.gitignore"
@@ -2764,6 +2767,28 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     "$TASK_TMP/gg" --max-filesize 1M --files > "$TASK_TMP/actual"
 )
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_max_filesize: byte/suffix parsing and last value.
+for max_filesize_case in bytes suffix repeated; do
+    max_filesize_args=()
+    case "$max_filesize_case" in
+        bytes) max_filesize_args=(--max-filesize 1024) ;;
+        suffix) max_filesize_args=(--max-filesize 1K) ;;
+        repeated) max_filesize_args=(--max-filesize 1K --max-filesize=1M) ;;
+    esac
+    (
+        cd "$TASK_TMP/max-filesize/units"
+        run_isolated_rg --sort path "${max_filesize_args[@]}" --files > "$TASK_TMP/expected"
+        run_isolated_gg --sort path "${max_filesize_args[@]}" --files > "$TASK_TMP/actual"
+    )
+    if [[ "$max_filesize_case" == repeated ]]; then
+        printf 'exact-1k\nover-1k\n' > "$TASK_TMP/max-filesize-known"
+    else
+        printf 'exact-1k\n' > "$TASK_TMP/max-filesize-known"
+    fi
+    diff -u "$TASK_TMP/max-filesize-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/max-filesize-known" "$TASK_TMP/actual"
+done
 
 set +e
 "$TASK_TMP/gg" --max-filesize 44444444444444444444 --files > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
@@ -5146,6 +5171,7 @@ for pattern in 'foo\p{Ll}' '\p{Ll}'; do
     fi
 done
 
+# Ported from flags::defs::test_max_depth: aliases, attached forms, and precedence.
 "$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"
 printf 'max-depth/one/pass:far\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -5161,6 +5187,18 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" --maxdepth=2 far max-depth > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf 'max-depth/one/pass:far\nmax-depth/one/too/many:far\n' \
+    > "$TASK_TMP/max-depth-known"
+for max_depth_args in '--max-depth 5' '-d 5' '--maxdepth 5' '--max-depth 5 --max-depth=10'; do
+    read -r -a max_depth_options <<< "$max_depth_args"
+    run_isolated_rg --sort path "${max_depth_options[@]}" far max-depth \
+        > "$TASK_TMP/expected"
+    run_isolated_gg --sort path "${max_depth_options[@]}" far max-depth \
+        > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/max-depth-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/max-depth-known" "$TASK_TMP/actual"
+done
 
 # Ported from ignore::walk::tests::max_depth.
 expect_upstream_walk_status upstream-walk-max-depth-zero 1 \
