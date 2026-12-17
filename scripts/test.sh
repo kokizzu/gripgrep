@@ -486,6 +486,34 @@ expect_printer_input_result() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_documented_regex_boundary_difference() {
+    local label="$1"
+    local input="$2"
+    local expected_rg="$3"
+    local pattern="$4"
+    local gg_status=0
+    printf '%s' "$input" > "$TASK_TMP/$label-input"
+    run_isolated_rg --no-heading --no-filename "$pattern" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-rg"
+    printf '%s' "$expected_rg" > "$TASK_TMP/$label-expected-rg"
+    diff -u "$TASK_TMP/$label-expected-rg" "$TASK_TMP/$label-rg"
+    if run_isolated_gg --no-heading --no-filename "$pattern" "$TASK_TMP/$label-input" \
+        > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq 2 && ! -s "$TASK_TMP/$label-gg" ]] || {
+        printf 'expected %s to remain an explicit Goose regex-engine difference; got status %s\n' \
+            "$label" "$gg_status" >&2
+        return 1
+    }
+    rg -Fq 'regex: unsupported escape' "$TASK_TMP/$label-gg-error" || {
+        printf 'expected %s diagnostic to identify the unsupported regex escape\n' "$label" >&2
+        return 1
+    }
+}
+
 expect_printer_json_input_lines() {
     local label="$1"
     local input="$2"
@@ -5546,6 +5574,10 @@ expect_printer_input_result upstream-regex-multiline-word-boundary-lf-anchor-pos
     $'foo\nbar\n' 0 $'foo\n' --multiline '\b^foo$\b'
 expect_printer_input_result upstream-regex-multiline-word-boundary-crlf-anchor-positive \
     $'foo\r\nbar\r\n' 0 $'foo\r\n' --multiline --crlf '\b^foo$\b'
+expect_documented_regex_boundary_difference upstream-regex-inner-non-word-boundary \
+    $'foobar\nfoo-bar\n' $'foobar\n' 'foo\Bbar'
+expect_documented_regex_boundary_difference upstream-regex-branch-local-word-boundary \
+    $'foo bar\nbar foo\n' $'foo bar\nbar foo\n' '\bfoo|bar\b'
 expect_printer_input_result upstream-regex-matcher-line-terminator \
     $'abc\nxyz\n' 1 '' 'abc\sxyz'
 expect_printer_input_result upstream-regex-matcher-multiline-terminator \

@@ -218,10 +218,13 @@ This is an early port with known compatibility gaps:
   escaped endpoints are not expanded by that folding path.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
-- Leading or trailing `\b` and `\B` assertions work at the outer pattern
-  boundary when there is no top-level alternation; interior and branch-local
-  assertions remain unsupported. Boundary classification follows Unicode `\w`
-  by default and ASCII rules with `--no-unicode`. For ordinary single-line
+- The Goose standard regex engine does not implement `\b` or `\B` assertions
+  internally. The CLI translates leading or trailing assertions at the outer
+  pattern boundary when there is no top-level alternation; inner and
+  branch-local assertions fail at regex compilation. Differential regressions
+  preserve this known difference against ripgrep. Boundary classification for
+  the supported outer form follows Unicode `\w` by default and ASCII rules
+  with `--no-unicode`. For ordinary single-line
   expressions without a top-level alternation, `^`/`$` work at the outer
   boundaries. Multiline mode also supports anchors inside groups and
   alternatives, including CRLF input.
