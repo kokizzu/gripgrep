@@ -33,4 +33,13 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-internal-test.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 make -C "$ROOT" goose ARGS="build src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
-"$TASK_TMP/gg-internal-tests"
+output="$TASK_TMP/test-output"
+if ! "$TASK_TMP/gg-internal-tests" > "$output"; then
+    cat "$output"
+    exit 1
+fi
+if [[ -n "${GLOB_INTERNAL_TEST_REPORT:-}" ]]; then
+    mkdir -p "$(dirname "$GLOB_INTERNAL_TEST_REPORT")"
+    cp "$output" "$GLOB_INTERNAL_TEST_REPORT"
+fi
+rg -v '^GLOBTEST ' "$output"

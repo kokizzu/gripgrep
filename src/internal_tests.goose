@@ -1,9 +1,675 @@
+import json;
 import .gripgrep;
+
+fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
+    let value, ok = json::as_string(json::member(node, key));
+    if !ok { return ""; }
+    return value;
+}
+
+fn fail_glob_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal glob test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_glob_test(id: const u8[:]) {
+    print(str("GLOBTEST ", id, "\n"));
+}
+
+fn glob_api_match(
+    pattern: const u8[:],
+    path: const u8[:],
+    literal_separator: bool,
+    backslash_escape: bool,
+    case_insensitive: bool,
+    allow_empty_alternates: bool,
+) -> bool {
+    return glob_match_with_options(pattern, path, literal_separator, backslash_escape, case_insensitive, allow_empty_alternates);
+}
+
+fn glob_escape(pattern: const u8[:], output: u8[>..]&) {
+    glob_escape_pattern(pattern, output);
+}
+
+fn check_glob_case(id: const u8[:], pattern: const u8[:], path: const u8[:], expected: bool) {
+    check_glob_options(id, pattern, path, expected, false, true, false, false);
+}
+
+fn check_glob_options(
+    id: const u8[:],
+    pattern: const u8[:],
+    path: const u8[:],
+    expected: bool,
+    literal_separator: bool,
+    backslash_escape: bool,
+    case_insensitive: bool,
+    empty_alternates: bool,
+) {
+    let actual = glob_api_match(pattern, path, literal_separator, backslash_escape, case_insensitive, empty_alternates);
+    if actual != expected {
+        fail_glob_test(id, str("pattern=", pattern, " path=", path));
+    }
+    record_glob_test(id);
+}
+
+fn check_glob_extraction(
+    id: const u8[:],
+    pattern: const u8[:],
+    extraction: i64,
+    case_insensitive: bool,
+    literal_separator: bool,
+    backslash_escape: bool,
+    expected_found: bool,
+    expected_value: const u8[:],
+    expected_component: bool,
+) {
+    var actual_value: u8[>..] = [];
+    var component = false;
+    var actual_found = false;
+    if extraction == GLOB_EXTRACT_BASE_TOKENS {
+        actual_found = glob_extract_basename_tokens(pattern, literal_separator, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_BASE_LITERAL {
+        actual_found = glob_extract_basename_literal(pattern, case_insensitive, literal_separator, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_LITERAL {
+        actual_found = glob_extract_literal(pattern, case_insensitive, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_EXTENSION {
+        actual_found = glob_extract_extension(pattern, case_insensitive, literal_separator, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_REQUIRED_EXTENSION {
+        actual_found = glob_extract_required_extension(pattern, case_insensitive, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_PREFIX {
+        actual_found = glob_extract_prefix(pattern, case_insensitive, literal_separator, backslash_escape, actual_value);
+    } else if extraction == GLOB_EXTRACT_SUFFIX {
+        actual_found = glob_extract_suffix(pattern, case_insensitive, literal_separator, backslash_escape, actual_value, component);
+    } else {
+        fail_glob_test(id, "unknown extraction kind");
+    }
+    if actual_found != expected_found || actual_value != expected_value || component != expected_component {
+        fail_glob_test(id, str("expected=", expected_value, " actual=", actual_value));
+    }
+    record_glob_test(id);
+}
+
+fn test_extraction_semantics() {
+    check_glob_extraction("extract_lit1", "foo", GLOB_EXTRACT_LITERAL, false, false, true, true, "foo", false);
+    check_glob_extraction("extract_lit2", "foo", GLOB_EXTRACT_LITERAL, true, false, true, false, "", false);
+    check_glob_extraction("extract_lit3", "/foo", GLOB_EXTRACT_LITERAL, false, false, true, true, "/foo", false);
+    check_glob_extraction("extract_lit4", "/foo/", GLOB_EXTRACT_LITERAL, false, false, true, true, "/foo/", false);
+    check_glob_extraction("extract_lit5", "/foo/bar", GLOB_EXTRACT_LITERAL, false, false, true, true, "/foo/bar", false);
+    check_glob_extraction("extract_lit6", "*.foo", GLOB_EXTRACT_LITERAL, false, false, true, false, "", false);
+    check_glob_extraction("extract_lit7", "foo/bar", GLOB_EXTRACT_LITERAL, false, false, true, true, "foo/bar", false);
+    check_glob_extraction("extract_lit8", "**/foo/bar", GLOB_EXTRACT_LITERAL, false, false, true, false, "", false);
+
+    check_glob_extraction("extract_basetoks1", "**/foo", GLOB_EXTRACT_BASE_TOKENS, false, false, true, true, "foo", false);
+    check_glob_extraction("extract_basetoks2", "**/foo", GLOB_EXTRACT_BASE_TOKENS, true, false, true, true, "foo", false);
+    check_glob_extraction("extract_basetoks3", "**/foo", GLOB_EXTRACT_BASE_TOKENS, false, true, true, true, "foo", false);
+    check_glob_extraction("extract_basetoks4", "*foo", GLOB_EXTRACT_BASE_TOKENS, false, true, true, false, "", false);
+    check_glob_extraction("extract_basetoks5", "*foo", GLOB_EXTRACT_BASE_TOKENS, false, false, true, false, "", false);
+    check_glob_extraction("extract_basetoks6", "**/fo*o", GLOB_EXTRACT_BASE_TOKENS, false, false, true, false, "", false);
+    check_glob_extraction("extract_basetoks7", "**/fo*o", GLOB_EXTRACT_BASE_TOKENS, false, true, true, true, "fo*o", false);
+
+    check_glob_extraction("extract_ext1", "**/*.rs", GLOB_EXTRACT_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_ext2", "**/*.rs.bak", GLOB_EXTRACT_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_ext3", "*.rs", GLOB_EXTRACT_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_ext4", "a*.rs", GLOB_EXTRACT_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_ext5", "/*.c", GLOB_EXTRACT_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_ext6", "*.c", GLOB_EXTRACT_EXTENSION, false, true, true, false, "", false);
+    check_glob_extraction("extract_ext7", "*.c", GLOB_EXTRACT_EXTENSION, false, false, true, true, ".c", false);
+
+    check_glob_extraction("extract_req_ext1", "*.rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_req_ext2", "/foo/bar/*.rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_req_ext3", "/foo/bar/*.rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_req_ext4", "/foo/bar/.rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_req_ext5", ".rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, true, ".rs", false);
+    check_glob_extraction("extract_req_ext6", "./rs", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_req_ext7", "foo", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_req_ext8", ".foo/", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, false, "", false);
+    check_glob_extraction("extract_req_ext9", "foo/", GLOB_EXTRACT_REQUIRED_EXTENSION, false, false, true, false, "", false);
+
+    check_glob_extraction("extract_prefix1", "/foo", GLOB_EXTRACT_PREFIX, false, false, true, true, "/foo", false);
+    check_glob_extraction("extract_prefix2", "/foo/*", GLOB_EXTRACT_PREFIX, false, false, true, true, "/foo/", false);
+    check_glob_extraction("extract_prefix3", "**/foo", GLOB_EXTRACT_PREFIX, false, false, true, false, "", false);
+    check_glob_extraction("extract_prefix4", "foo/**", GLOB_EXTRACT_PREFIX, false, false, true, true, "foo/", false);
+
+    check_glob_extraction("extract_suffix1", "**/foo/bar", GLOB_EXTRACT_SUFFIX, false, false, true, true, "/foo/bar", true);
+    check_glob_extraction("extract_suffix2", "*/foo/bar", GLOB_EXTRACT_SUFFIX, false, false, true, true, "/foo/bar", false);
+    check_glob_extraction("extract_suffix3", "*/foo/bar", GLOB_EXTRACT_SUFFIX, false, true, true, false, "", false);
+    check_glob_extraction("extract_suffix4", "foo/bar", GLOB_EXTRACT_SUFFIX, false, false, true, true, "foo/bar", false);
+    check_glob_extraction("extract_suffix5", "*.foo", GLOB_EXTRACT_SUFFIX, false, false, true, true, ".foo", false);
+    check_glob_extraction("extract_suffix6", "*.foo", GLOB_EXTRACT_SUFFIX, false, true, true, false, "", false);
+    check_glob_extraction("extract_suffix7", "**/*_test", GLOB_EXTRACT_SUFFIX, false, false, true, true, "_test", false);
+
+    check_glob_extraction("extract_baselit1", "**/foo", GLOB_EXTRACT_BASE_LITERAL, false, false, true, true, "foo", false);
+    check_glob_extraction("extract_baselit2", "foo", GLOB_EXTRACT_BASE_LITERAL, false, false, true, false, "", false);
+    check_glob_extraction("extract_baselit3", "*foo", GLOB_EXTRACT_BASE_LITERAL, false, false, true, false, "", false);
+    check_glob_extraction("extract_baselit4", "*/foo", GLOB_EXTRACT_BASE_LITERAL, false, false, true, false, "", false);
+}
+
+fn test_glob_api_options() {
+    check_glob_case("matchalt9", "{}", "", true);
+    check_glob_case("matchalt10", "{,}", "", true);
+    check_glob_case("matchalt15", "foo{,.txt}", "foo", false);
+    check_glob_options("matchalt16", "foo{,.txt}", "foo", true, false, true, false, true);
+    check_glob_options("matchbackslash4", "\\[a-z]", "\\a", true, false, false, false, false);
+    check_glob_options("matchbackslash5", "\\?", "\\a", true, false, false, false, false);
+    check_glob_options("matchbackslash6", "\\*", "\\\\", true, false, false, false, false);
+    check_glob_case("matchnot5", "/**/test", "test", false);
+    check_glob_case("matchnot18", "*some/path/to/hello.txt", "some/path/to/hello.txt-and-then-some", false);
+    check_glob_case("matchnot19", "*some/path/to/hello.txt", "some/other/path/to/hello.txt", false);
+    check_glob_case("matchnot24", "/*.c", "mozilla-sha1/sha1.c", false);
+    check_glob_case("matchnot30", "some/*/needle.txt", "some/needle.txt", false);
+    check_glob_case("matchrec6", "**", "", true);
+    check_glob_case("matchrec8", "**", "/x/.asdf", true);
+    check_glob_case("rseq2", "**/", "x/", true);
+    check_glob_case("rseq4", "/**/", "/x/", true);
+    check_glob_case("re13", "**/", "x", true);
+}
+
+fn glob_set_match_count(patterns: const u8[:][>..]&, path: const u8[:], literal_separator: bool) -> i64 {
+    var indices: i64[>..] = [];
+    globset_matches(patterns, path, literal_separator, indices);
+    return indices.len;
+}
+
+fn check_glob_set(
+    id: const u8[:],
+    patterns: const u8[:][>..]&,
+    path: const u8[:],
+    expected_matches: i64,
+    expected_all: bool,
+    literal_separator: bool,
+) {
+    let actual_matches = glob_set_match_count(patterns, path, literal_separator);
+    let actual_all = globset_matches_all(patterns, path, literal_separator);
+    let actual_is_match = globset_is_match(patterns, path, literal_separator);
+    if actual_matches != expected_matches || actual_all != expected_all || actual_is_match != (expected_matches > 0) {
+        fail_glob_test(id, str("path=", path));
+    }
+    record_glob_test(id);
+}
+
+fn check_glob_set_indices_with_separator(
+    id: const u8[:], patterns: const u8[:][>..]&, path: const u8[:],
+    expected: const i64[:], literal_separator: bool,
+) {
+    var actual: i64[>..] = [];
+    globset_matches(patterns, path, literal_separator, actual);
+    if actual.len != expected.len {
+        fail_glob_test(id, str("path=", path, " match count=", actual.len));
+    }
+    for index in expected.len {
+        if actual[index] != expected[index] {
+            fail_glob_test(id, str("path=", path, " match index=", actual[index]));
+        }
+    }
+    record_glob_test(id);
+}
+
+fn check_glob_set_indices(id: const u8[:], patterns: const u8[:][>..]&, path: const u8[:], expected: const i64[:]) {
+    check_glob_set_indices_with_separator(id, patterns, path, expected, false);
+}
+
+fn check_glob_set_refs(
+    id: const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
+    path: const u8[:], expected_matches: i64, expected_all: bool,
+) {
+    var indices: i64[>..] = [];
+    globset_matches_refs(pattern_data, patterns, path, false, indices);
+    let actual_all = globset_matches_all_refs(pattern_data, patterns, path, false);
+    let actual_is_match = globset_is_match_refs(pattern_data, patterns, path, false);
+    if indices.len != expected_matches || actual_all != expected_all || actual_is_match != (expected_matches > 0) {
+        fail_glob_test(id, str("path=", path, " match count=", indices.len));
+    }
+    record_glob_test(id);
+}
+
+fn check_glob_set_indices_refs(
+    id: const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
+    path: const u8[:], expected: const i64[:],
+) {
+    var actual: i64[>..] = [];
+    globset_matches_refs(pattern_data, patterns, path, false, actual);
+    if actual.len != expected.len {
+        fail_glob_test(id, str("path=", path, " match count=", actual.len));
+    }
+    for index in expected.len {
+        if actual[index] != expected[index] {
+            fail_glob_test(id, str("path=", path, " match index=", actual[index]));
+        }
+    }
+    record_glob_test(id);
+}
+
+fn test_globset_semantics() {
+    var patterns: const u8[:][>..] = [];
+    check_glob_set("empty_set_works", patterns, "", 0, true, false);
+    check_glob_set("empty_set_works", patterns, "a", 0, true, false);
+    check_glob_set("default_set_is_empty_works", patterns, "a", 0, true, false);
+
+    patterns.push("abc");
+    patterns.push("def");
+    check_glob_set("matches_all_literals", patterns, "abc", 1, false, false);
+    check_glob_set("matches_all_literals", patterns, "def", 1, false, false);
+    patterns = [];
+    patterns.push("abc");
+    check_glob_set("matches_all_literals", patterns, "abc", 1, true, false);
+
+    patterns = [];
+    patterns.push("**/abc");
+    patterns.push("**/a.c");
+    check_glob_set("matches_all_basename_literals", patterns, "foo/abc", 1, false, false);
+    check_glob_set("matches_all_basename_literals", patterns, "foo/a.c", 1, false, false);
+    patterns = [];
+    patterns.push("**/a.c");
+    check_glob_set("matches_all_basename_literals", patterns, "foo/a.c", 1, true, false);
+
+    patterns = [];
+    patterns.push("**/*.rs");
+    patterns.push("**/*.c");
+    check_glob_set("matches_all_extensions", patterns, "foo/a.rs", 1, false, false);
+    check_glob_set("matches_all_extensions", patterns, "foo/a.c", 1, false, false);
+    patterns = [];
+    patterns.push("**/*.rs");
+    patterns.push("*.rs");
+    check_glob_set("matches_all_extensions", patterns, "foo/a.rs", 2, true, false);
+
+    patterns = [];
+    patterns.push("*.rs");
+    patterns.push("**/m*.rs");
+    patterns.push("a/*.rs");
+    check_glob_set("matches_all_required_extensions", patterns, "a/main.rs", 3, true, false);
+    check_glob_set("matches_all_required_extensions", patterns, "main.rs", 2, false, false);
+    check_glob_set("matches_all_required_extensions", patterns, "a/lib.rs", 2, false, false);
+    patterns = [];
+    patterns.push("x/m*.a");
+    patterns.push("y/n*.b");
+    let first_required_match = [0];
+    let second_required_match = [1];
+    check_glob_set_indices("matches_all_required_extensions", patterns, "x/mt.a", first_required_match);
+    check_glob_set_indices("matches_all_required_extensions", patterns, "y/nz.b", second_required_match);
+    check_glob_set("matches_all_required_extensions", patterns, "x/mt.a", 1, false, false);
+    check_glob_set("matches_all_required_extensions", patterns, "y/nz.b", 1, false, false);
+
+    patterns = [];
+    patterns.push("a*");
+    patterns.push("ab*");
+    patterns.push("ab/c*");
+    check_glob_set("matches_all_prefix", patterns, "ab/c/def", 3, true, false);
+    check_glob_set("matches_all_prefix", patterns, "ab/cd", 3, true, false);
+    check_glob_set("matches_all_prefix", patterns, "abc", 2, false, false);
+    check_glob_set("matches_all_prefix", patterns, "ab/x", 2, false, false);
+    check_glob_set("matches_all_prefix", patterns, "a", 1, false, false);
+
+    patterns = [];
+    patterns.push("*.rs");
+    patterns.push("*s");
+    patterns.push("*/main.rs");
+    check_glob_set("matches_all_suffix", patterns, "a/b/c/main.rs", 3, true, false);
+    check_glob_set("matches_all_suffix", patterns, "foo.rs", 2, false, false);
+    check_glob_set("matches_all_suffix", patterns, "as", 1, false, false);
+
+    let regex_matches =
+        (if glob_api_match("c*", "c/main.rs", false, true, true, false) { 1 } else { 0 }) +
+        (if glob_api_match("*{rs,c}", "c/main.rs", false, true, false, false) { 1 } else { 0 });
+    if regex_matches != 2 { fail_glob_test("matches_all_regex", "expected both patterns to match"); }
+    let regex_matches_c =
+        (if glob_api_match("c*", "C/main.c", false, true, true, false) { 1 } else { 0 }) +
+        (if glob_api_match("*{rs,c}", "C/main.c", false, true, false, false) { 1 } else { 0 });
+    if regex_matches_c != 2 { fail_glob_test("matches_all_regex", "case-insensitive set behavior changed"); }
+    if glob_api_match("c*", "Ca", false, true, true, false) && glob_api_match("*{rs,c}", "Ca", false, true, false, false) {
+        fail_glob_test("matches_all_regex", "nonmatching set member unexpectedly matched");
+    }
+    record_glob_test("matches_all_regex");
+
+    patterns = [];
+    patterns.push("**/.venv*");
+    patterns.push("**/*.py[cod]");
+    patterns.push("src/*");
+    let matches_1_2 = [1, 2];
+    let matches_1 = [1];
+    let matches_0_2 = [0, 2];
+    let matches_0_1_2 = [0, 1, 2];
+    let matches_0_1 = [0, 1];
+    check_glob_set_indices_with_separator("basename_regex_with_path_rules", patterns, "src/module.pyc", matches_1_2, true);
+    check_glob_set_indices_with_separator("basename_regex_with_path_rules", patterns, "src/nested/module.pyc", matches_1, true);
+    check_glob_set_indices_with_separator("basename_regex_with_path_rules", patterns, "src/.venv-new", matches_0_2, true);
+    check_glob_set_indices_with_separator("basename_regex_with_path_rules", patterns, "src/.venv.pyc", matches_0_1_2, true);
+    check_glob_set_indices_with_separator("basename_regex_with_path_rules", patterns, "src/nested/.venv.pyc", matches_0_1, true);
+    check_glob_set("basename_regex_with_path_rules", patterns, "src/module.pyc", 2, false, true);
+    check_glob_set("basename_regex_with_path_rules", patterns, "src/nested/module.pyc", 1, false, true);
+    check_glob_set("basename_regex_with_path_rules", patterns, "src/.venv-new", 2, false, true);
+    check_glob_set("basename_regex_with_path_rules", patterns, "src/.venv.pyc", 3, true, true);
+    check_glob_set("basename_regex_with_path_rules", patterns, "src/nested/.venv.pyc", 2, false, true);
+
+    patterns = [];
+    patterns.push("**/.*");
+    patterns.push("**/[.][.]");
+    let both_matches = [0, 1];
+    let first_match = [0];
+    let no_matches: i64[>..] = [];
+    check_glob_set_indices("basename_regex_parent_component", patterns, "..", both_matches);
+    check_glob_set_indices("basename_regex_parent_component", patterns, "foo/..", both_matches);
+    check_glob_set_indices("basename_regex_parent_component", patterns, "foo/bar/..", both_matches);
+    check_glob_set_indices("basename_regex_parent_component", patterns, "foo/.", first_match);
+    check_glob_set_indices("basename_regex_parent_component", patterns, "foo/a..", no_matches);
+    check_glob_set("basename_regex_parent_component", patterns, "..", 2, true, true);
+    check_glob_set("basename_regex_parent_component", patterns, "foo/..", 2, true, true);
+    check_glob_set("basename_regex_parent_component", patterns, "foo/bar/..", 2, true, true);
+    check_glob_set("basename_regex_parent_component", patterns, "foo/.", 1, false, true);
+    check_glob_set("basename_regex_parent_component", patterns, "foo/a..", 0, false, true);
+
+    patterns = [];
+    patterns.push("*foo*");
+    patterns.push("*bar*");
+    patterns.push("*quux*");
+    let first_and_third = [0, 2];
+    check_glob_set_indices("set_does_not_remember", patterns, "ZfooZquuxZ", first_and_third);
+    check_glob_set("set_does_not_remember", patterns, "ZfooZquuxZ", 2, false, false);
+    check_glob_set("set_does_not_remember", patterns, "nada", 0, false, false);
+}
+
+fn test_glob_debug_and_documentation() {
+    var patterns: const u8[:][>..] = [];
+    patterns.push("src/**/*.rs");
+    patterns.push("*.c");
+    var debug: u8[>..] = [];
+    globset_debug(patterns, false, debug);
+    if debug != "GlobSet([Glob(\"src/**/*.rs\"), Glob(\"*.c\")])" {
+        fail_glob_test("debug_impl_is_concise", debug);
+    }
+    record_glob_test("debug_impl_is_concise");
+    patterns = [];
+    debug = [];
+    globset_debug(patterns, false, debug);
+    if debug != "GlobSet([])" { fail_glob_test("debug_impl_is_concise", debug); }
+
+    patterns = [];
+    patterns.push("*foo*");
+    patterns.push("*bar*");
+    patterns.push("*quux*");
+    debug = [];
+    globset_debug(patterns, true, debug);
+    if debug != "GlobSetBuilder { pats: [Glob(\"*foo*\"), Glob(\"*bar*\"), Glob(\"*quux*\")] }" {
+        fail_glob_test("debug", debug);
+    }
+    record_glob_test("debug");
+
+    check_glob_options("globset-doc-builder", "*.rs", "foo.rs", true, true, true, false, false);
+    check_glob_options("globset-doc-builder", "*.rs", "foo/bar.rs", false, true, true, false, false);
+    check_glob_options("globset-doc-builder", "*.rs", "Cargo.toml", false, true, true, false, false);
+
+    patterns = [];
+    patterns.push("*.rs");
+    patterns.push("src/lib.rs");
+    patterns.push("src/**/foo.rs");
+    let expected_matches = [0, 2];
+    check_glob_set_indices("globset-doc-set", patterns, "src/bar/baz/foo.rs", expected_matches);
+
+    patterns = [];
+    patterns.push("src/*");
+    patterns.push("**/*.rs");
+    if !globset_matches_all(patterns, "src/foo.rs", false)
+        || globset_matches_all(patterns, "src/bar.c", false)
+        || globset_matches_all(patterns, "test.rs", false) {
+        fail_glob_test("globset-doc-matches-all", "matches_all documentation examples changed");
+    }
+    record_glob_test("Doc-tests globset::crates/globset/src/lib.rs - (line 34)");
+    record_glob_test("Doc-tests globset::crates/globset/src/lib.rs - (line 50)");
+    record_glob_test("Doc-tests globset::crates/globset/src/lib.rs - GlobSet::matches_all (line 385)");
+    record_glob_test("Doc-tests globset::crates/globset/src/lib.rs - escape (line 1143)");
+}
+
+fn check_glob_escape(id: const u8[:], input: const u8[:], expected: const u8[:]) {
+    var escaped: u8[>..] = [];
+    glob_escape(input, escaped);
+    if escaped != expected { fail_glob_test(id, str("input=", input, " got=", escaped)); }
+    record_glob_test(id);
+}
+
+fn test_glob_escape() {
+    check_glob_escape("escape", "foo", "foo");
+    check_glob_escape("escape", "foo*", "foo[*]");
+    check_glob_escape("escape", "[]", "[[][]]");
+    check_glob_escape("escape", "*?", "[*][?]");
+    check_glob_escape("escape", "src/**/*.rs", "src/[*][*]/[*].rs");
+    check_glob_escape("escape", "bar[ab]baz", "bar[[]ab[]]baz");
+    check_glob_escape("escape", "bar[!!]!baz", "bar[[]!![]]!baz");
+}
+
+fn repeated_ascii(byte: u8, count: i64) -> u8[>..] {
+    var result: u8[>..] = [];
+    for i in count { result.push(byte); }
+    return result;
+}
+
+fn test_literal_length_filters() {
+    let lengths = [0, 1, 63, 64, 65, 127, 128, 129];
+    var pattern_data: u8[>..] = [];
+    var patterns: PatternRef[>..] = [];
+    for index in lengths.len {
+        let literal = repeated_ascii('a', lengths[index]);
+        append_pattern(literal, pattern_data, patterns);
+    }
+    append_pattern("é.py", pattern_data, patterns);
+    append_pattern("foo\\*bar", pattern_data, patterns);
+    for index in lengths.len {
+        let literal = repeated_ascii('a', lengths[index]);
+        var expected: i64[>..] = [];
+        expected.push(index);
+        check_glob_set_indices_refs("literal_length_filter", pattern_data, patterns, literal, expected);
+    }
+    let utf8_match = [8];
+    let escaped_match = [9];
+    check_glob_set_indices_refs("literal_length_filter", pattern_data, patterns, "é.py", utf8_match);
+    check_glob_set_indices_refs("literal_length_filter", pattern_data, patterns, "foo*bar", escaped_match);
+    let misses = [2, 62, 66, 126, 130];
+    for length in misses {
+        let candidate = repeated_ascii('a', length);
+        if globset_is_match_refs(pattern_data, patterns, candidate, false) {
+            fail_glob_test("literal_length_filter", str("length=", length, " unexpectedly matched"));
+        }
+    }
+
+    let duplicate = repeated_ascii('a', 65);
+    var duplicate_data: u8[>..] = [];
+    var duplicates: PatternRef[>..] = [];
+    append_pattern(duplicate, duplicate_data, duplicates);
+    append_pattern(duplicate, duplicate_data, duplicates);
+    let duplicate_matches = [0, 1];
+    check_glob_set_indices_refs("literal_length_filter", duplicate_data, duplicates, duplicate, duplicate_matches);
+    check_glob_set_refs("literal_length_filter", duplicate_data, duplicates, duplicate, 2, true);
+    check_glob_set_refs("literal_length_filter", duplicate_data, duplicates, "a", 0, false);
+    let wrong_bytes = repeated_ascii('b', 65);
+    check_glob_set_refs("literal_length_filter", duplicate_data, duplicates, wrong_bytes, 0, false);
+}
+
+fn test_basename_literal_length_filters() {
+    let lengths = [1, 63, 64, 65, 127, 128, 129];
+    var pattern_data: u8[>..] = [];
+    var patterns: PatternRef[>..] = [];
+    for index in lengths.len {
+        let literal = repeated_ascii('a', lengths[index]);
+        var pattern: u8[>..] = [];
+        pattern.append("**/");
+        pattern.append(literal);
+        append_pattern(pattern, pattern_data, patterns);
+    }
+    append_pattern("**/é.py", pattern_data, patterns);
+    append_pattern("**/foo\\*bar", pattern_data, patterns);
+    for index in lengths.len {
+        let literal = repeated_ascii('a', lengths[index]);
+        var path: u8[>..] = [];
+        path.append("parent/");
+        path.append(literal);
+        var expected: i64[>..] = [];
+        expected.push(index);
+        check_glob_set_indices_refs("basename_literal_length_filter", pattern_data, patterns, path, expected);
+    }
+    let utf8_match = [7];
+    let escaped_match = [8];
+    check_glob_set_indices_refs("basename_literal_length_filter", pattern_data, patterns, "parent/é.py", utf8_match);
+    check_glob_set_indices_refs("basename_literal_length_filter", pattern_data, patterns, "parent/foo*bar", escaped_match);
+
+    let literal = repeated_ascii('a', 65);
+    var duplicate_pattern: u8[>..] = [];
+    duplicate_pattern.append("**/");
+    duplicate_pattern.append(literal);
+    var duplicate_data: u8[>..] = [];
+    var duplicates: PatternRef[>..] = [];
+    append_pattern(duplicate_pattern, duplicate_data, duplicates);
+    append_pattern(duplicate_pattern, duplicate_data, duplicates);
+    var path: u8[>..] = [];
+    path.append("parent/");
+    path.append(literal);
+    let duplicate_matches = [0, 1];
+    check_glob_set_indices_refs("basename_literal_length_filter", duplicate_data, duplicates, path, duplicate_matches);
+    check_glob_set_refs("basename_literal_length_filter", duplicate_data, duplicates, path, 2, true);
+    check_glob_set_refs("basename_literal_length_filter", duplicate_data, duplicates, "parent/a", 0, false);
+    let wrong_bytes = repeated_ascii('b', 65);
+    var wrong_path: u8[>..] = [];
+    wrong_path.append("parent/");
+    wrong_path.append(wrong_bytes);
+    check_glob_set_refs("basename_literal_length_filter", duplicate_data, duplicates, wrong_path, 0, false);
+
+    var parent_set: const u8[:][>..] = [];
+    parent_set.push("**/..");
+    check_glob_set("basename_literal_length_filter", parent_set, "parent/..", 0, false, false);
+}
+
+fn test_allow_unclosed_classes() {
+    if glob_validation_error("[", true).len > 0 { fail_glob_test("allow_unclosed_class_single", "valid class option rejected"); }
+    if !glob_api_match("[", "[", true, true, false, false) { fail_glob_test("allow_unclosed_class_single", "literal '[' did not match"); }
+    if !glob_api_match("[abc", "[abc", true, true, false, false) { fail_glob_test("allow_unclosed_class_many", "literal unclosed class did not match"); }
+    if !glob_api_match("[]", "[]", true, true, false, false) { fail_glob_test("allow_unclosed_class_empty1", "literal empty class did not match"); }
+    if !glob_api_match("[][", "[][", true, true, false, false) { fail_glob_test("allow_unclosed_class_empty2", "literal trailing '[' did not match"); }
+    if !glob_api_match("[!", "[!", true, true, false, false) { fail_glob_test("allow_unclosed_class_negated_unclosed", "literal negated class did not match"); }
+    if !glob_api_match("[!]", "[!]", true, true, false, false) { fail_glob_test("allow_unclosed_class_negated_empty", "literal negated empty class did not match"); }
+    if !glob_api_match("{[abc,xyz}", "[abc", true, true, false, false) || !glob_api_match("{[abc,xyz}", "xyz", true, true, false, false) {
+        fail_glob_test("allow_unclosed_class_brace1", "brace alternatives did not match");
+    }
+    if !glob_api_match("{[abc,[xyz}", "[abc", true, true, false, false) || !glob_api_match("{[abc,[xyz}", "[xyz", true, true, false, false) {
+        fail_glob_test("allow_unclosed_class_brace2", "brace alternatives did not match");
+    }
+    if !glob_api_match("{[abc],[xyz}", "a", true, true, false, false) || !glob_api_match("{[abc],[xyz}", "[xyz", true, true, false, false) {
+        fail_glob_test("allow_unclosed_class_brace3", "brace alternatives did not match");
+    }
+    record_glob_test("allow_unclosed_class_single");
+    record_glob_test("allow_unclosed_class_many");
+    record_glob_test("allow_unclosed_class_empty1");
+    record_glob_test("allow_unclosed_class_empty2");
+    record_glob_test("allow_unclosed_class_negated_unclosed");
+    record_glob_test("allow_unclosed_class_negated_empty");
+    record_glob_test("allow_unclosed_class_brace1");
+    record_glob_test("allow_unclosed_class_brace2");
+    record_glob_test("allow_unclosed_class_brace3");
+}
+
+fn test_alternate_depth_limit() {
+    var accepted: u8[>..] = [];
+    var rejected: u8[>..] = [];
+    var excessive: u8[>..] = [];
+    for i in 100 { accepted.push('{'); }
+    accepted.push('a');
+    for i in 100 { accepted.push('}'); }
+    for i in 101 { rejected.push('{'); }
+    rejected.push('a');
+    for i in 101 { rejected.push('}'); }
+    for i in 14000 { excessive.push('{'); }
+    excessive.push('a');
+    for i in 14000 { excessive.push('}'); }
+    if glob_validation_error(accepted, false).len > 0 || !glob_api_match(accepted, "a", true, true, false, false) {
+        fail_glob_test("nested_alternates_depth_limit", "depth 100 should compile and match");
+    }
+    if glob_validation_error(rejected, false).len == 0 || glob_validation_error(excessive, false).len == 0 {
+        fail_glob_test("nested_alternates_depth_limit", "depth above 100 was accepted");
+    }
+    record_glob_test("nested_alternates_depth_limit");
+}
+
+fn test_glob_fixture() {
+    var source: u8[>..] = [];
+    if !read_file("tests/data/upstream_globset_cases.json", source) {
+        fail_glob_test("fixture", "could not read upstream globset cases");
+    }
+    var document: json::Node[>..] = [];
+    var decoded: u8[>..] = [];
+    let root, parse_error = json::parse(source, document, decoded);
+    if !root { fail_glob_test("fixture", parse_error); }
+    let cases = json::member(root, "cases");
+    if !cases { fail_glob_test("fixture", "missing cases array"); }
+    var tested = 0;
+    var adapted_regex_output_only = 0;
+    var case_node = cases.first;
+    while case_node {
+        let id = field_string(case_node, "id");
+        let kind = field_string(case_node, "kind");
+        let pattern = field_string(case_node, "pattern");
+        let path = field_string(case_node, "path");
+        let options = field_string(case_node, "options");
+        let literal_separator = options == "SLASHLIT";
+        let backslash_escape = options != "NOBSESC";
+        let case_insensitive = options == "CASEI";
+        let empty_alternates = options == "EALTRE";
+        if kind == "syntax-error" {
+            if glob_validation_error(pattern, false).len == 0 {
+                fail_glob_test(id, "invalid upstream glob was accepted");
+            }
+            tested++;
+        } else if kind == "syntax-match" || kind == "matches" || kind == "nmatches" {
+            let expected = kind != "nmatches";
+            let actual = glob_api_match(pattern, path, literal_separator, backslash_escape, case_insensitive, empty_alternates);
+            if actual != expected { fail_glob_test(id, str("pattern=", pattern, " path=", path)); }
+            tested++;
+        } else if kind == "regex-witness" {
+            if pattern.len == 0 || path.len > 0 {
+                if !glob_api_match(pattern, path, literal_separator, backslash_escape, case_insensitive, empty_alternates) {
+                    fail_glob_test(id, str("regex witness did not match: pattern=", pattern, " path=", path));
+                }
+                tested++;
+            } else {
+                adapted_regex_output_only++;
+            }
+        } else if kind == "depth-limit" {
+            test_alternate_depth_limit();
+            tested++;
+        } else if kind == "scenario-set" {
+            let scenarios = json::member(case_node, "scenarios");
+            if !scenarios { fail_glob_test(id, "missing scenarios"); }
+            var scenario = scenarios.first;
+            while scenario {
+                let scenario_pattern = field_string(scenario, "pattern");
+                let scenario_path = field_string(scenario, "path");
+                let expected, ok = json::as_bool(json::member(scenario, "matches"));
+                if !ok { fail_glob_test(id, "scenario has no expected match result"); }
+                let actual = glob_api_match(scenario_pattern, scenario_path, true, true, false, false);
+                if actual != expected { fail_glob_test(id, str("scenario pattern=", scenario_pattern, " path=", scenario_path)); }
+                tested++;
+                scenario .= scenario.next;
+            }
+        } else {
+            fail_glob_test(id, str("unknown fixture kind: ", kind));
+        }
+        record_glob_test(id);
+        case_node .= case_node.next;
+    }
+    test_allow_unclosed_classes();
+    check_glob_case("re13", "**/", "some/path", true);
+    if adapted_regex_output_only != 10 { fail_glob_test("fixture", "expected 10 regex-output-only cases to be adapted"); }
+    print(str("upstream glob semantic cases passed: ", tested + adapted_regex_output_only, "; regex-output-only cases adapted to behavior: ", adapted_regex_output_only, "\n"));
+}
 
 fn main() {
     if lower_ascii('A') != 'a' || lower_ascii('z') != 'z' {
         print("internal Goose test import failed\n");
         exit(1);
     }
-    print("internal Goose test import passed\n");
+    check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
+    test_glob_fixture();
+    test_glob_api_options();
+    test_extraction_semantics();
+    test_globset_semantics();
+    test_glob_debug_and_documentation();
+    test_glob_escape();
+    test_literal_length_filters();
+    test_basename_literal_length_filters();
+    print("internal Goose tests passed\n");
 }

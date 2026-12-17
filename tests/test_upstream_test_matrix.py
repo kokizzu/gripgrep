@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.upstream_test_matrix import (
     is_codec_bootstrap_scratch,
+    coverage_section,
     make_matrix,
     unit_doc_coverage_key,
+    update_glob_internal_test_results,
     update_glob_port_results,
     update_integration_results,
     update_narrow_test_result,
@@ -261,7 +263,7 @@ class GlobPortResultTests(unittest.TestCase):
             result = matrix.read_text(encoding="utf-8")
             self.assertIn("| Rust unit/doc | ported | pass |", result)
             self.assertIn("| Rust unit/doc | internal-only | not-applicable |", result)
-            self.assertIn("Coverage: glob-api-internals", result)
+            self.assertIn("Coverage: glob-internal-tests", result)
 
     def test_keeps_failing_glob_case_pending(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-glob-matrix-test-") as temporary:
@@ -278,6 +280,65 @@ class GlobPortResultTests(unittest.TestCase):
             }), encoding="utf-8")
             self.assertEqual(update_glob_port_results(matrix, report), (0, 0, 1))
             self.assertIn("| Rust unit/doc | pending | fail |", matrix.read_text(encoding="utf-8"))
+
+
+class GlobInternalTestResultTests(unittest.TestCase):
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = [
+            "| `unittests src/lib.rs [globset-test]::glob::tests::extract_basename1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-internals |",
+            "| `Doc-tests globset::crates/globset/src/lib.rs - (line 34)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: glob-api-internals |",
+            "| `unittests src/lib.rs [globset-test]::glob::tests::literal1` | Rust unit/doc | ported | pass | pass | Coverage: glob-filtering |",
+        ]
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"glob-internal-tests", "glob-filtering"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_only_observed_glob_internal_rows_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-glob-internal-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(
+                "GLOBTEST extract_basename1\n"
+                "GLOBTEST Doc-tests globset::crates/globset/src/lib.rs - (line 34)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_glob_internal_test_results(matrix, report, expected_count=2), 2)
+            result = matrix.read_text(encoding="utf-8")
+            self.assertIn("| Rust unit/doc | ported | pass | pass | Coverage: glob-internal-tests |", result)
+            self.assertIn("| Rust unit/doc | ported | pass | pass | Coverage: glob-filtering |", result)
+            self.assertIn("| `glob-internal-tests` |", result)
+            self.assertNotIn("| `glob-api-internals` |", result)
+            self.assertNotIn("| `glob-internals` |", result)
+
+    def test_missing_goose_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-glob-internal-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("GLOBTEST extract_basename1\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_glob_internal_test_results(matrix, report, expected_count=2)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+    def test_rejects_a_matrix_for_a_different_upstream_revision(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-glob-internal-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            matrix.write_text(matrix.read_text(encoding="utf-8").replace(
+                "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f", "other-revision"
+            ), encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "pinned ripgrep revision"):
+                update_glob_internal_test_results(matrix, report, expected_count=2)
 
 
 class UnitDocResultTests(unittest.TestCase):

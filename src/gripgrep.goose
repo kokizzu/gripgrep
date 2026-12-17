@@ -5176,7 +5176,14 @@ fn glob_class_contains(class: const u8[:], byte: u8) -> bool {
     return if negate { !found } else { found };
 }
 
-recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const u8[:], text_at: i64) -> bool {
+recursive fn glob_match_from_options(
+    pattern:           const u8[:],
+    pattern_at:        i64,
+    text:              const u8[:],
+    text_at:           i64,
+    literal_separator: bool,
+    backslash_escape:  bool,
+) -> bool {
     if pattern_at >= pattern.len { return text_at == text.len; }
     let current = pattern[pattern_at];
     if current == '*' {
@@ -5185,50 +5192,55 @@ recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const 
             let next_pattern = pattern_at + 2;
             if next_pattern < pattern.len && pattern[next_pattern] == '/' {
                 let after_separator = next_pattern + 1;
-                if glob_match_from(pattern, after_separator, text, text_at) { return true; }
+                if after_separator >= pattern.len { return true; }
+                if glob_match_from_options(pattern, after_separator, text, text_at, literal_separator, backslash_escape) { return true; }
                 var scan = text_at;
                 while scan < text.len {
-                    if text[scan] == '/' && glob_match_from(pattern, after_separator, text, scan + 1) { return true; }
+                    if text[scan] == '/' && glob_match_from_options(pattern, after_separator, text, scan + 1, literal_separator, backslash_escape) { return true; }
                     scan += 1;
                 }
                 return false;
             }
-            if glob_match_from(pattern, next_pattern, text, text_at) { return true; }
+            if glob_match_from_options(pattern, next_pattern, text, text_at, literal_separator, backslash_escape) { return true; }
             var scan = text_at;
             while scan < text.len {
                 scan += 1;
-                if glob_match_from(pattern, next_pattern, text, scan) { return true; }
+                if glob_match_from_options(pattern, next_pattern, text, scan, literal_separator, backslash_escape) { return true; }
             }
             return false;
         }
-        if glob_match_from(pattern, pattern_at + 1, text, text_at) { return true; }
+        if glob_match_from_options(pattern, pattern_at + 1, text, text_at, literal_separator, backslash_escape) { return true; }
         var scan = text_at;
-        while scan < text.len && text[scan] != '/' {
+        while scan < text.len && (!literal_separator || text[scan] != '/') {
             scan += 1;
-            if glob_match_from(pattern, pattern_at + 1, text, scan) { return true; }
+            if glob_match_from_options(pattern, pattern_at + 1, text, scan, literal_separator, backslash_escape) { return true; }
         }
         return false;
     }
     if text_at >= text.len { return false; }
     if current == '?' {
-        if text[text_at] == '/' { return false; }
-        return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
+        if literal_separator && text[text_at] == '/' { return false; }
+        return glob_match_from_options(pattern, pattern_at + 1, text, text_at + 1, literal_separator, backslash_escape);
     }
     if current == '[' {
         let close = find_glob_class_end(pattern, pattern_at);
-        if close >= 0 && text[text_at] != '/' {
+        if close >= 0 && (!literal_separator || text[text_at] != '/') {
             if glob_class_contains(pattern[pattern_at + 1..close], text[text_at]) {
-                return glob_match_from(pattern, close + 1, text, text_at + 1);
+                return glob_match_from_options(pattern, close + 1, text, text_at + 1, literal_separator, backslash_escape);
             }
             return false;
         }
     }
-    if current == '\\' && pattern_at + 1 < pattern.len {
+    if backslash_escape && current == '\\' && pattern_at + 1 < pattern.len {
         if text[text_at] != pattern[pattern_at + 1] { return false; }
-        return glob_match_from(pattern, pattern_at + 2, text, text_at + 1);
+        return glob_match_from_options(pattern, pattern_at + 2, text, text_at + 1, literal_separator, backslash_escape);
     }
     if text[text_at] != current { return false; }
-    return glob_match_from(pattern, pattern_at + 1, text, text_at + 1);
+    return glob_match_from_options(pattern, pattern_at + 1, text, text_at + 1, literal_separator, backslash_escape);
+}
+
+recursive fn glob_match_from(pattern: const u8[:], pattern_at: i64, text: const u8[:], text_at: i64) -> bool {
+    return glob_match_from_options(pattern, pattern_at, text, text_at, true, true);
 }
 
 fn glob_match_case(pattern: const u8[:], text: const u8[:], case_insensitive: bool) -> bool {
@@ -13432,7 +13444,7 @@ fn find_glob_brace_group(pattern: const u8[:]) -> i64, i64 {
             if byte == ']' { in_class = false; }
             continue;
         }
-        if byte == '[' { in_class = true; }
+        if byte == '[' && find_glob_class_end(pattern, index) >= 0 { in_class = true; }
         else if byte == '{' {
             if depth == 0 { opening = index; }
             depth += 1;
@@ -13458,7 +13470,10 @@ fn find_glob_brace_separator(pattern: const u8[:], close: i64, start: i64) -> i6
             index += 1;
             continue;
         }
-        if byte == '[' { in_class = true; }
+        if byte == '[' {
+            let class_end = find_glob_class_end(pattern, index);
+            if class_end >= 0 && class_end < close { in_class = true; }
+        }
         else if byte == '{' { depth += 1; }
         else if byte == '}' { depth -= 1; }
         else if byte == ',' && depth == 0 { return index; }
@@ -13544,7 +13559,10 @@ fn glob_validation_error(pattern: const u8[:], allow_unclosed_class: bool) -> co
     return "";
 }
 
-fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: PatternRef[>..]&) {
+fn expand_glob_alternatives_with_options(
+    pattern: const u8[:],
+    output:  u8[>..]&, references: PatternRef[>..]&, allow_empty_alternates: bool,
+) {
     var pending:      u8[>..]         = [];
     var pending_refs: PatternRef[>..] = [];
     pending.append(pattern);
@@ -13566,7 +13584,7 @@ fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: 
             var expanded_any = false;
             while alternate_start <= close {
                 let separator = find_glob_brace_separator(candidate, close, alternate_start);
-                if separator > alternate_start {
+                if separator > alternate_start || allow_empty_alternates {
                     var expanded: u8[>..] = [];
                     expanded.append(candidate[..opening]);
                     expanded.append(candidate[alternate_start..separator]);
@@ -13592,6 +13610,377 @@ fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: 
         }
         cursor += 1;
     }
+}
+
+fn expand_glob_alternatives(pattern: const u8[:], output: u8[>..]&, references: PatternRef[>..]&) {
+    expand_glob_alternatives_with_options(pattern, output, references, false);
+}
+
+fn glob_match_with_options(
+    pattern:                const u8[:],
+    path:                   const u8[:],
+    literal_separator:      bool,
+    backslash_escape:       bool,
+    case_insensitive:       bool,
+    allow_empty_alternates: bool,
+) -> bool {
+    var expanded_data: u8[>..]         = [];
+    var expanded_refs: PatternRef[>..] = [];
+    expand_glob_alternatives_with_options(pattern, expanded_data, expanded_refs, allow_empty_alternates);
+    var folded_pattern: u8[>..] = [];
+    var folded_path:    u8[>..] = [];
+    if case_insensitive {
+        for byte in path { folded_path.push(lower_ascii(byte)); }
+    }
+    for reference in expanded_refs {
+        let candidate = expanded_data[reference.Start..reference.Start + reference.Length];
+        if case_insensitive {
+            folded_pattern = [];
+            for byte in candidate { folded_pattern.push(lower_ascii(byte)); }
+            if glob_match_from_options(folded_pattern, 0, folded_path, 0, literal_separator, backslash_escape) { return true; }
+        } else if glob_match_from_options(candidate, 0, path, 0, literal_separator, backslash_escape) {
+            return true;
+        }
+    }
+    return false;
+}
+
+fn glob_escape_pattern(pattern: const u8[:], output: u8[>..]&) {
+    for byte in pattern {
+        if byte == '*' { output.append("[*]"); }
+        else if byte == '?' { output.append("[?]"); }
+        else if byte == '[' { output.append("[[]"); }
+        else if byte == ']' { output.append("[]]"); }
+        else { output.push(byte); }
+    }
+}
+
+struct GlobStrategyToken {
+    Kind:          i64,
+    Start:         i64,
+    Length:        i64,
+    Negated:       bool,
+    ContainsSlash: bool,
+}
+
+const GLOB_TOKEN_LITERAL = 0;
+const GLOB_TOKEN_ANY = 1;
+const GLOB_TOKEN_STAR = 2;
+const GLOB_TOKEN_RECURSIVE_PREFIX = 3;
+const GLOB_TOKEN_RECURSIVE_SUFFIX = 4;
+const GLOB_TOKEN_RECURSIVE = 5;
+const GLOB_TOKEN_CLASS = 6;
+const GLOB_TOKEN_ALTERNATES = 7;
+
+const GLOB_EXTRACT_BASE_TOKENS = 1;
+const GLOB_EXTRACT_BASE_LITERAL = 2;
+const GLOB_EXTRACT_LITERAL = 3;
+const GLOB_EXTRACT_EXTENSION = 4;
+const GLOB_EXTRACT_REQUIRED_EXTENSION = 5;
+const GLOB_EXTRACT_PREFIX = 6;
+const GLOB_EXTRACT_SUFFIX = 7;
+
+fn glob_tokenize_for_strategy(pattern: const u8[:], backslash_escape: bool, tokens: GlobStrategyToken[>..]&) {
+    var index = 0;
+    while index < pattern.len {
+        let byte = pattern[index];
+        if backslash_escape && byte == '\\' && index + 1 < pattern.len {
+            tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_LITERAL, Start: index + 1, Length: 1, Negated: false, ContainsSlash: false });
+            index += 2;
+            continue;
+        }
+        if byte == '/' && index + 3 == pattern.len && pattern[index + 1..index + 3] == "**" {
+            tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_RECURSIVE_SUFFIX, Start: index, Length: 3, Negated: false, ContainsSlash: false });
+            index += 3;
+            continue;
+        }
+        if byte == '*' {
+            if index == 0 && index + 2 < pattern.len && pattern[index..index + 3] == "**/" {
+                tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_RECURSIVE_PREFIX, Start: index, Length: 3, Negated: false, ContainsSlash: false });
+                index += 3;
+            } else if index + 1 < pattern.len && pattern[index + 1] == '*' {
+                tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_RECURSIVE, Start: index, Length: 2, Negated: false, ContainsSlash: false });
+                index += 2;
+            } else {
+                tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_STAR, Start: index, Length: 1, Negated: false, ContainsSlash: false });
+                index++;
+            }
+            continue;
+        }
+        if byte == '?' {
+            tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_ANY, Start: index, Length: 1, Negated: false, ContainsSlash: false });
+            index++;
+            continue;
+        }
+        if byte == '[' {
+            let close = find_glob_class_end(pattern, index);
+            if close >= 0 {
+                let class = pattern[index + 1..close];
+                let negated = class.len > 0 && (class[0] == '!' || class[0] == '^');
+                let matches_separator = glob_class_contains(class, '/');
+                let contains_separator = if negated { !matches_separator } else { matches_separator };
+                tokens.push(GlobStrategyToken {
+                    Kind:          GLOB_TOKEN_CLASS,
+                    Start:         index,
+                    Length:        close - index + 1,
+                    Negated:       negated,
+                    ContainsSlash: contains_separator,
+                });
+                index = close + 1;
+                continue;
+            }
+        }
+        if byte == '{' {
+            let opening, close = find_glob_brace_group(pattern);
+            if opening == index && close >= 0 {
+                tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_ALTERNATES, Start: index, Length: close - index + 1, Negated: false, ContainsSlash: false });
+                index = close + 1;
+                continue;
+            }
+        }
+        tokens.push(GlobStrategyToken { Kind: GLOB_TOKEN_LITERAL, Start: index, Length: 1, Negated: false, ContainsSlash: false });
+        index++;
+    }
+}
+
+fn glob_append_strategy_literals(pattern: const u8[:], tokens: const GlobStrategyToken[>..]&, start: i64, end: i64, output: u8[>..]&) -> bool {
+    var index = start;
+    while index < end {
+        let token = tokens[index];
+        if token.Kind != GLOB_TOKEN_LITERAL { return false; }
+        output.append(pattern[token.Start..token.Start + token.Length]);
+        index++;
+    }
+    return true;
+}
+
+fn glob_extract_basename_tokens(pattern: const u8[:], literal_separator: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    if tokens.len == 0 || tokens[0].Kind != GLOB_TOKEN_RECURSIVE_PREFIX || tokens.len == 1 { return false; }
+    var candidate: u8[>..] = [];
+    var index = 1;
+    while index < tokens.len {
+        let token = tokens[index];
+        if token.Kind == GLOB_TOKEN_LITERAL {
+            if pattern[token.Start..token.Start + token.Length] == "/" { return false; }
+        } else if token.Kind == GLOB_TOKEN_ANY || token.Kind == GLOB_TOKEN_STAR {
+            if !literal_separator { return false; }
+        } else if token.Kind == GLOB_TOKEN_CLASS {
+            if token.ContainsSlash != token.Negated { return false; }
+        } else {
+            return false;
+        }
+        candidate.append(pattern[token.Start..token.Start + token.Length]);
+        index++;
+    }
+    if candidate.len == 0 { return false; }
+    output.append(candidate);
+    return true;
+}
+
+fn glob_extract_basename_literal(pattern: const u8[:], case_insensitive: bool, literal_separator: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    if tokens.len == 0 || tokens[0].Kind != GLOB_TOKEN_RECURSIVE_PREFIX || tokens.len == 1 { return false; }
+    for index in 1..tokens.len {
+        if tokens[index].Kind != GLOB_TOKEN_LITERAL { return false; }
+    }
+    return glob_append_strategy_literals(pattern, tokens, 1, tokens.len, output) && output.len > 0;
+}
+
+fn glob_extract_literal(pattern: const u8[:], case_insensitive: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    if tokens.len == 0 { return false; }
+    for token in tokens { if token.Kind != GLOB_TOKEN_LITERAL { return false; } }
+    return glob_append_strategy_literals(pattern, tokens, 0, tokens.len, output) && output.len > 0;
+}
+
+fn glob_extract_extension(pattern: const u8[:], case_insensitive: bool, literal_separator: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    var start = 0;
+    if tokens.len > 0 && tokens[0].Kind == GLOB_TOKEN_RECURSIVE_PREFIX { start = 1; }
+    if start >= tokens.len || tokens[start].Kind != GLOB_TOKEN_STAR { return false; }
+    if start == 0 && literal_separator { return false; }
+    if start + 1 >= tokens.len || tokens[start + 1].Kind != GLOB_TOKEN_LITERAL
+        || pattern[tokens[start + 1].Start..tokens[start + 1].Start + tokens[start + 1].Length] != "." { return false; }
+    for index in start + 2..tokens.len {
+        let token = tokens[index];
+        if token.Kind != GLOB_TOKEN_LITERAL { return false; }
+        let literal = pattern[token.Start..token.Start + token.Length];
+        if literal == "." || literal == "/" { return false; }
+    }
+    output.push('.');
+    for index in start + 2..tokens.len {
+        let token = tokens[index];
+        let literal = pattern[token.Start..token.Start + token.Length];
+        output.append(literal);
+    }
+    return true;
+}
+
+fn glob_extract_required_extension(pattern: const u8[:], case_insensitive: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    var reversed: u8[>..] = [];
+    var index = tokens.len;
+    while index > 0 {
+        index--;
+        let token = tokens[index];
+        if token.Kind != GLOB_TOKEN_LITERAL { break; }
+        let literal = pattern[token.Start..token.Start + token.Length];
+        if literal == "/" { break; }
+        reversed.append(literal);
+        if literal == "." { break; }
+    }
+    if reversed.len == 0 || reversed[reversed.len - 1] != '.' { return false; }
+    var cursor = reversed.len;
+    while cursor > 0 {
+        cursor--;
+        output.push(reversed[cursor]);
+    }
+    return true;
+}
+
+fn glob_extract_prefix(pattern: const u8[:], case_insensitive: bool, literal_separator: bool, backslash_escape: bool, output: u8[>..]&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    if tokens.len == 0 { return false; }
+    var end = tokens.len;
+    var need_separator = false;
+    var candidate: u8[>..] = [];
+    let last = tokens[tokens.len - 1];
+    if last.Kind == GLOB_TOKEN_STAR {
+        if literal_separator { return false; }
+        end--;
+    } else if last.Kind == GLOB_TOKEN_RECURSIVE_SUFFIX {
+        end--;
+        need_separator = true;
+    }
+    if !glob_append_strategy_literals(pattern, tokens, 0, end, candidate) { return false; }
+    if need_separator { candidate.push('/'); }
+    if candidate.len == 0 { return false; }
+    output.append(candidate);
+    return true;
+}
+
+fn glob_extract_suffix(pattern: const u8[:], case_insensitive: bool, literal_separator: bool, backslash_escape: bool, output: u8[>..]&, component: bool&) -> bool {
+    if case_insensitive { return false; }
+    var tokens: GlobStrategyToken[>..] = [];
+    glob_tokenize_for_strategy(pattern, backslash_escape, tokens);
+    if tokens.len == 0 { return false; }
+    var start = 0;
+    var candidate: u8[>..] = [];
+    var found_component = false;
+    if tokens[0].Kind == GLOB_TOKEN_RECURSIVE_PREFIX {
+        if tokens.len > 1 && tokens[1].Kind == GLOB_TOKEN_LITERAL {
+            candidate.push('/');
+            found_component = true;
+        }
+        start = 1;
+    }
+    if start < tokens.len && tokens[start].Kind == GLOB_TOKEN_STAR {
+        if literal_separator { return false; }
+        start++;
+    }
+    if !glob_append_strategy_literals(pattern, tokens, start, tokens.len, candidate) { return false; }
+    if candidate.len == 0 || candidate == "/" { return false; }
+    output.append(candidate);
+    component = found_component;
+    return true;
+}
+
+fn globset_pattern_matches(pattern: const u8[:], basename: const u8[:], path: const u8[:], literal_separator: bool) -> bool {
+    var basename_literal: u8[>..] = [];
+    if glob_extract_basename_literal(pattern, false, literal_separator, true, basename_literal) {
+        return basename.len > 0 && basename_literal == basename;
+    }
+    return glob_match_with_options(pattern, path, literal_separator, true, false, false);
+}
+
+fn globset_matches_refs(
+    pattern_data:      const u8[:], patterns: const PatternRef[>..]&, path: const u8[:],
+    literal_separator: bool, indices: i64[>..]&,
+) {
+    var basename_start = 0;
+    for byte, index in path {
+        if byte == '/' { basename_start = index + 1; }
+    }
+    let candidate_basename = path[basename_start..];
+    let basename = if candidate_basename == ".." { "" } else { candidate_basename };
+    for reference, index in patterns {
+        let pattern = pattern_data[reference.Start..reference.Start + reference.Length];
+        if globset_pattern_matches(pattern, basename, path, literal_separator) { indices.push(index); }
+    }
+}
+
+fn globset_matches(patterns: const u8[:][>..]&, path: const u8[:], literal_separator: bool, indices: i64[>..]&) {
+    var basename_start = 0;
+    for byte, index in path {
+        if byte == '/' { basename_start = index + 1; }
+    }
+    let candidate_basename = path[basename_start..];
+    let basename = if candidate_basename == ".." { "" } else { candidate_basename };
+    for pattern, index in patterns {
+        if globset_pattern_matches(pattern, basename, path, literal_separator) { indices.push(index); }
+    }
+}
+
+fn globset_matches_all(patterns: const u8[:][>..]&, path: const u8[:], literal_separator: bool) -> bool {
+    var indices: i64[>..] = [];
+    globset_matches(patterns, path, literal_separator, indices);
+    return indices.len == patterns.len;
+}
+
+fn globset_is_match(patterns: const u8[:][>..]&, path: const u8[:], literal_separator: bool) -> bool {
+    var indices: i64[>..] = [];
+    globset_matches(patterns, path, literal_separator, indices);
+    return indices.len > 0;
+}
+
+fn globset_matches_all_refs(pattern_data: const u8[:], patterns: const PatternRef[>..]&, path: const u8[:], literal_separator: bool) -> bool {
+    var indices: i64[>..] = [];
+    globset_matches_refs(pattern_data, patterns, path, literal_separator, indices);
+    return indices.len == patterns.len;
+}
+
+fn globset_is_match_refs(pattern_data: const u8[:], patterns: const PatternRef[>..]&, path: const u8[:], literal_separator: bool) -> bool {
+    var indices: i64[>..] = [];
+    globset_matches_refs(pattern_data, patterns, path, literal_separator, indices);
+    return indices.len > 0;
+}
+
+fn append_glob_debug_string(value: const u8[:], output: u8[>..]&) {
+    output.push('"');
+    for byte in value {
+        if byte == '\\' { output.append("\\\\"); }
+        else if byte == '"' { output.append("\\\""); }
+        else if byte == '\n' { output.append("\\n"); }
+        else if byte == '\r' { output.append("\\r"); }
+        else if byte == '\t' { output.append("\\t"); }
+        else { output.push(byte); }
+    }
+    output.push('"');
+}
+
+fn globset_debug(patterns: const u8[:][>..]&, builder: bool, output: u8[>..]&) {
+    if builder { output.append("GlobSetBuilder { pats: ["); }
+    else { output.append("GlobSet(["); }
+    for pattern, index in patterns {
+        if index > 0 { output.append(", "); }
+        output.append("Glob(");
+        append_glob_debug_string(pattern, output);
+        output.push(')');
+    }
+    if builder { output.append("] }"); }
+    else { output.append("])"); }
 }
 
 fn file_type_glob_matches(pattern: const u8[:], filename: const u8[:], has_alternates: bool) -> bool {

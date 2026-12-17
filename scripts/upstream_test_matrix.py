@@ -29,8 +29,7 @@ RESULT_TEST = re.compile(r"^\s*test\s+(.+?)\s+\.\.\.\s+(ok|FAILED|ignored)\b")
 
 COVERAGE_DESCRIPTIONS = {
     "glob-filtering": "Goose CLI behavior: -g/-G include/exclude parsing (separate, equals, attached, leading-dash, and alternating precedence forms), glob-case enable/reset ordering, and path matching; 238 pinned globset match, syntax-error, token-witness, regex-witness, path-matrix, and nesting-boundary cases run through tests/data/upstream_globset_cases.json. The eight CLI-expressible ignore::overrides matcher cases cover empty overrides, include/exclude precedence, Gitignore-style anchoring, directory traversal, and case sensitivity in scripts/test.sh; see also tests/misc.rs::glob*, tests/feature.rs::*glob*, and tests/regression.rs::*glob*.",
-    "glob-api-internals": "Internal-only: Rust Glob/GlobSet API inputs and helpers cannot be expressed through the ripgrep CLI, including empty paths or patterns, literal leading slashes, separator-crossing wildcard defaults, trailing-slash builder semantics, per-glob separator settings, parent-component matcher candidates, empty GlobSets, GlobSet match indexes and `matches_all` results, and `globset::escape`. The 275 extracted Glob matching cases remain in `tests/data/upstream_globset_cases.json`; 238 have equivalent CLI cases.",
-    "glob-internals": "Internal-only: Rust Glob/GlobSet prefilter APIs and Rust Debug formatting are not exposed by the Goose CLI. This covers literal, basename-token/literal, extension, required-extension, prefix/suffix extraction, GlobSet prefilter metadata, and GlobSet builder debug output; user-visible matching semantics are covered by glob-filtering cases.",
+    "glob-internal-tests": "Goose internal tests port the pinned globset API cases: GlobBuilder matching options, empty and non-empty GlobSet match indices and `matches_all`, glob escaping, MatchStrategy literal/basename/extension/prefix/suffix extraction, literal-length boundaries, parent-component matching, and concise debug formatting. Tests call Goose production matcher/extractor code; the application keeps its CLI-specific separator and path-root rules. The 275 extracted matching cases remain in `tests/data/upstream_globset_cases.json`, including 37 API-only cases exercised by the internal runner.",
     "path-helpers": "Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, broken symlink behavior with -L, symlink aliases, ancestor-loop detection including ancestors above the search root, following non-ancestor targets outside the root, one-file-system boundary pruning, max-depth pruning, max-filesize filtering, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* and broken-symlink rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, global excludesFile tilde-expansion, basic no-ignore traversal, hidden trailing-dot, same-filesystem versus crossed-filesystem `--files -L` fixture, max-depth/unreachable-ignore, max-filesize/filtering, and hidden/ignored/broken symlink traversal fixtures. The ignore crate's `Walk` and `WalkBuilder::hidden(false)` examples map to `--files` and `--hidden`; the `IncrementalIgnore` `.rgignore` example maps to filtered `--files` output in the Rust-doc fixtures in scripts/test.sh.",
     "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. WalkBuilder::add_custom_ignore_filename auto-discovers arbitrary ignore filenames but has no corresponding ripgrep CLI option; explicit --ignore-file behavior is tested through the CLI. WalkBuilder::empty creates a zero-root iterator, while the CLI defaults to . when no roots are supplied. WalkBuilder::min_depth changes which directory entries its iterator yields, but ripgrep/Goose expose no matching CLI option or Goose builder API. IncrementalIgnore's matched/normalize APIs accept caller-supplied root-relative candidates and return minimum-depth, within-depth, should-descend, and stdin-root results that the CLI does not expose; CLI --max-depth traversal, including hidden-directory boundaries, is covered separately. Override::matched tests for absolute candidate paths and matching the search root as a directory are also library-only; the remaining override matcher cases are exercised through glob-filtering CLI tests. The no_read_permissions case asserts that an unreadable directory itself is still yielded as a DirEntry; the CLI's --files output omits directory entries, so there is no equivalent observable result. Parallel visitor panic recovery tests require WalkBuilder::build_parallel callbacks, which the CLI does not expose. is_regular_file distinguishes disk files from stdout pipes so ripgrep avoids reopening every walked file when stdout is a pipe; this private handle predicate is not directly observable through the CLI. DirEntry::path_is_symlink exposes library metadata that the CLI does not print. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
@@ -64,7 +63,7 @@ COVERAGE_DESCRIPTIONS = {
     "matcher-api": "Internal-only: ripgrep's Rust Matcher trait and `Match` range type are not part of the Goose command interface. `Match` invariants and byte-slice indexing cannot be observed as a CLI object; matching spans are exercised through `-o` and regex CLI cases.",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "glob-internals", "glob-api-internals", "ignore-cache", "pcre2-wrapper", "test-helper",
+    "ignore-cache", "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
@@ -135,7 +134,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if identifier.startswith("Doc-tests "):
         crate = identifier.removeprefix("Doc-tests ").split("::", 1)[0]
         if crate == "globset":
-            return "glob-api-internals" if identifier in GLOBSET_API_DOC_TESTS else "glob-filtering"
+            return "glob-internal-tests" if identifier in GLOBSET_API_DOC_TESTS else "glob-filtering"
         if crate == "grep_cli":
             if "decompress.rs" in identifier:
                 return "compressed-input"
@@ -169,15 +168,15 @@ def unit_doc_coverage_key(identifier: str) -> str:
         if name.startswith("pathutil::"):
             return "path-helpers"
         if name in GLOBSET_API_INTERNAL_TESTS:
-            return "glob-api-internals"
+            return "glob-internal-tests"
         if name in GLOBSET_INTERNAL_TESTS:
-            return "glob-internals"
+            return "glob-internal-tests"
         if name.startswith("glob::tests::") and name.rsplit("::", 1)[-1] in GLOB_API_INTERNAL_TESTS:
-            return "glob-api-internals"
+            return "glob-internal-tests"
         if name.startswith("glob::tests::extract_"):
-            return "glob-internals"
+            return "glob-internal-tests"
         if any(token in name for token in ("debug_impl", "literal_length_filter", "matches_all_")):
-            return "glob-internals"
+            return "glob-internal-tests"
         return "glob-filtering"
     if "[ignore-" in target:
         if name.startswith("pathutil::"):
@@ -565,6 +564,30 @@ def coverage_section(keys: set[str]) -> list[str]:
     return rows
 
 
+def refresh_coverage_section(text: str) -> str:
+    lines = text.splitlines()
+    heading = "## Rust unit/doc coverage map"
+    if heading not in lines:
+        raise ValueError("matrix is missing the Rust unit/doc coverage map")
+    heading_index = lines.index(heading)
+    table_index = next(
+        (index for index, line in enumerate(lines) if line.startswith("| Upstream test ID |")),
+        None,
+    )
+    if table_index is None or table_index <= heading_index:
+        raise ValueError("matrix is missing the upstream test table after its coverage map")
+    keys: set[str] = set()
+    for line in lines:
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None:
+            raise ValueError("Rust unit/doc row has no test ID")
+        keys.add(unit_doc_coverage_key(identifier))
+    lines[heading_index:table_index] = [*coverage_section(keys), ""]
+    return "\n".join(lines) + "\n"
+
+
 def make_matrix(commit: str, integration: list[tuple[str, str]],
                 runnable_integration: set[str], other: list[tuple[str, str]]) -> str:
     coverage_keys = {unit_doc_coverage_key(f"{target}::{name}") for target, name in other}
@@ -860,18 +883,21 @@ def update_glob_port_results(output: Path, report: Path, expected_ids: set[str] 
             continue
         matched.add(test_name)
         parts = line.split("|")
-        key = "glob-api-internals" if status == "internal-only" else "glob-filtering"
+        key = "glob-internal-tests" if status == "internal-only" else "glob-filtering"
         if status in ("pass", "pass-with-option-note"):
             parts[3] = " ported "
             parts[4] = " pass "
+            parts[5] = " pass "
             ported += 1
         elif status == "internal-only":
             parts[3] = " internal-only "
             parts[4] = " not-applicable "
+            parts[5] = " not-applicable "
             internal += 1
         else:
             parts[3] = " pending "
             parts[4] = " fail "
+            parts[5] = " fail "
             failed += 1
         parts[6] = f" Coverage: {key} "
         changed.append("|".join(parts))
@@ -880,6 +906,52 @@ def update_glob_port_results(output: Path, report: Path, expected_ids: set[str] 
         raise ValueError(f"glob port results have no Rust unit/doc rows: {sorted(missing)}")
     output.write_text("\n".join(changed) + "\n", encoding="utf-8")
     return ported, internal, failed
+
+
+def update_glob_internal_test_results(
+    output: Path, report: Path, *, expected_count: int = 102
+) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+    observed = {
+        line.removeprefix("GLOBTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("GLOBTEST ")
+    }
+    target_rows: dict[str, str] = {}
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None or unit_doc_coverage_key(identifier) != "glob-internal-tests":
+            continue
+        test_key = identifier if identifier.startswith("Doc-tests ") else identifier.rsplit("::", 1)[-1]
+        target_rows[identifier] = test_key
+    if len(target_rows) != expected_count:
+        raise ValueError(f"expected {expected_count} glob internal test rows, found {len(target_rows)}")
+    if len(set(target_rows.values())) != expected_count:
+        raise ValueError("glob internal test IDs are not unique by Goose result key")
+    missing = set(target_rows.values()) - observed
+    if missing:
+        raise ValueError(f"glob internal Goose tests did not report {len(missing)} upstream IDs: {sorted(missing)}")
+
+    changed: list[str] = []
+    updated = 0
+    for line in text.splitlines():
+        identifier = row_id(line)
+        if identifier not in target_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: glob-internal-tests "
+        changed.append("|".join(parts))
+        updated += 1
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return updated
 
 
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
@@ -1306,7 +1378,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1339,6 +1411,11 @@ def main() -> int:
         expected_ids = {str(case["id"]) for case in fixture["cases"]}
         ported, internal, failed = update_glob_port_results(output, Path(args.report).expanduser(), expected_ids)
         print(f"Recorded globset cases: {ported} ported, {internal} API-only, {failed} failed.")
+    elif args.mode == "record-glob-internal-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("glob internal results can only be recorded for the pinned ripgrep revision")
+        ported = update_glob_internal_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose glob internal tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
