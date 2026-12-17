@@ -7248,9 +7248,8 @@ fn pattern_has_non_ascii(pattern: const u8[:]) -> bool {
 }
 
 fn smart_case_ignore_case(pattern: const u8[:]) -> bool {
-    // Goose's regex engine currently folds ASCII only and has no Unicode
-    // property support. Keep non-ASCII patterns sensitive instead of
-    // guessing whether a Unicode scalar is uppercase.
+    // Smart-case inference only recognizes ASCII uppercase. Keep non-ASCII
+    // patterns sensitive rather than guessing Unicode case properties.
     if pattern_has_non_ascii(pattern) { return false; }
     var has_literal = false;
     var in_class = false;

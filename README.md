@@ -192,44 +192,49 @@ that executable when the command exits.
   composed types, `--type-clear`, and `--type-list`. The built-in type registry
   contains all 231 names and their patterns from the pinned ripgrep registry.
 
-This is an early port, not a ripgrep-compatible replacement yet. It currently
-does not follow all ripgrep option conventions or provide parallel search.
-The default regex engine is byte-oriented; use PCRE2 for look-around and
-backreferences when its runtime library is available. Unicode simple case
-folding for regex literals uses the pinned `regex-syntax 0.8.12` Unicode 16.0.0 table;
-Unicode character classes, properties, and nested set classes are not
-implemented, and word boundaries remain ASCII byte-based. The regex engine is
-byte-oriented, so `--no-unicode` disables literal-fold expansion and
-`--unicode` re-enables it. The
-`-j` / `--threads` options and `RIPGREP_THREADS` are parsed and validated for
-CLI compatibility; `0` selects the default heuristic. The Goose backend
-currently searches sequentially.
+This is an early port with known compatibility gaps:
+
+- The default regex engine is byte-oriented; use PCRE2 for look-around and
+  backreferences when its runtime library is available. Regex literal
+  case-insensitive matching uses Unicode simple folding from the pinned
+  `regex-syntax 0.8.12` Unicode 16.0.0 table. `--no-unicode` disables that
+  folding and `--unicode` restores it. Unicode character classes, properties,
+  and nested set classes are not implemented by the default engine.
+- Smart-case detection only recognizes ASCII uppercase characters, so a
+  pattern containing non-ASCII characters remains case-sensitive. Case-
+  insensitive path glob matching folds ASCII only.
+- General regex `\b` assertions are unsupported. Leading or trailing word
+  boundaries are approximated with ASCII byte checks; interior assertions
+  remain unsupported. For ordinary single-line expressions without a
+  top-level alternation, `^`/`$` work at the outer boundaries. Multiline mode
+  also supports anchors inside groups and alternatives, including CRLF input.
+- `--dfa-size-limit` and `--regex-size-limit` validate their arguments, but
+  Goose's regex engine does not enforce corresponding size caps.
+- `-j` / `--threads` and `RIPGREP_THREADS` are parsed and validated, with `0`
+  selecting the default heuristic, but the Goose backend searches sequentially.
+- The pinned encoding labels and aliases are accepted for files and stdin.
+  Legacy conversion uses system `iconv`, so malformed or uncommon byte
+  sequences may differ by platform.
+- Binary detection scans throughout each file. A directly named binary file
+  reports a summary when it matches; recursive search stops after a match
+  before a binary byte and prints a warning. `--binary` and `-uuu` search
+  binary input and report matching files without printing raw bytes. Use
+  `-a` / `--text` to bypass binary detection, and `--no-text` to restore
+  automatic detection.
+- ANSI color support is partial: forced color styles paths with ripgrep's
+  default magenta, and `--colors=path:none` disables that style. The
+  `line:none` reset and erase-to-end-of-line cleanup marker for `match:bg:*`
+  are implemented; general custom color styles and match foreground/background
+  rendering are not.
+- Generated man pages and shell completions are compact Goose output; they do
+  not reproduce ripgrep's full flag metadata.
+- Paths containing newline characters are not supported by the current
+  directory queue.
+
 Global Git exclude files are loaded, and command-line glob patterns support
-comma-separated brace alternatives. Line anchors are supported at the outer
-boundaries of ordinary single-line expressions (`^x`, `x$`, and `^x$`). Under
-`-U`, `^` and `$` are also supported inside groups and alternatives, including
-CRLF input. Goose's regex library does not implement general `\b` assertions;
-the port maps leading and trailing boundary assertions to ASCII byte-based
-checks on the matched text; interior assertions remain unsupported.
-Encoding conversion supports UTF-8, UTF-16LE/BE, Shift-JIS, and EUC-JP for
-files and stdin; other labels remain pending.
-Case folding is ASCII-only. Binary detection scans throughout each file. A
-directly named binary file reports a summary when it matches; recursive search
-stops after a match before a binary byte and prints a warning. `--binary` and
-`-uuu` search binary input and report matching files without printing raw bytes.
-Use `-a` / `--text` to bypass binary detection, and `--no-text` to restore
-automatic detection. Smart case treats non-ASCII patterns as case-sensitive
-because the current regex engine does not support Unicode case properties or
-folding.
-ANSI color support is partial: forced color styles paths with ripgrep's default
-magenta, and `--colors=path:none` disables that style. The `line:none` reset
-and the erase-to-end-of-line cleanup marker for `match:bg:*` are implemented;
-general custom color styles and match foreground/background rendering are not.
-OSC-8 hyperlinks support ripgrep's built-in aliases and custom format parser.
-Paths are canonicalized and URI-encoded, and hostname lookup supports both the
-system hostname and `--hostname-bin`.
-Paths containing newline characters are not supported by the current directory
-queue.
+comma-separated brace alternatives. OSC-8 hyperlinks support ripgrep's built-in
+aliases and custom format parser. Paths are canonicalized and URI-encoded, and
+hostname lookup supports both the system hostname and `--hostname-bin`.
 
 `make benchmark` compares fixed-string, regular-expression, and one-line-context
 searches against the installed `rg` and GNU `grep` using the same generated
