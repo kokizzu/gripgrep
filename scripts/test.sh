@@ -1008,6 +1008,17 @@ printf '**\n!keep\n' > "$TASK_TMP/walk-cache-directory/a/b/.ignore"
 mkdir -p "$TASK_TMP/walk-incremental-hidden/.git" \
     "$TASK_TMP/walk-incremental-hidden/.hidden-dir" \
     "$TASK_TMP/walk-incremental-hidden/visible-dir"
+mkdir -p "$TASK_TMP/rustdoc-walk-default" "$TASK_TMP/rustdoc-walk-hidden" \
+    "$TASK_TMP/rustdoc-incremental-ignore/src"
+printf 'ignored.txt\n' > "$TASK_TMP/rustdoc-walk-default/.gitignore"
+: > "$TASK_TMP/rustdoc-walk-default/visible.txt"
+: > "$TASK_TMP/rustdoc-walk-default/ignored.txt"
+: > "$TASK_TMP/rustdoc-walk-default/.hidden.txt"
+: > "$TASK_TMP/rustdoc-walk-hidden/visible.txt"
+: > "$TASK_TMP/rustdoc-walk-hidden/.hidden.txt"
+printf 'src/generated.rs\n' > "$TASK_TMP/rustdoc-incremental-ignore/.rgignore"
+: > "$TASK_TMP/rustdoc-incremental-ignore/src/generated.rs"
+: > "$TASK_TMP/rustdoc-incremental-ignore/src/main.rs"
 : > "$TASK_TMP/walk-incremental-hidden/.hidden-file"
 : > "$TASK_TMP/walk-incremental-hidden/.hidden-dir/file"
 : > "$TASK_TMP/walk-incremental-hidden/visible-dir/file"
@@ -2238,6 +2249,35 @@ done
     run_isolated_gg --sort path --files > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+)
+
+# Ported from the ignore crate's Walk, WalkBuilder, and IncrementalIgnore docs.
+(
+    cd "$TASK_TMP/rustdoc-walk-default"
+    printf 'visible.txt\n' > "$TASK_TMP/rustdoc-walk-default-expected"
+    expect_upstream_walk_result rustdoc-walk-default 0 --sort path --files
+    diff -u "$TASK_TMP/rustdoc-walk-default-expected" \
+        "$TASK_TMP/rustdoc-walk-default-rg"
+    diff -u "$TASK_TMP/rustdoc-walk-default-expected" \
+        "$TASK_TMP/rustdoc-walk-default-gg"
+)
+(
+    cd "$TASK_TMP/rustdoc-walk-hidden"
+    printf '.hidden.txt\nvisible.txt\n' > "$TASK_TMP/rustdoc-walk-hidden-expected"
+    expect_upstream_walk_result rustdoc-walk-hidden 0 --hidden --sort path --files
+    diff -u "$TASK_TMP/rustdoc-walk-hidden-expected" \
+        "$TASK_TMP/rustdoc-walk-hidden-rg"
+    diff -u "$TASK_TMP/rustdoc-walk-hidden-expected" \
+        "$TASK_TMP/rustdoc-walk-hidden-gg"
+)
+(
+    cd "$TASK_TMP/rustdoc-incremental-ignore"
+    printf 'src/main.rs\n' > "$TASK_TMP/rustdoc-incremental-ignore-expected"
+    expect_upstream_walk_result rustdoc-incremental-ignore 0 --sort path --files
+    diff -u "$TASK_TMP/rustdoc-incremental-ignore-expected" \
+        "$TASK_TMP/rustdoc-incremental-ignore-rg"
+    diff -u "$TASK_TMP/rustdoc-incremental-ignore-expected" \
+        "$TASK_TMP/rustdoc-incremental-ignore-gg"
 )
 
 # Ported from incremental::tests::dot_dash_root_is_not_stdin.
