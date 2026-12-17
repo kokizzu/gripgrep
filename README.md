@@ -231,6 +231,7 @@ system hostname and `--hostname-bin`.
 Paths containing newline characters are not supported by the current directory
 queue.
 
-`make benchmark` compares fixed-string and regular-expression searches against
-the installed `rg` and GNU `grep` using the same generated fixture, checks
-matching output, and writes the methodology and results to `BENCHMARK.md`.
+`make benchmark` compares fixed-string, regular-expression, and one-line-context
+searches against the installed `rg` and GNU `grep` using the same generated
+fixture, checks matching output, and writes the methodology and results to
+`BENCHMARK.md`.

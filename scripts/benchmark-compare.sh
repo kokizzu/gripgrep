@@ -8,6 +8,10 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
 BASELINE_LABEL=${BASELINE_COMMIT:0:7}
+CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
+if ! git -C "$ROOT" diff --quiet HEAD -- src/gripgrep.goose; then
+    CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted Goose source changes"
+fi
 if [[ -f "$ROOT/BENCHMARK.md" ]]; then
     sed -n '/^## Earlier performance follow-ups$/,$p' "$ROOT/BENCHMARK.md" > "$TASK_TMP/earlier-performance.md"
 fi
@@ -99,13 +103,13 @@ run_benchmark() {
         cat "$log" >&2
         return 1
     fi
-    sed -n '/Fixed and regex output verified/p; /Fixed medians:/p; /Regex medians:/p' "$log"
+    sed -n '/Fixed, regex, and context output verified/p; /Fixed medians:/p; /Regex medians:/p; /Context medians:/p' "$log"
 }
 
 report_value() {
     local report="$1" selector="$2" field="$3"
     awk -F '|' -v selector="$selector" -v field="$field" \
-        '$2 ~ selector { gsub(/[[:space:]]/, "", $field); print $field; exit }' "$report"
+        'index($2, selector) > 0 { gsub(/[[:space:]]/, "", $field); print $field; exit }' "$report"
 }
 
 median_of_three() {
@@ -118,10 +122,10 @@ for round in 1 2 3; do
     if (( round % 2 == 1 )); then
         run_benchmark "round-$round-baseline" "$TASK_TMP/gg-baseline" "$BASELINE_LABEL" "$baseline_report"
         run_benchmark "round-$round-current" "$TASK_TMP/gg-current" \
-            "working tree based on $BASELINE_LABEL" "$current_report"
+            "$CURRENT_SOURCE" "$current_report"
     else
         run_benchmark "round-$round-current" "$TASK_TMP/gg-current" \
-            "working tree based on $BASELINE_LABEL" "$current_report"
+            "$CURRENT_SOURCE" "$current_report"
         run_benchmark "round-$round-baseline" "$TASK_TMP/gg-baseline" "$BASELINE_LABEL" "$baseline_report"
     fi
 
@@ -129,8 +133,11 @@ for round in 1 2 3; do
     current_fixed[$round]=$(report_value "$current_report" 'Fixed string: grip/gg' 3)
     baseline_regex[$round]=$(report_value "$baseline_report" 'Regex: grip/gg' 3)
     current_regex[$round]=$(report_value "$current_report" 'Regex: grip/gg' 3)
+    baseline_context[$round]=$(report_value "$baseline_report" 'Context (-C 1): grip/gg' 3)
+    current_context[$round]=$(report_value "$current_report" 'Context (-C 1): grip/gg' 3)
     for value in "${baseline_fixed[$round]}" "${current_fixed[$round]}" \
-        "${baseline_regex[$round]}" "${current_regex[$round]}"; do
+        "${baseline_regex[$round]}" "${current_regex[$round]}" \
+        "${baseline_context[$round]}" "${current_context[$round]}"; do
         [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] || {
             printf 'could not parse benchmark result in round %s\n' "$round" >&2
             exit 2
@@ -143,28 +150,43 @@ baseline_fixed_median=$(median_of_three "${baseline_fixed[1]}" "${baseline_fixed
 current_fixed_median=$(median_of_three "${current_fixed[1]}" "${current_fixed[2]}" "${current_fixed[3]}")
 baseline_regex_median=$(median_of_three "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}")
 current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]}" "${current_regex[3]}")
+baseline_context_median=$(median_of_three "${baseline_context[1]}" "${baseline_context[2]}" "${baseline_context[3]}")
+current_context_median=$(median_of_three "${current_context[1]}" "${current_context[2]}" "${current_context[3]}")
+fixed_delta_pct=$(awk -v baseline="$baseline_fixed_median" -v current="$current_fixed_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+regex_delta_pct=$(awk -v baseline="$baseline_regex_median" -v current="$current_regex_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$current_context_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
 
 {
-    printf '\n## Comparison with pre-change Goose build\n\n'
-    printf 'Baseline source commit: %s. Each table value is the median of seven ' "$BASELINE_LABEL"
+    printf '\n## Comparison with earlier Goose build\n\n'
+    printf 'Baseline source commit: `%s`; current source: `%s`. Each value is the median of seven ' \
+        "$BASELINE_LABEL" "$CURRENT_SOURCE"
     printf 'warm-cache samples; the order alternated across three rounds.\n\n'
-    printf '| Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change |\n'
-    printf '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n'
+    printf '| Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change | Baseline context (ms) | Current context (ms) | Context change |\n'
+    printf '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n'
     for round in 1 2 3; do
         awk -v round="$round" -v bf="${baseline_fixed[$round]}" -v cf="${current_fixed[$round]}" \
             -v br="${baseline_regex[$round]}" -v cr="${current_regex[$round]}" \
+            -v bc="${baseline_context[$round]}" -v cc="${current_context[$round]}" \
             'BEGIN {
-                printf "| %s | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", \
-                    round, bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100
+                printf "| %s | %s | %s | %+.1f%% | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", \
+                    round, bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100, \
+                    bc, cc, (cc / bc - 1) * 100
             }'
     done
     awk -v bf="$baseline_fixed_median" -v cf="$current_fixed_median" \
         -v br="$baseline_regex_median" -v cr="$current_regex_median" \
+        -v bc="$baseline_context_median" -v cc="$current_context_median" \
         'BEGIN {
-            printf "| Median of rounds | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", \
-                bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100
+            printf "| Median of rounds | %s | %s | %+.1f%% | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", \
+                bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100, \
+                bc, cc, (cc / bc - 1) * 100
         }'
-    printf '\nThe comparison uses default fixed-string and regex modes on generated plain text. '
+    printf '\nAcross the three-round medians, current-vs-baseline changes were %s fixed, %s regex, and %s context; positive values are slower and remain optimization targets. Ignore walking changed %s.\n' \
+        "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
+    printf '\nThe comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text. '
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'
 } >> "$ROOT/BENCHMARK.md"
@@ -179,7 +201,7 @@ current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]
     printf '| Goose baseline `%s` | %s | %s |\n' "$BASELINE_LABEL" "$baseline_ignore_ms" "$baseline_ignore_range"
     printf '| Goose working tree | %s | %s |\n' "$current_ignore_ms" "$current_ignore_range"
     printf '| ripgrep | %s | %s |\n' "$rg_ignore_ms" "$rg_ignore_range"
-    printf '\nThe Goose working-tree change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string and regex search comparisons above.\n' \
+    printf '\nThe Goose working-tree change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.\n' \
         "$ignore_delta_pct"
 } >> "$ROOT/BENCHMARK.md"
 
@@ -195,6 +217,9 @@ printf '  fixed: baseline %s / %s / %s; current %s / %s / %s\n' \
 printf '  regex: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}" \
     "${current_regex[1]}" "${current_regex[2]}" "${current_regex[3]}"
+printf '  context: baseline %s / %s / %s; current %s / %s / %s\n' \
+    "${baseline_context[1]}" "${baseline_context[2]}" "${baseline_context[3]}" \
+    "${current_context[1]}" "${current_context[2]}" "${current_context[3]}"
 printf '  ignore walk: Goose baseline %s ms; working tree %s ms (%s); rg %s ms\n' \
     "$baseline_ignore_ms" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
 printf 'Benchmark report written to %s\n' "$ROOT/BENCHMARK.md"
