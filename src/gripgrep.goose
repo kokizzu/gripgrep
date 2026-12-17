@@ -98,7 +98,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --pretty -p --regex-size-limit --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -973,6 +973,7 @@ fn usage() {
     write_stdout("      --debug          Show debug messages\n");
     write_stdout("      --trace          Show trace messages\n");
     write_stdout("      --dfa-size-limit SIZE     Validate the regex DFA size limit\n");
+    write_stdout("      --regex-size-limit SIZE  Validate the compiled regex size limit\n");
     write_stdout("      --vimgrep        Print path:line:column:line for each match\n");
     write_stdout("  -c, --count          Print matching line counts\n");
     write_stdout("      --count-matches  Print total matches per file\n");
@@ -991,6 +992,7 @@ fn usage() {
     write_stdout("  -d NUM, --max-depth NUM Descend at most NUM directories\n");
     write_stdout("  -j NUM, --threads NUM  Set the requested search thread count\n");
     write_stdout("      --heading       Print each file name as a heading\n");
+    write_stdout("  -p, --pretty        Enable colors, headings, and line numbers\n");
     write_stdout("      --files          List files that would be searched\n");
     write_stdout("      --in PATH        Read input paths from a line-delimited file\n");
     write_stdout("      --in0 PATH       Read NUL-delimited input paths from a file\n");
@@ -1103,12 +1105,14 @@ fn write_generated_output(mode: i64) {
         write_stdout(")\n  compadd -Q -- $opts\n  _files\n}\ncompdef _gg gg\n");
     } else if mode == GENERATE_FISH {
         write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l in -r -d 'Read newline-delimited input paths'\ncomplete -c gg -l in0 -r -d 'Read NUL-delimited input paths'\ncomplete -c gg -l include-zero -d 'Include zero counts'\ncomplete -c gg -l no-include-zero -d 'Omit zero counts'\ncomplete -c gg -l invert-match -d 'Select non-matching lines'\ncomplete -c gg -l no-invert-match -d 'Restore normal matching'\ncomplete -c gg -l multiline-dotall -d 'Enable dot-all mode for multiline search'\ncomplete -c gg -l no-multiline-dotall -d 'Disable dot-all mode'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
+        write_stdout("complete -c gg -s p -l pretty -d 'Enable colors, headings, and line numbers'\n");
+        write_stdout("complete -c gg -l regex-size-limit -r -d 'Set the compiled regex size limit'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
         write_stdout(GENERATED_OPTION_WORDS);
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
-        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  pattern?: string\n  ...paths: string\n]\n");
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
 
@@ -3808,7 +3812,7 @@ fn search_multiline_standard(
     if options.Count && (options.CountMatches || options.OnlyMatching) {
         state.MatchCount = if options.InvertMatch { file_matches } else { matches.len };
     }
-    if options.Quiet && !options.Stats && file_matches > 0 && !options.FilesWithoutMatch { exit(0); }
+    if options.Quiet && !options.Stats && !options.Json && file_matches > 0 && !options.FilesWithoutMatch { exit(0); }
     if options.Passthru {
         for line_index in records.len {
             if !is_match[line_index] { is_context[line_index] = true; }
@@ -4288,7 +4292,7 @@ fn process_line(
         if options.Count && (options.CountMatches || options.OnlyMatching) {
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
         }
-        if options.Quiet && !options.FilesWithoutMatch && !options.Stats { exit(0); }
+        if options.Quiet && !options.Json && !options.FilesWithoutMatch && !options.Stats { exit(0); }
         if options.Mmap && !options.Text && !options.NullData && !options.InvertMatch
             && !options.Count && !options.FilesWithMatches && !options.FilesWithoutMatch && !options.Json {
             let nul_relative = find_any(raw_line, BINARY_BYTE_SET);
@@ -5174,7 +5178,7 @@ fn search_stdin(
         && !options.FilesWithMatches && !options.FilesWithoutMatch && !options.Json {
         print_binary_notice(path, show_filename, options, nul_offset, false, output);
     }
-    if binary_mode && options.Quiet && file_matches > 0 { exit(0); }
+    if binary_mode && options.Quiet && !options.Json && file_matches > 0 { exit(0); }
     if context.PrintedAny { state.PreviousContextOutput = true; }
     finish_search_path(path, show_filename, options, file_matches, state, output);
 }
@@ -6869,7 +6873,7 @@ fn option_takes_separate_value(argument: const u8[:]) -> bool {
         || argument == "-G" || argument == "--glob-not" || argument == "-g" || argument == "--glob"
         || argument == "-A" || argument == "--after-context" || argument == "-B" || argument == "--before-context"
         || argument == "-C" || argument == "--context" || argument == "--context-separator"
-        || argument == "--dfa-size-limit" || argument == "--field-match-separator" || argument == "--field-context-separator"
+        || argument == "--dfa-size-limit" || argument == "--regex-size-limit" || argument == "--field-match-separator" || argument == "--field-context-separator"
         || argument == "--max-bytes" || argument == "--max-filesize" || argument == "-m" || argument == "--max-count"
         || argument == "-r" || argument == "--replace" || argument == "-M" || argument == "--max-columns"
         || argument == "-d" || argument == "--max-depth" || argument == "--maxdepth" || argument == "-j" || argument == "--threads"
@@ -6910,6 +6914,7 @@ fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool 
         else if flag == 'l' { options.FilesWithMatches = true; options.FilesWithoutMatch = false; }
         else if flag == 'n' { options.LineNumber = true; }
         else if flag == 'o' { options.OnlyMatching = true; }
+        else if flag == 'p' { options.ColorAlways = true; options.ColorNever = false; options.Heading = true; options.LineNumber = true; }
         else if flag == 'q' { options.Quiet = true; }
         else if flag == 's' { options.IgnoreCase = false; options.SmartCase = false; }
         else if flag == 'u' {
@@ -7307,6 +7312,22 @@ fn main() {
             if !set_context_separator(argument[20..], options) { exit(2); }
         } else if !after_double_dash && argument == "--no-context-separator" {
             options.ContextSeparatorEnabled = false;
+        } else if !after_double_dash && argument == "--regex-size-limit" {
+            index += 1;
+            if index >= argv.len { report_error("--regex-size-limit requires a size"); exit(2); }
+            let _, valid, too_big = parse_dfa_size_limit(argv[index]);
+            if !valid {
+                if too_big { report_error("size is too big"); }
+                else { report_error("--regex-size-limit requires a valid size"); }
+                exit(2);
+            }
+        } else if !after_double_dash && argument.len >= 19 && argument[..19] == "--regex-size-limit=" {
+            let _, valid, too_big = parse_dfa_size_limit(argument[19..]);
+            if !valid {
+                if too_big { report_error("size is too big"); }
+                else { report_error("--regex-size-limit requires a valid size"); }
+                exit(2);
+            }
         } else if !after_double_dash && argument == "--dfa-size-limit" {
             index += 1;
             if index >= argv.len { report_error("--dfa-size-limit requires a size"); exit(2); }
@@ -7600,6 +7621,11 @@ fn main() {
         } else if !after_double_dash && argument == "--with-filename" {
             options.ForceFilename = true;
             options.SuppressFilename = false;
+        } else if !after_double_dash && (argument == "--pretty" || argument == "-p") {
+            options.ColorAlways = true;
+            options.ColorNever = false;
+            options.Heading = true;
+            options.LineNumber = true;
         } else if !after_double_dash && argument == "--heading" {
             options.Heading = true;
         } else if !after_double_dash && argument == "--no-heading" {

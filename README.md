@@ -43,6 +43,8 @@ that executable when the command exits.
 - Line numbers (`-n`), zero-based byte offsets (`-b`), and one-based match
   columns (`--column`). `--vimgrep` emits the full line for each match; `-N`
   and `--no-column` suppress line numbers and columns.
+- `-p` / `--pretty` enables always-on color, headings, and line numbers, with
+  later color, heading, and line-number flags overriding those defaults.
 - Per-file matching line counts (`-c`) or total match counts (`--count-matches`),
   with `--include-zero` for files with no matches; matching file names (`-l`),
   non-matching file names (`--files-without-match`), or matched substrings (`-o`).
@@ -56,6 +58,8 @@ that executable when the command exits.
 - Custom context-group separators and match/context field separators.
 - `--dfa-size-limit` validates byte values and `K`/`M`/`G` suffixes; Goose's
   regex engine has no DFA size cap to tune.
+- `--regex-size-limit` validates the compiled-regex size value and `K`/`M`/`G`
+  suffixes; Goose's regex engine currently has no matching size cap to tune.
 - `-E` / `--encoding` supports raw bytes with `none`, UTF-8/16, Shift-JIS,
   EUC-JP, Windows-1250 through 1258 and 874, IBM866, ISO-8859-2/-3/-4/-5/-6/
   7/-8/-8-I/-10/-13/-14/-15/-16, GBK/GB18030, Big5, EUC-KR, ISO-2022-JP,
@@ -66,7 +70,8 @@ that executable when the command exits.
   The default `auto` mode detects and strips UTF-8/UTF-16 BOMs;
   `--no-encoding` resets to that mode.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
-  exit statuses, including file-only modes.
+  exit statuses, including file-only modes; with `--json`, it emits only the
+  final summary event.
 - OSC 8 hyperlinks with `--hyperlink-format`, built-in aliases, custom
   `{path}`, `{host}`, `{line}`, `{column}`, and `{wslprefix}` variables, and
   `--hostname-bin`; hyperlinks follow color/terminal enablement rules.

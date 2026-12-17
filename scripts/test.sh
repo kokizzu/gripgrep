@@ -1422,6 +1422,44 @@ set -e
     exit 1
 }
 
+for quiet_mode in --json --files-with-matches --files-without-match --count --count-matches; do
+    for quiet_order in before after; do
+        if [[ "$quiet_order" == before ]]; then
+            quiet_args=(-q "$quiet_mode")
+        else
+            quiet_args=("$quiet_mode" -q)
+        fi
+        set +e
+        run_isolated_rg "${quiet_args[@]}" needle "$TASK_TMP/quiet/matched.txt" \
+            > "$TASK_TMP/quiet-upstream-output"
+        upstream_status=$?
+        run_isolated_gg "${quiet_args[@]}" needle "$TASK_TMP/quiet/matched.txt" \
+            > "$TASK_TMP/quiet-goose-output"
+        goose_status=$?
+        set -e
+        [[ "$goose_status" -eq "$upstream_status" ]] || {
+            printf 'quiet precedence mismatch for %s (%s): rg=%s gg=%s\n' \
+                "$quiet_mode" "$quiet_order" "$upstream_status" "$goose_status" >&2
+            exit 1
+        }
+        if [[ "$quiet_mode" == --json ]]; then
+            jq -S -s 'map(if .type == "summary" then .data.elapsed_total = null | .data.stats.elapsed = null else . end)' \
+                "$TASK_TMP/quiet-upstream-output" > "$TASK_TMP/quiet-upstream-normalized"
+            jq -S -s 'map(if .type == "summary" then .data.elapsed_total = null | .data.stats.elapsed = null else . end)' \
+                "$TASK_TMP/quiet-goose-output" > "$TASK_TMP/quiet-goose-normalized"
+            diff -u "$TASK_TMP/quiet-upstream-normalized" "$TASK_TMP/quiet-goose-normalized"
+            jq -e -s 'length == 1 and .[0].type == "summary"' \
+                "$TASK_TMP/quiet-goose-output" > /dev/null
+        else
+            diff -u "$TASK_TMP/quiet-upstream-output" "$TASK_TMP/quiet-goose-output"
+            [[ ! -s "$TASK_TMP/quiet-goose-output" ]] || {
+                printf 'quiet mode printed output for %s (%s)\n' "$quiet_mode" "$quiet_order" >&2
+                exit 1
+            }
+        fi
+    done
+done
+
 (
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --no-ignore -F needle no-ignore > "$TASK_TMP/actual"
@@ -2637,6 +2675,22 @@ expect_printer_path_output printer-heading \
 expect_printer_path_output printer-no-heading \
     $'sherlock:For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock:but Doctor Watson has to have it taken out for him and dusted,\n' \
     --with-filename --no-heading --no-line-number Watson
+for pretty_option in --pretty -p; do
+    run_isolated_rg "$pretty_option" Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-rg"
+    run_isolated_gg "$pretty_option" Sherlock "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-gg"
+    sed -E 's/\x1B\[[0-9;]*[mGK]//g' "$TASK_TMP/pretty-rg" > "$TASK_TMP/pretty-rg-visible"
+    sed -E 's/\x1B\[[0-9;]*[mGK]//g' "$TASK_TMP/pretty-gg" > "$TASK_TMP/pretty-gg-visible"
+    diff -u "$TASK_TMP/pretty-rg-visible" "$TASK_TMP/pretty-gg-visible"
+    rg -q $'\033' "$TASK_TMP/pretty-gg" || {
+        printf 'expected %s to force ANSI color output\n' "$pretty_option" >&2
+        exit 1
+    }
+done
+run_isolated_rg --pretty --no-heading -N --color=never Sherlock \
+    "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-override-rg"
+run_isolated_gg --pretty --no-heading -N --color=never Sherlock \
+    "$TASK_TMP/data/heading" > "$TASK_TMP/pretty-override-gg"
+diff -u "$TASK_TMP/pretty-override-rg" "$TASK_TMP/pretty-override-gg"
 expect_printer_two_context_search_output printer-context-break-multiple-no-heading \
     $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n--xyz--\nFor the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
     --no-heading
@@ -3808,18 +3862,24 @@ for generation_case in \
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--pretty' "$TASK_TMP/generated"
+            rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
         complete-fish)
             rg -q -- '-l in0 ' "$TASK_TMP/generated"
             rg -q -- '-l no-include-zero ' "$TASK_TMP/generated"
             rg -q -- '-l no-invert-match ' "$TASK_TMP/generated"
             rg -q -- '-l no-multiline-dotall ' "$TASK_TMP/generated"
+            rg -q -- '-l pretty ' "$TASK_TMP/generated"
+            rg -q -- '-l regex-size-limit ' "$TASK_TMP/generated"
             ;;
         complete-nushell)
             rg -q -- '--in0: string' "$TASK_TMP/generated"
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--pretty' "$TASK_TMP/generated"
+            rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
     esac
     "$TASK_TMP/gg" "--generate=$generation_kind" > "$TASK_TMP/generated-equals"
@@ -4358,6 +4418,8 @@ fi
 "$TASK_TMP/gg" --help > "$TASK_TMP/actual"
 rg -Fq -- '--pre COMMAND' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre' >&2; exit 1; }
 rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre-glob' >&2; exit 1; }
+rg -Fq -- '--regex-size-limit SIZE' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --regex-size-limit' >&2; exit 1; }
+rg -Fq -- '-p, --pretty' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pretty' >&2; exit 1; }
 for buffer_option in --line-buffered --no-line-buffered --block-buffered --no-block-buffered; do
     rg -Fq -- "$buffer_option" "$TASK_TMP/actual" || {
         printf '%s\n' "--help does not list $buffer_option" >&2
@@ -6151,6 +6213,28 @@ for dfa_zero in 0K 0M 0G; do
     "$TASK_TMP/gg" --dfa-size-limit "$dfa_zero" 'For\s' dfa-size-limit.txt > "$TASK_TMP/actual"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 done
+
+if [[ "${GRIPGREP_TEST_BITS:-64}" -eq 32 ]]; then
+    "$TASK_TMP/gg" --regex-size-limit=0G --regex-size-limit=0 -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual"
+else
+    "$TASK_TMP/gg" --regex-size-limit 9G --regex-size-limit=0 -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual"
+fi
+printf 'For the Doctor Watsons of this world, as opposed to the Sherlock\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+for regex_zero in 0K 0M 0G; do
+    "$TASK_TMP/gg" --regex-size-limit "$regex_zero" -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+set +e
+"$TASK_TMP/gg" --regex-size-limit=9999999999999999999999 --files > /dev/null 2> "$TASK_TMP/regex-size-limit-error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected overflowing regex size limit to exit 2, got %s\n' "$status" >&2; exit 1; }
+set +e
+"$TASK_TMP/gg" --regex-size-limit=9999999999999999G --files > /dev/null 2> "$TASK_TMP/regex-size-limit-error"
+status=$?
+set -e
+[[ "$status" -eq 2 ]] || { printf 'expected overflowing regex size suffix to exit 2, got %s\n' "$status" >&2; exit 1; }
 
 rg --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/expected" 2> "$TASK_TMP/upstream-debug-log"
 "$TASK_TMP/gg" --debug -F Sherlock dfa-size-limit.txt > "$TASK_TMP/actual" 2> "$TASK_TMP/debug-log"
