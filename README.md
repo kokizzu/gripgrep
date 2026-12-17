@@ -34,10 +34,11 @@ that executable when the command exits.
   matching with `-w` / `--word-regexp`; when both are supplied, the last
   boundary option wins.
 - NUL-terminated input records with `--null-data`.
-- Unicode simple case-insensitive folding for regex literals with `-i` /
-  `--ignore-case`, case-sensitive search with `-s` / `--case-sensitive`, and
-  ASCII smart case with `-S` / `--smart-case`. `--no-unicode` disables Unicode
-  folding and `--unicode` re-enables it; `--no-pcre2-unicode` and
+- Unicode simple case-insensitive folding for regex literals and non-range
+  members of character classes with `-i` / `--ignore-case`, case-sensitive
+  search with `-s` / `--case-sensitive`, and Unicode-aware smart case with `-S`
+  / `--smart-case`. `--no-unicode` disables Unicode folding and `--unicode`
+  re-enables it; `--no-pcre2-unicode` and
   `--pcre2-unicode` are aliases with the same ordering behavior.
 - `RIPGREP_CONFIG_PATH` reads one argument per line before command-line options;
   blank lines and comments are ignored, and `--no-config` disables the file.
@@ -197,10 +198,11 @@ This is an early port with known compatibility gaps:
 - The default regex engine is byte-oriented; use PCRE2 for look-around and
   backreferences when its runtime library is available. Regex literal
   case-insensitive matching uses Unicode simple folding from the pinned
-  `regex-syntax 0.8.12` Unicode 16.0.0 table. `--no-unicode` disables that
-  folding and `--unicode` restores it. Unicode character classes, properties,
-  and nested set classes are not implemented by the default engine.
-- Smart-case detects uppercase Unicode literals using the pinned Unicode 16
+  `regex-syntax 0.8.12` Unicode 16.0.0 table, including standalone class
+  members. `--no-unicode` disables that folding and `--unicode` restores it.
+  Unicode property classes and nested set classes are not implemented by the
+  default engine; Unicode case-fold expansion for class ranges is also absent.
+- Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
 - General regex `\b` assertions are unsupported. Leading or trailing word
   boundaries are approximated with ASCII byte checks; interior assertions

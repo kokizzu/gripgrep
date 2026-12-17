@@ -2758,9 +2758,7 @@ fn escape_diagnostic_text(message: const u8[:]) -> u8[>..] {
     return escaped;
 }
 
-fn append_unicode_casefold_literal(
-    output: u8[>..]&, pattern: const u8[:], start: i64, length: i64, codepoint: i64,
-) -> bool {
+fn unicode_casefold_range(codepoint: i64) -> i64, i64 {
     let pair_count = UNICODE_CASEFOLD_PAIRS.len / 2;
     var low = 0;
     var high = pair_count;
@@ -2771,6 +2769,13 @@ fn append_unicode_casefold_literal(
     }
     var end = low;
     while end < pair_count && UNICODE_CASEFOLD_PAIRS[end * 2] == codepoint { end += 1; }
+    return low, end;
+}
+
+fn append_unicode_casefold_literal(
+    output: u8[>..]&, pattern: const u8[:], start: i64, length: i64, codepoint: i64,
+) -> bool {
+    let low, end = unicode_casefold_range(codepoint);
     if low == end { return false; }
     var has_variant = false;
     for pair_index in low..end {
@@ -2791,6 +2796,41 @@ fn append_unicode_casefold_literal(
     return true;
 }
 
+fn append_unicode_casefold_class_literal(
+    output: u8[>..]&, literal: const u8[:], codepoint: i64,
+) -> bool {
+    let low, end = unicode_casefold_range(codepoint);
+    if low == end { return false; }
+    var has_variant = false;
+    for pair_index in low..end {
+        let variant = UNICODE_CASEFOLD_PAIRS[pair_index * 2 + 1];
+        if codepoint < 0x80 && variant < 0x80 { continue; }
+        has_variant = true;
+    }
+    if !has_variant { return false; }
+    output.append(literal);
+    for pair_index in low..end {
+        let variant = UNICODE_CASEFOLD_PAIRS[pair_index * 2 + 1];
+        if codepoint < 0x80 && variant < 0x80 { continue; }
+        append_utf8_codepoint(output, variant);
+    }
+    return true;
+}
+
+fn unicode_class_range_endpoint(
+    pattern: const u8[:], class_start: i64, start: i64, length: i64,
+) -> bool {
+    var content_start = class_start + 1;
+    if content_start < pattern.len && pattern[content_start] == '^' { content_start += 1; }
+    let previous = start - 1;
+    if previous > content_start && previous >= 0 && pattern[previous] == '-' { return true; }
+    let after = start + length;
+    if after + 1 < pattern.len && pattern[after] == '-' && pattern[after + 1] != ']' {
+        return true;
+    }
+    return false;
+}
+
 fn append_regex_pattern_mode(
     output: u8[>..]&, pattern: const u8[:], multiline_anchors: bool, crlf: bool,
     marker: const u8[:], unicode_case_insensitive: bool,
@@ -2798,6 +2838,7 @@ fn append_regex_pattern_mode(
     let body = regex_pattern_body(pattern);
     var index = 0;
     var in_class = false;
+    var class_start = -1;
     while index < body.len {
         if !in_class && index + 7 <= body.len && body[index..index + 7] == "\\p{Any}" {
             output.append("(?s:.)");
@@ -2813,11 +2854,15 @@ fn append_regex_pattern_mode(
             }
         } else if body[index] == '\\' && index + 1 < body.len {
             let codepoint, consumed, is_unicode = parse_unicode_regex_escape(body, index);
-            if is_unicode && (!in_class || codepoint < 0x80) {
+            if is_unicode {
                 var literal: u8[>..] = [];
                 append_regex_literal_codepoint(literal, codepoint);
                 if unicode_case_insensitive && !in_class
                     && append_unicode_casefold_literal(output, literal, 0, literal.len, codepoint) {
+                    index += consumed;
+                } else if unicode_case_insensitive && in_class
+                    && !unicode_class_range_endpoint(body, class_start, index, consumed)
+                    && append_unicode_casefold_class_literal(output, literal, codepoint) {
                     index += consumed;
                 } else {
                     output.append(literal);
@@ -2838,9 +2883,30 @@ fn append_regex_pattern_mode(
             output.push(')');
             index += 1;
         } else {
-            if body[index] == '[' { in_class = true; }
-            else if body[index] == ']' { in_class = false; }
-            if unicode_case_insensitive && !in_class {
+            if body[index] == '[' {
+                in_class = true;
+                class_start = index;
+                output.push(body[index]);
+                index += 1;
+            } else if body[index] == ']' && in_class {
+                output.push(body[index]);
+                in_class = false;
+                class_start = -1;
+                index += 1;
+            } else if in_class {
+                let length = utf8_sequence_length(body, index);
+                let codepoint = decode_utf8_codepoint(body, index, length);
+                if unicode_case_insensitive
+                    && !unicode_class_range_endpoint(body, class_start, index, length)
+                    && append_unicode_casefold_class_literal(
+                        output, body[index..index + length], codepoint,
+                    ) {
+                        index += length;
+                    } else {
+                        output.append(body[index..index + length]);
+                        index += length;
+                    }
+            } else if unicode_case_insensitive {
                 let length = utf8_sequence_length(body, index);
                 let codepoint = decode_utf8_codepoint(body, index, length);
                 if append_unicode_casefold_literal(output, body, index, length, codepoint) {
