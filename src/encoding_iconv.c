@@ -58,6 +58,7 @@ typedef struct {
     iconv_t converter;
     uint8_t pending[8];
     size_t pending_len;
+    int64_t encoding_kind;
     int x_user_defined;
 } gripgrep_iconv_state;
 
@@ -164,7 +165,14 @@ static int gripgrep_iconv_convert(
             return 0;
         }
         if (errno == EILSEQ) {
-            gripgrep_iconv_append_replacement(output);
+            uint8_t byte = (uint8_t)*input;
+            if (state->encoding_kind == GG_ENCODING_WINDOWS_1252
+                && (byte == 0x81 || byte == 0x8D || byte == 0x8F || byte == 0x90 || byte == 0x9D)) {
+                uint8_t control[2] = {0xC2, byte};
+                gs_bld_append(output, control, sizeof(control));
+            } else {
+                gripgrep_iconv_append_replacement(output);
+            }
             input += 1;
             input_len -= 1;
             continue;
@@ -178,10 +186,12 @@ int64_t gripgrep_iconv_open(int64_t encoding_kind) {
     const char *name = NULL;
     gripgrep_iconv_state *state = calloc(1, sizeof(*state));
     if (!state) return 0;
+    state->encoding_kind = encoding_kind;
     if (encoding_kind == GG_ENCODING_X_USER_DEFINED) {
         state->x_user_defined = 1;
     } else {
         switch (encoding_kind) {
+            case GG_ENCODING_UTF_8: name = "UTF-8"; break;
             case GG_ENCODING_SHIFT_JIS: name = "SHIFT_JIS"; break;
             case GG_ENCODING_EUC_JP: name = "EUC-JP"; break;
             case GG_ENCODING_WINDOWS_1250: name = "CP1250"; break;

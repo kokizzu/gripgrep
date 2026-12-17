@@ -872,6 +872,13 @@ printf '\x41\x00\x0a\x00' > "$TASK_TMP/data/encoding-label-utf16le.txt"
 printf '\x00\x41\x00\x0a' > "$TASK_TMP/data/encoding-label-utf16be.txt"
 printf '\x80\n' > "$TASK_TMP/data/encoding-label-x-user-defined.txt"
 printf '\x1b\x24\x42\x46\x7c\x4b\x5c\x1b\x28\x42\n' > "$TASK_TMP/data/encoding-label-iso2022jp.txt"
+mkdir -p "$TASK_TMP/encoding-edge"
+printf 'A\342(\241B\n' > "$TASK_TMP/encoding-edge/invalid-utf8.txt"
+printf 'A\201B\nA\215B\nA\217B\nA\220B\nA\235B\n' \
+    > "$TASK_TMP/encoding-edge/invalid-windows1252.txt"
+printf 'A\202 B\n' > "$TASK_TMP/encoding-edge/invalid-sjis.txt"
+printf '\377\376A\000\000\330' > "$TASK_TMP/encoding-edge/unpaired-utf16le.txt"
+printf 'A\342\202' > "$TASK_TMP/encoding-edge/truncated-utf8.txt"
 
 cd "$TASK_TMP/data"
 
@@ -7750,6 +7757,33 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading --encoding iso-2022-jp '日本' encoding-label-iso2022jp.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --encoding iso-2022-jp '日本' encoding-label-iso2022jp.txt > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Malformed input should follow encoding_rs replacement behavior on Linux.
+compare_malformed_encoding() {
+    local label="$1"
+    local encoding="$2"
+    local pattern="$3"
+    local path="$4"
+    if ! run_isolated_rg --no-heading --no-filename --line-number --fixed-strings \
+        --encoding "$encoding" "$pattern" "$path" > "$TASK_TMP/expected"; then
+        printf 'pinned ripgrep did not match malformed %s input as expected\n' "$label" >&2
+        return 1
+    fi
+    if ! run_isolated_gg --no-heading --no-filename --line-number --fixed-strings \
+        --encoding "$encoding" "$pattern" "$path" > "$TASK_TMP/actual"; then
+        printf 'grip/gg did not match malformed %s input as expected\n' "$label" >&2
+        return 1
+    fi
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+}
+compare_malformed_encoding invalid-utf8 utf-8 'A�(�B' "$TASK_TMP/encoding-edge/invalid-utf8.txt"
+for windows1252_control in $'\u0081' $'\u008D' $'\u008F' $'\u0090' $'\u009D'; do
+    compare_malformed_encoding undefined-windows1252 windows-1252 "A${windows1252_control}B" \
+        "$TASK_TMP/encoding-edge/invalid-windows1252.txt"
+done
+compare_malformed_encoding invalid-sjis sjis 'A� B' "$TASK_TMP/encoding-edge/invalid-sjis.txt"
+compare_malformed_encoding unpaired-utf16le utf-16le 'A�' "$TASK_TMP/encoding-edge/unpaired-utf16le.txt"
+compare_malformed_encoding truncated-utf8 utf-8 'A�' "$TASK_TMP/encoding-edge/truncated-utf8.txt"
 
 encoding_label_count=0
 while IFS=$'\t' read -r encoding_class encoding_label; do

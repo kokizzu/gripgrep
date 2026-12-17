@@ -11937,7 +11937,7 @@ fn iconv_close(handle: i64) {
 }
 
 fn encoding_uses_iconv(kind: i64) -> bool {
-    return kind == ENCODING_SJIS || kind == ENCODING_EUCJP
+    return kind == ENCODING_UTF8 || kind == ENCODING_SJIS || kind == ENCODING_EUCJP
         || (kind >= ENCODING_WINDOWS_1250 && kind <= ENCODING_XUSERDEFINED);
 }
 

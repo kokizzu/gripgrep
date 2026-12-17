@@ -247,8 +247,9 @@ This is an early port with known compatibility gaps:
   sequential path as listed above; unlike ripgrep, this port does not yet
   parallelize stdin, a single named file, PCRE2, or context output.
 - The pinned encoding labels and aliases are accepted for files and stdin.
-  Legacy conversion uses system `iconv`, so malformed or uncommon byte
-  sequences may differ by platform.
+  Differential coverage includes malformed UTF-8/UTF-16, Shift_JIS replacement,
+  and Windows-1252 C1 bytes. Other legacy labels use the host `iconv`
+  implementation, so uncommon mappings can differ by platform.
 - Binary detection scans throughout each file. A directly named binary file
   reports a summary when it matches; recursive search stops after a match
   before a binary byte and prints a warning. `--binary` and `-uuu` search
