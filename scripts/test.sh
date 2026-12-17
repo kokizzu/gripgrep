@@ -2639,6 +2639,59 @@ expect_printer_output printer-replacement-max-columns-preview2 \
     $'but Doctor Watson xxx taken out for him and [... 1 more match]\nand xxx clearly, with a label attached.\n' \
     --no-line-number --max-columns=43 --max-columns-preview --replace xxx \
     'exhibited|dusted|has to have it'
+# Ported from flags::defs::test_max_columns and test_max_columns_preview.
+mkdir -p "$TASK_TMP/max-columns-flags"
+printf 'abcdef\n' > "$TASK_TMP/max-columns-flags/input.txt"
+for max_columns_case in default long-separate long-equals short-separate \
+    short-attached zero-long-reset zero-equals-reset; do
+    max_columns_args=()
+    case "$max_columns_case" in
+        long-separate) max_columns_args=(--max-columns 3) ;;
+        long-equals) max_columns_args=(--max-columns=3) ;;
+        short-separate) max_columns_args=(-M 3) ;;
+        short-attached) max_columns_args=(-M3) ;;
+        zero-long-reset) max_columns_args=(--max-columns 3 -M0) ;;
+        zero-equals-reset) max_columns_args=(--max-columns=3 --max-columns=0) ;;
+    esac
+    if [[ "$max_columns_case" == long-separate || \
+          "$max_columns_case" == long-equals || \
+          "$max_columns_case" == short-separate || \
+          "$max_columns_case" == short-attached ]]; then
+        printf '[Omitted long matching line]\n' > "$TASK_TMP/max-columns-known"
+    else
+        printf 'abcdef\n' > "$TASK_TMP/max-columns-known"
+    fi
+    run_isolated_rg --no-heading --no-filename "${max_columns_args[@]}" abc \
+        "$TASK_TMP/max-columns-flags/input.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename "${max_columns_args[@]}" abc \
+        "$TASK_TMP/max-columns-flags/input.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/max-columns-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/max-columns-known" "$TASK_TMP/actual"
+done
+
+for max_columns_preview_case in default enabled enabled-reset reset-enabled; do
+    max_columns_preview_args=(--max-columns 3)
+    case "$max_columns_preview_case" in
+        enabled) max_columns_preview_args+=(--max-columns-preview) ;;
+        enabled-reset) max_columns_preview_args+=(--max-columns-preview --no-max-columns-preview) ;;
+        reset-enabled) max_columns_preview_args+=(--no-max-columns-preview --max-columns-preview) ;;
+    esac
+    if [[ "$max_columns_preview_case" == enabled || \
+          "$max_columns_preview_case" == reset-enabled ]]; then
+        printf 'abc [... omitted end of long line]\n' > "$TASK_TMP/max-columns-preview-known"
+    else
+        printf '[Omitted long matching line]\n' > "$TASK_TMP/max-columns-preview-known"
+    fi
+    run_isolated_rg --no-heading --no-filename \
+        "${max_columns_preview_args[@]}" abc "$TASK_TMP/max-columns-flags/input.txt" \
+        > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename \
+        "${max_columns_preview_args[@]}" abc "$TASK_TMP/max-columns-flags/input.txt" \
+        > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/max-columns-preview-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/max-columns-preview-known" "$TASK_TMP/actual"
+done
+
 expect_printer_output printer-replacement-only-matching \
     $'1:doctah Watsons MD\n1:doctah  MD\n3:doctah  MD\n5:doctah Watson MD\n' \
     --line-number --only-matching --replace 'doctah $1 MD' 'Sherlock|Doctor (\w+)'
