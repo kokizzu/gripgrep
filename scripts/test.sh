@@ -5968,6 +5968,34 @@ run_isolated_gg --smart-case -e '\p{Ll}' "$TASK_TMP/data/unicode-property.txt" \
     > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+for pattern in '[\p{Ll}]' '[\p{gc=Ll}]' '[\pL]' \
+    '[\p{Ll}0-9]' '[a-z\p{Lu}]' '[\p{Ll}\p{Lu}]' \
+    '[\p{Ll}\]]'; do
+    run_isolated_rg --smart-case "$pattern" "$TASK_TMP/data/unicode-property.txt" \
+        > "$TASK_TMP/expected"
+    run_isolated_gg --smart-case "$pattern" "$TASK_TMP/data/unicode-property.txt" \
+        > "$TASK_TMP/actual"
+    if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+        printf 'Unicode property class parity mismatch: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
+run_isolated_rg --smart-case '[-\p{Ll}]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/expected"
+run_isolated_gg --smart-case '[-\p{Ll}]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg -s '[\P{Lu}a]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/expected"
+run_isolated_gg -s '[\P{Lu}a]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+run_isolated_rg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/expected"
+run_isolated_gg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
+    > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 # Ported from flags::defs::test_max_depth: aliases, attached forms, and precedence.
 "$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"
 printf 'max-depth/one/pass:far\n' > "$TASK_TMP/expected"

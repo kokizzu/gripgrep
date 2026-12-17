@@ -4168,6 +4168,60 @@ fn unicode_property_escape_end(pattern: const u8[:], start: i64) -> i64 {
     return -1;
 }
 
+fn regex_byte_is_escaped(pattern: const u8[:], index: i64) -> bool {
+    var cursor = index - 1;
+    var backslashes = 0;
+    while cursor >= 0 && pattern[cursor] == '\\' {
+        backslashes += 1;
+        cursor -= 1;
+    }
+    return backslashes % 2 == 1;
+}
+
+fn unicode_property_class_end(pattern: const u8[:], start: i64) -> i64 {
+    if start < 0 || start + 1 >= pattern.len || pattern[start] != '[' { return -1; }
+    var content_start = start + 1;
+    if pattern[content_start] == '^' { return -1; }
+    var index = content_start;
+    if pattern[index] == ']' { index += 1; }
+    var found_property = false;
+    while index < pattern.len {
+        if pattern[index] == ']' { return if found_property { index } else { -1 }; }
+        if pattern[index] == '[' { return -1; }
+        if pattern[index] == '\\' && index + 1 < pattern.len
+            && (pattern[index + 1] == 'p' || pattern[index + 1] == 'P') {
+            let property_end = unicode_property_escape_end(pattern, index);
+            if property_end >= 0 {
+                var name_start = index + 2;
+                var name_end = property_end;
+                if pattern[index + 2] == '{' { name_start += 1; name_end -= 1; }
+                let first, end = unicode_general_category_range(pattern[name_start..name_end]);
+                if first < 0 { return -1; }
+                if index - 1 > content_start && pattern[index - 1] == '-'
+                    && !regex_byte_is_escaped(pattern, index - 1) { return -1; }
+                if property_end < pattern.len && pattern[property_end] == '-'
+                    && !regex_byte_is_escaped(pattern, property_end)
+                    && property_end + 1 < pattern.len && pattern[property_end + 1] != ']' {
+                    return -1;
+                }
+                found_property = true;
+                index = property_end;
+            } else {
+                index += regex_escape_length(pattern, index);
+            }
+        } else if pattern[index] == '\\' {
+            index += regex_escape_length(pattern, index);
+        } else {
+            if index + 1 < pattern.len {
+                let pair = pattern[index..index + 2];
+                if pair == "&&" || pair == "--" || pair == "~~" { return -1; }
+            }
+            index += utf8_sequence_length(pattern, index);
+        }
+    }
+    return -1;
+}
+
 fn escape_diagnostic_text(message: const u8[:]) -> u8[>..] {
     var escaped: u8[>..] = [];
     var index = 0;
@@ -4437,6 +4491,111 @@ fn append_unicode_general_category_members(
     output.push(')');
 }
 
+fn append_unicode_property_class_segment(
+    output:                   u8[>..]&, pattern: const u8[:], start: i64, end: i64,
+    unicode_case_insensitive: bool,
+) {
+    if start >= end { return; }
+    var class_pattern: u8[>..] = ['['];
+    class_pattern.append(pattern[start..end]);
+    class_pattern.push(']');
+    if !unicode_case_insensitive {
+        output.append(class_pattern);
+        return;
+    }
+    var index = 0;
+    var class_range_start = -1;
+    while index < class_pattern.len {
+        if class_pattern[index] == '\\' && index + 1 < class_pattern.len {
+            let codepoint, consumed, is_unicode = parse_unicode_regex_escape(class_pattern, index);
+            if is_unicode {
+                var literal: u8[>..] = [];
+                append_regex_literal_codepoint(literal, codepoint);
+                if unicode_class_range_start(class_pattern, 0, index, consumed) {
+                    class_range_start = codepoint;
+                    output.append(literal);
+                } else if unicode_class_range_end(class_pattern, 0, index) {
+                    output.append(literal);
+                    append_unicode_casefold_range_members(output, class_range_start, codepoint);
+                    class_range_start = -1;
+                } else if append_unicode_casefold_class_literal(output, literal, codepoint) {
+                    // Add this scalar's simple-fold equivalents to the class fragment.
+                } else {
+                    output.append(literal);
+                }
+                index += consumed;
+            } else {
+                output.append(class_pattern[index..index + 2]);
+                index += 2;
+            }
+        } else {
+            let length = utf8_sequence_length(class_pattern, index);
+            let codepoint = decode_utf8_codepoint(class_pattern, index, length);
+            if unicode_class_range_start(class_pattern, 0, index, length) {
+                class_range_start = codepoint;
+                output.append(class_pattern[index..index + length]);
+            } else if unicode_class_range_end(class_pattern, 0, index) {
+                output.append(class_pattern[index..index + length]);
+                append_unicode_casefold_range_members(output, class_range_start, codepoint);
+                class_range_start = -1;
+            } else if append_unicode_casefold_class_literal(
+                output, class_pattern[index..index + length], codepoint,
+            ) {
+                // Add this scalar's simple-fold equivalents to the class fragment.
+            } else {
+                output.append(class_pattern[index..index + length]);
+            }
+            index += length;
+        }
+    }
+}
+
+fn append_unicode_property_class_members(
+    output:                   u8[>..]&, pattern: const u8[:], start: i64, end: i64,
+    unicode_case_insensitive: bool,
+) {
+    output.append("(?:");
+    var has_member = false;
+    var segment_start = start + 1;
+    var index = segment_start;
+    while index < end {
+        if pattern[index] == '\\' && index + 1 < end
+            && (pattern[index + 1] == 'p' || pattern[index + 1] == 'P') {
+            let property_end = unicode_property_escape_end(pattern, index);
+            var name_start = index + 2;
+            var name_end = property_end;
+            let negative = pattern[index + 1] == 'P';
+            if pattern[index + 2] == '{' { name_start += 1; name_end -= 1; }
+            let first, category_end = unicode_general_category_range(pattern[name_start..name_end]);
+            if segment_start < index {
+                if has_member { output.push('|'); }
+                append_unicode_property_class_segment(
+                    output, pattern, segment_start, index, unicode_case_insensitive,
+                );
+                has_member = true;
+            }
+            if has_member { output.push('|'); }
+            append_unicode_general_category_members(
+                output, first, category_end, unicode_case_insensitive, negative,
+            );
+            has_member = true;
+            segment_start = property_end;
+            index = property_end;
+        } else if pattern[index] == '\\' {
+            index += regex_escape_length(pattern, index);
+        } else {
+            index += utf8_sequence_length(pattern, index);
+        }
+    }
+    if segment_start < end {
+        if has_member { output.push('|'); }
+        append_unicode_property_class_segment(
+            output, pattern, segment_start, end, unicode_case_insensitive,
+        );
+    }
+    output.push(')');
+}
+
 fn append_regex_pattern_mode(
     output: u8[>..]&, pattern: const u8[:], multiline_anchors: bool, crlf: bool,
     marker: const u8[:], unicode_case_insensitive: bool, unicode_enabled: bool,
@@ -4525,11 +4684,20 @@ fn append_regex_pattern_mode(
             index += 1;
         } else {
             if body[index] == '[' {
-                in_class = true;
-                class_start = index;
-                class_range_start = -1;
-                output.push(body[index]);
-                index += 1;
+                let property_class_end = if unicode_enabled
+                    { unicode_property_class_end(body, index) } else { -1 };
+                if property_class_end >= 0 {
+                    append_unicode_property_class_members(
+                        output, body, index, property_class_end, unicode_case_insensitive,
+                    );
+                    index = property_class_end + 1;
+                } else {
+                    in_class = true;
+                    class_start = index;
+                    class_range_start = -1;
+                    output.push(body[index]);
+                    index += 1;
+                }
             } else if body[index] == ']' && in_class {
                 output.push(body[index]);
                 in_class = false;
@@ -9102,6 +9270,7 @@ fn unicode_is_uppercase(codepoint: i64) -> bool {
 fn smart_case_ignore_case(pattern: const u8[:]) -> bool {
     var has_literal = false;
     var in_class = false;
+    var class_content_start = -1;
     var index = 0;
     while index < pattern.len {
         let byte = pattern[index];
@@ -9176,12 +9345,21 @@ fn smart_case_ignore_case(pattern: const u8[:]) -> bool {
         }
         if in_class {
             if byte == ']' { in_class = false; }
-            else if byte != '^' && byte != '-' {
+            else if byte == '-' {
+                if index == class_content_start
+                    || (index + 1 < pattern.len && pattern[index + 1] == ']') {
+                    has_literal = true;
+                }
+            } else if byte != '^' {
                 if byte >= 'A' && byte <= 'Z' { return false; }
                 has_literal = true;
             }
         } else if byte == '[' {
             in_class = true;
+            class_content_start = index + 1;
+            if class_content_start < pattern.len && pattern[class_content_start] == '^' {
+                class_content_start += 1;
+            }
         } else if byte == '.' || byte == '^' || byte == '$' || byte == '*' || byte == '+'
             || byte == '?' || byte == '(' || byte == ')' || byte == '{' || byte == '}' || byte == '|' {
             // Regex syntax does not count as a literal for smart case.

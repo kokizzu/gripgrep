@@ -200,13 +200,14 @@ This is an early port with known compatibility gaps:
   case-insensitive matching uses Unicode simple folding from the pinned
   `regex-syntax 0.8.12` Unicode 16.0.0 table, including class members and
   ranges. `--no-unicode` disables that folding and `--unicode` restores it.
-  Unicode General_Category properties outside bracket classes are generated from
-  the pinned Unicode 16 tables; short and long aliases, `gc=`/`General_Category=`
-  forms, and `\P` negation are supported. Positive properties also expand simple
-  case-fold equivalents with `-i`. Property escapes inside bracket classes,
-  binary and script properties, case-folded `\P` closure, and nested set classes
-  remain unsupported by the default engine. Ranges using escape forms other than
-  `\u` are not expanded.
+  Unicode General_Category properties are generated from the pinned Unicode 16
+  tables; short and long aliases, `gc=`/`General_Category=` forms, and `\P`
+  negation are supported. Positive properties also work inside non-negated
+  bracket classes, including unions with literals and ranges, and expand simple
+  case-fold equivalents with `-i`. Property escapes in outer-negated classes,
+  binary set operations, and nested classes, as well as binary and script
+  properties and case-folded `\P` closure, remain unsupported by the default
+  engine. Ranges using escape forms other than `\u` are not expanded.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
 - General regex `\b` assertions are unsupported. Leading or trailing word
