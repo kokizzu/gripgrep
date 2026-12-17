@@ -125,3 +125,12 @@ every matching file and regressed ignore traversal by 26.2% (81.999 ms versus
 Recording repository markers during directory discovery reduced the final
 measurement to 67.149 ms versus 67.488 ms for the pre-change build (-0.5%); the
 sample ranges overlap, so this is effectively unchanged performance.
+
+A case-sensitive fixed-search experiment using Goose's built-in `find` was not
+retained. In a three-round comparison against `cfba772`, fixed-search medians
+were 47.229 ms for the baseline and 55.269 ms for the experiment (+17.0%). The
+round deltas ranged from 2.6% faster to 21.2% slower. Regex (+9.7%), context
+(+11.2%), and ignore walking (+4.2%) also moved slower, while concurrent
+`llama-server` CPU use varied substantially (75% sampled before the run and
+1,279% after). The run therefore showed no reliable improvement; the trial
+source change was removed rather than accepted on these measurements.
