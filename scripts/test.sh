@@ -3836,6 +3836,55 @@ for invert_case in default long short short-then-reset; do
     diff -u "$TASK_TMP/invert-known" "$TASK_TMP/actual"
 done
 
+# Ported from flags::defs::test_line_number and test_no_line_number.
+mkdir -p "$TASK_TMP/line-number-flags"
+printf 'hit\nkeep\nhit again\n' > "$TASK_TMP/line-number-flags/input.txt"
+for line_number_case in default long short long-reset short-reset reset-then-enable; do
+    line_number_args=()
+    case "$line_number_case" in
+        long) line_number_args=(--line-number) ;;
+        short) line_number_args=(-n) ;;
+        long-reset) line_number_args=(--line-number --no-line-number) ;;
+        short-reset) line_number_args=(-n -N) ;;
+        reset-then-enable) line_number_args=(-N --line-number) ;;
+    esac
+    if [[ "$line_number_case" == long || "$line_number_case" == short || \
+          "$line_number_case" == reset-then-enable ]]; then
+        printf '1:hit\n3:hit again\n' > "$TASK_TMP/line-number-known"
+    else
+        printf 'hit\nhit again\n' > "$TASK_TMP/line-number-known"
+    fi
+    run_isolated_rg --no-heading --no-filename "${line_number_args[@]}" hit \
+        "$TASK_TMP/line-number-flags/input.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename "${line_number_args[@]}" hit \
+        "$TASK_TMP/line-number-flags/input.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/line-number-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/line-number-known" "$TASK_TMP/actual"
+done
+
+# Ported from flags::defs::test_line_regexp.
+mkdir -p "$TASK_TMP/line-regexp-flags"
+printf 'hit\nhit now\nsay hit\nother\n' > "$TASK_TMP/line-regexp-flags/input.txt"
+for line_regexp_case in default long short; do
+    line_regexp_args=()
+    line_regexp_pattern='hit'
+    case "$line_regexp_case" in
+        long) line_regexp_args=(--line-regexp) ;;
+        short) line_regexp_args=(-x); line_regexp_pattern='hit|other' ;;
+    esac
+    case "$line_regexp_case" in
+        default) printf 'hit\nhit now\nsay hit\n' > "$TASK_TMP/line-regexp-known" ;;
+        long) printf 'hit\n' > "$TASK_TMP/line-regexp-known" ;;
+        short) printf 'hit\nother\n' > "$TASK_TMP/line-regexp-known" ;;
+    esac
+    run_isolated_rg --no-heading --no-filename "${line_regexp_args[@]}" \
+        "$line_regexp_pattern" "$TASK_TMP/line-regexp-flags/input.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename "${line_regexp_args[@]}" \
+        "$line_regexp_pattern" "$TASK_TMP/line-regexp-flags/input.txt" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/line-regexp-known" "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/line-regexp-known" "$TASK_TMP/actual"
+done
+
 "$TASK_TMP/gg" -n -v '\Afoo' absolute-start.txt > "$TASK_TMP/actual"
 printf '2:foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -5417,6 +5466,30 @@ r2208_pattern='^(?P<predoc>\n?(# .*\n)*)(alias (?P<aname>pipc)="[^"]+"|(?P<fname
     regression-r2208.txt > "$TASK_TMP/actual"
 printf ' [-h] [-U|-u <pkgspec>[,<pkgspec>...]] [<reqs-in>...] [-- <pip-compile-arg>...]\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_json: JSON and its reset preserve later output modes.
+mkdir -p "$TASK_TMP/json-mode-flags"
+printf 'hit\nkeep\n' > "$TASK_TMP/json-mode-flags/one.txt"
+(
+    cd "$TASK_TMP/json-mode-flags"
+    run_isolated_rg --json --no-json hit one.txt > "$TASK_TMP/json-mode-expected"
+    run_isolated_gg --json --no-json hit one.txt > "$TASK_TMP/json-mode-actual"
+    printf 'hit\n' > "$TASK_TMP/json-mode-known"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-expected"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-actual"
+
+    run_isolated_rg --json --files --no-json > "$TASK_TMP/json-mode-expected"
+    run_isolated_gg --json --files --no-json > "$TASK_TMP/json-mode-actual"
+    printf 'one.txt\n' > "$TASK_TMP/json-mode-known"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-expected"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-actual"
+
+    run_isolated_rg --json -l --no-json hit one.txt > "$TASK_TMP/json-mode-expected"
+    run_isolated_gg --json -l --no-json hit one.txt > "$TASK_TMP/json-mode-actual"
+    printf 'one.txt\n' > "$TASK_TMP/json-mode-known"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-expected"
+    diff -u "$TASK_TMP/json-mode-known" "$TASK_TMP/json-mode-actual"
+)
 
 "$TASK_TMP/gg" --json -B1 hit json.txt > "$TASK_TMP/actual"
 jq -e -s 'length == 5 and .[0].type == "begin" and .[0].data.path.text == "json.txt" and .[1].type == "context" and .[1].data.lines.text == "before\n" and .[1].data.absolute_offset == 0 and .[2].type == "match" and .[2].data.lines.text == "hit \"quoted\"\n" and .[2].data.line_number == 2 and .[2].data.absolute_offset == 7 and .[2].data.submatches[0].match.text == "hit" and .[2].data.submatches[0].start == 0 and .[2].data.submatches[0].end == 3 and .[3].type == "end" and .[4].type == "summary"' "$TASK_TMP/actual" > /dev/null
