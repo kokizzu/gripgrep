@@ -4533,6 +4533,21 @@ struct Statx {
     Reserved:       u64[12],
 }
 
+struct TerminalColorSpec {
+    ForegroundKind:   i64,
+    ForegroundFirst:  i64,
+    ForegroundSecond: i64,
+    ForegroundThird:  i64,
+    BackgroundKind:   i64,
+    BackgroundFirst:  i64,
+    BackgroundSecond: i64,
+    BackgroundThird:  i64,
+    Bold:             bool,
+    Intense:          bool,
+    Underline:        bool,
+    Italic:           bool,
+}
+
 root struct SearchOptions {
     Pattern:                     const u8[:],
     PatternStorage:              u8[>..],
@@ -4564,6 +4579,12 @@ root struct SearchOptions {
     Quiet:                       bool,
     ColorAlways:                 bool,
     ColorNever:                  bool,
+    ColorEnabled:                bool,
+    ColorPathSpec:               TerminalColorSpec,
+    ColorLineSpec:               TerminalColorSpec,
+    ColorColumnSpec:             TerminalColorSpec,
+    ColorMatchSpec:              TerminalColorSpec,
+    ColorHighlightSpec:          TerminalColorSpec,
     ColorPathNone:               bool,
     HyperlinkFormat:             u8[>..],
     HostnameBin:                 u8[>..],
@@ -10015,7 +10036,7 @@ fn append_counted_preview(
     output: u8[>..]&, text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
 ) {
     let limit = min(text.len, options.MaxColumns);
-    output.append(text[..limit]);
+    append_colorized_line_text(output, text[..limit], options, expression, false);
     if text.len > limit {
         var marker: u8[>..] = " [... ";
         let remaining = count_line_matches_after(text, limit, options, expression);
@@ -10167,15 +10188,7 @@ fn append_hyperlink_url(
 
 fn initialize_hyperlink_environment(options: SearchOptions&) {
     if options.HyperlinkFormat.len == 0 { return; }
-    options.HyperlinkActive = options.ColorAlways;
-    if !options.ColorNever && isatty(1) != 0 {
-        var no_color: u8[>..] = [];
-        var terminal: u8[>..] = [];
-        if !(env("NO_COLOR", no_color) && no_color.len > 0)
-            && !(env("TERM", terminal) && terminal == "dumb") {
-            options.HyperlinkActive = true;
-        }
-    }
+    options.HyperlinkActive = options.ColorEnabled;
     if options.HostnameBin.len > 0 {
         var command_host: u8[4096] = [0; 4096];
         let command_host_length = gripgrep_hyperlink_hostname_command(options.HostnameBin, command_host, 4096);
@@ -10202,27 +10215,27 @@ fn append_display_path_at(
 ) {
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
-    let colorize_path = options.ColorAlways && !options.ColorPathNone && index < path.len;
+    let colorize_path = options.ColorEnabled && index < path.len;
     if !options.HyperlinkActive {
-        if colorize_path { output.append("\x1b[0m\x1b[35m"); }
+        if colorize_path { append_color_spec_start(output, options.ColorPathSpec); }
         while index < path.len {
             let byte = path[index];
             output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
             index += 1;
         }
-        if colorize_path { output.append("\x1b[0m"); }
+        if colorize_path { append_color_spec_end(output); }
         return;
     }
     var hyperlink_url: u8[>..] = [];
     let linked = append_hyperlink_url(hyperlink_url, path, options, line_number, column_number);
     if linked { output.append("\x1b]8;;"); output.append(hyperlink_url); output.append("\x1b\\"); }
-    if colorize_path { output.append("\x1b[0m\x1b[35m"); }
+    if colorize_path { append_color_spec_start(output, options.ColorPathSpec); }
     while index < path.len {
         let byte = path[index];
         output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
         index += 1;
     }
-    if colorize_path { output.append("\x1b[0m"); }
+    if colorize_path { append_color_spec_end(output); }
     else if linked { output.append("\x1b[0m"); }
     if linked { output.append("\x1b]8;;\x1b\\"); }
 }
@@ -10238,9 +10251,70 @@ fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, con
 }
 
 fn append_line_number(row: u8[>..]&, line_number: i64, options: const SearchOptions&) {
-    if options.ColorAlways && options.ColorLineNone { row.append("\x1b[0m"); }
-    format_int(row, line_number);
-    if options.ColorAlways && options.ColorLineNone { row.append("\x1b[0m"); }
+    append_colorized_integer(row, line_number, options, options.ColorLineSpec);
+}
+
+fn append_column_number(row: u8[>..]&, value: i64, options: const SearchOptions&) {
+    append_colorized_integer(row, value, options, options.ColorColumnSpec);
+}
+
+fn find_nonempty_search_match(
+    text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
+) -> i64, i64 {
+    var search_from = offset;
+    while search_from <= text.len {
+        let match_start, match_end = find_search_match(text, search_from, options, expression);
+        if match_start < 0 { return -1, -1; }
+        if match_end > match_start { return match_start, match_end; }
+        if match_start >= text.len { return -1, -1; }
+        search_from = match_start + 1;
+    }
+    return -1, -1;
+}
+
+fn append_colorized_line_text(
+    row:        u8[>..]&, text: const u8[:], options: const SearchOptions&,
+    expression: regex::Regex&, context_line: bool,
+) {
+    if !options.ColorEnabled {
+        row.append(text);
+        return;
+    }
+    let match_active = !options.ColorMatchDisabled && terminal_color_spec_active(options.ColorMatchSpec);
+    let highlight_active = !context_line && terminal_color_spec_active(options.ColorHighlightSpec);
+    if !match_active && !highlight_active {
+        row.append(text);
+        return;
+    }
+    let first_start, first_end = find_nonempty_search_match(text, 0, options, expression);
+    if first_start < 0 {
+        row.append(text);
+        return;
+    }
+    if !match_active {
+        append_color_spec_start(row, options.ColorHighlightSpec);
+        row.append(text);
+        append_color_spec_end(row);
+        return;
+    }
+    var offset = 0;
+    var cursor = 0;
+    if highlight_active { append_color_spec_start(row, options.ColorHighlightSpec); }
+    while offset <= text.len {
+        var match_start, match_end = find_nonempty_search_match(text, offset, options, expression);
+        if match_start < 0 { break; }
+        if match_start < cursor { match_start = cursor; }
+        if match_start > cursor { row.append(text[cursor..match_start]); }
+        append_color_spec_start(row, options.ColorMatchSpec);
+        if match_end > match_start { row.append(text[match_start..match_end]); }
+        if highlight_active { append_color_spec_start(row, options.ColorHighlightSpec); }
+        else { append_color_spec_end(row); }
+        if options.ColorMatchBackground && match_end < text.len { row.append("\x1b[K"); }
+        cursor = match_end;
+        offset = match_end;
+    }
+    if cursor < text.len { row.append(text[cursor..]); }
+    if highlight_active { append_color_spec_end(row); }
 }
 
 fn append_output(output: u8[>..]&, value: const u8[:]) {
@@ -10862,7 +10936,7 @@ fn append_multiline_line_prefix(
         row.push(':');
     }
     if options.Column {
-        format_int(row, max(1, column_number));
+        append_column_number(row, max(1, column_number), options);
         row.push(':');
     }
 }
@@ -10884,9 +10958,9 @@ fn print_multiline_vimgrep(
         append_display_path_at(row, path, options, matched.StartLine + 1, column);
         row.push(':');
     }
-    format_int(row, matched.StartLine + 1);
+    append_line_number(row, matched.StartLine + 1, options);
     row.push(':');
-    format_int(row, column);
+    append_column_number(row, column, options);
     row.push(':');
     if options.MaxColumns > 0 && display_text.len > options.MaxColumns {
         if options.MaxColumnsPreview {
@@ -10895,7 +10969,7 @@ fn print_multiline_vimgrep(
             row.append("[Omitted long matching line]");
         }
     } else {
-        row.append(display_text);
+        append_colorized_line_text(row, display_text, options, expression, false);
     }
     if options.Crlf && record.End >= 2 && data[record.End - 2] == '\r' && data[record.End - 1] == '\n' {
         row.append("\r\n");
@@ -10949,7 +11023,18 @@ fn print_multiline_only_match(
                 row.append("[Omitted long matching line]");
             }
         } else {
-            row.append(display_text);
+            if options.ColorEnabled && !options.ColorMatchDisabled
+                && terminal_color_spec_active(options.ColorMatchSpec) {
+                append_color_spec_start(row, options.ColorMatchSpec);
+                row.append(display_text);
+                append_color_spec_end(row);
+            } else if options.ColorEnabled && terminal_color_spec_active(options.ColorHighlightSpec) {
+                append_color_spec_start(row, options.ColorHighlightSpec);
+                row.append(display_text);
+                append_color_spec_end(row);
+            } else {
+                row.append(display_text);
+            }
         }
         if options.Crlf && record.End >= 2 && data[record.End - 2] == '\r' && data[record.End - 1] == '\n' {
             row.append("\r\n");
@@ -10988,7 +11073,7 @@ fn print_multiline_replaced_group(
     append_multiline_line_prefix(row, path, show_filename, group.StartLine + 1,
         max(1, first_match.Start - first_record.Start + 1), options);
     if options.ByteOffset {
-        format_int(row, first_record.Start);
+        append_column_number(row, first_record.Start, options);
         append_line_field_separator(row, options, false);
     }
     if options.Pcre2Handle != 0 || options.MultilineAnchorExactOffsets {
@@ -10996,9 +11081,9 @@ fn print_multiline_replaced_group(
     } else {
         append_replaced_text(row, data[first_record.Start..last_record.End], options, expression);
     }
-    if options.ColorAlways && options.ColorMatchBackground {
-        let match_start, _ = find_search_match(data[first_record.Start..last_record.End], 0, options, expression);
-        if match_start >= 0 { row.append("\x1b[K"); }
+    if options.ColorEnabled && options.ColorMatchBackground {
+        let match_start, match_end = find_search_match(data[first_record.Start..last_record.End], 0, options, expression);
+        if match_start >= 0 && match_end < last_record.End - first_record.Start { row.append("\x1b[K"); }
     }
     if row.len == 0 || row[row.len - 1] != record_terminator(options) { row.push(record_terminator(options)); }
     append_output(output, row);
@@ -11211,7 +11296,7 @@ fn first_match_start(text: const u8[:], options: const SearchOptions&, expressio
 }
 
 fn color_printer_uses_crlf(options: const SearchOptions&) -> bool {
-    return options.Crlf && options.ColorAlways && !options.NullData && !options.ColorMatchDisabled;
+    return options.Crlf && options.ColorEnabled && !options.NullData && !options.ColorMatchDisabled;
 }
 
 fn print_line_marked(
@@ -11240,11 +11325,11 @@ fn print_line_marked(
         append_line_field_separator(row, options, context_line);
     }
     if options.Column && !context_line {
-        format_int(row, display_column);
+        append_column_number(row, display_column, options);
         append_line_field_separator(row, options, context_line);
     }
     if options.ByteOffset {
-        format_int(row, absolute_offset);
+        append_column_number(row, absolute_offset, options);
         append_line_field_separator(row, options, context_line);
     }
     let display_text = text[leading..];
@@ -11260,7 +11345,7 @@ fn print_line_marked(
         if options.MaxColumnsPreview {
             if options.ReplacementSet && !context_line {
                 append_replaced_preview(row, display_text, options, expression, output_terminator_length);
-            } else if options.ColorAlways && !context_line {
+            } else if options.ColorEnabled && !context_line {
                 append_counted_preview(row, display_text, options, expression);
             } else {
                 row.append(display_text[..options.MaxColumns]);
@@ -11278,11 +11363,11 @@ fn print_line_marked(
             append_replaced_text(row, display_text, options, expression);
         }
     } else {
-        row.append(display_text);
+        append_colorized_line_text(row, display_text, options, expression, context_line);
     }
-    if options.ColorAlways && options.ColorMatchBackground && !context_line {
-        let match_start, _ = find_search_match(text, 0, options, expression);
-        if match_start >= 0 { row.append("\x1b[K"); }
+    if options.ColorEnabled && options.ColorMatchBackground && !context_line && options.ReplacementSet {
+        let match_start, match_end = find_search_match(text, 0, options, expression);
+        if match_start >= 0 && match_end < text.len { row.append("\x1b[K"); }
     }
     if color_printer_uses_crlf(options) {
         row.append("\r\n");
@@ -11320,11 +11405,11 @@ fn print_only_matching(
             append_line_field_separator(row, options, context_line);
         }
         if options.Column {
-            format_int(row, match_start + 1);
+            append_column_number(row, match_start + 1, options);
             append_line_field_separator(row, options, context_line);
         }
         if options.ByteOffset {
-            format_int(row, absolute_offset + match_start);
+            append_column_number(row, absolute_offset + match_start, options);
             append_line_field_separator(row, options, context_line);
         }
         let matched_text = text[match_start..match_end];
@@ -11336,9 +11421,24 @@ fn print_only_matching(
                 row.append("[Omitted long matching line]");
             }
         } else if options.ReplacementSet {
-            append_replacement_for_match(row, matched_text, options, expression);
+            if options.ColorEnabled && !options.ColorMatchDisabled
+                && terminal_color_spec_active(options.ColorMatchSpec) {
+                append_color_spec_start(row, options.ColorMatchSpec);
+                append_replacement_for_match(row, matched_text, options, expression);
+                append_color_spec_end(row);
+                if options.ColorMatchBackground && match_end < text.len { row.append("\x1b[K"); }
+            } else {
+                append_replacement_for_match(row, matched_text, options, expression);
+            }
         } else {
-            row.append(matched_text[leading..]);
+            if options.ColorEnabled && !options.ColorMatchDisabled
+                && terminal_color_spec_active(options.ColorMatchSpec) {
+                append_color_spec_start(row, options.ColorMatchSpec);
+                row.append(matched_text[leading..]);
+                append_color_spec_end(row);
+            } else {
+                row.append(matched_text[leading..]);
+            }
         }
         if crlf_terminated {
             row.append("\r\n");
@@ -11393,15 +11493,15 @@ fn print_vimgrep_line(
             append_line_field_separator(row, options, false);
         }
         if options.Column {
-            format_int(row, max(1, match_start - leading + 1));
+            append_column_number(row, max(1, match_start - leading + 1), options);
             append_line_field_separator(row, options, false);
         }
         if options.ByteOffset {
-            format_int(row, absolute_offset + match_start);
+            append_column_number(row, absolute_offset + match_start, options);
             append_line_field_separator(row, options, false);
         }
         if options.ReplacementSet { append_replaced_text(row, text[leading..], options, expression); }
-        else { row.append(text[leading..]); }
+        else { append_colorized_line_text(row, text[leading..], options, expression, false); }
         row.push(record_terminator(options));
         append_output(output, row);
         offset = match_end;
@@ -12475,7 +12575,7 @@ fn parallel_search_supported(options: const SearchOptions&) -> bool {
         && !options.SortPaths && !options.Quiet && !options.Heading && !context_enabled(options)
         && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
         && options.Preprocessor.len == 0 && !options.SearchZip && !options.Mmap
-        && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet
+        && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet && !options.ColorEnabled
         && !stdout_line_buffered && options.Pattern.len <= 65536
         && options.BoundaryMarker.len <= 16;
 }
@@ -12866,6 +12966,72 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
     return false;
 }
 
+fn initialize_color_environment(options: SearchOptions&) {
+    options.ColorEnabled = false;
+    if options.ColorAlways { options.ColorEnabled = true; return; }
+    if options.ColorNever || isatty(1) == 0 { return; }
+    var no_color: u8[>..] = [];
+    var terminal: u8[>..] = [];
+    if env("NO_COLOR", no_color) && no_color.len > 0 { return; }
+    if env("TERM", terminal) && terminal == "dumb" { return; }
+    options.ColorEnabled = true;
+}
+
+fn append_ansi_color_channel(
+    output: u8[>..]&, foreground: bool, kind: i64, first: i64, second: i64, third: i64, intense: bool,
+) {
+    if kind == 0 { return; }
+    if kind == 1 {
+        if intense {
+            let ansi_index = if first == 0 { 8 } else if first == 1 { 9 }
+                else if first == 2 { 10 } else if first == 3 { 11 }
+                else if first == 4 { 12 } else if first == 5 { 13 }
+                else if first == 6 { 14 } else { 15 };
+            output.append(if foreground { "\x1b[38;5;" } else { "\x1b[48;5;" });
+            format_int(output, ansi_index);
+            output.push('m');
+        } else {
+            output.append(if foreground { "\x1b[3" } else { "\x1b[4" });
+            format_int(output, first);
+            output.push('m');
+        }
+    } else if kind == 2 {
+        output.append(if foreground { "\x1b[38;5;" } else { "\x1b[48;5;" });
+        format_int(output, first);
+        output.push('m');
+    } else {
+        output.append(if foreground { "\x1b[38;2;" } else { "\x1b[48;2;" });
+        format_int(output, first);
+        output.push(';');
+        format_int(output, second);
+        output.push(';');
+        format_int(output, third);
+        output.push('m');
+    }
+}
+
+fn append_color_spec_start(output: u8[>..]&, spec: const TerminalColorSpec&) {
+    output.append("\x1b[0m");
+    if spec.Bold { output.append("\x1b[1m"); }
+    if spec.Italic { output.append("\x1b[3m"); }
+    if spec.Underline { output.append("\x1b[4m"); }
+    append_ansi_color_channel(output, true, spec.ForegroundKind,
+        spec.ForegroundFirst, spec.ForegroundSecond, spec.ForegroundThird, spec.Intense);
+    append_ansi_color_channel(output, false, spec.BackgroundKind,
+        spec.BackgroundFirst, spec.BackgroundSecond, spec.BackgroundThird, spec.Intense);
+}
+
+fn append_color_spec_end(output: u8[>..]&) {
+    output.append("\x1b[0m");
+}
+
+fn append_colorized_integer(output: u8[>..]&, value: i64, options: const SearchOptions&,
+    spec: const TerminalColorSpec&) {
+    if options.ColorEnabled { append_color_spec_start(output, spec); }
+    format_int(output, value);
+    if options.ColorEnabled { append_color_spec_end(output); }
+}
+
 fn validate_hyperlink_format(
     format: const u8[:], has_line: bool&, has_column: bool&, error: u8[>..]&,
 ) -> bool {
@@ -12971,54 +13137,231 @@ fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     return true;
 }
 
-fn is_supported_color_style(value: const u8[:]) -> bool {
-    return ascii_equal_ignore_case(value, "bold")
-        || ascii_equal_ignore_case(value, "nobold")
-        || ascii_equal_ignore_case(value, "intense")
-        || ascii_equal_ignore_case(value, "nointense")
-        || ascii_equal_ignore_case(value, "underline")
-        || ascii_equal_ignore_case(value, "nounderline")
-        || ascii_equal_ignore_case(value, "italic")
-        || ascii_equal_ignore_case(value, "noitalic");
+fn terminal_color_spec_active(spec: const TerminalColorSpec&) -> bool {
+    return spec.ForegroundKind > 0 || spec.BackgroundKind > 0
+        || spec.Bold || spec.Intense || spec.Underline || spec.Italic;
+}
+
+fn clear_terminal_color_spec(spec: TerminalColorSpec&) {
+    spec.ForegroundKind = 0;
+    spec.ForegroundFirst = 0;
+    spec.ForegroundSecond = 0;
+    spec.ForegroundThird = 0;
+    spec.BackgroundKind = 0;
+    spec.BackgroundFirst = 0;
+    spec.BackgroundSecond = 0;
+    spec.BackgroundThird = 0;
+    spec.Bold = false;
+    spec.Intense = false;
+    spec.Underline = false;
+    spec.Italic = false;
+}
+
+fn initialize_terminal_color_specs(options: SearchOptions&) {
+    options.ColorPathSpec.ForegroundKind = 1;
+    options.ColorPathSpec.ForegroundFirst = 5;
+    options.ColorLineSpec.ForegroundKind = 1;
+    options.ColorLineSpec.ForegroundFirst = 2;
+    options.ColorMatchSpec.ForegroundKind = 1;
+    options.ColorMatchSpec.ForegroundFirst = 1;
+    options.ColorMatchSpec.Bold = true;
+}
+
+fn update_color_spec_flags(options: SearchOptions&) {
+    options.ColorPathNone = !terminal_color_spec_active(options.ColorPathSpec);
+    options.ColorLineNone = !terminal_color_spec_active(options.ColorLineSpec);
+    options.ColorMatchDisabled = !terminal_color_spec_active(options.ColorMatchSpec);
+    options.ColorMatchBackground = options.ColorMatchSpec.BackgroundKind > 0;
+}
+
+fn report_color_parse_error(message: const u8[:]) {
+    write_stderr(str("rg: error parsing flag --colors: ", message, "\n"));
 }
 
 fn report_unrecognized_color_style(value: const u8[:]) {
-    write_stderr(str(
-        "rg: error parsing flag --colors: unrecognized style attribute '", value,
-        "'. Choose from: nobold, bold, nointense, intense, nounderline, underline, noitalic, italic.\n"));
+    report_color_parse_error(str(
+        "unrecognized style attribute '", value,
+        "'. Choose from: nobold, bold, nointense, intense, nounderline, underline, noitalic, italic."));
+}
+
+fn parse_color_number(value: const u8[:]) -> i64, bool {
+    if value.len == 0 { return 0, false; }
+    var number: u64 = 0;
+    var valid = false;
+    if value.len >= 2 && value[..2] == "0x" {
+        number, valid = parse_uint(value[2..], 16);
+    } else {
+        number, valid = parse_uint(value, 10);
+    }
+    if !valid || number > 255 { return 0, false; }
+    return number as i64, true;
+}
+
+fn color_text_is_hex(value: const u8[:]) -> bool {
+    if value.len == 0 { return false; }
+    for byte in value { if hex_digit(byte) < 0 { return false; } }
+    return true;
+}
+
+fn parse_terminal_color(value: const u8[:]) -> i64, i64, i64, i64, i64, bool {
+    if ascii_equal_ignore_case(value, "black") { return 1, 0, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "red") { return 1, 1, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "green") { return 1, 2, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "yellow") { return 1, 3, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "blue") { return 1, 4, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "magenta") { return 1, 5, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "cyan") { return 1, 6, 0, 0, 0, true; }
+    if ascii_equal_ignore_case(value, "white") { return 1, 7, 0, 0, 0, true; }
+    let comma = find(value, ",");
+    if comma < 0 {
+        let number, valid = parse_color_number(value);
+        if valid { return 2, number, 0, 0, 0, true; }
+        return 0, 0, 0, 0, if color_text_is_hex(value) { 2 } else { 1 }, false;
+    }
+    let first = value[..comma];
+    let remainder = value[comma + 1..];
+    let second_comma = find(remainder, ",");
+    if second_comma < 0 || find(remainder[second_comma + 1..], ",") >= 0 {
+        return 0, 0, 0, 0, 3, false;
+    }
+    let second = remainder[..second_comma];
+    let third = remainder[second_comma + 1..];
+    let red, red_valid = parse_color_number(first);
+    let green, green_valid = parse_color_number(second);
+    let blue, blue_valid = parse_color_number(third);
+    if !red_valid || !green_valid || !blue_valid { return 0, 0, 0, 0, 3, false; }
+    return 3, red, green, blue, 0, true;
+}
+
+fn set_terminal_color_channel(
+    spec: TerminalColorSpec&, foreground: bool, kind: i64, first: i64, second: i64, third: i64,
+) {
+    if foreground {
+        spec.ForegroundKind = kind;
+        spec.ForegroundFirst = first;
+        spec.ForegroundSecond = second;
+        spec.ForegroundThird = third;
+    } else {
+        spec.BackgroundKind = kind;
+        spec.BackgroundFirst = first;
+        spec.BackgroundSecond = second;
+        spec.BackgroundThird = third;
+    }
+}
+
+fn apply_terminal_color_style(spec: TerminalColorSpec&, value: const u8[:]) -> bool {
+    if ascii_equal_ignore_case(value, "bold") { spec.Bold = true; }
+    else if ascii_equal_ignore_case(value, "nobold") { spec.Bold = false; }
+    else if ascii_equal_ignore_case(value, "intense") { spec.Intense = true; }
+    else if ascii_equal_ignore_case(value, "nointense") { spec.Intense = false; }
+    else if ascii_equal_ignore_case(value, "underline") { spec.Underline = true; }
+    else if ascii_equal_ignore_case(value, "nounderline") { spec.Underline = false; }
+    else if ascii_equal_ignore_case(value, "italic") { spec.Italic = true; }
+    else if ascii_equal_ignore_case(value, "noitalic") { spec.Italic = false; }
+    else { report_unrecognized_color_style(value); return false; }
+    return true;
+}
+
+fn report_unrecognized_color(value: const u8[:], kind: i64) {
+    if kind == 1 {
+        report_color_parse_error(str("unrecognized color name '", value,
+            "'. Choose from: black, blue, green, red, cyan, magenta, yellow, white"));
+    } else if kind == 2 {
+        report_color_parse_error(str("unrecognized ansi256 color number, should be '[0-255]' (or a hex number), but is '", value, "'"));
+    } else {
+        report_color_parse_error(str("unrecognized RGB color triple, should be '[0-255],[0-255],[0-255]' (or a hex triple), but is '", value, "'"));
+    }
 }
 
 fn set_color_spec(value: const u8[:], options: SearchOptions&) -> bool {
-    if value.len == 0 {
-        report_error("--colors requires a non-empty style specification");
+    let first_separator = find(value, ":");
+    if first_separator <= 0 {
+        report_color_parse_error(str("invalid color spec format: '", value,
+            "'. Valid format is '(path|line|column|match|highlight):(fg|bg|style):(value)'."));
         return false;
     }
-    let first_separator = find(value, ":");
-    if first_separator >= 0 {
-        let remainder = value[first_separator + 1..];
-        let second_separator = find(remainder, ":");
-        if second_separator >= 0 {
-            let spec_type = remainder[..second_separator];
-            if ascii_equal_ignore_case(spec_type, "style") {
-                let style = remainder[second_separator + 1..];
-                if !is_supported_color_style(style) {
-                    report_unrecognized_color_style(style);
-                    return false;
-                }
-            }
+    let target = value[..first_separator];
+    let after_target = value[first_separator + 1..];
+    let second_separator = find(after_target, ":");
+    let attribute = if second_separator >= 0 { after_target[..second_separator] } else { after_target };
+    let has_setting_value = second_separator >= 0;
+    let setting_start = if has_setting_value { first_separator + 1 + second_separator + 1 } else { value.len };
+    let setting = value[setting_start..];
+    if has_setting_value && find(value[setting_start..], ":") >= 0 {
+        report_color_parse_error(str("invalid color spec format: '", value,
+            "'. Valid format is '(path|line|column|match|highlight):(fg|bg|style):(value)'."));
+        return false;
+    }
+    let target_kind = if ascii_equal_ignore_case(target, "path") { 1 }
+        else if ascii_equal_ignore_case(target, "line") { 2 }
+        else if ascii_equal_ignore_case(target, "column") { 3 }
+        else if ascii_equal_ignore_case(target, "match") { 4 }
+        else if ascii_equal_ignore_case(target, "highlight") { 5 } else { 0 };
+    if target_kind == 0 {
+        report_color_parse_error(str("unrecognized output type '", target,
+            "'. Choose from: path, line, column, match, highlight."));
+        return false;
+    }
+    let attribute_kind = if ascii_equal_ignore_case(attribute, "fg") { 1 }
+        else if ascii_equal_ignore_case(attribute, "bg") { 2 }
+        else if ascii_equal_ignore_case(attribute, "style") { 3 }
+        else if ascii_equal_ignore_case(attribute, "none") { 4 } else { 0 };
+    if attribute_kind == 0 {
+        report_color_parse_error(str("unrecognized spec type '", attribute,
+            "'. Choose from: fg, bg, style, none."));
+        return false;
+    }
+    if attribute_kind == 4 {
+        if target_kind == 1 { clear_terminal_color_spec(options.ColorPathSpec); }
+        else if target_kind == 2 { clear_terminal_color_spec(options.ColorLineSpec); }
+        else if target_kind == 3 { clear_terminal_color_spec(options.ColorColumnSpec); }
+        else if target_kind == 4 { clear_terminal_color_spec(options.ColorMatchSpec); }
+        else { clear_terminal_color_spec(options.ColorHighlightSpec); }
+        update_color_spec_flags(options);
+        return true;
+    }
+    if !has_setting_value {
+        report_color_parse_error(str("invalid color spec format: '", value,
+            "'. Valid format is '(path|line|column|match|highlight):(fg|bg|style):(value)'."));
+        return false;
+    }
+    if target_kind == 1 {
+        if attribute_kind == 3 { if !apply_terminal_color_style(options.ColorPathSpec, setting) { return false; } }
+        else {
+            let kind, first, second, third, error_kind, valid = parse_terminal_color(setting);
+            if !valid { report_unrecognized_color(setting, error_kind); return false; }
+            set_terminal_color_channel(options.ColorPathSpec, attribute_kind == 1, kind, first, second, third);
+        }
+    } else if target_kind == 2 {
+        if attribute_kind == 3 { if !apply_terminal_color_style(options.ColorLineSpec, setting) { return false; } }
+        else {
+            let kind, first, second, third, error_kind, valid = parse_terminal_color(setting);
+            if !valid { report_unrecognized_color(setting, error_kind); return false; }
+            set_terminal_color_channel(options.ColorLineSpec, attribute_kind == 1, kind, first, second, third);
+        }
+    } else if target_kind == 3 {
+        if attribute_kind == 3 { if !apply_terminal_color_style(options.ColorColumnSpec, setting) { return false; } }
+        else {
+            let kind, first, second, third, error_kind, valid = parse_terminal_color(setting);
+            if !valid { report_unrecognized_color(setting, error_kind); return false; }
+            set_terminal_color_channel(options.ColorColumnSpec, attribute_kind == 1, kind, first, second, third);
+        }
+    } else if target_kind == 4 {
+        if attribute_kind == 3 { if !apply_terminal_color_style(options.ColorMatchSpec, setting) { return false; } }
+        else {
+            let kind, first, second, third, error_kind, valid = parse_terminal_color(setting);
+            if !valid { report_unrecognized_color(setting, error_kind); return false; }
+            set_terminal_color_channel(options.ColorMatchSpec, attribute_kind == 1, kind, first, second, third);
+        }
+    } else {
+        if attribute_kind == 3 { if !apply_terminal_color_style(options.ColorHighlightSpec, setting) { return false; } }
+        else {
+            let kind, first, second, third, error_kind, valid = parse_terminal_color(setting);
+            if !valid { report_unrecognized_color(setting, error_kind); return false; }
+            set_terminal_color_channel(options.ColorHighlightSpec, attribute_kind == 1, kind, first, second, third);
         }
     }
-    if value == "match:none" {
-        options.ColorMatchBackground = false;
-        options.ColorMatchDisabled = true;
-    } else if value.len >= 6 && value[..6] == "match:" {
-        options.ColorMatchDisabled = false;
-        if value.len >= 9 && value[..9] == "match:bg:" { options.ColorMatchBackground = true; }
-    }
-    if value == "path:none" { options.ColorPathNone = true; }
-    else if value.len >= 5 && value[..5] == "path:" { options.ColorPathNone = false; }
-    if value == "line:none" { options.ColorLineNone = true; }
-    else if value.len >= 5 && value[..5] == "line:" { options.ColorLineNone = false; }
+    update_color_spec_flags(options);
     return true;
 }
 
@@ -14551,6 +14894,7 @@ fn main() {
     }
     for argument_index in 1..cli_argv.len { argv.push(cli_argv[argument_index]); }
     var options = SearchOptions { .. };
+    initialize_terminal_color_specs(options);
     add_default_file_types(options);
     options.ContextSeparator.append("--");
     var paths:        const u8[:][>..] = [];
@@ -15302,6 +15646,7 @@ fn main() {
     }
     if options.UnrestrictedLevel >= 2 { options.Hidden = true; }
 
+    initialize_color_environment(options);
     initialize_hyperlink_environment(options);
 
     let pattern_from_positionals = !options.Files && !has_pattern && positionals.len > 0;

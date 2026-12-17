@@ -4300,6 +4300,53 @@ for color_specs in '' \
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 done
 
+# Port ripgrep's standard printer color behavior, including default path,
+# line-number and match styles plus custom foreground/background/style specs.
+for color_case in \
+    'default|--color always -H -n --column Sherlock color-style.txt' \
+    'custom|--color always -H -n --column --colors path:fg:cyan --colors line:fg:yellow --colors column:fg:0x8a --colors match:fg:0xFF,0x7f,0 --colors match:bg:blue --colors match:style:italic Sherlock color-style.txt' \
+    'highlight|--color always --no-heading --no-filename --colors highlight:bg:240 --colors match:fg:white Sherlock color-style.txt' \
+    'only-matching|--color always --only-matching -H -n --column --colors path:fg:blue --colors line:fg:green --colors column:fg:red --colors match:fg:yellow --colors match:style:underline Sherlock color-style.txt' \
+    'intense|--color always --no-heading --no-filename --colors match:fg:blue --colors match:style:intense Sherlock color-style.txt' \
+    'style-reset|--color always --no-heading --no-filename --colors match:style:nobold --colors match:style:intense --colors match:style:nointense --colors match:style:underline --colors match:style:nounderline --colors match:style:italic --colors match:style:noitalic Sherlock color-style.txt' \
+    'path-none|--color always -H --no-heading --no-line-number --colors path:none --colors match:none Sherlock color-style.txt' \
+    'line-none|--color always -n --colors line:none --colors match:none Sherlock color-style.txt' \
+    'context-highlight|--color always --no-filename --no-heading -A1 --colors highlight:bg:240 foo color-context-path.txt'; do
+    color_args=${color_case#*|}
+    # Intentional word splitting: each case contains a fixed CLI argument list.
+    # shellcheck disable=SC2086
+    run_isolated_rg $color_args > "$TASK_TMP/expected"
+    # shellcheck disable=SC2086
+    run_isolated_gg $color_args > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
+for invalid_color_spec in 'color:fg:red' 'line:fg:orange' 'match:what:red' 'path:fg:1,2' 'path:fg' 'line:fg:red:extra'; do
+    rg_status=0
+    gg_status=0
+    if run_isolated_rg --colors "$invalid_color_spec" Sherlock color-style.txt \
+        > /dev/null 2> "$TASK_TMP/rg-color-spec-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg --colors "$invalid_color_spec" Sherlock color-style.txt \
+        > /dev/null 2> "$TASK_TMP/gg-color-spec-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+        printf 'expected invalid --colors %q to exit 2; got rg=%s gg=%s\n' \
+            "$invalid_color_spec" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    diff -u "$TASK_TMP/rg-color-spec-error" "$TASK_TMP/gg-color-spec-error"
+done
+
+python3 "$ROOT/tests/test_color_terminal.py" "$(command -v rg)" "$TASK_TMP/gg" \
+    "$TASK_TMP/data/color-style.txt" "$TASK_TMP/isolated-home"
+
 mkdir -p parent-tree
 printf 'parent-tree/parent-ignored.txt\n' > .gitignore
 printf 'needle ignored by parent rule\n' > parent-tree/parent-ignored.txt
@@ -4506,7 +4553,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -A1 -H --no-heading -N --colors=match:none --colors=path:none \
     --color=always --hyperlink-format none foo color-context-path.txt > "$TASK_TMP/actual"
-printf 'color-context-path.txt:foo\ncolor-context-path.txt-bar\n' > "$TASK_TMP/expected"
+printf '\033[0mcolor-context-path.txt\033[0m:foo\n\033[0mcolor-context-path.txt\033[0m-bar\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -H --no-heading --color=auto --hyperlink-format=file foo color-context-path.txt > "$TASK_TMP/actual"
@@ -4518,7 +4565,7 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format 'file://{path}' foo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;file://%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+printf '\033]8;;file://%s/color-context-path.txt\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
@@ -4532,7 +4579,7 @@ diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/fallback-host-link"
 "$TASK_TMP/gg" -H -n --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format=file --hyperlink-format=grep+ \
     foo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;grep+://%s/color-context-path.txt:1\033\\color-context-path.txt\033[0m\033]8;;\033\\:1:foo\n' \
+printf '\033]8;;grep+://%s/color-context-path.txt:1\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:\033[0m\033[32m1\033[0m:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
@@ -4576,27 +4623,27 @@ chmod +x "$TASK_TMP/hostname-bin"
 "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
     --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
     --hyperlink-format='file://{host}{path}' foo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;file://fixture-host%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+printf '\033]8;;file://fixture-host%s/color-context-path.txt\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -H --column --no-heading --colors=path:none --colors=match:none \
     --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
     --hyperlink-format='foo://{host}/bar/{path}:{line}:{column}' oo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\color-context-path.txt\033[0m\033]8;;\033\\:1:2:foo\n' \
+printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:\033[0m\033[32m1\033[0m:\033[0m2\033[0m:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
     --color=always --hostname-bin="$TASK_TMP/hostname-bin" \
     --hyperlink-format='foo://{host}/bar/{path}:{line}:{column}' oo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+printf '\033]8;;foo://fixture-host/bar/%s/color-context-path.txt:1:2\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 WSL_DISTRO_NAME=Ubuntu "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format='file://{wslprefix}{path}' foo color-context-path.txt > "$TASK_TMP/actual"
-printf '\033]8;;file://wsl$/Ubuntu%s/color-context-path.txt\033\\color-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
+printf '\033]8;;file://wsl$/Ubuntu%s/color-context-path.txt\033\\\033[0mcolor-context-path.txt\033[0m\033]8;;\033\\:foo\n' \
     "$TASK_TMP/data" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
@@ -4604,7 +4651,7 @@ printf -v hyperlink_special_name 'hyperlink caf\303\251 \302\234\302\233 bad %% 
 printf 'foo\n' > "$hyperlink_special_name"
 "$TASK_TMP/gg" -H --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format='file://{path}' foo "$hyperlink_special_name" > "$TASK_TMP/actual"
-printf '\033]8;;file://%s/hyperlink%%20caf\303\251%%20%%C2%%9C%%C2%%9B%%20bad%%20%%25%%20%%FF%%E2%%82.txt\033\\%s\033[0m\033]8;;\033\\:foo\n' \
+printf '\033]8;;file://%s/hyperlink%%20caf\303\251%%20%%C2%%9C%%C2%%9B%%20bad%%20%%25%%20%%FF%%E2%%82.txt\033\\\033[0m%s\033[0m\033]8;;\033\\:foo\n' \
     "$TASK_TMP/data" "$hyperlink_special_name" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 

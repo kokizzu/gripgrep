@@ -256,11 +256,14 @@ This is an early port with known compatibility gaps:
   binary input and report matching files without printing raw bytes. Use
   `-a` / `--text` to bypass binary detection, and `--no-text` to restore
   automatic detection.
-- ANSI color support is partial: forced color styles paths with ripgrep's
-  default magenta, and `--colors=path:none` disables that style. The
-  `line:none` reset and erase-to-end-of-line cleanup marker for `match:bg:*`
-  are implemented; general custom color styles and match foreground/background
-  rendering are not.
+- ANSI color output supports `auto`, `always`/`ansi`/`decorated`, and `never`;
+  ripgrep's default path, line-number and match styles; custom foreground and
+  background colors (named, 256-color and RGB forms); style toggles; and
+  highlighting the entire matching line, including in context output.
+  Automatic mode respects `NO_COLOR`, `TERM=dumb`, and whether stdout is a
+  terminal. Color specs are
+  differentially tested against the pinned ripgrep CLI; unsupported details
+  remain listed in the compatibility matrix.
 - Generated man pages and shell completions are compact Goose output; they do
   not reproduce ripgrep's full flag metadata.
 
