@@ -134,10 +134,10 @@ that executable when the command exits.
   to the command's stdin and appending its path argument. Repeated `--pre-glob`
   patterns limit which files invoke it; stdin is not preprocessed, and `--pre`
   takes precedence over `--search-zip`.
-- `--no-ignore` bypasses ignore rules; hidden paths remain controlled by
-  `--hidden`.
-- `--no-ignore-vcs` disables `.gitignore` rules, while `--no-ignore-dot`
-  disables `.ignore` and `.rgignore` rules.
+- `--no-ignore` bypasses ignore rules; `--ignore` restores all ignore rules.
+  Hidden paths remain controlled by `--hidden`.
+- `--no-ignore-vcs` disables `.gitignore` rules. `--no-ignore-dot` disables
+  `.ignore` and `.rgignore` rules, while `--ignore-dot` restores those rules.
 - `--no-ignore-parent` skips ignore files above each search root while retaining
   rules inside the searched directory; `--ignore-parent` restores parent rules.
 - `--ignore-file PATH` adds patterns from an explicit ignore file relative to the

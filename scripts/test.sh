@@ -1416,6 +1416,16 @@ no-ignore/visible.txt:needle visible
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_no_ignore: --ignore reverses the aggregate switch.
+(
+    cd "$TASK_TMP"
+    run_isolated_rg --no-ignore --ignore -F needle no-ignore > "$TASK_TMP/expected"
+    run_isolated_gg --no-ignore --ignore -F needle no-ignore > "$TASK_TMP/actual"
+)
+printf 'no-ignore/visible.txt:needle visible\n' > "$TASK_TMP/no-ignore-reset-known"
+diff -u "$TASK_TMP/no-ignore-reset-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/no-ignore-reset-known" "$TASK_TMP/actual"
+
 (
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --no-ignore --hidden --files-with-matches -F needle no-ignore > "$TASK_TMP/actual"
@@ -1447,6 +1457,16 @@ ignore-controls/bar.txt
 ignore-controls/quux.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_no_ignore_dot: --ignore-dot resets the switch.
+(
+    cd "$TASK_TMP"
+    run_isolated_rg --no-ignore-dot --ignore-dot --sort path --files ignore-controls > "$TASK_TMP/expected"
+    run_isolated_gg --no-ignore-dot --ignore-dot --sort path --files ignore-controls > "$TASK_TMP/actual"
+)
+printf 'ignore-controls/quux.txt\n' > "$TASK_TMP/ignore-dot-reset-known"
+diff -u "$TASK_TMP/ignore-dot-reset-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/ignore-dot-reset-known" "$TASK_TMP/actual"
 
 set +e
 (
@@ -5056,6 +5076,7 @@ compare_file_list_set upstream-config-parser-invalid-utf8 \
     cd "$TASK_TMP/config-test"
     RIPGREP_CONFIG_PATH=.ripgreprc "$TASK_TMP/gg" -e --no-config config-value > "$TASK_TMP/actual"
 )
+# Ported from flags::defs::test_no_config: --no-config ignores RIPGREP_CONFIG_PATH.
 printf '%s\n' '--NO-CONFIG' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
