@@ -97,7 +97,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -668,12 +668,13 @@ let ENCODING_KOI8U = 39;
 let ENCODING_XMACCYRILLIC = 40;
 let ENCODING_XUSERDEFINED = 41;
 // Plain --stats accounts for bytes written through the shared output buffer.
-var plain_stats_enabled:       bool = false;
-var plain_stats_bytes_printed: i64  = 0;
-var stdout_line_buffered:      bool = false;
-var no_require_git_enabled:    bool = false;
-var no_ignore_exclude_enabled: bool = false;
-var no_messages_enabled:       bool = false;
+var plain_stats_enabled:        bool = false;
+var plain_stats_bytes_printed:  i64  = 0;
+var stdout_line_buffered:       bool = false;
+var no_require_git_enabled:     bool = false;
+var no_ignore_exclude_enabled:  bool = false;
+var no_messages_enabled:        bool = false;
+var no_ignore_messages_enabled: bool = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -827,8 +828,8 @@ root struct SearchOptions {
     Hidden:                      bool,
     FollowSymlinks:              bool,
     OneFileSystem:               bool,
-    NoIgnore:                    bool,
     NoIgnoreVCS:                 bool,
+    NoIgnoreGlobal:              bool,
     NoIgnoreDot:                 bool,
     NoIgnoreParent:              bool,
     NoIgnoreFiles:               bool,
@@ -1033,8 +1034,10 @@ fn usage() {
     write_stdout("      --one-file-system  Skip directories on other file systems\n");
     write_stdout("      --no-one-file-system  Allow traversal onto other file systems\n");
     write_stdout("      --no-ignore / --ignore  Disable / restore ignore rules\n");
-    write_stdout("      --no-ignore-vcs  Do not read VCS ignore files\n");
-    write_stdout("      --no-ignore-parent  Do not read ignore files from parent directories\n");
+    write_stdout("      --no-ignore-vcs / --ignore-vcs  Disable / restore VCS ignore files\n");
+    write_stdout("      --no-ignore-global / --ignore-global  Disable / restore global ignore files\n");
+    write_stdout("      --no-ignore-messages / --ignore-messages  Suppress / show ignore parse warnings\n");
+    write_stdout("      --no-ignore-parent / --ignore-parent  Disable / restore parent ignore files\n");
     write_stdout("      --no-ignore-exclude / --ignore-exclude  Disable / enable local exclude rules\n");
     write_stdout("      --no-ignore-dot / --ignore-dot  Disable / restore .ignore or .rgignore rules\n");
     write_stdout("      --ignore-file P   Add ignore patterns from P\n");
@@ -5844,7 +5847,7 @@ fn ignore_glob_validation_error(pattern: const u8[:]) -> const u8[:] {
 fn report_ignore_parse_warning(
     source_path: const u8[:], line_number: i64, pattern: const u8[:], reason: const u8[:],
 ) {
-    if no_messages_enabled { return; }
+    if no_messages_enabled || no_ignore_messages_enabled { return; }
     report_error(str(source_path, ": line ", line_number, ": error parsing glob '", pattern, "': ", reason));
 }
 
@@ -6366,12 +6369,8 @@ fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchO
     let glob_allowed, glob_matched = command_glob_decision(path, is_directory, options);
     if !glob_allowed { return false; }
     if glob_matched { return true; }
-    var ignore_whitelisted = false;
-    if !options.NoIgnore {
-        let ignore_matched, whitelisted = ignored_path(path, is_directory, state);
-        ignore_whitelisted = whitelisted;
-        if ignore_matched && !ignore_whitelisted { return false; }
-    }
+    let ignore_matched, ignore_whitelisted = ignored_path(path, is_directory, state);
+    if ignore_matched && !ignore_whitelisted { return false; }
     if !options.Hidden && path_is_hidden(path) && !ignore_whitelisted { return false; }
     return true;
 }
@@ -7103,6 +7102,10 @@ fn main() {
             argument == "--no-messages" || argument == "--messages"
         ) {
             no_messages_enabled = argument == "--no-messages";
+        } else if !after_double_dash && (
+            argument == "--no-ignore-messages" || argument == "--ignore-messages"
+        ) {
+            no_ignore_messages_enabled = argument == "--no-ignore-messages";
         } else if !after_double_dash && argument == "--color" {
             index += 1;
             if index >= argv.len { report_error("--color requires a mode"); exit(2); }
@@ -7482,19 +7485,25 @@ fn main() {
         } else if !after_double_dash && argument == "--no-one-file-system" {
             options.OneFileSystem = false;
         } else if !after_double_dash && argument == "--no-ignore" {
-            options.NoIgnore = true;
             options.NoIgnoreVCS = true;
+            options.NoIgnoreGlobal = true;
             options.NoIgnoreDot = true;
             options.NoIgnoreParent = true;
             no_ignore_exclude_enabled = true;
         } else if !after_double_dash && argument == "--ignore" {
-            options.NoIgnore = false;
             options.NoIgnoreVCS = false;
+            options.NoIgnoreGlobal = false;
             options.NoIgnoreDot = false;
             options.NoIgnoreParent = false;
             no_ignore_exclude_enabled = false;
         } else if !after_double_dash && argument == "--no-ignore-vcs" {
             options.NoIgnoreVCS = true;
+        } else if !after_double_dash && argument == "--ignore-vcs" {
+            options.NoIgnoreVCS = false;
+        } else if !after_double_dash && argument == "--no-ignore-global" {
+            options.NoIgnoreGlobal = true;
+        } else if !after_double_dash && argument == "--ignore-global" {
+            options.NoIgnoreGlobal = false;
         } else if !after_double_dash && argument == "--no-ignore-dot" {
             options.NoIgnoreDot = true;
         } else if !after_double_dash && argument == "--ignore-dot" {
@@ -7641,6 +7650,7 @@ fn main() {
 
     if options.UnrestrictedLevel >= 1 {
         options.NoIgnoreVCS = true;
+        options.NoIgnoreGlobal = true;
         options.NoIgnoreDot = true;
         no_ignore_exclude_enabled = true;
     }
@@ -7785,18 +7795,18 @@ fn main() {
         let path = paths[path_index];
         if path != "-" && (path.len == 0 || path[0] != '/') { has_relative_root = true; }
     }
-    if !options.NoIgnore && !options.NoIgnoreFiles {
-        if !options.NoIgnoreVCS { load_global_gitignore(state); }
+    if !options.NoIgnoreFiles {
+        if !options.NoIgnoreVCS && !options.NoIgnoreGlobal { load_global_gitignore(state); }
         for ignore_index in options.IgnoreFiles.len {
             load_ignore_file(".", options.IgnoreFiles[ignore_index], IGNORE_RANK_EXPLICIT, 0, no_require_git_enabled, state);
         }
     }
-    if has_relative_root && !options.NoIgnore && !options.NoIgnoreFiles && !options.NoIgnoreParent {
+    if has_relative_root && !options.NoIgnoreFiles && !options.NoIgnoreParent {
         load_ancestor_ignores(no_require_git_enabled, state);
     }
     for path_index in paths.len {
         let path = paths[path_index];
-        if !options.NoIgnore && !options.NoIgnoreFiles && !options.NoIgnoreParent {
+        if !options.NoIgnoreFiles && !options.NoIgnoreParent {
             load_parent_ignores(path, no_require_git_enabled, state);
         }
         let show_filename = options.ForceFilename || paths.len > 1 || (path != "-" && is_dir(path));
@@ -7863,7 +7873,7 @@ fn main() {
                 if device != root_device { continue; }
             }
             if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
-            if !options.NoIgnore && !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
+            if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
             if !list_dir(path, names) {
                 report_io_error(str("cannot list ", path));

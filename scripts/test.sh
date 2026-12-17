@@ -1568,6 +1568,73 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf 'global-excludes/foo/foo1\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_no_ignore_global: disable and restore global ignore rules.
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        rg --sort path --files --no-ignore-global global-excludes/foo > "$TASK_TMP/expected"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files --no-ignore-global global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\nglobal-excludes/foo/foo2\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        rg --sort path --files --no-ignore-global --ignore-global global-excludes/foo > "$TASK_TMP/expected"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files --no-ignore-global --ignore-global global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+# Individual reset aliases still apply after the aggregate --no-ignore switch.
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        rg --sort path --files --no-ignore --ignore-global --ignore-vcs global-excludes/foo > "$TASK_TMP/expected"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files --no-ignore --ignore-global --ignore-vcs global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        rg --sort path --files --no-ignore-vcs global-excludes/foo > "$TASK_TMP/expected"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files --no-ignore-vcs global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\nglobal-excludes/foo/foo2\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
+(
+    cd "$TASK_TMP"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        rg --sort path --files --no-ignore --ignore global-excludes/foo > "$TASK_TMP/expected"
+    HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_CONFIG_GLOBAL="$TASK_TMP/global-excludes/config" \
+        "$TASK_TMP/gg" --sort path --files --no-ignore --ignore global-excludes/foo > "$TASK_TMP/actual"
+)
+printf 'global-excludes/foo/foo1\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
+
 (
     cd "$TASK_TMP"
     HOME="$TASK_TMP/global-config-home" XDG_CONFIG_HOME="$TASK_TMP/global-config-xdg" GIT_CONFIG_SYSTEM=/dev/null \
@@ -1687,6 +1754,16 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 printf 'ignore-exclude/bar\nignore-exclude/foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_no_ignore_vcs: --ignore-vcs restores VCS rules.
+(
+    cd "$TASK_TMP"
+    run_isolated_rg --sort path --files --no-ignore-vcs --ignore-vcs ignore-exclude > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --no-ignore-vcs --ignore-vcs ignore-exclude > "$TASK_TMP/actual"
+)
+printf 'ignore-exclude/bar\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 
 (
     cd "$TASK_TMP"
@@ -1843,6 +1920,33 @@ for fixture in ignore-error-one ignore-error-both ignore-error-partial ignore-er
         diff -u "$TASK_TMP/expected-warnings-normalized" "$TASK_TMP/actual-warnings-normalized"
     )
 done
+
+# Ported from flags::defs::test_no_ignore_messages: suppress ignore warnings and restore them.
+(
+    cd "$TASK_TMP/ignore-error-one"
+    run_isolated_rg --no-ignore-messages --sort path --files \
+        > "$TASK_TMP/expected" 2> "$TASK_TMP/expected-warnings"
+    run_isolated_gg --no-ignore-messages --sort path --files \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-warnings"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/expected-warnings" && ! -s "$TASK_TMP/actual-warnings" ]] || {
+    printf 'expected --no-ignore-messages to suppress ignore parse warnings\n' >&2
+    exit 1
+}
+(
+    cd "$TASK_TMP/ignore-error-one"
+    run_isolated_rg --no-ignore-messages --ignore-messages --sort path --files \
+        > "$TASK_TMP/expected" 2> "$TASK_TMP/expected-warnings"
+    run_isolated_gg --no-ignore-messages --ignore-messages --sort path --files \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-warnings"
+)
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+count_ignore_parse_warnings "$TASK_TMP/expected-warnings" "$TASK_TMP/expected-warning-count"
+count_ignore_parse_warnings "$TASK_TMP/actual-warnings" "$TASK_TMP/actual-warning-count"
+printf '1\n' > "$TASK_TMP/expected-count"
+diff -u "$TASK_TMP/expected-count" "$TASK_TMP/expected-warning-count"
+diff -u "$TASK_TMP/expected-count" "$TASK_TMP/actual-warning-count"
 
 (
     cd "$TASK_TMP/ignore-empty"
@@ -2304,6 +2408,7 @@ done
     diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 )
 
+# Ported from flags::defs::test_no_ignore_files: disable ignore files, then restore them.
 (
     cd "$TASK_TMP"
     "$TASK_TMP/gg" --sort path --files --ignore-file explicit-ignore/.myignore explicit-ignore > "$TASK_TMP/actual"
@@ -2312,6 +2417,18 @@ cat > "$TASK_TMP/expected" <<'EOF'
 explicit-ignore/foo.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Explicit --ignore-file rules remain active under aggregate --no-ignore.
+(
+    cd "$TASK_TMP"
+    run_isolated_rg --sort path --files --no-ignore \
+        --ignore-file explicit-ignore/.myignore explicit-ignore > "$TASK_TMP/expected"
+    run_isolated_gg --sort path --files --no-ignore \
+        --ignore-file explicit-ignore/.myignore explicit-ignore > "$TASK_TMP/actual"
+)
+printf 'explicit-ignore/foo.txt\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/actual"
 
 (
     cd "$TASK_TMP"
@@ -6440,6 +6557,7 @@ expect_exit 2 --encoding cp932 A encoding-label-ascii.txt
 expect_exit 2 --encoding euc_jp A encoding-label-ascii.txt
 expect_exit 2 --encoding utf16le A encoding-label-ascii.txt
 expect_exit 2 --encoding utf16be A encoding-label-ascii.txt
+# Ported from flags::defs::test_no_ignore_parent: disable and restore ancestor ignore rules.
 printf './sherlock:Sherlock from sherlock\n' > "$TASK_TMP/no-ignore-parent-expected"
 (
     cd "$TASK_TMP/no-ignore-parent/foo"
