@@ -7872,12 +7872,95 @@ fn unicode_property_range(name: const u8[:]) -> i64, i64, i64 {
     return -1, -1, -1;
 }
 
-fn append_unicode_property_members(
-    output:           u8[>..]&, ranges: const i64[:], first: i64, end: i64,
-    case_insensitive: bool, negative: bool,
+fn unicode_property_ranges_sift_down(
+    ranges: i64[>..]&, root_start: i64, end: i64,
 ) {
-    output.append("(?:");
-    var has_member = false;
+    var root = root_start;
+    var child = root * 2 + 1;
+    while child < end {
+        if child + 1 < end && ranges[(child + 1) * 2] > ranges[child * 2] {
+            child += 1;
+        }
+        if ranges[root * 2] >= ranges[child * 2] { return; }
+        let root_start = ranges[root * 2];
+        let root_end = ranges[root * 2 + 1];
+        ranges[root * 2] = ranges[child * 2];
+        ranges[root * 2 + 1] = ranges[child * 2 + 1];
+        ranges[child * 2] = root_start;
+        ranges[child * 2 + 1] = root_end;
+        root = child;
+        child = root * 2 + 1;
+    }
+}
+
+fn unicode_property_ranges_sort(ranges: i64[>..]&) {
+    let count = ranges.len / 2;
+    var start = count / 2;
+    while start > 0 {
+        start -= 1;
+        unicode_property_ranges_sift_down(ranges, start, count);
+    }
+    var end = count;
+    while end > 1 {
+        end -= 1;
+        let first_start = ranges[0];
+        let first_end = ranges[1];
+        ranges[0] = ranges[end * 2];
+        ranges[1] = ranges[end * 2 + 1];
+        ranges[end * 2] = first_start;
+        ranges[end * 2 + 1] = first_end;
+        unicode_property_ranges_sift_down(ranges, 0, end);
+    }
+}
+
+fn unicode_property_casefold_closure_ranges(
+    ranges: const i64[:], first: i64, end: i64,
+) -> i64[>..] {
+    var closure: i64[>..] = [];
+    for range_index in first..end {
+        closure.push(ranges[range_index * 2]);
+        closure.push(ranges[range_index * 2 + 1]);
+    }
+    let pair_count = UNICODE_CASEFOLD_PAIRS.len / 2;
+    for pair_index in pair_count {
+        let source = UNICODE_CASEFOLD_PAIRS[pair_index * 2];
+        let variant = UNICODE_CASEFOLD_PAIRS[pair_index * 2 + 1];
+        let source_member = unicode_property_contains(ranges, source, first, end);
+        let variant_member = unicode_property_contains(ranges, variant, first, end);
+        if source_member && !variant_member {
+            closure.push(variant);
+            closure.push(variant);
+        } else if variant_member && !source_member {
+            closure.push(source);
+            closure.push(source);
+        }
+    }
+    unicode_property_ranges_sort(closure);
+    var merged_count = 0;
+    var range_index = 0;
+    while range_index < closure.len / 2 {
+        let range_start = closure[range_index * 2];
+        let range_end = closure[range_index * 2 + 1];
+        if merged_count > 0
+            && range_start <= closure[(merged_count - 1) * 2 + 1] + 1 {
+            if range_end > closure[(merged_count - 1) * 2 + 1] {
+                closure[(merged_count - 1) * 2 + 1] = range_end;
+            }
+        } else {
+            closure[merged_count * 2] = range_start;
+            closure[merged_count * 2 + 1] = range_end;
+            merged_count += 1;
+        }
+        range_index += 1;
+    }
+    closure.resize(merged_count * 2, 0);
+    return closure;
+}
+
+fn append_unicode_property_regions(
+    output:   u8[>..]&, ranges: const i64[:], first: i64, end: i64,
+    negative: bool, has_member: bool&,
+) {
     append_unicode_property_region(output, ranges, first, end, 0x0000, 0x007f, 1, negative, has_member);
     append_unicode_property_region(output, ranges, first, end, 0x0080, 0x07ff, 2, negative, has_member);
     append_unicode_property_region(output, ranges, first, end, 0x0800, 0x0fff, 3, negative, has_member);
@@ -7887,6 +7970,22 @@ fn append_unicode_property_members(
     append_unicode_property_region(output, ranges, first, end, 0x10000, 0x3ffff, 4, negative, has_member);
     append_unicode_property_region(output, ranges, first, end, 0x40000, 0xfffff, 4, negative, has_member);
     append_unicode_property_region(output, ranges, first, end, 0x100000, 0x10ffff, 4, negative, has_member);
+}
+
+fn append_unicode_property_members(
+    output:           u8[>..]&, ranges: const i64[:], first: i64, end: i64,
+    case_insensitive: bool, negative: bool,
+) {
+    output.append("(?:");
+    var has_member = false;
+    if negative && case_insensitive {
+        let closure = unicode_property_casefold_closure_ranges(ranges, first, end);
+        append_unicode_property_regions(
+            output, closure, 0, closure.len / 2, true, has_member,
+        );
+    } else {
+        append_unicode_property_regions(output, ranges, first, end, negative, has_member);
+    }
     if !negative && case_insensitive {
         for pair_index in first..end {
             let range_start = ranges[pair_index * 2];
