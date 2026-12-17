@@ -178,9 +178,11 @@ that executable when the command exits.
   filesystem from each search root; `--no-one-file-system` resets the setting.
 - `-d NUM`, `--max-depth NUM`, and `--maxdepth NUM` limit recursive traversal
   depth; a depth of zero searches only explicitly named files.
-- Path ordering with `--sort path`, `--sortr path`, or `--sort-files`, plus
-  last-accessed-time ordering with `--sort accessed` and `--sortr accessed`.
-  Last-modified and creation-time sort keys are not implemented yet.
+- Path ordering with `--sort path`, `--sortr path`, or `--sort-files`; use
+  `--no-sort-files` to disable sorting. Timestamp ordering supports `modified`,
+  `accessed`, and Linux `statx` creation time with `created`, in either direction.
+  Goose reads birth time directly with `statx`; ripgrep may report `created` as
+  unsupported when its Rust metadata API cannot read birth time on that system.
 - File type filters with `-t`/`--type`, `-T`/`--type-not`, custom glob types,
   composed types, `--type-clear`, and `--type-list`. The built-in type registry
   currently covers common languages rather than ripgrep's full registry.

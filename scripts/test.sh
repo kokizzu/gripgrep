@@ -210,6 +210,46 @@ expect_bad_hyperlink_format() {
     rg -F -q -- "$message" "$TASK_TMP/hyperlink-error"
 }
 
+compare_sort_cli() {
+    local label="$1"
+    shift
+    local rg_status=0
+    local gg_status=0
+    if run_isolated_rg "$@" > "$TASK_TMP/$label-rg" 2> "$TASK_TMP/$label-rg-error"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if run_isolated_gg "$@" > "$TASK_TMP/$label-gg" 2> "$TASK_TMP/$label-gg-error"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if [[ "$gg_status" -ne "$rg_status" ]]; then
+        # Linux statx exposes birth time on this filesystem, while the installed
+        # Rust build of ripgrep reports std::fs::Metadata::created as unsupported.
+        case "$label:$rg_status:$gg_status" in
+            sort-created:2:0|sort-files-created:2:0|sort-files-sortr-created:2:0) return 0 ;;
+        esac
+        printf 'expected sort case %s to exit %s, got %s\n' "$label" "$rg_status" "$gg_status" >&2
+        return 1
+    fi
+    if [[ "$rg_status" -eq 0 ]]; then
+        case "$label" in
+            sort-none|sortr-none|sort-reset|sortr-reset|*disabled*)
+                LC_ALL=C sort "$TASK_TMP/$label-rg" > "$TASK_TMP/$label-rg-sorted"
+                LC_ALL=C sort "$TASK_TMP/$label-gg" > "$TASK_TMP/$label-gg-sorted"
+                diff -u "$TASK_TMP/$label-rg-sorted" "$TASK_TMP/$label-gg-sorted"
+                ;;
+            *) diff -u "$TASK_TMP/$label-rg" "$TASK_TMP/$label-gg" ;;
+        esac
+    else
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-rg-error" > "$TASK_TMP/$label-rg-error-normalized"
+        sed -E 's/^[^:]+: //' "$TASK_TMP/$label-gg-error" > "$TASK_TMP/$label-gg-error-normalized"
+        diff -u "$TASK_TMP/$label-rg-error-normalized" "$TASK_TMP/$label-gg-error-normalized"
+    fi
+}
+
 expect_invalid_utf8_pattern() {
     local label="$1"
     shift
@@ -3083,6 +3123,124 @@ $TASK_TMP/sort-order/c-dir/child.txt
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_sort, test_sort_files, and test_sortr.
+mkdir -p "$TASK_TMP/sort-metadata"
+printf 'older\n' > "$TASK_TMP/sort-metadata/b.txt"
+sleep 0.02
+printf 'newer\n' > "$TASK_TMP/sort-metadata/a.txt"
+touch -m -d '2020-01-01 00:00:00 UTC' "$TASK_TMP/sort-metadata/b.txt"
+touch -m -d '2020-01-02 00:00:00 UTC' "$TASK_TMP/sort-metadata/a.txt"
+touch -a -d '2020-01-01 00:00:00 UTC' "$TASK_TMP/sort-metadata/b.txt"
+touch -a -d '2020-01-02 00:00:00 UTC' "$TASK_TMP/sort-metadata/a.txt"
+sort_metadata_paths=("$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt")
+printf '%s\n' "${sort_metadata_paths[@]}" > "$TASK_TMP/expected"
+LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/sort-metadata-set"
+run_isolated_rg --files "$TASK_TMP/sort-metadata" > "$TASK_TMP/default-sort-rg"
+run_isolated_gg --files "$TASK_TMP/sort-metadata" > "$TASK_TMP/default-sort-gg"
+LC_ALL=C sort "$TASK_TMP/default-sort-rg" > "$TASK_TMP/default-sort-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/default-sort-gg" > "$TASK_TMP/default-sort-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/default-sort-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/default-sort-gg-sorted"
+compare_sort_cli sort-none --sort none --files "$TASK_TMP/sort-metadata"
+LC_ALL=C sort "$TASK_TMP/sort-none-rg" > "$TASK_TMP/sort-none-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-none-gg" > "$TASK_TMP/sort-none-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-none-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-none-gg-sorted"
+compare_sort_cli sortr-none --sortr none --files "$TASK_TMP/sort-metadata"
+LC_ALL=C sort "$TASK_TMP/sortr-none-rg" > "$TASK_TMP/sortr-none-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sortr-none-gg" > "$TASK_TMP/sortr-none-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sortr-none-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sortr-none-gg-sorted"
+compare_sort_cli sort-reset --sort=path --sort=none --files "$TASK_TMP/sort-metadata"
+compare_sort_cli sortr-reset --sortr=path --sortr=none --files "$TASK_TMP/sort-metadata"
+LC_ALL=C sort "$TASK_TMP/sort-reset-rg" > "$TASK_TMP/sort-reset-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-reset-gg" > "$TASK_TMP/sort-reset-gg-sorted"
+LC_ALL=C sort "$TASK_TMP/sortr-reset-rg" > "$TASK_TMP/sortr-reset-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sortr-reset-gg" > "$TASK_TMP/sortr-reset-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-reset-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-reset-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sortr-reset-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sortr-reset-gg-sorted"
+printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+compare_sort_cli sort-path --sort path --files "$TASK_TMP/sort-metadata"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-path-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-path-gg"
+compare_sort_cli sort-then-sortr --sort=path --sortr=path --files "$TASK_TMP/sort-metadata"
+printf '%s\n' "$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-then-sortr-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-then-sortr-gg"
+compare_sort_cli sortr-then-sort --sortr=path --sort=path --files "$TASK_TMP/sort-metadata"
+printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sortr-then-sort-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sortr-then-sort-gg"
+printf '%s\n' "${sort_metadata_paths[@]}" > "$TASK_TMP/expected"
+for timestamp_sort in modified accessed; do
+    compare_sort_cli "sort-$timestamp_sort" --sort "$timestamp_sort" --files "$TASK_TMP/sort-metadata"
+    compare_sort_cli "sortr-$timestamp_sort" --sortr "$timestamp_sort" --files "$TASK_TMP/sort-metadata"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-$timestamp_sort-rg"
+    printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sortr-$timestamp_sort-rg"
+    printf '%s\n' "${sort_metadata_paths[@]}" > "$TASK_TMP/expected"
+done
+compare_sort_cli sort-created --sort created --files "$TASK_TMP/sort-metadata"
+if [[ -s "$TASK_TMP/sort-created-rg-error" ]]; then
+    rg -Fq "sorting by creation time isn't supported" "$TASK_TMP/sort-created-rg-error"
+    if [[ ! -s "$TASK_TMP/sort-created-gg-error" ]]; then
+        printf '%s\n' "$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt" > "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-created-gg"
+    fi
+else
+    printf '%s\n' "$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-created-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-created-gg"
+fi
+compare_sort_cli sort-created-overridden --sort created --sort-files --files "$TASK_TMP/sort-metadata"
+printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-created-overridden-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-created-overridden-gg"
+compare_sort_cli sortr-created-overridden --sortr created --sort-files --files "$TASK_TMP/sort-metadata"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sortr-created-overridden-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/sortr-created-overridden-gg"
+compare_sort_cli sort-files-created --sort-files --sort created --files "$TASK_TMP/sort-metadata"
+if [[ -s "$TASK_TMP/sort-files-created-rg-error" ]]; then
+    rg -Fq "sorting by creation time isn't supported" "$TASK_TMP/sort-files-created-rg-error"
+    if [[ ! -s "$TASK_TMP/sort-files-created-gg-error" ]]; then
+        printf '%s\n' "$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt" > "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-created-gg"
+    fi
+else
+    printf '%s\n' "$TASK_TMP/sort-metadata/b.txt" "$TASK_TMP/sort-metadata/a.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-created-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-created-gg"
+fi
+compare_sort_cli sort-files-sortr-created --sort-files --sortr created --files "$TASK_TMP/sort-metadata"
+if [[ -s "$TASK_TMP/sort-files-sortr-created-rg-error" ]]; then
+    rg -Fq "sorting by creation time isn't supported" "$TASK_TMP/sort-files-sortr-created-rg-error"
+    if [[ ! -s "$TASK_TMP/sort-files-sortr-created-gg-error" ]]; then
+        printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-sortr-created-gg"
+    fi
+else
+    printf '%s\n' "$TASK_TMP/sort-metadata/a.txt" "$TASK_TMP/sort-metadata/b.txt" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-sortr-created-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/sort-files-sortr-created-gg"
+fi
+compare_sort_cli sort-files-disabled --sort-files --no-sort-files --files "$TASK_TMP/sort-metadata"
+LC_ALL=C sort "$TASK_TMP/sort-files-disabled-rg" > "$TASK_TMP/sort-files-disabled-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-files-disabled-gg" > "$TASK_TMP/sort-files-disabled-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-files-disabled-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-files-disabled-gg-sorted"
+compare_sort_cli sort-disabled-after-sort --sort=path --no-sort-files --files "$TASK_TMP/sort-metadata"
+compare_sort_cli sort-disabled-after-sortr --sortr=path --no-sort-files --files "$TASK_TMP/sort-metadata"
+LC_ALL=C sort "$TASK_TMP/sort-disabled-after-sort-rg" > "$TASK_TMP/sort-disabled-after-sort-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-disabled-after-sort-gg" > "$TASK_TMP/sort-disabled-after-sort-gg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-disabled-after-sortr-rg" > "$TASK_TMP/sort-disabled-after-sortr-rg-sorted"
+LC_ALL=C sort "$TASK_TMP/sort-disabled-after-sortr-gg" > "$TASK_TMP/sort-disabled-after-sortr-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-disabled-after-sort-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-disabled-after-sort-gg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-disabled-after-sortr-rg-sorted"
+diff -u "$TASK_TMP/sort-metadata-set" "$TASK_TMP/sort-disabled-after-sortr-gg-sorted"
+
 "$TASK_TMP/gg" --sort path -t rust Sherlock "$TASK_TMP/filetypes-lang" > "$TASK_TMP/actual"
 printf '%s\n' "$TASK_TMP/filetypes-lang/file.rs:Sherlock" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
@@ -3863,6 +4021,7 @@ for generation_case in \
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--no-sort-files' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
@@ -3871,6 +4030,7 @@ for generation_case in \
             rg -q -- '-l no-include-zero ' "$TASK_TMP/generated"
             rg -q -- '-l no-invert-match ' "$TASK_TMP/generated"
             rg -q -- '-l no-multiline-dotall ' "$TASK_TMP/generated"
+            rg -q -- '-l no-sort-files ' "$TASK_TMP/generated"
             rg -q -- '-l pretty ' "$TASK_TMP/generated"
             rg -q -- '-l regex-size-limit ' "$TASK_TMP/generated"
             ;;
@@ -3879,6 +4039,7 @@ for generation_case in \
             rg -q -- '--no-include-zero' "$TASK_TMP/generated"
             rg -q -- '--no-invert-match' "$TASK_TMP/generated"
             rg -q -- '--no-multiline-dotall' "$TASK_TMP/generated"
+            rg -q -- '--no-sort-files' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
@@ -4460,6 +4621,7 @@ rg -Fq -- '--pre COMMAND' "$TASK_TMP/actual" || { printf '%s\n' '--help does not
 rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre-glob' >&2; exit 1; }
 rg -Fq -- '--regex-size-limit SIZE' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --regex-size-limit' >&2; exit 1; }
 rg -Fq -- '-p, --pretty' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pretty' >&2; exit 1; }
+rg -Fq -- '--no-sort-files' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-sort-files' >&2; exit 1; }
 for buffer_option in --line-buffered --no-line-buffered --block-buffered --no-block-buffered; do
     rg -Fq -- "$buffer_option" "$TASK_TMP/actual" || {
         printf '%s\n' "--help does not list $buffer_option" >&2
@@ -5381,6 +5543,27 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" -S -s word smart-case.txt > "$TASK_TMP/actual"
 printf 'word\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+# Ported from flags::defs::test_smart_case: --smart-case/-S override prior
+# case modes, while later -s/-i options take effect in order.
+check_smart_case_order() {
+    local label="$1" pattern="$2" expected="$3"
+    shift 3
+    run_isolated_rg --no-heading --no-filename "$@" "$pattern" \
+        "$TASK_TMP/data/smart-case.txt" > "$TASK_TMP/$label-rg"
+    run_isolated_gg --no-heading --no-filename "$@" "$pattern" \
+        "$TASK_TMP/data/smart-case.txt" > "$TASK_TMP/$label-gg"
+    printf '%s' "$expected" > "$TASK_TMP/expected"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$label-rg"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/$label-gg"
+}
+check_smart_case_order sensitive-default word $'word\n'
+check_smart_case_order smart-case-long word $'Word\nword\nWORD\n' --smart-case
+check_smart_case_order smart-case-short word $'Word\nword\nWORD\n' -S
+check_smart_case_order smart-case-after-sensitive word $'Word\nword\nWORD\n' -s -S
+check_smart_case_order sensitive-after-smart word $'word\n' -S -s
+check_smart_case_order insensitive-after-smart word $'Word\nword\nWORD\n' -S -i
+check_smart_case_order smart-after-insensitive Word $'Word\n' -i -S
 
 "$TASK_TMP/gg" -S éclair unicode-smart-case.txt > "$TASK_TMP/actual"
 printf 'éclair\n' > "$TASK_TMP/expected"

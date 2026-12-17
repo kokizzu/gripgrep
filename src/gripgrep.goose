@@ -75,19 +75,29 @@ fn path_is_symlink(path: const u8[:]) -> bool {
     return info.Mode & 0xf000 == 0xa000;
 }
 
-fn file_accessed(path: const u8[:]) -> i64, i64, bool {
+fn file_sort_timestamp(path: const u8[:], kind: i64) -> i64, i64, bool {
     if path.len >= 4096 { return 0, 0, false; }
     var c_path: u8[4096] = [0; 4096];
     for index in path.len { c_path[index] = path[index]; }
+    let mask: u32 = if kind == SORT_KIND_ACCESSED { 0x20 }
+        else if kind == SORT_KIND_MODIFIED { 0x40 }
+        else if kind == SORT_KIND_CREATED { 0x800 }
+        else { return 0, 0, false };
     var info = Statx { .. };
-    if statx(-100, c_path, 0, 0x20, info) != 0 || info.Mask & 0x20 == 0 { return 0, 0, false; }
-    return info.Atime[0] as i64, info.Atime[1] as i64, true;
+    if statx(-100, c_path, 0, mask, info) != 0 || info.Mask & mask == 0 { return 0, 0, false; }
+    if kind == SORT_KIND_ACCESSED { return info.Atime[0] as i64, info.Atime[1] as i64, true; }
+    if kind == SORT_KIND_MODIFIED { return info.Mtime[0] as i64, info.Mtime[1] as i64, true; }
+    return info.Btime[0] as i64, info.Btime[1] as i64, true;
 }
 
 let VERSION: const u8[:] = "0.1.0";
 const REGEX_ENGINE_DEFAULT = 0;
 const REGEX_ENGINE_PCRE2 = 1;
 const REGEX_ENGINE_AUTO = 2;
+const SORT_KIND_PATH = 0;
+const SORT_KIND_ACCESSED = 1;
+const SORT_KIND_MODIFIED = 2;
+const SORT_KIND_CREATED = 3;
 const LOGGING_MODE_NONE = 0;
 const LOGGING_MODE_DEBUG = 1;
 const LOGGING_MODE_TRACE = 2;
@@ -699,14 +709,14 @@ struct FileTypeSelection {
 }
 
 struct WorkPath {
-    ShowFilename: bool,
-    Implicit:     bool,
-    Order:        i64,
-    PathStart:    i64,
-    PathLength:   i64,
-    HasAccessed:  bool,
-    AccessedSec:  i64,
-    AccessedNsec: i64,
+    ShowFilename:  bool,
+    Implicit:      bool,
+    Order:         i64,
+    PathStart:     i64,
+    PathLength:    i64,
+    HasTimestamp:  bool,
+    TimestampSec:  i64,
+    TimestampNsec: i64,
 }
 
 struct IgnoreRule {
@@ -862,7 +872,7 @@ root struct SearchOptions {
     PathSeparator:               u8,
     PathSeparatorSet:            bool,
     SortPaths:                   bool,
-    SortAccessed:                bool,
+    SortKind:                    i64 = SORT_KIND_PATH,
     SortReverse:                 bool,
     ImplicitPath:                bool,
     SkipTable:                   i64[>..],
@@ -1021,9 +1031,14 @@ fn usage() {
     write_stdout("      --path-separator S Set the separator used when printing paths\n");
     write_stdout("      --sort path       Sort files by path\n");
     write_stdout("      --sortr path      Sort files by path in reverse order\n");
+    write_stdout("      --sort modified  Sort files by last modification time\n");
+    write_stdout("      --sortr modified Sort files by last modification time in reverse order\n");
     write_stdout("      --sort accessed  Sort files by last access time\n");
     write_stdout("      --sortr accessed Sort files by last access time in reverse order\n");
+    write_stdout("      --sort created   Sort files by creation time\n");
+    write_stdout("      --sortr created  Sort files by creation time in reverse order\n");
     write_stdout("      --sort-files      Alias for --sort path\n");
+    write_stdout("      --no-sort-files  Disable --sort-files\n");
     write_stdout("  -a, --text           Search binary files as text\n");
     write_stdout("  -E, --encoding TYPE  Decode text encodings; auto detects a BOM\n");
     write_stdout("      --no-encoding    Reset encoding detection to auto\n");
@@ -1098,21 +1113,26 @@ fn write_generated_output(mode: i64) {
     } else if mode == GENERATE_BASH {
         write_stdout("_gg() {\n  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n  local opts=\"");
         write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout(" --no-sort-files");
         write_stdout("\"\n  COMPREPLY=( $(compgen -W \"$opts\" -- \"$cur\") )\n}\ncomplete -F _gg gg\n");
     } else if mode == GENERATE_ZSH {
         write_stdout("#compdef gg\n_gg() {\n  local -a opts\n  opts=(");
         write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout(" --no-sort-files");
         write_stdout(")\n  compadd -Q -- $opts\n  _files\n}\ncompdef _gg gg\n");
     } else if mode == GENERATE_FISH {
         write_stdout("complete -c gg -f\ncomplete -c gg -s h -l help -d 'Show help'\ncomplete -c gg -l version -d 'Show version'\ncomplete -c gg -s e -l regexp -r -d 'Search pattern'\ncomplete -c gg -s F -l fixed-strings -d 'Match literal strings'\ncomplete -c gg -l no-fixed-strings -d 'Restore regex matching'\ncomplete -c gg -s g -l glob -r -d 'Include matching paths'\ncomplete -c gg -s G -l glob-not -r -d 'Exclude matching paths'\ncomplete -c gg -l type -r -d 'Select file type'\ncomplete -c gg -s . -l hidden -d 'Search hidden files and directories'\ncomplete -c gg -l no-hidden -d 'Skip hidden files and directories'\ncomplete -c gg -l in -r -d 'Read newline-delimited input paths'\ncomplete -c gg -l in0 -r -d 'Read NUL-delimited input paths'\ncomplete -c gg -l include-zero -d 'Include zero counts'\ncomplete -c gg -l no-include-zero -d 'Omit zero counts'\ncomplete -c gg -l invert-match -d 'Select non-matching lines'\ncomplete -c gg -l no-invert-match -d 'Restore normal matching'\ncomplete -c gg -l multiline-dotall -d 'Enable dot-all mode for multiline search'\ncomplete -c gg -l no-multiline-dotall -d 'Disable dot-all mode'\ncomplete -c gg -l json -d 'Print JSON Lines'\ncomplete -c gg -l no-json -d 'Restore text output'\n");
         write_stdout("complete -c gg -s p -l pretty -d 'Enable colors, headings, and line numbers'\n");
         write_stdout("complete -c gg -l regex-size-limit -r -d 'Set the compiled regex size limit'\n");
+        write_stdout("complete -c gg -l sort -r -d 'Sort by path, modified, accessed, or created time'\ncomplete -c gg -l sortr -r -d 'Sort in reverse order'\ncomplete -c gg -l sort-files -d 'Sort results by file path'\ncomplete -c gg -l no-sort-files -d 'Disable file sorting'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
         write_stdout(GENERATED_OPTION_WORDS);
+        write_stdout(" --no-sort-files");
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
-        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n  pattern?: string\n  ...paths: string\n]\n");
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n");
+        write_stdout("  --sort: string # Sort by path, modified, accessed, or created time\n  --sortr: string # Sort in reverse order\n  --sort-files # Deprecated alias for --sort path\n  --no-sort-files # Disable file sorting\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
 
@@ -5210,24 +5230,24 @@ fn process_file_path(
     }
 }
 
-fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, accessed: bool, order: i64&) {
+fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, sort_kind: i64, order: i64&) {
     let path_start = path_data.len;
     path_data.append(path);
     path_data.push(0);
-    var accessed_sec = 0;
-    var accessed_nsec = 0;
-    var has_accessed = false;
-    if accessed { accessed_sec, accessed_nsec, has_accessed = file_accessed(path); }
-    paths.push(WorkPath { ShowFilename: show_filename, Implicit: implicit, Order: order, PathStart: path_start, PathLength: path.len, HasAccessed: has_accessed, AccessedSec: accessed_sec, AccessedNsec: accessed_nsec });
+    var timestamp_sec = 0;
+    var timestamp_nsec = 0;
+    var has_timestamp = false;
+    if sort_kind != SORT_KIND_PATH { timestamp_sec, timestamp_nsec, has_timestamp = file_sort_timestamp(path, sort_kind); }
+    paths.push(WorkPath { ShowFilename: show_filename, Implicit: implicit, Order: order, PathStart: path_start, PathLength: path.len, HasTimestamp: has_timestamp, TimestampSec: timestamp_sec, TimestampNsec: timestamp_nsec });
     order += 1;
 }
 
-fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], accessed: bool, reverse: bool) -> bool {
-    if accessed {
-        if left.HasAccessed != right.HasAccessed { return if reverse { !left.HasAccessed } else { left.HasAccessed }; }
-        if left.HasAccessed {
-            if left.AccessedSec != right.AccessedSec { return if reverse { left.AccessedSec > right.AccessedSec } else { left.AccessedSec < right.AccessedSec }; }
-            if left.AccessedNsec != right.AccessedNsec { return if reverse { left.AccessedNsec > right.AccessedNsec } else { left.AccessedNsec < right.AccessedNsec }; }
+fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], sort_kind: i64, reverse: bool) -> bool {
+    if sort_kind != SORT_KIND_PATH {
+        if left.HasTimestamp != right.HasTimestamp { return if reverse { !left.HasTimestamp } else { left.HasTimestamp }; }
+        if left.HasTimestamp {
+            if left.TimestampSec != right.TimestampSec { return if reverse { left.TimestampSec > right.TimestampSec } else { left.TimestampSec < right.TimestampSec }; }
+            if left.TimestampNsec != right.TimestampNsec { return if reverse { left.TimestampNsec > right.TimestampNsec } else { left.TimestampNsec < right.TimestampNsec }; }
         }
         return left.Order < right.Order;
     }
@@ -5246,54 +5266,77 @@ fn work_path_less(left: WorkPath, right: WorkPath, path_data: u8[:], accessed: b
     return left.Order < right.Order;
 }
 
-fn work_paths_sift_down(paths: WorkPath[>..]&, path_data: u8[:], root_start: i64, end: i64, accessed: bool, reverse: bool) {
+fn work_paths_sift_down(paths: WorkPath[>..]&, path_data: u8[:], root_start: i64, end: i64, sort_kind: i64, reverse: bool) {
     var root = root_start;
     loop {
         let left = root * 2 + 1;
         if left >= end { break; }
         var largest = left;
         let right = left + 1;
-        if right < end && work_path_less(paths[largest], paths[right], path_data, accessed, reverse) { largest = right; }
-        if !work_path_less(paths[root], paths[largest], path_data, accessed, reverse) { break; }
+        if right < end && work_path_less(paths[largest], paths[right], path_data, sort_kind, reverse) { largest = right; }
+        if !work_path_less(paths[root], paths[largest], path_data, sort_kind, reverse) { break; }
         swap(paths[root], paths[largest]);
         root = largest;
     }
 }
 
-fn work_paths_heap_sort(paths: WorkPath[>..]&, path_data: u8[:], accessed: bool, reverse: bool) {
+fn work_paths_heap_sort(paths: WorkPath[>..]&, path_data: u8[:], sort_kind: i64, reverse: bool) {
     var start = paths.len / 2;
     while start > 0 {
         start -= 1;
-        work_paths_sift_down(paths, path_data, start, paths.len, accessed, reverse);
+        work_paths_sift_down(paths, path_data, start, paths.len, sort_kind, reverse);
     }
     var end = paths.len;
     while end > 1 {
         end -= 1;
         swap(paths[0], paths[end]);
-        work_paths_sift_down(paths, path_data, 0, end, accessed, reverse);
+        work_paths_sift_down(paths, path_data, 0, end, sort_kind, reverse);
     }
 }
 
 fn set_path_sort(value: const u8[:], reverse: bool, options: SearchOptions&) -> bool {
     if value == "path" {
         options.SortPaths = true;
-        options.SortAccessed = false;
+        options.SortKind = SORT_KIND_PATH;
+        options.SortReverse = reverse;
+        return true;
+    }
+    if value == "modified" {
+        options.SortPaths = true;
+        options.SortKind = SORT_KIND_MODIFIED;
         options.SortReverse = reverse;
         return true;
     }
     if value == "accessed" {
         options.SortPaths = true;
-        options.SortAccessed = true;
+        options.SortKind = SORT_KIND_ACCESSED;
         options.SortReverse = reverse;
         return true;
     }
-    if value == "none" && !reverse {
+    if value == "created" {
+        options.SortPaths = true;
+        options.SortKind = SORT_KIND_CREATED;
+        options.SortReverse = reverse;
+        return true;
+    }
+    if value == "none" {
         options.SortPaths = false;
-        options.SortAccessed = false;
+        options.SortKind = SORT_KIND_PATH;
         options.SortReverse = false;
         return true;
     }
-    report_error(str("unsupported sort type: ", value, " (supported: path, accessed)"));
+    report_error(str("unsupported sort type: ", value, " (supported: path, modified, accessed, created)"));
+    return false;
+}
+
+fn validate_sort_support(kind: i64) -> bool {
+    if kind == SORT_KIND_PATH { return true; }
+    let _, _, available = file_sort_timestamp("/proc/self/exe", kind);
+    if available { return true; }
+    if kind == SORT_KIND_MODIFIED { report_error("sorting by last modified isn't supported: last modified time is not available on this platform currently"); }
+    else if kind == SORT_KIND_ACCESSED { report_error("sorting by last accessed isn't supported: last accessed time is not available on this platform currently"); }
+    else if kind == SORT_KIND_CREATED { report_error("sorting by creation time isn't supported: creation time is not available on this platform currently"); }
+    else { return false; }
     return false;
 }
 
@@ -7050,6 +7093,8 @@ fn main() {
             if !set_path_separator(argument[17..], options) { exit(2); }
         } else if !after_double_dash && argument == "--sort-files" {
             if !set_path_sort("path", false, options) { exit(2); }
+        } else if !after_double_dash && argument == "--no-sort-files" {
+            if !set_path_sort("none", false, options) { exit(2); }
         } else if !after_double_dash && (argument == "--sort" || argument == "--sortr") {
             index += 1;
             if index >= argv.len { report_error(str(argument, " requires a sort type")); exit(2); }
@@ -7768,6 +7813,7 @@ fn main() {
     }
     if options.FilesWithMatches || options.FilesWithoutMatch || options.Files { options.Count = false; }
     if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
+    if options.SortPaths && !validate_sort_support(options.SortKind) { exit(2); }
     stdout_line_buffered = options.BufferMode == BUFFER_LINE
         || (options.BufferMode == BUFFER_AUTO && isatty(1) != 0);
     if options.LineRegexp {
@@ -7899,7 +7945,7 @@ fn main() {
         }
 
         if path == "-" {
-            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortAccessed, sorted_path_order); }
+            if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortKind, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
         } else if is_dir(path) {
             if options.OneFileSystem && root_device_valid && !implicit {
@@ -7981,7 +8027,7 @@ fn main() {
         } else if file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed && file_type_allowed(path, false, options) {
-                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortAccessed, sorted_path_order); }
+                if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortKind, sorted_path_order); }
                 else { process_file_path(path, show_filename, implicit, options, expression, state, output); }
             }
         } else {
@@ -7994,7 +8040,7 @@ fn main() {
         }
     }
     if options.SortPaths {
-        work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortAccessed, options.SortReverse);
+        work_paths_heap_sort(sorted_paths, sorted_path_data, options.SortKind, options.SortReverse);
         for path_index in sorted_paths.len {
             let entry = sorted_paths[path_index];
             let file_path = sorted_path_data[entry.PathStart..entry.PathStart + entry.PathLength];
