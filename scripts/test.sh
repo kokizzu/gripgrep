@@ -3303,6 +3303,45 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf '%s\n' "$TASK_TMP/filetypes-custom/file.py:Sherlock" "$TASK_TMP/filetypes-custom/file.wat:Sherlock" > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::{test_type, test_type_add, test_type_clear,
+# test_type_list, test_type_not} through file-selection and type-list behavior.
+expect_upstream_file_type_match flags-type-long file.rs yes --type rust
+expect_upstream_file_type_match flags-type-equals file.rs yes --type=rust
+expect_upstream_file_type_match flags-type-short-separated file.rs yes -t rust
+expect_upstream_file_type_match flags-type-short-attached file.rs yes -trust
+expect_upstream_file_type_match flags-type-repeated-short file.py yes -trust -tpython
+expect_upstream_file_type_match flags-type-repeated-short-rust file.rs yes -trust -tpython
+
+expect_upstream_file_type_match flags-type-not-long file.py yes --type-not rust
+expect_upstream_file_type_match flags-type-not-equals file.py yes --type-not=rust
+expect_upstream_file_type_match flags-type-not-short-separated file.py yes -T rust
+expect_upstream_file_type_match flags-type-not-short-attached file.py yes -Trust
+expect_upstream_file_type_match flags-type-not-mixed file.py yes -Trust -tpython
+expect_upstream_file_type_match flags-type-not-mixed-rust file.rs no -Trust -tpython
+
+expect_upstream_file_type_match flags-type-add-equals file.wat yes \
+    --type-add=wat:*.wat -t wat
+expect_upstream_file_type_match flags-type-add-repeated file.watter yes \
+    --type-add 'wat:*.wat' --type-add=wat:*.watter -t wat
+expect_upstream_file_type_match flags-type-clear-equals-readd file.py yes \
+    --type-clear=rust --type-add=rust:*.py -t rust
+expect_upstream_file_type_match flags-type-clear-equals-excludes-old file.rs no \
+    --type-clear rust --type-add=rust:*.py -t rust
+
+run_isolated_rg --type-add 'foo:*.foo' --type-add=bar:*.bar \
+    --type-clear foo --type-clear=bar --type-list > "$TASK_TMP/flags-type-list-rg"
+run_isolated_gg --type-add 'foo:*.foo' --type-add=bar:*.bar \
+    --type-clear foo --type-clear=bar --type-list > "$TASK_TMP/flags-type-list-gg"
+sed -n -e '/^foo:/p' -e '/^bar:/p' "$TASK_TMP/flags-type-list-rg" \
+    > "$TASK_TMP/flags-type-list-rg-custom"
+sed -n -e '/^foo:/p' -e '/^bar:/p' "$TASK_TMP/flags-type-list-gg" \
+    > "$TASK_TMP/flags-type-list-gg-custom"
+diff -u "$TASK_TMP/flags-type-list-rg-custom" "$TASK_TMP/flags-type-list-gg-custom"
+[[ ! -s "$TASK_TMP/flags-type-list-gg-custom" ]] || {
+    printf 'type-list included cleared custom types\n' >&2
+    exit 1
+}
+
 # Ported from ignore::types::tests::match1-match11 and matchnot1-matchnot8.
 UPSTREAM_TYPE_DEFS=(
     --type-add 'html:*.html'
