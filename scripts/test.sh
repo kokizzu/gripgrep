@@ -1301,7 +1301,8 @@ printf 'Word\nword\nWORD\n' > "$TASK_TMP/data/smart-case.txt"
 printf 'tEsT\ntesting\nnot-test\n' > "$TASK_TMP/data/regex-word-boundary.txt"
 printf "peshwaship 're seminomata\n" > "$TASK_TMP/data/regex-word-boundary-space.txt"
 printf 'éclair\nÉclair\n' > "$TASK_TMP/data/unicode-smart-case.txt"
-printf 'kelvin\nKelvin\nKelvin\n' > "$TASK_TMP/data/unicode-class-kelvin.txt"
+printf 'kelvin\nKelvin\nKelvin\n1elvin\n' > "$TASK_TMP/data/unicode-class-kelvin.txt"
+printf 'Àx\nàx\nÞx\nþx\n' > "$TASK_TMP/data/unicode-class-range.txt"
 printf 'foo\nFoo\nfoO\nFOO\nfoo\\\nFOO\\\nfoo1\nFOO1\nfooX\nFOOX\nfooa\nFOOA\nfooA\nFOOA\nfoo\t\nfoo\\S\nFOO\\S\naBc1\nabc1\nABc1\naa\nAA\nAa\n' > "$TASK_TMP/data/smart-case-rust-ast.txt"
 printf 'literal dot: .\nregex metachar: a\n' > "$TASK_TMP/data/unicode-escape-meta.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
@@ -5889,13 +5890,25 @@ for pattern in '[é]clair' '[É]clair' '[\u{E9}]clair' '[\u{C9}]clair'; do
     fi
 done
 
-for pattern in '[k]elvin' '[K]elvin' '[\u{6B}]elvin' '[\u{212A}]elvin'; do
+for pattern in '[k]elvin' '[K]elvin' '[\u{6B}]elvin' '[\u{212A}]elvin' \
+    '[a-z]elvin' '[A-Z]elvin' '[\u{61}-\u{7A}]elvin' '[^a-z]elvin'; do
     run_isolated_rg --no-heading --no-filename -i "$pattern" \
         "$TASK_TMP/data/unicode-class-kelvin.txt" > "$TASK_TMP/expected"
     run_isolated_gg --no-heading --no-filename -i "$pattern" \
         "$TASK_TMP/data/unicode-class-kelvin.txt" > "$TASK_TMP/actual"
     if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
         printf 'Unicode case-fold mismatch for class pattern: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
+
+for pattern in '[À-Þ]x' '[\u{C0}-\u{DE}]x'; do
+    run_isolated_rg --no-heading --no-filename -i "$pattern" \
+        "$TASK_TMP/data/unicode-class-range.txt" > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename -i "$pattern" \
+        "$TASK_TMP/data/unicode-class-range.txt" > "$TASK_TMP/actual"
+    if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+        printf 'Unicode case-fold mismatch for class range: %s\n' "$pattern" >&2
         exit 1
     fi
 done

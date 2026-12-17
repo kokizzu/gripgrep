@@ -34,11 +34,11 @@ that executable when the command exits.
   matching with `-w` / `--word-regexp`; when both are supplied, the last
   boundary option wins.
 - NUL-terminated input records with `--null-data`.
-- Unicode simple case-insensitive folding for regex literals and non-range
-  members of character classes with `-i` / `--ignore-case`, case-sensitive
-  search with `-s` / `--case-sensitive`, and Unicode-aware smart case with `-S`
-  / `--smart-case`. `--no-unicode` disables Unicode folding and `--unicode`
-  re-enables it; `--no-pcre2-unicode` and
+- Unicode simple case-insensitive folding for regex literals and character
+  classes, including ranges with raw Unicode or `\u` endpoints, using `-i` /
+  `--ignore-case`; case-sensitive search with `-s` / `--case-sensitive`; and
+  Unicode-aware smart case with `-S` / `--smart-case`. `--no-unicode` disables
+  Unicode folding and `--unicode` re-enables it; `--no-pcre2-unicode` and
   `--pcre2-unicode` are aliases with the same ordering behavior.
 - `RIPGREP_CONFIG_PATH` reads one argument per line before command-line options;
   blank lines and comments are ignored, and `--no-config` disables the file.
@@ -198,10 +198,11 @@ This is an early port with known compatibility gaps:
 - The default regex engine is byte-oriented; use PCRE2 for look-around and
   backreferences when its runtime library is available. Regex literal
   case-insensitive matching uses Unicode simple folding from the pinned
-  `regex-syntax 0.8.12` Unicode 16.0.0 table, including standalone class
-  members. `--no-unicode` disables that folding and `--unicode` restores it.
-  Unicode property classes and nested set classes are not implemented by the
-  default engine; Unicode case-fold expansion for class ranges is also absent.
+  `regex-syntax 0.8.12` Unicode 16.0.0 table, including class members and
+  ranges. `--no-unicode` disables that folding and `--unicode` restores it.
+  Unicode property classes beyond `\p{Any}` and nested set classes are not
+  implemented by the default engine; ranges using escape forms other than `\u`
+  are not expanded.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
   property table. Case-insensitive path glob matching folds ASCII only.
 - General regex `\b` assertions are unsupported. Leading or trailing word

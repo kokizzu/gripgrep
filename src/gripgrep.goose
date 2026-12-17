@@ -2817,18 +2817,41 @@ fn append_unicode_casefold_class_literal(
     return true;
 }
 
-fn unicode_class_range_endpoint(
-    pattern: const u8[:], class_start: i64, start: i64, length: i64,
-) -> bool {
+fn append_unicode_casefold_range_members(output: u8[>..]&, range_start: i64, range_end: i64) {
+    if range_start < 0 || range_start > range_end { return; }
+    let first, _ = unicode_casefold_range(range_start);
+    let pair_count = UNICODE_CASEFOLD_PAIRS.len / 2;
+    var pair_index = first;
+    while pair_index < pair_count {
+        let source = UNICODE_CASEFOLD_PAIRS[pair_index * 2];
+        if source > range_end { break; }
+        let variant = UNICODE_CASEFOLD_PAIRS[pair_index * 2 + 1];
+        if variant < range_start || variant > range_end {
+            append_utf8_codepoint(output, variant);
+        }
+        pair_index += 1;
+    }
+}
+
+fn unicode_class_content_start(pattern: const u8[:], class_start: i64) -> i64 {
     var content_start = class_start + 1;
     if content_start < pattern.len && pattern[content_start] == '^' { content_start += 1; }
-    let previous = start - 1;
-    if previous > content_start && previous >= 0 && pattern[previous] == '-' { return true; }
+    return content_start;
+}
+
+fn unicode_class_range_start(
+    pattern: const u8[:], class_start: i64, start: i64, length: i64,
+) -> bool {
+    let content_start = unicode_class_content_start(pattern, class_start);
+    if start == content_start && pattern[start] == '-' { return false; }
     let after = start + length;
-    if after + 1 < pattern.len && pattern[after] == '-' && pattern[after + 1] != ']' {
-        return true;
-    }
-    return false;
+    return after + 1 < pattern.len && pattern[after] == '-' && pattern[after + 1] != ']';
+}
+
+fn unicode_class_range_end(pattern: const u8[:], class_start: i64, start: i64) -> bool {
+    let content_start = unicode_class_content_start(pattern, class_start);
+    let previous = start - 1;
+    return previous > content_start && previous >= 0 && pattern[previous] == '-';
 }
 
 fn append_regex_pattern_mode(
@@ -2839,6 +2862,7 @@ fn append_regex_pattern_mode(
     var index = 0;
     var in_class = false;
     var class_start = -1;
+    var class_range_start = -1;
     while index < body.len {
         if !in_class && index + 7 <= body.len && body[index..index + 7] == "\\p{Any}" {
             output.append("(?s:.)");
@@ -2860,9 +2884,19 @@ fn append_regex_pattern_mode(
                 if unicode_case_insensitive && !in_class
                     && append_unicode_casefold_literal(output, literal, 0, literal.len, codepoint) {
                     index += consumed;
-                } else if unicode_case_insensitive && in_class
-                    && !unicode_class_range_endpoint(body, class_start, index, consumed)
-                    && append_unicode_casefold_class_literal(output, literal, codepoint) {
+                } else if unicode_case_insensitive && in_class {
+                    if unicode_class_range_start(body, class_start, index, consumed) {
+                        class_range_start = codepoint;
+                        output.append(literal);
+                    } else if unicode_class_range_end(body, class_start, index) {
+                        output.append(literal);
+                        append_unicode_casefold_range_members(output, class_range_start, codepoint);
+                        class_range_start = -1;
+                    } else if append_unicode_casefold_class_literal(output, literal, codepoint) {
+                        // Add the scalar's simple-fold equivalents to the current class.
+                    } else {
+                        output.append(literal);
+                    }
                     index += consumed;
                 } else {
                     output.append(literal);
@@ -2886,26 +2920,34 @@ fn append_regex_pattern_mode(
             if body[index] == '[' {
                 in_class = true;
                 class_start = index;
+                class_range_start = -1;
                 output.push(body[index]);
                 index += 1;
             } else if body[index] == ']' && in_class {
                 output.push(body[index]);
                 in_class = false;
                 class_start = -1;
+                class_range_start = -1;
                 index += 1;
             } else if in_class {
                 let length = utf8_sequence_length(body, index);
                 let codepoint = decode_utf8_codepoint(body, index, length);
-                if unicode_case_insensitive
-                    && !unicode_class_range_endpoint(body, class_start, index, length)
+                if unicode_case_insensitive && unicode_class_range_start(body, class_start, index, length) {
+                    class_range_start = codepoint;
+                    output.append(body[index..index + length]);
+                } else if unicode_case_insensitive && unicode_class_range_end(body, class_start, index) {
+                    output.append(body[index..index + length]);
+                    append_unicode_casefold_range_members(output, class_range_start, codepoint);
+                    class_range_start = -1;
+                } else if unicode_case_insensitive
                     && append_unicode_casefold_class_literal(
                         output, body[index..index + length], codepoint,
                     ) {
-                        index += length;
+                        // Add the scalar's simple-fold equivalents to the current class.
                     } else {
                         output.append(body[index..index + length]);
-                        index += length;
                     }
+                index += length;
             } else if unicode_case_insensitive {
                 let length = utf8_sequence_length(body, index);
                 let codepoint = decode_utf8_codepoint(body, index, length);
