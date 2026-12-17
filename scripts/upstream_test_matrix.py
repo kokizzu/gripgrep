@@ -57,6 +57,7 @@ COVERAGE_DESCRIPTIONS = {
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, regression-3593, and UTF-8 BOM sniffing cases.",
+    "cli-flag-metadata-internals": "Internal-only: these Rust checks inspect the private flag registry's available short names, ASCII-valid names and choices, duplicate names, and switch/value metadata. Goose exposes the options through its CLI, but has no equivalent Rust flag-registry API; generated help/completion behavior is tested separately.",
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
     "diagnostics": "Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue.",
     "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
@@ -67,7 +68,17 @@ INTERNAL_ONLY_COVERAGE = {
     "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
-    "searcher-config-internals", "file-type-api-internals",
+    "searcher-config-internals", "file-type-api-internals", "cli-flag-metadata-internals",
+}
+CLI_FLAG_METADATA_INTERNAL_TESTS = {
+    "flags::defs::tests::available_shorts",
+    "flags::defs::tests::choices_ascii_alphanumeric",
+    "flags::defs::tests::longs_all_ascii_alphanumeric",
+    "flags::defs::tests::longs_no_duplicates",
+    "flags::defs::tests::non_switches_have_variable_names",
+    "flags::defs::tests::shorts_all_ascii_alphanumeric",
+    "flags::defs::tests::shorts_no_duplicates",
+    "flags::defs::tests::switches_have_no_choices",
 }
 LINE_BUFFER_INTERNAL_TESTS = {
     "line_buffer::tests::buffer_zero_capacity", "line_buffer::tests::buffer_small_capacity",
@@ -283,6 +294,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[rg-" in target:
         if name.startswith("messages::"):
             return "diagnostics"
+        if name in CLI_FLAG_METADATA_INTERNAL_TESTS:
+            return "cli-flag-metadata-internals"
         if name in ("flags::defs::test_hostname_bin", "flags::defs::test_hyperlink_format"):
             return "hyperlink-output"
         return "cli-options"
@@ -911,7 +924,7 @@ def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[
         parts = line.split("|")
         if key in INTERNAL_ONLY_COVERAGE:
             parts[3] = " internal-only "
-        elif parts[3].strip() not in ("ported", "expected-difference"):
+        elif parts[3].strip() not in ("ported", "expected-difference", "internal-only"):
             parts[3] = " pending "
         parts[4] = f" {result_text} "
         parts[6] = f" {note} "
@@ -1233,14 +1246,16 @@ def run_workspace_test(ref: str, output: Path, scratch: Path) -> None:
     with log.open("a", encoding="utf-8") as stream:
         stream.write(f"\nMeasured elapsed time: {elapsed:.3f} seconds; exit={exit_code}.\n")
     unit_passed, unit_failed, unit_ignored, unit_missing = update_unit_doc_results(output, test_output, log)
-    cli_passed, cli_failed, cli_missing = update_integration_results(output, test_output, log, "reference")
+    cli_passed, cli_failed, cli_expected_differences, cli_missing = update_integration_results(
+        output, test_output, log, "reference"
+    )
     platform_gated = matrix_platform_gated_count(output.read_text(encoding="utf-8").splitlines(), "reference")
-    cli_reported = cli_passed + cli_failed + cli_missing
+    cli_reported = cli_passed + cli_failed + cli_expected_differences + cli_missing
     narrow_reported = any((match := RESULT_TEST.match(line)) and match.group(1).endswith("f362_u64_to_narrow_usize_overflow")
                           for line in test_output.splitlines())
     excluded_narrow = int(not narrow_reported and matrix_narrow_result(output.read_text(encoding="utf-8").splitlines(), "reference") in ("pass", "fail"))
     expected_cli = INTEGRATION_COUNT - platform_gated - excluded_narrow
-    print(f"Workspace tests: Rust unit/doc {unit_passed} passed, {unit_failed} failed, {unit_ignored} ignored, {len(unit_missing)} ID mismatches; CLI {cli_passed} passed, {cli_failed} failed, {cli_missing} missing, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
+    print(f"Workspace tests: Rust unit/doc {unit_passed} passed, {unit_failed} failed, {unit_ignored} ignored, {len(unit_missing)} ID mismatches; CLI {cli_passed} passed, {cli_expected_differences} expected differences, {cli_failed} failed, {cli_missing} missing, {platform_gated} platform-gated; elapsed {elapsed:.3f}s.")
     print(f"Full test log: {log}")
     if unit_missing or unit_passed + unit_failed + unit_ignored != 1006 or cli_reported != expected_cli:
         raise RuntimeError("workspace test output did not account for every inventoried test ID")

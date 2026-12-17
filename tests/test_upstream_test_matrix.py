@@ -125,6 +125,61 @@ class ExpectedDifferenceIntegrationResultTests(unittest.TestCase):
         self.assertIn("no configurable regex-size limit", generated)
 
 
+class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
+    target = "unittests crates/core/main.rs [rg-adec4f15ac163288]"
+    names = (
+        "available_shorts",
+        "choices_ascii_alphanumeric",
+        "longs_all_ascii_alphanumeric",
+        "longs_no_duplicates",
+        "non_switches_have_variable_names",
+        "shorts_all_ascii_alphanumeric",
+        "shorts_no_duplicates",
+        "switches_have_no_choices",
+    )
+
+    def test_flag_registry_invariants_are_internal_only(self) -> None:
+        for name in self.names:
+            with self.subTest(name=name):
+                identifier = f"{self.target}::flags::defs::tests::{name}"
+                self.assertEqual(
+                    unit_doc_coverage_key(identifier), "cli-flag-metadata-internals"
+                )
+
+    def test_matrix_generation_classifies_flag_registry_invariants(self) -> None:
+        generated = make_matrix(
+            "fixture",
+            [],
+            set(),
+            [(self.target, f"flags::defs::tests::{self.names[0]}")],
+        )
+        self.assertIn(
+            "| Rust unit/doc | internal-only | not-run | not-applicable | Coverage: cli-flag-metadata-internals |",
+            generated,
+        )
+
+    def test_workspace_results_preserve_internal_only_classification(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            identifier = f"{self.target}::flags::defs::tests::{self.names[0]}"
+            matrix.write_text(
+                "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |\n"
+                "| --- | --- | --- | --- | --- | --- |\n"
+                f"| {chr(96)}{identifier}{chr(96)} | Rust unit/doc | internal-only | not-run | not-applicable | Coverage: cli-flag-metadata-internals |\n",
+                encoding="utf-8",
+            )
+            output = (
+                "Running unittests crates/core/main.rs (rg-adec4f15ac163288)\n"
+                "test flags::defs::tests::available_shorts ... ok\n"
+            )
+            update_unit_doc_results(matrix, output, root / "test.log")
+            self.assertIn(
+                "| Rust unit/doc | internal-only | pass | not-applicable |",
+                matrix.read_text(encoding="utf-8"),
+            )
+
+
 class Pcre2IntegrationResultTests(unittest.TestCase):
     test_id = "PCRE2::tests/feature.rs::f1155_auto_hybrid_regex"
 
