@@ -3104,6 +3104,52 @@ expect_bad_max_filesize a 'invalid format for size'
 expect_bad_max_filesize 123T 'invalid format for size'
 expect_bad_max_filesize 9999999999999999G 'size too big'
 
+# Ported from flags::defs::test_unrestricted: relax ignore, hidden, then binary filtering.
+mkdir -p "$TASK_TMP/unrestricted/.git"
+printf 'ignored.txt\n' > "$TASK_TMP/unrestricted/.gitignore"
+printf 'needle\n' > "$TASK_TMP/unrestricted/visible.txt"
+printf 'needle\n' > "$TASK_TMP/unrestricted/ignored.txt"
+printf 'needle\n' > "$TASK_TMP/unrestricted/.hidden.txt"
+printf 'prefix\000needle\n' > "$TASK_TMP/unrestricted/binary.txt"
+run_isolated_rg --sort path --files-with-matches --unrestricted needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-one-rg"
+run_isolated_gg --sort path --files-with-matches --unrestricted needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-one-gg"
+printf '%s\n' "$TASK_TMP/unrestricted/ignored.txt" "$TASK_TMP/unrestricted/visible.txt" \
+    > "$TASK_TMP/unrestricted-one-expected"
+diff -u "$TASK_TMP/unrestricted-one-expected" "$TASK_TMP/unrestricted-one-rg"
+diff -u "$TASK_TMP/unrestricted-one-expected" "$TASK_TMP/unrestricted-one-gg"
+run_isolated_rg --sort path --files-with-matches --unrestricted -u needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-two-rg"
+run_isolated_gg --sort path --files-with-matches --unrestricted -u needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-two-gg"
+printf '%s\n' "$TASK_TMP/unrestricted/.hidden.txt" "$TASK_TMP/unrestricted/ignored.txt" \
+    "$TASK_TMP/unrestricted/visible.txt" > "$TASK_TMP/unrestricted-two-expected"
+diff -u "$TASK_TMP/unrestricted-two-expected" "$TASK_TMP/unrestricted-two-rg"
+diff -u "$TASK_TMP/unrestricted-two-expected" "$TASK_TMP/unrestricted-two-gg"
+run_isolated_rg --sort path --files-with-matches -uuu needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-three-rg"
+run_isolated_gg --sort path --files-with-matches -uuu needle \
+    "$TASK_TMP/unrestricted" > "$TASK_TMP/unrestricted-three-gg"
+printf '%s\n' "$TASK_TMP/unrestricted/.hidden.txt" "$TASK_TMP/unrestricted/binary.txt" \
+    "$TASK_TMP/unrestricted/ignored.txt" "$TASK_TMP/unrestricted/visible.txt" \
+    > "$TASK_TMP/unrestricted-three-expected"
+diff -u "$TASK_TMP/unrestricted-three-expected" "$TASK_TMP/unrestricted-three-rg"
+diff -u "$TASK_TMP/unrestricted-three-expected" "$TASK_TMP/unrestricted-three-gg"
+set +e
+run_isolated_rg -uuuu --files "$TASK_TMP/unrestricted" \
+    > "$TASK_TMP/unrestricted-four-rg" 2> "$TASK_TMP/unrestricted-four-rg-error"
+unrestricted_rg_status=$?
+run_isolated_gg -uuuu --files "$TASK_TMP/unrestricted" \
+    > "$TASK_TMP/unrestricted-four-gg" 2> "$TASK_TMP/unrestricted-four-gg-error"
+unrestricted_gg_status=$?
+set -e
+[[ "$unrestricted_rg_status" -eq 2 && "$unrestricted_gg_status" -eq 2 ]] || {
+    printf 'expected four unrestricted levels to fail, got rg=%s gg=%s\n' \
+        "$unrestricted_rg_status" "$unrestricted_gg_status" >&2
+    exit 1
+}
+
 "$TASK_TMP/gg" --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
 vimgrep/sherlock.txt:1:5:abc Sherlock and Watson Sherlock
@@ -3121,6 +3167,29 @@ vimgrep/sherlock.txt:abc Sherlock and Watson Sherlock
 vimgrep/sherlock.txt:plain Watson
 EOF
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+run_isolated_rg --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/vimgrep-rg"
+run_isolated_gg --vimgrep 'Sherlock|Watson' vimgrep > "$TASK_TMP/vimgrep-gg"
+diff -u "$TASK_TMP/vimgrep-rg" "$TASK_TMP/vimgrep-gg"
+
+mkdir -p "$TASK_TMP/filename-option"
+printf 'needle\n' > "$TASK_TMP/filename-option/one.txt"
+for filename_mode in default with-long with-short without-long without-short short-enable-after short-disable-after; do
+    case "$filename_mode" in
+        default) filename_args=() ;;
+        with-long) filename_args=(--with-filename) ;;
+        with-short) filename_args=(-H) ;;
+        without-long) filename_args=(--no-filename) ;;
+        without-short) filename_args=(-I) ;;
+        short-enable-after) filename_args=(-I -H) ;;
+        short-disable-after) filename_args=(-H -I) ;;
+    esac
+    run_isolated_rg --no-heading --no-line-number "${filename_args[@]}" needle \
+        "$TASK_TMP/filename-option/one.txt" > "$TASK_TMP/filename-$filename_mode-rg"
+    run_isolated_gg --no-heading --no-line-number "${filename_args[@]}" needle \
+        "$TASK_TMP/filename-option/one.txt" > "$TASK_TMP/filename-$filename_mode-gg"
+    diff -u "$TASK_TMP/filename-$filename_mode-rg" "$TASK_TMP/filename-$filename_mode-gg"
+done
 
 "$TASK_TMP/gg" --sort path needle "$TASK_TMP/sort-order" > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<EOF
@@ -4092,6 +4161,8 @@ for generation_case in \
             rg -q -- '--threads' "$TASK_TMP/generated"
             rg -q -- '-j' "$TASK_TMP/generated"
             rg -q -- '--no-sort-files' "$TASK_TMP/generated"
+            rg -q -- '-V' "$TASK_TMP/generated"
+            rg -q -- '-I' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
@@ -4105,6 +4176,9 @@ for generation_case in \
             rg -q -- '-l stop-on-nonmatch ' "$TASK_TMP/generated"
             rg -q -- '-s j -l threads ' "$TASK_TMP/generated"
             rg -q -- '-l no-sort-files ' "$TASK_TMP/generated"
+            rg -q -- '-s V ' "$TASK_TMP/generated"
+            rg -q -- '-s H -l with-filename ' "$TASK_TMP/generated"
+            rg -q -- '-s I -l no-filename ' "$TASK_TMP/generated"
             rg -q -- '-l pretty ' "$TASK_TMP/generated"
             rg -q -- '-l regex-size-limit ' "$TASK_TMP/generated"
             ;;
@@ -4118,6 +4192,9 @@ for generation_case in \
             rg -q -- '--stop-on-nonmatch' "$TASK_TMP/generated"
             rg -Fq -- '--threads(-j): int' "$TASK_TMP/generated"
             rg -q -- '--no-sort-files' "$TASK_TMP/generated"
+            rg -Fq -- '--version(-V)' "$TASK_TMP/generated"
+            rg -Fq -- '--with-filename(-H)' "$TASK_TMP/generated"
+            rg -Fq -- '--no-filename(-I)' "$TASK_TMP/generated"
             rg -q -- '--pretty' "$TASK_TMP/generated"
             rg -q -- '--regex-size-limit' "$TASK_TMP/generated"
             ;;
@@ -4702,6 +4779,8 @@ rg -Fq -- '-p, --pretty' "$TASK_TMP/actual" || { printf '%s\n' '--help does not 
 rg -Fq -- '--no-sort-files' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-sort-files' >&2; exit 1; }
 rg -Fq -- '--no-stats' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-stats' >&2; exit 1; }
 rg -Fq -- '--no-text' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --no-text' >&2; exit 1; }
+rg -Fq -- '-V, --version' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list -V, --version' >&2; exit 1; }
+rg -Fq -- '-I, --no-filename' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list -I, --no-filename' >&2; exit 1; }
 for buffer_option in --line-buffered --no-line-buffered --block-buffered --no-block-buffered; do
     rg -Fq -- "$buffer_option" "$TASK_TMP/actual" || {
         printf '%s\n' "--help does not list $buffer_option" >&2
@@ -5000,6 +5079,21 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --no-heading Sherlock heading > "$TASK_TMP/actual"
 rg --no-heading --sort path Sherlock heading > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+printf 'minimum min amin\nmin\n' > "$TASK_TMP/data/word-boundary-order.txt"
+for word_mode in long short word-after-line line-after-word; do
+    case "$word_mode" in
+        long) word_args=(--word-regexp) ;;
+        short) word_args=(-w) ;;
+        word-after-line) word_args=(-x -w) ;;
+        line-after-word) word_args=(-w -x) ;;
+    esac
+    run_isolated_rg --no-heading --no-filename "${word_args[@]}" min \
+        "$TASK_TMP/data/word-boundary-order.txt" > "$TASK_TMP/word-$word_mode-rg"
+    run_isolated_gg --no-heading --no-filename "${word_args[@]}" min \
+        "$TASK_TMP/data/word-boundary-order.txt" > "$TASK_TMP/word-$word_mode-gg"
+    diff -u "$TASK_TMP/word-$word_mode-rg" "$TASK_TMP/word-$word_mode-gg"
+done
 
 "$TASK_TMP/gg" -w -o 'min|max' word > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
@@ -6688,7 +6782,19 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading -o -n -C 1 -F -- hit context.txt > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-"$TASK_TMP/gg" --version | rg -qx 'grip/gg 0\.1\.0'
+# Ported from flags::defs::test_version: short/long modes and last-option precedence.
+"$TASK_TMP/gg" -V > "$TASK_TMP/version-short"
+rg -qx 'grip/gg 0\.1\.0' "$TASK_TMP/version-short"
+"$TASK_TMP/gg" --version > "$TASK_TMP/version-long"
+rg -q '^grip/gg 0\.1\.0$' "$TASK_TMP/version-long"
+rg -q '^features:' "$TASK_TMP/version-long"
+"$TASK_TMP/gg" -V --version > "$TASK_TMP/version-long-last"
+diff -u "$TASK_TMP/version-long" "$TASK_TMP/version-long-last"
+"$TASK_TMP/gg" --version -V > "$TASK_TMP/version-short-last"
+diff -u "$TASK_TMP/version-short" "$TASK_TMP/version-short-last"
+RIPGREP_CONFIG_PATH="$TASK_TMP/nonexistent-config" "$TASK_TMP/gg" -V \
+    > "$TASK_TMP/version-short-no-config"
+diff -u "$TASK_TMP/version-short" "$TASK_TMP/version-short-no-config"
 
 set +e
 "$TASK_TMP/gg" -F absent alpha.txt > /dev/null 2>&1

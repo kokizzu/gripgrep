@@ -31,7 +31,8 @@ that executable when the command exits.
   Unicode scalars outside character classes; ASCII escapes also work inside
   classes, and escaped regex metacharacters remain literal.
 - Whole-line matching with `-x` / `--line-regexp` and whole ASCII word
-  matching with `-w` / `--word-regexp`.
+  matching with `-w` / `--word-regexp`; when both are supplied, the last
+  boundary option wins.
 - NUL-terminated input records with `--null-data`.
 - Unicode simple case-insensitive folding for regex literals with `-i` /
   `--ignore-case`, case-sensitive search with `-s` / `--case-sensitive`, and
@@ -102,6 +103,10 @@ that executable when the command exits.
 - `-h` shows concise help and `--help` shows the full option list; if both are
   present, the last help form determines which output is shown. `--hidden` / `-.`
   includes hidden paths, and `--no-hidden` restores the default filtering.
+- `-V` prints a one-line version; `--version` adds build feature and available
+  PCRE2 details. If both are given, the last version flag selects the output.
+- `-u` / `--unrestricted` disables ignore filtering; a second level also searches
+  hidden paths, and a third searches binary files. More than three levels fail.
 - `-v` / `--invert-match` selects nonmatching lines; `--no-invert-match` restores
   regular matching. `--in` and `--in0` read line- or NUL-delimited file lists.
 - `-U` / `--multiline` searches across line boundaries; `--multiline-dotall`
@@ -128,7 +133,7 @@ that executable when the command exits.
   and `--require-git` restores the default.
 - Inverted matching (`-v`), explicit patterns (`-e`), hidden paths
   (`--hidden`), filename controls (`-H`, `--with-filename`,
-  `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
+  `-I`, `--no-filename`), per-file headings (`--heading`, `--no-heading`), and
   standard input when `-` is given as a path or piped to a search without a
   path.
 - Multiple `-e` / `--regexp` patterns and line-delimited `-f` / `--file`

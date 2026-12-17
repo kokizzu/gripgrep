@@ -108,7 +108,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth -j --threads --one-file-system --no-one-file-system --quiet --pretty -p --regex-size-limit --stats --no-stats --stop-on-nonmatch --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --no-text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version -V --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth -j --threads --one-file-system --no-one-file-system --quiet --pretty -p --regex-size-limit --stats --no-stats --stop-on-nonmatch --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --no-text --binary --heading --no-heading -H --with-filename -I --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -1065,12 +1065,12 @@ fn usage() {
     write_stdout("      --in0 FILE        Read NUL-delimited input paths from FILE\n");
     write_stdout("      --no-ignore-files / --ignore-files  Disable / enable ignore files\n");
     write_stdout("      --ignore-file-case-insensitive / --no-ignore-file-case-insensitive  Match ignore rules without case\n");
-    write_stdout("  -u, --unrestricted  Relax ignore, hidden, and binary filtering\n");
+    write_stdout("  -u, --unrestricted  Relax ignore, hidden, and binary filtering (up to 3 levels)\n");
     write_stdout("  -H                   Always print file names\n");
-    write_stdout("      --no-filename    Suppress file names\n");
+    write_stdout("  -I, --no-filename    Suppress file names\n");
     write_stdout("      --no-config      Do not read RIPGREP_CONFIG_PATH\n");
     write_stdout("  -h, --help           Show this help\n");
-    write_stdout("      --version        Show version information\n");
+    write_stdout("  -V, --version        Show version information\n");
     write_stdout("      --pcre2-version  Show the available PCRE2 version and JIT status\n");
 }
 
@@ -1092,7 +1092,7 @@ fn usage_short() {
     write_stdout("      --in FILE        Read newline-delimited input paths from FILE\n");
     write_stdout("      --in0 FILE       Read NUL-delimited input paths from FILE\n");
     write_stdout("      --json           Print search results as JSON Lines\n");
-    write_stdout("      --version        Show version information\n");
+    write_stdout("  -V, --version        Show version information\n");
     write_stdout("Use --help for the full option list.\n");
 }
 
@@ -1127,6 +1127,7 @@ fn write_generated_output(mode: i64) {
         write_stdout("complete -c gg -s p -l pretty -d 'Enable colors, headings, and line numbers'\n");
         write_stdout("complete -c gg -l regex-size-limit -r -d 'Set the compiled regex size limit'\n");
         write_stdout("complete -c gg -l stats -d 'Print search statistics'\ncomplete -c gg -l no-stats -d 'Disable search statistics'\ncomplete -c gg -l stop-on-nonmatch -d 'Stop after a non-match following a match'\ncomplete -c gg -s j -l threads -r -d 'Set the requested thread count'\ncomplete -c gg -s a -l text -d 'Search binary files as text'\ncomplete -c gg -l no-text -d 'Restore automatic binary detection'\n");
+        write_stdout("complete -c gg -s V -d 'Show short version'\ncomplete -c gg -s H -l with-filename -d 'Print file names'\ncomplete -c gg -s I -l no-filename -d 'Suppress file names'\n");
         write_stdout("complete -c gg -l sort -r -d 'Sort by path, modified, accessed, or created time'\ncomplete -c gg -l sortr -r -d 'Sort in reverse order'\ncomplete -c gg -l sort-files -d 'Sort results by file path'\ncomplete -c gg -l no-sort-files -d 'Disable file sorting'\n");
     } else if mode == GENERATE_POWERSHELL {
         write_stdout("Register-ArgumentCompleter -Native -CommandName gg -ScriptBlock {\n  param($wordToComplete, $commandAst, $cursorPosition)\n  $options = '");
@@ -1134,8 +1135,9 @@ fn write_generated_output(mode: i64) {
         write_stdout(" --no-sort-files");
         write_stdout("' -split ' '\n  $options | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n    [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)\n  }\n}\n");
     } else if mode == GENERATE_NUSHELL {
-        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n");
+        write_stdout("export extern \"gg\" [\n  --help(-h) # Show help\n  --version(-V) # Show version\n  --regexp(-e): string # Search pattern\n  --fixed-strings(-F) # Match literal strings\n  --no-fixed-strings # Restore regex matching\n  --glob(-g): string # Include matching paths\n  --glob-not(-G): string # Exclude matching paths\n  --type(-t): string # Select file type\n  --hidden # Search hidden files and directories\n  --no-hidden # Skip hidden files and directories\n  --in: string # Read newline-delimited input paths\n  --in0: string # Read NUL-delimited input paths\n  --include-zero # Include zero counts\n  --no-include-zero # Omit zero counts\n  --invert-match(-v) # Select non-matching lines\n  --no-invert-match # Restore normal matching\n  --multiline-dotall # Enable dot-all mode for multiline search\n  --no-multiline-dotall # Disable dot-all mode\n  --json # Print JSON Lines\n  --no-json # Restore text output\n  --pretty(-p) # Enable colors, headings, and line numbers\n  --regex-size-limit: string # Set the compiled regex size limit\n");
         write_stdout("  --stats # Print search statistics\n  --no-stats # Disable search statistics\n  --stop-on-nonmatch # Stop after a non-match following a match\n  --threads(-j): int # Set the requested thread count\n  --text(-a) # Search binary files as text\n  --no-text # Restore automatic binary detection\n");
+        write_stdout("  --with-filename(-H) # Print file names\n  --no-filename(-I) # Suppress file names\n");
         write_stdout("  --sort: string # Sort by path, modified, accessed, or created time\n  --sortr: string # Sort in reverse order\n  --sort-files # Deprecated alias for --sort path\n  --no-sort-files # Disable file sorting\n  pattern?: string\n  ...paths: string\n]\n");
     }
 }
@@ -6954,6 +6956,7 @@ fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool 
         if flag == '0' { options.Null = true; }
         else if flag == 'F' { options.FixedStrings = true; }
         else if flag == 'H' { options.ForceFilename = true; options.SuppressFilename = false; }
+        else if flag == 'I' { options.ForceFilename = false; options.SuppressFilename = true; }
         else if flag == 'L' { options.FollowSymlinks = true; }
         else if flag == 'N' { options.LineNumber = false; }
         else if flag == 'P' { options.RegexEngine = REGEX_ENGINE_PCRE2; }
@@ -6971,10 +6974,11 @@ fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool 
         else if flag == 's' { options.IgnoreCase = false; options.SmartCase = false; }
         else if flag == 'u' {
             options.UnrestrictedLevel += 1;
+            if options.UnrestrictedLevel > 3 { report_error("-u can only be repeated up to 3 times"); exit(2); }
             if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
         } else if flag == 'v' { options.InvertMatch = true; }
-        else if flag == 'w' { options.WordRegexp = true; }
-        else if flag == 'x' { options.LineRegexp = true; }
+        else if flag == 'w' { options.WordRegexp = true; options.LineRegexp = false; }
+        else if flag == 'x' { options.WordRegexp = false; options.LineRegexp = true; }
         else if flag == 'z' { enable_search_zip(options); }
         else { return false; }
     }
@@ -6987,7 +6991,7 @@ fn cli_disables_config(cli_argv: u8[:][>..]&) -> bool {
         let argument = cli_argv[index];
         if argument == "--" { break; }
         if option_takes_separate_value(argument) { index += 2; continue; }
-        if argument == "--no-config" || argument == "--help" || argument == "-h" || argument == "--version" || argument == "--pcre2-version" {
+        if argument == "--no-config" || argument == "--help" || argument == "-h" || argument == "--version" || argument == "-V" || argument == "--pcre2-version" {
             return true;
         }
         index += 1;
@@ -7022,6 +7026,7 @@ fn main() {
     var input_had_error = false;
     var has_pattern = false;
     var generate_mode: i64 = GENERATE_NONE;
+    var version_mode:  i64 = 0;
     var after_double_dash = false;
     var index = 1;
 
@@ -7046,9 +7051,8 @@ fn main() {
             else { usage(); }
             exit(0);
         }
-        if !after_double_dash && argument == "--version" {
-            write_stdout(str("grip/gg ", VERSION, "\n"));
-            exit(0);
+        if !after_double_dash && (argument == "-V" || argument == "--version") {
+            version_mode = if argument == "-V" { 1 } else { 2 };
         } else if !after_double_dash && argument == "--pcre2-version" {
             var version_output: u8[512] = [0; 512];
             let length = gripgrep_pcre2_version(version_output, 512);
@@ -7266,13 +7270,17 @@ fn main() {
         } else if !after_double_dash && argument == "-ow" {
             options.OnlyMatching = true;
             options.WordRegexp = true;
+            options.LineRegexp = false;
         } else if !after_double_dash && argument == "-won" {
             options.WordRegexp = true;
+            options.LineRegexp = false;
             options.OnlyMatching = true;
             options.LineNumber = true;
         } else if !after_double_dash && (argument == "-w" || argument == "--word-regexp") {
             options.WordRegexp = true;
+            options.LineRegexp = false;
         } else if !after_double_dash && (argument == "-x" || argument == "--line-regexp") {
+            options.WordRegexp = false;
             options.LineRegexp = true;
         } else if !after_double_dash && (argument == "-v" || argument == "--invert-match") {
             options.InvertMatch = true;
@@ -7659,12 +7667,15 @@ fn main() {
             options.NoIgnoreFiles = false;
         } else if !after_double_dash && (argument == "-u" || argument == "--unrestricted") {
             options.UnrestrictedLevel += 1;
+            if options.UnrestrictedLevel > 3 { report_error("-u can only be repeated up to 3 times"); exit(2); }
             if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
         } else if !after_double_dash && argument == "-uu" {
             options.UnrestrictedLevel += 2;
+            if options.UnrestrictedLevel > 3 { report_error("-u can only be repeated up to 3 times"); exit(2); }
             if options.UnrestrictedLevel >= 3 { options.Text = false; options.BinarySearchAndSuppress = true; }
         } else if !after_double_dash && argument == "-uuu" {
             options.UnrestrictedLevel += 3;
+            if options.UnrestrictedLevel > 3 { report_error("-u can only be repeated up to 3 times"); exit(2); }
             options.Text = false;
             options.BinarySearchAndSuppress = true;
         } else if !after_double_dash && argument == "-H" {
@@ -7687,6 +7698,7 @@ fn main() {
         } else if !after_double_dash && argument == "--no-trim" {
             options.Trim = false;
         } else if !after_double_dash && argument == "--no-filename" {
+            options.ForceFilename = false;
             options.SuppressFilename = true;
         } else if !after_double_dash && (argument == "-e" || argument == "--regexp") {
             index += 1;
@@ -7705,7 +7717,7 @@ fn main() {
             if report_invalid_pattern(argument[2..]) { exit(2); }
             pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
-        } else if !after_double_dash && argument.len > 2 && argument[0] == '-'
+        } else if !after_double_dash && argument.len > 1 && argument[0] == '-'
             && argument[1] != '-' && apply_short_flag_bundle(argument[1..], options) {
             // Boolean short flags can be combined, with their order preserved.
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
@@ -7723,6 +7735,22 @@ fn main() {
     if !validate_file_type_selections(options) { exit(2); }
 
     if !options.ThreadsSet {
+        if version_mode == 1 {
+            write_stdout(str("grip/gg ", VERSION, "\n"));
+            exit(0);
+        } else if version_mode == 2 {
+            var version_output: u8[512] = [0; 512];
+            let version_length = gripgrep_pcre2_version(version_output, 512);
+            write_stdout(str("grip/gg ", VERSION, "\n\nfeatures:"));
+            if version_length > 0 {
+                write_stdout("pcre2\n\n");
+                write_stdout(version_output[..version_length]);
+            } else {
+                write_stdout("\n");
+            }
+            exit(0);
+        }
+
         var environment_threads: u8[>..] = [];
         if env("RIPGREP_THREADS", environment_threads) {
             let count, valid = parse_context_count(environment_threads, "RIPGREP_THREADS");
