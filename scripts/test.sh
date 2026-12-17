@@ -5834,6 +5834,20 @@ fi
 printf '10000-filler\n10001:target\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# Ported from flags::defs::test_trim: default, enabled, then reset.
+for trim_mode in default enabled reset; do
+    case "$trim_mode" in
+        default) trim_args=() ;;
+        enabled) trim_args=(--trim) ;;
+        reset) trim_args=(--trim --no-trim) ;;
+    esac
+    run_isolated_rg -n -B1 -A2 "${trim_args[@]}" Holmeses trim.txt \
+        > "$TASK_TMP/trim-$trim_mode-rg"
+    run_isolated_gg -n -B1 -A2 "${trim_args[@]}" Holmeses trim.txt \
+        > "$TASK_TMP/trim-$trim_mode-gg"
+    diff -u "$TASK_TMP/trim-$trim_mode-rg" "$TASK_TMP/trim-$trim_mode-gg"
+done
+
 "$TASK_TMP/gg" -n -B1 -A2 --trim --no-trim Holmeses trim.txt > "$TASK_TMP/actual"
 printf '2-    For the Doctor Watsons of this world, as opposed to the Sherlock\n3:  Holmeses, success in the province of detective work must always\n4-\tbe, to a very large extent, the result of luck. Sherlock Holmes\n5-     can extract a clew from a wisp of straw or a flake of cigar ash;\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
