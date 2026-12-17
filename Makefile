@@ -1,12 +1,13 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check unicode-casefold-table benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-upstream-matrix format format-check unicode-casefold-table benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-pcre2-integration-test Run all upstream integration cases with PCRE2 enabled' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-pcre2-integration-32-test Run the 32-bit-only PCRE2 integration case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean-prune-scratch SCRATCH=/tmp/... Remove reviewed task scratch' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 fold data from regex-syntax 0.8.12'
+	@printf '%s\n' '  make generate-upstream-default-types  Import the pinned ripgrep file-type table' '  make check-upstream-default-types  Verify the generated type table'
 	@printf '%s\n' '  make generate-upstream-glob-cases  Port globset match examples into Goose CLI fixtures'
 	@printf '%s\n' '  make upstream-glob-port-test  Run the pinned globset match examples against gg'
 	@printf '%s\n' '  make record-upstream-glob-port-cases  Record tested glob cases in the upstream matrix'
@@ -105,7 +106,7 @@ refresh-upstream-test-matrix: install-upstream-rust-toolchain
 check-upstream-test-matrix: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py check --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
 
-upstream-test-codecs:
+upstream-test-codecs: check-upstream-test-matrix
 	@CC="$(CC)" bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
 
 upstream-integration-test: build install-upstream-rust-toolchain upstream-test-codecs
@@ -122,6 +123,13 @@ upstream-pcre2-integration-32-test: build-32 install-upstream-rust-toolchain
 
 upstream-workspace-test: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py workspace-test --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
+
+# Pinned upstream compatibility data generation
+generate-upstream-default-types:
+	@python3 scripts/generate_default_types.py --ref "$(UPSTREAM_TEST_REF)" --write
+
+check-upstream-default-types:
+	@python3 scripts/generate_default_types.py --ref "$(UPSTREAM_TEST_REF)" --check
 
 generate-upstream-glob-cases:
 	@python3 scripts/generate_upstream_glob_cases.py --input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/glob.rs" --library-input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/lib.rs" --output tests/data/upstream_globset_cases.json

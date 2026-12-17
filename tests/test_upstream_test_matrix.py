@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.upstream_test_matrix import (
+    is_codec_bootstrap_scratch,
     unit_doc_coverage_key,
     update_glob_port_results,
     update_narrow_test_result,
@@ -19,6 +20,26 @@ from scripts.upstream_test_matrix import (
 
 
 TEST_ID = "tests/feature.rs::f362_u64_to_narrow_usize_overflow"
+
+
+class CodecBootstrapScratchTests(unittest.TestCase):
+    def test_accepts_only_the_codec_target_outputs(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-upstream-tests-") as temporary:
+            scratch = Path(temporary)
+            codec_bin = scratch / "codec-bin"
+            codec_bin.mkdir()
+            (codec_bin / "brotli").touch()
+            (codec_bin / "lz4").touch()
+            self.assertTrue(is_codec_bootstrap_scratch(scratch))
+
+    def test_rejects_unrelated_scratch_contents(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-upstream-tests-") as temporary:
+            scratch = Path(temporary)
+            codec_bin = scratch / "codec-bin"
+            codec_bin.mkdir()
+            (codec_bin / "brotli").touch()
+            (scratch / "unrelated.txt").touch()
+            self.assertFalse(is_codec_bootstrap_scratch(scratch))
 
 
 class NarrowTestResultTests(unittest.TestCase):

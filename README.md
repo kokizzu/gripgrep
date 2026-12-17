@@ -190,7 +190,7 @@ that executable when the command exits.
   unsupported when its Rust metadata API cannot read birth time on that system.
 - File type filters with `-t`/`--type`, `-T`/`--type-not`, custom glob types,
   composed types, `--type-clear`, and `--type-list`. The built-in type registry
-  currently covers common languages rather than ripgrep's full registry.
+  contains all 231 names and their patterns from the pinned ripgrep registry.
 
 This is an early port, not a ripgrep-compatible replacement yet. It currently
 does not follow all ripgrep option conventions or provide parallel search.

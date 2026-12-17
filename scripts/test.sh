@@ -3482,6 +3482,7 @@ diff -u "$TASK_TMP/rustdoc-types-include-expected" "$TASK_TMP/rustdoc-types-incl
 
 # Ported from flags::defs::{test_type, test_type_add, test_type_clear,
 # test_type_list, test_type_not} through file-selection and type-list behavior.
+expect_upstream_file_type_match flags-type-default-ada file.adb yes --type ada
 expect_upstream_file_type_match flags-type-long file.rs yes --type rust
 expect_upstream_file_type_match flags-type-equals file.rs yes --type=rust
 expect_upstream_file_type_match flags-type-short-separated file.rs yes -t rust
@@ -3711,11 +3712,20 @@ expect_bad_file_type_definition upstream-types-invalid-empty \
 )
 
 # Ported from ignore::default_types::default_types_are_sorted and
-# default_types_aliases_are_sorted through the public type listing.
+# default_types_aliases_are_sorted through exact public type-list parity.
+run_isolated_rg --type-list > "$TASK_TMP/types-rg"
 run_isolated_gg --type-list > "$TASK_TMP/types-gg"
+diff -u "$TASK_TMP/types-rg" "$TASK_TMP/types-gg"
 LC_ALL=C sort -c -t ':' -k1,1 "$TASK_TMP/types-gg"
+run_isolated_rg --type-add 'zeta:*.z' --type-add 'zeta:*.a' \
+    --type-add 'alpha:*.z' --type-add 'alpha:*.a' --type-list \
+    > "$TASK_TMP/types-custom-rg"
+run_isolated_gg --type-add 'zeta:*.z' --type-add 'zeta:*.a' \
+    --type-add 'alpha:*.z' --type-add 'alpha:*.a' --type-list \
+    > "$TASK_TMP/types-custom-gg"
+diff -u "$TASK_TMP/types-custom-rg" "$TASK_TMP/types-custom-gg"
 "$TASK_TMP/gg" --type-list > "$TASK_TMP/actual"
-rg -q '^python: \*\.py$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Python type\n' >&2; exit 1; }
+rg -q '^python: \*\.py, \*\.pyi$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the complete Python type\n' >&2; exit 1; }
 rg -q '^rust: \*\.rs$' "$TASK_TMP/actual" || { printf 'expected --type-list to show the Rust type\n' >&2; exit 1; }
 
 set +e
