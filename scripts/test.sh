@@ -5857,13 +5857,25 @@ check_smart_case_order sensitive-after-smart word $'word\n' -S -s
 check_smart_case_order insensitive-after-smart word $'Word\nword\nWORD\n' -S -i
 check_smart_case_order smart-after-insensitive Word $'Word\n' -i -S
 
-"$TASK_TMP/gg" -S éclair unicode-smart-case.txt > "$TASK_TMP/actual"
-printf 'éclair\n' > "$TASK_TMP/expected"
+run_isolated_rg --no-heading --no-filename -S éclair unicode-smart-case.txt \
+    > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename -S éclair unicode-smart-case.txt \
+    > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
-"$TASK_TMP/gg" -S Éclair unicode-smart-case.txt > "$TASK_TMP/actual"
-printf 'Éclair\n' > "$TASK_TMP/expected"
+run_isolated_rg --no-heading --no-filename -S Éclair unicode-smart-case.txt \
+    > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename -S Éclair unicode-smart-case.txt \
+    > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for pattern in '\u00E9clair' '\u{E9}clair' '\u00C9clair' '\u{C9}clair'; do
+    run_isolated_rg --no-heading --no-filename --smart-case "$pattern" \
+        unicode-smart-case.txt > "$TASK_TMP/expected"
+    run_isolated_gg --no-heading --no-filename --smart-case "$pattern" \
+        unicode-smart-case.txt > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
 
 for pattern in '' 'foo' 'Foo' 'foO' 'foo\\' 'foo\w' 'foo\S' \
     'foo[a-z]' 'foo[A-Z]' 'foo[\S\t]' 'foo\\S' 'aBc\w' 'a\u0061' '[\u0061]' \

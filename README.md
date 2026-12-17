@@ -200,9 +200,8 @@ This is an early port with known compatibility gaps:
   `regex-syntax 0.8.12` Unicode 16.0.0 table. `--no-unicode` disables that
   folding and `--unicode` restores it. Unicode character classes, properties,
   and nested set classes are not implemented by the default engine.
-- Smart-case detection only recognizes ASCII uppercase characters, so a
-  pattern containing non-ASCII characters remains case-sensitive. Case-
-  insensitive path glob matching folds ASCII only.
+- Smart-case detects uppercase Unicode literals using the pinned Unicode 16
+  property table. Case-insensitive path glob matching folds ASCII only.
 - General regex `\b` assertions are unsupported. Leading or trailing word
   boundaries are approximated with ASCII byte checks; interior assertions
   remain unsupported. For ordinary single-line expressions without a
