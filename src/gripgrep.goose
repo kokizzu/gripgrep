@@ -26,6 +26,7 @@ extern fn gripgrep_decompress_read(handle: i64, limit: i64, output: u8[>..]&) ->
 extern fn gripgrep_decompress_close(handle: i64) -> i32;
 extern fn gripgrep_preprocess_open(command: const u8[:], path: const u8[:]) -> i64;
 extern fn gripgrep_pcre2_available() -> i64;
+extern fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64;
 extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64;
 extern fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64;
 extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64;
@@ -97,7 +98,7 @@ const GENERATE_ZSH = 3;
 const GENERATE_FISH = 4;
 const GENERATE_POWERSHELL = 5;
 const GENERATE_NUSHELL = 6;
-let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
+let GENERATED_OPTION_WORDS: const u8[:] = "--help --version --pcre2-version --generate -e --regexp -F --fixed-strings --no-fixed-strings -i --ignore-case -s --case-sensitive -S --smart-case -n --line-number -b --byte-offset --column --vimgrep -c --count --count-matches --include-zero --no-include-zero --files --files-with-matches --files-without-match --json --no-json -g --glob -G --glob-not --iglob --glob-case-insensitive --no-glob-case-insensitive --type --type-not --type-list --type-add --type-clear --hidden --no-hidden -. -L --follow --no-follow --no-ignore --ignore --no-ignore-vcs --ignore-vcs --no-ignore-global --ignore-global --no-ignore-messages --ignore-messages --no-ignore-dot --ignore-dot --no-ignore-parent --ignore-file --in --in0 --encoding --no-encoding --mmap --no-mmap --sort --sortr --sort-files --path-separator --passthru --passthrough --only-matching -o --max-count --max-filesize --max-bytes --max-depth --one-file-system --no-one-file-system --quiet --stats --debug --trace -P --pcre2 --engine --auto-hybrid-regex --no-unicode --unicode --no-pcre2-unicode --pcre2-unicode -U --multiline --multiline-dotall --no-multiline-dotall -r --replace --pre --pre-glob -z --search-zip --no-search-zip --color --colors --hyperlink-format --word-regexp --line-regexp -v --invert-match --no-invert-match -a --text --binary --heading --no-heading -H --with-filename --no-filename";
 // BEGIN GENERATED UNICODE CASE-FOLD TABLE
 // Derived from regex-syntax 0.8.12, generated from Unicode 16.0.0.
 // Unicode data is Copyright © 1991-2018 Unicode, Inc.
@@ -1051,6 +1052,7 @@ fn usage() {
     write_stdout("      --no-config      Do not read RIPGREP_CONFIG_PATH\n");
     write_stdout("  -h, --help           Show this help\n");
     write_stdout("      --version        Show version information\n");
+    write_stdout("      --pcre2-version  Show the available PCRE2 version and JIT status\n");
 }
 
 fn usage_short() {
@@ -6928,7 +6930,7 @@ fn cli_disables_config(cli_argv: u8[:][>..]&) -> bool {
         let argument = cli_argv[index];
         if argument == "--" { break; }
         if option_takes_separate_value(argument) { index += 2; continue; }
-        if argument == "--no-config" || argument == "--help" || argument == "-h" || argument == "--version" {
+        if argument == "--no-config" || argument == "--help" || argument == "-h" || argument == "--version" || argument == "--pcre2-version" {
             return true;
         }
         index += 1;
@@ -6989,6 +6991,12 @@ fn main() {
         }
         if !after_double_dash && argument == "--version" {
             write_stdout(str("grip/gg ", VERSION, "\n"));
+            exit(0);
+        } else if !after_double_dash && argument == "--pcre2-version" {
+            var version_output: u8[512] = [0; 512];
+            let length = gripgrep_pcre2_version(version_output, 512);
+            if length <= 0 { report_error("PCRE2 is not available in this build of grip/gg"); exit(2); }
+            write_stdout(version_output[..length]);
             exit(0);
         } else if !after_double_dash && argument == "--generate" {
             index += 1;

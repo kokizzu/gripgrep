@@ -6288,10 +6288,18 @@ expect_exit() {
     }
 }
 
-# Ported from flags::defs::{test_auto_hybrid_regex,test_engine}: option order
-# chooses the Rust regex engine, PCRE2, or hybrid fallback.
+# Ported from flags::defs::{test_auto_hybrid_regex,test_engine,test_pcre2,
+# test_pcre2_version}: option order chooses the Rust regex engine, PCRE2, or
+# hybrid fallback; the version command reports the runtime-loaded PCRE2 build.
 printf 'Sherlock Watson\n' > "$TASK_TMP/data/engine-pcre2.txt"
 printf 'foo 42\nxoyz\ncat\tdog\nfoo\n' > "$TASK_TMP/data/engine-pcre2-lookahead.txt"
+run_isolated_gg --pcre2-version > "$TASK_TMP/actual"
+rg -q '^PCRE2 [0-9]+(\.[0-9]+)+ is available \(JIT is (available|not available)\)$' "$TASK_TMP/actual"
+expect_upstream_walk_result engine-pcre2-long 0 \
+    --pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --pcre2 --no-pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
+expect_exit 2 --engine=auto -P --no-pcre2 \
+    '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
 rg --pcre2 -No '.*o(?!.*\s)' "$TASK_TMP/data/engine-pcre2-lookahead.txt" > "$TASK_TMP/expected"
 "$TASK_TMP/gg" -P -No '.*o(?!.*\s)' "$TASK_TMP/data/engine-pcre2-lookahead.txt" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"

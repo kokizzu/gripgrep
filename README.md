@@ -105,7 +105,9 @@ that executable when the command exits.
   `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
-  engine cannot compile a pattern. The selected engine applies to all patterns.
+  engine cannot compile a pattern. `--no-pcre2` resets to the default engine,
+  and a later `--engine` selection takes precedence. `--pcre2-version` prints
+  the runtime-loaded PCRE2 version and JIT availability.
 - `--debug` and `--trace` write per-path diagnostics to stderr; the last logging
   flag on the command line selects the mode.
 - `--stop-on-nonmatch` stops each file after its first non-matching line that

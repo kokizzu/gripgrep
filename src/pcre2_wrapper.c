@@ -18,6 +18,7 @@ typedef struct {
     pcre2_code *(*compile)(PCRE2_SPTR, PCRE2_SIZE, uint32_t, int *, PCRE2_SIZE *, pcre2_compile_context *);
     void (*code_free)(pcre2_code *);
     int (*get_error_message)(int, PCRE2_UCHAR *, PCRE2_SIZE);
+    int (*config)(uint32_t, void *);
     pcre2_compile_context *(*compile_context_create)(pcre2_general_context *);
     void (*compile_context_free)(pcre2_compile_context *);
     int (*set_newline)(pcre2_compile_context *, uint32_t);
@@ -64,6 +65,7 @@ static int gripgrep_pcre2_load(void) {
     GG_PCRE2_LOAD(compile, "pcre2_compile_8");
     GG_PCRE2_LOAD(code_free, "pcre2_code_free_8");
     GG_PCRE2_LOAD(get_error_message, "pcre2_get_error_message_8");
+    GG_PCRE2_LOAD(config, "pcre2_config_8");
     GG_PCRE2_LOAD(compile_context_create, "pcre2_compile_context_create_8");
     GG_PCRE2_LOAD(compile_context_free, "pcre2_compile_context_free_8");
     GG_PCRE2_LOAD(set_newline, "pcre2_set_newline_8");
@@ -84,6 +86,23 @@ fail:
 
 int64_t gripgrep_pcre2_available(void) {
     return gripgrep_pcre2_load();
+}
+
+int64_t gripgrep_pcre2_version(uint8_t *output, int64_t capacity) {
+    if (!output || capacity <= 0 || !gripgrep_pcre2_load()) return 0;
+
+    PCRE2_UCHAR version[64] = {0};
+    int jit_available = 0;
+    if (gripgrep_pcre2.config(PCRE2_CONFIG_VERSION, version) < 0) return 0;
+    if (gripgrep_pcre2.config(PCRE2_CONFIG_JIT, &jit_available) < 0) return 0;
+    char *version_suffix = strchr((char *)version, ' ');
+    if (version_suffix) *version_suffix = '\0';
+
+    int length = snprintf((char *)output, (size_t)capacity,
+        "PCRE2 %s is available (JIT is %s)\n",
+        (const char *)version, jit_available ? "available" : "not available");
+    if (length < 0 || (int64_t)length >= capacity) return 0;
+    return (int64_t)length;
 }
 
 int64_t gripgrep_pcre2_compile(
