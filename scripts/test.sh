@@ -1305,6 +1305,8 @@ printf 'kelvin\nKelvin\nKelvin\n1elvin\n' > "$TASK_TMP/data/unicode-class-kelv
 printf 'Àx\nàx\nÞx\nþx\n' > "$TASK_TMP/data/unicode-class-range.txt"
 printf 'a\nA\né\nÉ\nK\n7\n_\nΩ\nω\nfooα\n𐐨\n𐐀\n中\n' \
     > "$TASK_TMP/data/unicode-property.txt"
+printf 'ABC\nabc\n7\n_\né\n中\n©\n😀\n \t\na‍b\n\u0378\n' \
+    > "$TASK_TMP/data/unicode-binary-property.txt"
 printf 'foo\nFoo\nfoO\nFOO\nfoo\\\nFOO\\\nfoo1\nFOO1\nfooX\nFOOX\nfooa\nFOOA\nfooA\nFOOA\nfoo\t\nfoo\\S\nFOO\\S\naBc1\nabc1\nABc1\naa\nAA\nAa\n' > "$TASK_TMP/data/smart-case-rust-ast.txt"
 printf 'literal dot: .\nregex metachar: a\n' > "$TASK_TMP/data/unicode-escape-meta.txt"
 mkdir -p "$TASK_TMP/data/max-depth/one/too"
@@ -5995,6 +5997,35 @@ run_isolated_rg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
 run_isolated_gg -i '[\p{Ll}K]' "$TASK_TMP/data/unicode-property.txt" \
     > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+for pattern in '\p{Alphabetic}' '\p{alpha}' '\p{ahex}' '\p{White_Space}' \
+    '\p{Emoji}' '\p{Join_Control}' '\p{ASCII}' '\p{Assigned}' '\p{Any}' \
+    '\P{Alphabetic}' '\P{Assigned}' '\P{Any}' '[\p{Alphabetic}0-9]' \
+    '[\p{ASCII}]' '[\p{Any}]'; do
+    rg_status=0
+    if run_isolated_rg -s "$pattern" "$TASK_TMP/data/unicode-binary-property.txt" \
+        > "$TASK_TMP/expected"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    gg_status=0
+    if run_isolated_gg -s "$pattern" "$TASK_TMP/data/unicode-binary-property.txt" \
+        > "$TASK_TMP/actual"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if [[ "$rg_status" -gt 1 || "$gg_status" -gt 1 || "$rg_status" -ne "$gg_status" ]]; then
+        printf 'Unicode binary property exit mismatch: %s (rg=%s gg=%s)\n' \
+            "$pattern" "$rg_status" "$gg_status" >&2
+        exit 1
+    fi
+    if ! diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"; then
+        printf 'Unicode binary property parity mismatch: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
 
 # Ported from flags::defs::test_max_depth: aliases, attached forms, and precedence.
 "$TASK_TMP/gg" --maxdepth 2 far max-depth > "$TASK_TMP/actual"

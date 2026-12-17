@@ -204,8 +204,9 @@ This is an early port with known compatibility gaps:
   tables; short and long aliases, `gc=`/`General_Category=` forms, and `\P`
   negation are supported. Positive properties also work inside non-negated
   bracket classes, including unions with literals and ranges, and expand simple
-  case-fold equivalents with `-i`. Property escapes in outer-negated classes,
-  binary set operations, and nested classes, as well as binary and script
+  case-fold equivalents with `-i`. Unicode binary properties from the pinned
+  Unicode 16 tables are also supported. Property escapes in outer-negated
+  classes, binary set operations, and nested classes, as well as script
   properties and case-folded `\P` closure, remain unsupported by the default
   engine. Ranges using escape forms other than `\u` are not expanded.
 - Smart case detects uppercase Unicode literals using the pinned Unicode 16
