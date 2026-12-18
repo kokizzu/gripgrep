@@ -7781,6 +7781,29 @@ printf 'Sherlock Watson\n' > "$TASK_TMP/data/engine-pcre2.txt"
 printf 'foo 42\nxoyz\ncat\tdog\nfoo\n' > "$TASK_TMP/data/engine-pcre2-lookahead.txt"
 run_isolated_gg --pcre2-version > "$TASK_TMP/actual"
 rg -q '^PCRE2 [0-9]+(\.[0-9]+)+ is available \(JIT is (available|not available)\)$' "$TASK_TMP/actual"
+
+# PCRE2 is an optional runtime dependency: ordinary startup and the default
+# regex engine still work if both supported sonames cannot be loaded.
+mkdir -p "$TASK_TMP/pcre2-unavailable"
+: > "$TASK_TMP/pcre2-unavailable/libpcre2-8.so.0"
+: > "$TASK_TMP/pcre2-unavailable/libpcre2-8.so"
+LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg Watson \
+    "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"
+printf 'Sherlock Watson\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+if LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg --pcre2-version \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"; then
+    printf 'expected --pcre2-version to fail when PCRE2 is unavailable\n' >&2
+    exit 1
+fi
+rg -q 'PCRE2 is not available in this build of grip/gg' "$TASK_TMP/actual-error"
+if LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg -P Watson \
+    "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"; then
+    printf 'expected -P to fail when PCRE2 is unavailable\n' >&2
+    exit 1
+fi
+rg -q 'PCRE2 is not available in this build of grip/gg' "$TASK_TMP/actual-error"
+
 expect_upstream_walk_result engine-pcre2-long 0 \
     --pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
 expect_exit 2 --pcre2 --no-pcre2 '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
@@ -7801,6 +7824,12 @@ run_isolated_gg -P --no-heading --no-filename --only-matching --replace='$1|$2|$
 printf 'é||c\né|b|c\n' > "$TASK_TMP/expected-known"
 diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+if run_isolated_gg --pcre2 '[' "$TASK_TMP/data/engine-pcre2.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"; then
+    printf 'expected invalid PCRE2 syntax to fail compilation\n' >&2
+    exit 1
+fi
+rg -q 'PCRE2 compilation failed at offset [0-9]+:' "$TASK_TMP/actual-error"
 expect_upstream_walk_result engine-auto-hybrid 0 \
     --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
 expect_upstream_walk_result engine-auto-hybrid-only-matching 0 \
