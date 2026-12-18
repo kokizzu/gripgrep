@@ -38,7 +38,7 @@ COVERAGE_DESCRIPTIONS = {
     "file-type-api-tests": "Goose internal tests call the production `add_file_type_definition` helper with a partially valid include and malformed definitions, then verify that rejected definitions leave every existing type unchanged. This ports the rollback guarantee of `TypesBuilder::add_def` without requiring a CLI process to continue after an invalid option.",
     "ignore-cache": "Internal-only: Rust incremental matcher tests inspect private CachedDir state and retain stale compiled ignore snapshots after files change. The CLI exposes neither the IncrementalIgnore object nor cache lifetime controls, so those assertions cannot be reproduced through its normal interface; current filtering decisions remain covered by ignore-walking CLI cases.",
     "cli-options": "Goose CLI behavior: option parsing and precedence, short/long help mode and last-flag precedence, heading selection/reset, hidden-file switch aliases and ordering, case-insensitive glob argument forms, case-insensitive search and reset ordering, repeated explicit ignore-file precedence, aggregate `--no-ignore`/`--ignore`, `--no-ignore-files`/`--ignore-files`, `--no-ignore-global`/`--ignore-global`, `--no-ignore-messages`/`--ignore-messages`, `--no-ignore-parent`/`--ignore-parent`, `--no-ignore-vcs`/`--ignore-vcs`, and `--no-ignore-dot`/`--ignore-dot` reset orderings, Unicode switch aliases and reset ordering, NUL-terminated filename switch aliases, only-matching short/long forms, passthru/passthrough aliases and context precedence, path-separator byte escapes/reset/invalid widths, line/NUL-delimited input-list forms and ordering, invert-match aliases/reset, zero-count inclusion and reset, JSON mode/reset and output-mode precedence, line-number aliases/reset, whole-line matching, maximum-column argument forms/zero reset and preview toggling, max-depth aliases/order, max-filesize byte and K/M/G suffix parsing/precedence, mmap mode selection/order, multiline aliases/reset, multiline dot-all dependency/reset, fixed-string enable/reset ordering, symlink-follow enable/reset ordering, path/modified/accessed/created sort values, reverse sorting, `--sort-files`/`--no-sort-files` and option precedence, smart-case ordering, man/completion generation mode selection and precedence, debug/trace logging modes and ordering, DFA size-limit validation, field separators including escaped arbitrary bytes, pattern-file forms and repeated sources, `--files`/`--files-with-matches`/`--files-without-match`, automatic/line/block output buffering, binary auto/search/text mode, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, type aliases and attached short forms, type add/clear/list parsing and precedence, statistics enable/disable, stop-on-nonmatch and multiline precedence, binary text reset ordering, zero thread-count default, debug/trace precedence, version short/long aliases and precedence, filename aliases and precedence, unrestricted levels and their limit, word/line regexp precedence, PCRE2 engine aliases/reset order and automatic fallback, runtime PCRE2 version/JIT reporting; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; private Rust flag registry checks for ASCII option names and choices, duplicate names, and switch/value metadata are internal-only because Goose exposes no equivalent registry; see tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
-    "escape-api-internals": "Internal-only: grep_cli's public Rust escape/unescape helpers convert arbitrary bytes but have no direct Goose CLI interface. Invalid-pattern diagnostics exercise the user-visible byte escaping through the CLI.",
+    "escape-api-tests": "Goose internal tests port all 11 pinned grep_cli escape unit cases and five doc examples through the production byte escape and CLI separator decode helpers. They check empty values, backslashes, NUL/LF/CR/TAB, unknown and incomplete escapes, invalid UTF-8 bytes, and the documented round trips.",
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --pre/--search-zip precedence, last-match precedence for overlapping --pre-glob rules with distinct commands, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "statistics": "Goose CLI behavior: human-readable counters, `--stats` summary aggregation across matching and non-matching files, and quiet searches that continue collecting statistics; see stats rows in the Rust matrix and parity checks in scripts/test.sh.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
@@ -69,7 +69,7 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
 }
 INTERNAL_ONLY_COVERAGE = {
     "json-printer-internals",
-    "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
+    "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "cli-flag-metadata-internals",
 }
@@ -146,7 +146,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             if "process.rs" in identifier:
                 return "preprocessor"
             if "escape.rs" in identifier or "lib.rs" in identifier:
-                return "escape-api-internals"
+                return "escape-api-tests"
             return "cli-options"
         if crate == "grep_matcher":
             return "matcher-api-tests" if "Match (line 61)" in identifier else "regex-matching"
@@ -234,7 +234,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
         return "ignore-walking"
     if "[grep_cli-" in target:
         if name.startswith("escape::"):
-            return "escape-api-internals"
+            return "escape-api-tests"
         if name.startswith("decompress::"):
             return "compressed-input"
         if name.startswith("hostname::"):
@@ -1327,6 +1327,54 @@ def update_file_type_api_test_results(
     return len(target_rows)
 
 
+def update_escape_api_test_results(
+    output: Path, report: Path, *, expected_count: int = 16
+) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    observed = [
+        line.removeprefix("ESCAPETEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("ESCAPETEST ")
+    ]
+    if len(set(observed)) != len(observed):
+        raise ValueError("escape API Goose report contains duplicate test IDs")
+
+    target_rows: set[str] = set()
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None or unit_doc_coverage_key(identifier) != "escape-api-tests":
+            continue
+        target_rows.add(identifier)
+
+    if len(target_rows) != expected_count:
+        raise ValueError(f"expected {expected_count} escape API test rows, found {len(target_rows)}")
+    missing = target_rows - set(observed)
+    if missing:
+        raise ValueError(f"escape API Goose tests did not report {len(missing)} upstream IDs: {sorted(missing)}")
+    unknown = set(observed) - target_rows
+    if unknown:
+        raise ValueError(f"escape API Goose report contains unknown upstream IDs: {sorted(unknown)}")
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in target_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: escape-api-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(target_rows)
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1751,7 +1799,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1819,6 +1867,11 @@ def main() -> int:
             raise ValueError("file type API results can only be recorded for the pinned ripgrep revision")
         ported = update_file_type_api_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose file type API tests: {ported} ported and passing.")
+    elif args.mode == "record-escape-api-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("escape API results can only be recorded for the pinned ripgrep revision")
+        ported = update_escape_api_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose escape API tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":

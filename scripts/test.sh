@@ -4369,6 +4369,33 @@ else
 fi
 [[ "$status" -eq 2 ]] || { printf 'expected escaped multi-byte path separator exit 2, got %s\n' "$status" >&2; exit 1; }
 
+separator_escape='\a'
+rg_status=0
+gg_status=0
+if rg --path-separator "$separator_escape" --files pathsep-root \
+    > "$TASK_TMP/pathsep-unknown-escape-rg" 2> "$TASK_TMP/pathsep-unknown-escape-rg-error"; then
+    rg_status=0
+else
+    rg_status=$?
+fi
+if "$TASK_TMP/gg" --path-separator "$separator_escape" --files pathsep-root \
+    > "$TASK_TMP/pathsep-unknown-escape-gg" 2> "$TASK_TMP/pathsep-unknown-escape-gg-error"; then
+    gg_status=0
+else
+    gg_status=$?
+fi
+[[ "$rg_status" -eq 2 && "$gg_status" -eq "$rg_status" ]] || {
+    printf 'expected unknown path separator escape to exit 2; got rg=%s gg=%s\n' \
+        "$rg_status" "$gg_status" >&2
+    exit 1
+}
+sed -E 's/^[^:]+: //' "$TASK_TMP/pathsep-unknown-escape-rg-error" \
+    > "$TASK_TMP/pathsep-unknown-escape-rg-normalized"
+sed -E 's/^[^:]+: //' "$TASK_TMP/pathsep-unknown-escape-gg-error" \
+    > "$TASK_TMP/pathsep-unknown-escape-gg-normalized"
+diff -u "$TASK_TMP/pathsep-unknown-escape-rg-normalized" \
+    "$TASK_TMP/pathsep-unknown-escape-gg-normalized"
+
 "$TASK_TMP/gg" -i -n needle . > "$TASK_TMP/actual"
 cat > "$TASK_TMP/expected" <<'EOF'
 ./alpha.txt:2:Needle three

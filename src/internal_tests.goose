@@ -467,6 +467,152 @@ fn test_file_type_invalid_definitions_preserve_state() {
     record_file_type_api_test(ID);
 }
 
+fn fail_escape_api_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal escape API test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_escape_api_test(id: const u8[:]) {
+    print(str("ESCAPETEST ", id, "\n"));
+}
+
+fn require_escape_decode(id: const u8[:], escaped: const u8[:], expected: const u8[:]) {
+    if decode_path_separator(escaped) != expected {
+        fail_escape_api_test(id, "unescape output differed from the pinned Rust case");
+    }
+}
+
+fn require_escape_encode(id: const u8[:], bytes: const u8[:], expected: const u8[:]) {
+    var actual: u8[>..] = [];
+    append_escaped_pattern_bytes(actual, bytes);
+    if actual != expected {
+        fail_escape_api_test(id, "escape output differed from the pinned Rust case");
+    }
+}
+
+fn test_escape_api_cases() {
+    const UNIT_PREFIX = "unittests src/lib.rs [grep_cli-e0f186df6af815e0]::escape::tests::";
+    const ESCAPE_DOC = "Doc-tests grep_cli::crates/cli/src/escape.rs - escape::escape (line 21)";
+    const UNESCAPE_DOC = "Doc-tests grep_cli::crates/cli/src/escape.rs - escape::unescape (line 62)";
+    const LIB_DOC_51 = "Doc-tests grep_cli::crates/cli/src/lib.rs - (line 51)";
+    const LIB_DOC_59 = "Doc-tests grep_cli::crates/cli/src/lib.rs - (line 59)";
+    const LIB_DOC_65 = "Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)";
+    var nul: u8[>..] = [];
+    nul.push(0);
+    var lf: u8[>..] = [];
+    lf.push('\n');
+    var tab: u8[>..] = [];
+    tab.push('\t');
+    var cr: u8[>..] = [];
+    cr.push('\r');
+    var slash_a: u8[>..] = [];
+    slash_a.append("\\a");
+    var slash_x: u8[>..] = [];
+    slash_x.append("\\x");
+    var slash_xz: u8[>..] = [];
+    slash_xz.append("\\xz");
+    var slash_xzz: u8[>..] = [];
+    slash_xzz.append("\\xzz");
+    var invalid: u8[>..] = [];
+    invalid.push(0xff);
+    var invalid_between_ascii: u8[>..] = [];
+    invalid_between_ascii.append("a");
+    invalid_between_ascii.push(0xff);
+    invalid_between_ascii.append("b");
+
+    const EMPTY = str(UNIT_PREFIX, "empty");
+    require_escape_decode(EMPTY, "", "");
+    require_escape_encode(EMPTY, "", "");
+    record_escape_api_test(EMPTY);
+
+    const BACKSLASH = str(UNIT_PREFIX, "backslash");
+    require_escape_decode(BACKSLASH, "\\\\", "\\");
+    require_escape_encode(BACKSLASH, "\\", "\\\\");
+    record_escape_api_test(BACKSLASH);
+
+    const NUL = str(UNIT_PREFIX, "nul");
+    require_escape_decode(NUL, "\\x00", nul);
+    require_escape_decode(NUL, "\\0", nul);
+    require_escape_encode(NUL, nul, "\\0");
+    record_escape_api_test(NUL);
+
+    const NEWLINE = str(UNIT_PREFIX, "nl");
+    require_escape_decode(NEWLINE, "\\n", lf);
+    require_escape_encode(NEWLINE, lf, "\\n");
+    record_escape_api_test(NEWLINE);
+
+    const TAB = str(UNIT_PREFIX, "tab");
+    require_escape_decode(TAB, "\\t", tab);
+    require_escape_encode(TAB, tab, "\\t");
+    record_escape_api_test(TAB);
+
+    const CARRIAGE = str(UNIT_PREFIX, "carriage");
+    require_escape_decode(CARRIAGE, "\\r", cr);
+    require_escape_encode(CARRIAGE, cr, "\\r");
+    record_escape_api_test(CARRIAGE);
+
+    const NOTHING_SIMPLE = str(UNIT_PREFIX, "nothing_simple");
+    require_escape_decode(NOTHING_SIMPLE, "\\a", slash_a);
+    require_escape_decode(NOTHING_SIMPLE, "\\\\a", slash_a);
+    require_escape_encode(NOTHING_SIMPLE, slash_a, "\\\\a");
+    record_escape_api_test(NOTHING_SIMPLE);
+
+    const NOTHING_HEX0 = str(UNIT_PREFIX, "nothing_hex0");
+    require_escape_decode(NOTHING_HEX0, "\\x", slash_x);
+    require_escape_decode(NOTHING_HEX0, "\\\\x", slash_x);
+    require_escape_encode(NOTHING_HEX0, slash_x, "\\\\x");
+    record_escape_api_test(NOTHING_HEX0);
+
+    const NOTHING_HEX1 = str(UNIT_PREFIX, "nothing_hex1");
+    require_escape_decode(NOTHING_HEX1, "\\xz", slash_xz);
+    require_escape_decode(NOTHING_HEX1, "\\\\xz", slash_xz);
+    require_escape_encode(NOTHING_HEX1, slash_xz, "\\\\xz");
+    record_escape_api_test(NOTHING_HEX1);
+
+    const NOTHING_HEX2 = str(UNIT_PREFIX, "nothing_hex2");
+    require_escape_decode(NOTHING_HEX2, "\\xzz", slash_xzz);
+    require_escape_decode(NOTHING_HEX2, "\\\\xzz", slash_xzz);
+    require_escape_encode(NOTHING_HEX2, slash_xzz, "\\\\xzz");
+    record_escape_api_test(NOTHING_HEX2);
+
+    const INVALID_UTF8 = str(UNIT_PREFIX, "invalid_utf8");
+    require_escape_encode(INVALID_UTF8, invalid, "\\xFF");
+    require_escape_encode(INVALID_UTF8, invalid_between_ascii, "a\\xFFb");
+    record_escape_api_test(INVALID_UTF8);
+
+    var example: u8[>..] = [];
+    example.append("foo\nbar");
+    example.push(0xff);
+    example.append("baz");
+    const EXPECTED_ESCAPED_EXAMPLE = "foo\\nbar\\xFFbaz";
+    require_escape_encode(ESCAPE_DOC, example, EXPECTED_ESCAPED_EXAMPLE);
+    record_escape_api_test(ESCAPE_DOC);
+
+    var expected_example: u8[>..] = [];
+    expected_example.append("foo\nbar");
+    expected_example.push(0xff);
+    expected_example.append("baz");
+    require_escape_decode(UNESCAPE_DOC, "foo\\nbar\\xFFbaz", expected_example);
+    record_escape_api_test(UNESCAPE_DOC);
+
+    var escaped_form: u8[>..] = [];
+    escaped_form.append("a\\xFFz");
+    const LIB_ESCAPED_BYTES = "a\\xFFz";
+    if escaped_form != LIB_ESCAPED_BYTES {
+        fail_escape_api_test(LIB_DOC_51, "the documented escaped argument bytes differed");
+    }
+    record_escape_api_test(LIB_DOC_51);
+
+    var unescaped_form: u8[>..] = [];
+    unescaped_form.append("a");
+    unescaped_form.push(0xff);
+    unescaped_form.append("z");
+    require_escape_decode(LIB_DOC_59, "a\\xFFz", unescaped_form);
+    record_escape_api_test(LIB_DOC_59);
+    require_escape_decode(LIB_DOC_65, "a\\xFFz", unescaped_form);
+    record_escape_api_test(LIB_DOC_65);
+}
+
 fn require_searcher_binary_result(
     id: const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
@@ -1944,6 +2090,7 @@ fn main() {
     test_searcher_glue_binary3();
     test_searcher_glue_binary4();
     test_file_type_invalid_definitions_preserve_state();
+    test_escape_api_cases();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

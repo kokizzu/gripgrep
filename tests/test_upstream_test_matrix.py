@@ -21,6 +21,7 @@ from scripts.upstream_test_matrix import (
     update_pcre2_wrapper_test_results,
     update_searcher_binary_test_results,
     update_file_type_api_test_results,
+    update_escape_api_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -640,6 +641,53 @@ class FileTypeApiTestResultTests(unittest.TestCase):
                 update_file_type_api_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
+
+class EscapeApiTestResultTests(unittest.TestCase):
+    UNIT_ID = (
+        "unittests src/lib.rs [grep_cli-e0f186df6af815e0]"
+        "::escape::tests::nothing_simple"
+    )
+    DOC_ID = "Doc-tests grep_cli::crates/cli/src/escape.rs - escape::escape (line 21)"
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = (
+            f"| `{self.UNIT_ID}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-tests |",
+            f"| `{self.DOC_ID}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-tests |",
+        )
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"escape-api-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_unit_and_doc_escape_cases_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-escape-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(
+                f"ESCAPETEST {self.UNIT_ID}\nESCAPETEST {self.DOC_ID}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_escape_api_test_results(matrix, report, expected_count=2), 2)
+            updated = matrix.read_text(encoding="utf-8")
+            self.assertEqual(updated.count("| Rust unit/doc | ported | pass | pass | Coverage: escape-api-tests |"), 2)
+
+    def test_missing_escape_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-escape-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text(f"ESCAPETEST {self.UNIT_ID}\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_escape_api_test_results(matrix, report, expected_count=2)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -864,6 +912,15 @@ class UnitDocResultTests(unittest.TestCase):
             "::types::tests::test_invalid_defs"
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-tests")
+
+    def test_grep_cli_escape_units_and_docs_map_to_escape_api_tests(self) -> None:
+        unit = (
+            "unittests src/lib.rs [grep_cli-e0f186df6af815e0]"
+            "::escape::tests::invalid_utf8"
+        )
+        doc = "Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)"
+        self.assertEqual(unit_doc_coverage_key(unit), "escape-api-tests")
+        self.assertEqual(unit_doc_coverage_key(doc), "escape-api-tests")
 
     def test_last_matching_decompression_command_maps_to_cli_coverage(self) -> None:
         identifier = (

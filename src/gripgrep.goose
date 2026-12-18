@@ -14931,10 +14931,6 @@ fn decode_path_separator(value: const u8[:]) -> u8[>..] {
             if escaped == 'n' { decoded.push('\n'); index += 2; continue; }
             if escaped == 'r' { decoded.push('\r'); index += 2; continue; }
             if escaped == 't' { decoded.push('\t'); index += 2; continue; }
-            if escaped == 'a' { decoded.push(7); index += 2; continue; }
-            if escaped == 'b' { decoded.push(8); index += 2; continue; }
-            if escaped == 'f' { decoded.push(12); index += 2; continue; }
-            if escaped == 'v' { decoded.push(11); index += 2; continue; }
             if escaped == '\\' { decoded.push('\\'); index += 2; continue; }
             if escaped == 'x' && index + 3 < value.len {
                 let high = hex_digit(value[index + 2]);
@@ -14984,9 +14980,13 @@ fn set_path_separator(value: const u8[:], options: SearchOptions&) -> bool {
     let separator = decode_path_separator(value);
     if separator.len > 1 {
         var message: u8[>..] = [];
-        message.append("path separator must be exactly one byte, got ");
+        let printable_value = escape_diagnostic_text(value);
+        message.append("error parsing flag --path-separator: A path separator must be exactly one byte, but the given separator is ");
         format_int(message, separator.len);
-        report_error(message);
+        message.append(" bytes: ");
+        message.append(printable_value);
+        message.append("\nIn some shells on Windows '/' is automatically expanded. Use '//' instead.");
+        write_stderr(str("grip/gg: ", message, "\n"));
         return false;
     }
     options.PathSeparatorSet = separator.len == 1;
