@@ -46,7 +46,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `searcher-config-internals` | Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests. |
 | `searcher-glue-internals` | Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed. |
 | `statistics` | Goose CLI behavior: human-readable counters, `--stats` summary aggregation across matching and non-matching files, and quiet searches that continue collecting statistics; see stats rows in the Rust matrix and parity checks in scripts/test.sh. |
-| `test-helper` | Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows. |
+| `test-helper` | Goose matcher tests port the six pinned empty-line find_at cases through production PCRE2 start-offset matching. Since PCRE2's `^` treats a trailing LF boundary differently, the tests use a lookaround-equivalent empty-line pattern while preserving the pinned haystacks, offsets, and match ranges. |
 
 | Upstream test ID | Kind | Port status | Reference result | GG result | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -1071,12 +1071,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::config_error_heap_limit` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-config-internals |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::config_error_line_terminator` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-config-internals |
 | `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::tests::uft8_bom_sniffing` | Rust unit/doc | ported | pass | not-applicable | Coverage: line-search |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line1` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line2` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line3` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line4` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line5` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
-| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line6` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line1` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line2` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line3` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line4` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line5` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
+| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::empty_line6` | Rust unit/doc | ported | pass | pass | Coverage: test-helper |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_aliases_are_sorted` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::default_types::tests::default_types_are_sorted` | Rust unit/doc | ported | pass | not-applicable | Coverage: file-types |
 | `unittests src/lib.rs [ignore-870a608db37e3249]::dir::tests::absolute_parent` | Rust unit/doc | ported | pass | pass | Coverage: ignore-walking |

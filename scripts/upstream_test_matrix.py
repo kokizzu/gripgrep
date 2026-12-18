@@ -60,7 +60,7 @@ COVERAGE_DESCRIPTIONS = {
     "cli-flag-metadata-internals": "Internal-only: these Rust checks inspect the private flag registry's available short names, ASCII-valid names and choices, duplicate names, and switch/value metadata. Goose exposes the options through its CLI, but has no equivalent Rust flag-registry API; generated help/completion behavior is tested separately.",
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
     "diagnostics": "Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue.",
-    "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
+    "test-helper": "Goose matcher tests port the six pinned empty-line find_at cases through production PCRE2 start-offset matching. Since PCRE2's `^` treats a trailing LF boundary differently, the tests use a lookaround-equivalent empty-line pattern while preserving the pinned haystacks, offsets, and match ranges.",
     "matcher-api-tests": "Goose internal tests port the pinned Matcher cases through the regex API: find and shortest-match ranges, iterator short-circuit/error behavior, named and numbered captures, no-capture adaptation, replacement and remainder handling, and the documented match-range slice. Rust Result callbacks are represented by explicit stop/error state in the Goose harness.",
 }
 IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
@@ -68,7 +68,6 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel_builder",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "test-helper",
     "decompression-matcher-internals", "json-printer-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
@@ -1106,13 +1105,15 @@ def matcher_api_test_result_key(identifier: str) -> str:
     if identifier.startswith("Doc-tests grep_matcher::") and "Match (line 61)" in identifier:
         return identifier
     target, separator, name = identifier.partition("]::")
+    if separator and "[grep_searcher-" in target and name.startswith("testutil::tests::empty_line"):
+        return name
     if not separator or "tests/tests.rs " not in target or not name.startswith("test_matcher::"):
         raise ValueError(f"unrecognized Matcher API unit/doc test ID: {identifier}")
     return name
 
 
 def update_matcher_api_test_results(
-    output: Path, report: Path, *, expected_count: int = 11
+    output: Path, report: Path, *, expected_count: int = 17
 ) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:
@@ -1131,7 +1132,7 @@ def update_matcher_api_test_results(
         if "| Rust unit/doc |" not in line:
             continue
         identifier = row_id(line)
-        if identifier is None or unit_doc_coverage_key(identifier) != "matcher-api-tests":
+        if identifier is None or unit_doc_coverage_key(identifier) not in {"matcher-api-tests", "test-helper"}:
             continue
         test_key = matcher_api_test_result_key(identifier)
         if test_key in target_rows:
@@ -1157,7 +1158,7 @@ def update_matcher_api_test_results(
         parts[3] = " ported "
         parts[4] = " pass "
         parts[5] = " pass "
-        parts[6] = " Coverage: matcher-api-tests "
+        parts[6] = f" Coverage: {unit_doc_coverage_key(identifier)} "
         changed.append("|".join(parts))
     output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
     return len(target_rows)

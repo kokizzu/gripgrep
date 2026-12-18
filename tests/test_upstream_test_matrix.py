@@ -436,15 +436,28 @@ class LineHelperInternalTestResultTests(unittest.TestCase):
 
 
 class MatcherAPITestResultTests(unittest.TestCase):
+    EMPTY_LINE_NAMES = (
+        "empty_line1",
+        "empty_line2",
+        "empty_line3",
+        "empty_line4",
+        "empty_line5",
+        "empty_line6",
+    )
+
     def make_matrix(self, root: Path) -> Path:
         matrix = root / "matrix.md"
         rows = [
             "| `tests/tests.rs [integration-test]::test_matcher::find` | Rust unit/doc | pending | not-run | not-run | Coverage: matcher-api-tests |",
             "| `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | pending | not-run | not-run | Coverage: matcher-api-tests |",
+            *[
+                f"| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::testutil::tests::{name}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: test-helper |"
+                for name in self.EMPTY_LINE_NAMES
+            ],
         ]
         matrix.write_text("\n".join((
             "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
-            *coverage_section({"matcher-api-tests"}), "",
+            *coverage_section({"matcher-api-tests", "test-helper"}), "",
             "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
             "| --- | --- | --- | --- | --- | --- |",
             *rows,
@@ -458,12 +471,14 @@ class MatcherAPITestResultTests(unittest.TestCase):
             report = root / "internal.log"
             report.write_text(
                 "MATCHERTEST test_matcher::find\n"
-                "MATCHERTEST Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)\n",
+                "MATCHERTEST Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)\n"
+                + "".join(f"MATCHERTEST testutil::tests::{name}\n" for name in self.EMPTY_LINE_NAMES),
                 encoding="utf-8",
             )
-            self.assertEqual(update_matcher_api_test_results(matrix, report, expected_count=2), 2)
+            self.assertEqual(update_matcher_api_test_results(matrix, report, expected_count=8), 8)
             result = matrix.read_text(encoding="utf-8")
             self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |"), 2)
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: test-helper |"), 6)
 
     def test_missing_matcher_api_result_leaves_matrix_unchanged(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matcher-api-matrix-test-") as temporary:
@@ -472,8 +487,8 @@ class MatcherAPITestResultTests(unittest.TestCase):
             before = matrix.read_text(encoding="utf-8")
             report = root / "internal.log"
             report.write_text("MATCHERTEST test_matcher::find\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
-                update_matcher_api_test_results(matrix, report, expected_count=2)
+            with self.assertRaisesRegex(ValueError, "did not report 7 upstream IDs"):
+                update_matcher_api_test_results(matrix, report, expected_count=8)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
 

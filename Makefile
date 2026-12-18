@@ -22,7 +22,7 @@ help:
 	@printf '%s\n' '  make record-ignore-internal-tests  Run and record Goose ignore matcher and walker tests in the upstream matrix'
 	@printf '%s\n' '  make record-ignore-internal-test-results  Apply a captured Goose ignore test report to the upstream matrix'
 	@printf '%s\n' '  make record-line-helper-internal-tests  Run and record Goose line count, location, and LineStep ports in the upstream matrix'
-	@printf '%s\n' '  make record-matcher-api-tests  Run and record Goose matcher, capture, and replacement API tests in the upstream matrix'
+	@printf '%s\n' '  make record-matcher-api-tests  Run and record Goose matcher, capture, replacement, and empty-line API tests in the upstream matrix'
 	@printf '%s\n' '  make record-pcre2-wrapper-tests  Run and record Goose PCRE2 matcher cases in the upstream matrix'
 
 goose-version:

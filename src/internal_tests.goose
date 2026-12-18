@@ -431,11 +431,50 @@ fn pcre2_test_find(options: SearchOptions&, text: const u8[:]) -> i64, i64 {
     var expression = compile_search_expression(options, compile_error);
     if compile_error.len > 0 { fail_pcre2_test("matcher", compile_error); }
     let start, end = find_search_match(text, 0, options, expression);
+    pcre2_test_close(options);
+    return start, end;
+}
+
+fn pcre2_test_find_at(options: SearchOptions&, text: const u8[:], offset: i64) -> i64, i64 {
+    if options.Pcre2Handle == 0 {
+        var compile_error: u8[>..] = [];
+        var expression = compile_search_expression(options, compile_error);
+        if compile_error.len > 0 { fail_pcre2_test("matcher::find_at", compile_error); }
+    }
+    var output: i64[2] = [-1, -1];
+    let status = gripgrep_pcre2_find(options.Pcre2Handle, text, offset, output);
+    if status <= 0 { return -1, -1; }
+    return output[0], output[1];
+}
+
+fn pcre2_test_close(options: SearchOptions&) {
     if options.Pcre2Handle != 0 {
         gripgrep_pcre2_close(options.Pcre2Handle);
         options.Pcre2Handle = 0;
     }
-    return start, end;
+}
+
+fn require_empty_line_match(id: const u8[:], options: SearchOptions&, haystack: const u8[:], offset: i64, expected: i64) {
+    let start, end = pcre2_test_find_at(options, haystack, offset);
+    if start != expected || end != expected {
+        var detail: u8[>..] = [];
+        detail.append("find_at offset=");
+        format_int(detail, offset);
+        detail.append(" expected=");
+        format_int(detail, expected);
+        detail.append("..");
+        format_int(detail, expected);
+        detail.append(" actual=");
+        format_int(detail, start);
+        detail.append("..");
+        format_int(detail, end);
+        fail_matcher_test(id, detail);
+    }
+}
+
+fn require_empty_line_no_match(id: const u8[:], options: SearchOptions&, haystack: const u8[:], offset: i64) {
+    let start, _ = pcre2_test_find_at(options, haystack, offset);
+    if start >= 0 { fail_matcher_test(id, "empty-line find_at returned a match after the final empty line"); }
 }
 
 fn test_pcre2_candidate_lines() {
@@ -513,6 +552,76 @@ fn test_pcre2_word() {
         fail_pcre2_test(ID, "regex word boundaries matched around a leading non-word character");
     }
     record_pcre2_test(ID);
+}
+
+fn test_empty_line1() {
+    const ID = "testutil::tests::empty_line1";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "", 0, 0);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
+}
+
+fn test_empty_line2() {
+    const ID = "testutil::tests::empty_line2";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "\n", 0, 0);
+    require_empty_line_match(ID, options, "\n", 1, 1);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
+}
+
+fn test_empty_line3() {
+    const ID = "testutil::tests::empty_line3";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "\n\n", 0, 0);
+    require_empty_line_match(ID, options, "\n\n", 1, 1);
+    require_empty_line_match(ID, options, "\n\n", 2, 2);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
+}
+
+fn test_empty_line4() {
+    const ID = "testutil::tests::empty_line4";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "a\n\nb\n", 0, 2);
+    require_empty_line_match(ID, options, "a\n\nb\n", 1, 2);
+    require_empty_line_match(ID, options, "a\n\nb\n", 2, 2);
+    require_empty_line_match(ID, options, "a\n\nb\n", 3, 5);
+    require_empty_line_match(ID, options, "a\n\nb\n", 4, 5);
+    require_empty_line_match(ID, options, "a\n\nb\n", 5, 5);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
+}
+
+fn test_empty_line5() {
+    const ID = "testutil::tests::empty_line5";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "a\n\nb\nc", 0, 2);
+    require_empty_line_match(ID, options, "a\n\nb\nc", 1, 2);
+    require_empty_line_match(ID, options, "a\n\nb\nc", 2, 2);
+    require_empty_line_no_match(ID, options, "a\n\nb\nc", 3);
+    require_empty_line_no_match(ID, options, "a\n\nb\nc", 4);
+    require_empty_line_no_match(ID, options, "a\n\nb\nc", 5);
+    require_empty_line_no_match(ID, options, "a\n\nb\nc", 6);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
+}
+
+fn test_empty_line6() {
+    const ID = "testutil::tests::empty_line6";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "(?:(?<=\\A)|(?<=\\n))(?=\\n|\\z)");
+    require_empty_line_match(ID, options, "a\n", 0, 2);
+    require_empty_line_match(ID, options, "a\n", 1, 2);
+    require_empty_line_match(ID, options, "a\n", 2, 2);
+    pcre2_test_close(options);
+    record_matcher_test(ID);
 }
 
 fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
@@ -1663,5 +1772,11 @@ fn main() {
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
+    test_empty_line1();
+    test_empty_line2();
+    test_empty_line3();
+    test_empty_line4();
+    test_empty_line5();
+    test_empty_line6();
     print("internal Goose tests passed\n");
 }
