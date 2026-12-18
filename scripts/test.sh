@@ -4820,6 +4820,26 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     foo color-context-path.txt > "$TASK_TMP/fallback-host-link"
 diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/fallback-host-link"
 
+# The hostname helper is advisory. Whitespace-only output, non-zero exit, and
+# over-capacity output must all fall back to the native hostname.
+cat > "$TASK_TMP/hostname-fallback" <<'EOF'
+#!/bin/sh
+case "${GRIPGREP_TEST_HOSTNAME_MODE:-}" in
+    whitespace) printf ' \t\r\n' ;;
+    nonzero) printf 'partial-host\n'; exit 7 ;;
+    overflow) printf '%4096s' x ;;
+    *) exit 9 ;;
+esac
+EOF
+chmod +x "$TASK_TMP/hostname-fallback"
+for hostname_failure in whitespace nonzero overflow; do
+    GRIPGREP_TEST_HOSTNAME_MODE="$hostname_failure" "$TASK_TMP/gg" \
+        -H --no-heading --colors=path:none --colors=match:none --color=always \
+        --hostname-bin="$TASK_TMP/hostname-fallback" --hyperlink-format=file \
+        foo color-context-path.txt > "$TASK_TMP/hostname-fallback-$hostname_failure"
+    diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/hostname-fallback-$hostname_failure"
+done
+
 "$TASK_TMP/gg" -H -n --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format=file --hyperlink-format=grep+ \
     foo color-context-path.txt > "$TASK_TMP/actual"
@@ -5157,6 +5177,12 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
 # Ported from flags::defs::test_search_zip: enabling search-zip clears a prior
 # preprocessor, and a later --pre disables search-zip.
+cp "$TASK_TMP/compressed/sherlock.gz" "$TASK_TMP/compressed/sherlock.opaque"
+run_isolated_rg --no-heading --no-filename --search-zip Sherlock \
+    "$TASK_TMP/compressed/sherlock.opaque" > "$TASK_TMP/magic-compression-rg"
+run_isolated_gg --no-heading --no-filename --search-zip Sherlock \
+    "$TASK_TMP/compressed/sherlock.opaque" > "$TASK_TMP/magic-compression-gg"
+diff -u "$TASK_TMP/magic-compression-rg" "$TASK_TMP/magic-compression-gg"
 cat > "$TASK_TMP/preprocessor-emit-needle" <<'EOF'
 #!/bin/sh
 printf 'needle from the preprocessor\n'
@@ -7699,6 +7725,14 @@ printf 'foo\nbar\n' > "$TASK_TMP/data/engine-pcre2-multiline-replace.txt"
 rg --pcre2 -nU -rquux '(?<=foo\n)bar' "$TASK_TMP/data/engine-pcre2-multiline-replace.txt" > "$TASK_TMP/expected"
 "$TASK_TMP/gg" -P -nU -rquux '(?<=foo\n)bar' "$TASK_TMP/data/engine-pcre2-multiline-replace.txt" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'éc ébc\n' > "$TASK_TMP/data/engine-pcre2-capture-offset.txt"
+run_isolated_rg -P --no-heading --no-filename --only-matching --replace='$1|$2|$3' \
+    '(é)(b)?(c)' "$TASK_TMP/data/engine-pcre2-capture-offset.txt" > "$TASK_TMP/expected"
+run_isolated_gg -P --no-heading --no-filename --only-matching --replace='$1|$2|$3' \
+    '(é)(b)?(c)' "$TASK_TMP/data/engine-pcre2-capture-offset.txt" > "$TASK_TMP/actual"
+printf 'é||c\né|b|c\n' > "$TASK_TMP/expected-known"
+diff -u "$TASK_TMP/expected-known" "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 expect_upstream_walk_result engine-auto-hybrid 0 \
     --auto-hybrid-regex '(?<=Sherlock )Watson' "$TASK_TMP/data/engine-pcre2.txt"
 expect_upstream_walk_result engine-auto-hybrid-only-matching 0 \
@@ -8101,6 +8135,21 @@ rg --no-heading --only-matching --encoding sjis 'Шерлок Холмс' - < en
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/expected"
 "$TASK_TMP/gg" --no-heading --only-matching --encoding sjis 'Ш' encoding-sjis-boundary.txt > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+# A two-byte Shift_JIS character split by the 64 KiB input chunk boundary must
+# be carried across decoder calls. A final incomplete lead byte must become
+# U+FFFD just like the pinned encoding_rs decoder.
+printf '%65535s\202\240\n' '' > "$TASK_TMP/encoding-edge/sjis-chunk-boundary.txt"
+run_isolated_rg --no-heading --no-filename --only-matching --encoding sjis 'あ' \
+    "$TASK_TMP/encoding-edge/sjis-chunk-boundary.txt" > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename --only-matching --encoding sjis 'あ' \
+    "$TASK_TMP/encoding-edge/sjis-chunk-boundary.txt" > "$TASK_TMP/actual"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+printf 'A\202' > "$TASK_TMP/encoding-edge/truncated-sjis.txt"
+run_isolated_rg --no-heading --no-filename --only-matching --fixed-strings --encoding sjis '�' \
+    "$TASK_TMP/encoding-edge/truncated-sjis.txt" > "$TASK_TMP/expected"
+run_isolated_gg --no-heading --no-filename --only-matching --fixed-strings --encoding sjis '�' \
+    "$TASK_TMP/encoding-edge/truncated-sjis.txt" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 "$TASK_TMP/gg" --with-filename -Eeuc-jp 'Шерлок Холмс' encoding-russian-eucjp.txt > "$TASK_TMP/actual"
 printf 'encoding-russian-eucjp.txt:Шерлок Холмс\n' > "$TASK_TMP/expected"
