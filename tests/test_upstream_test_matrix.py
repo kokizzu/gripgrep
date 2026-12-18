@@ -865,6 +865,13 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-tests")
 
+    def test_last_matching_decompression_command_maps_to_cli_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_cli-e0f186df6af815e0]"
+            "::decompress::tests::last_matching_command_takes_precedence"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "compressed-input")
+
     def test_walk_builder_only_cases_map_to_internal_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"

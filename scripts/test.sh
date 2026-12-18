@@ -5188,6 +5188,34 @@ EOF
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 fi
 
+# Ported from grep_cli::decompress::tests::last_matching_command_takes_precedence.
+# Two matching preprocessing rules must select the command registered last.
+cat > "$TASK_TMP/preprocessor-first-match" <<'EOF'
+#!/bin/sh
+printf 'first preprocessor\n'
+EOF
+chmod +x "$TASK_TMP/preprocessor-first-match"
+cat > "$TASK_TMP/preprocessor-last-match" <<'EOF'
+#!/bin/sh
+printf 'second preprocessor\n'
+EOF
+chmod +x "$TASK_TMP/preprocessor-last-match"
+printf 'not used by either preprocessor\n' > "$TASK_TMP/preprocessor-precedence.archive"
+(
+    cd "$TASK_TMP"
+    run_isolated_rg --no-heading --no-filename \
+        --pre "$TASK_TMP/preprocessor-first-match" --pre-glob '*.archive' \
+        --pre "$TASK_TMP/preprocessor-last-match" --pre-glob '*.archive' \
+        second preprocessor-precedence.archive > "$TASK_TMP/pre-precedence-rg"
+    run_isolated_gg --no-heading --no-filename \
+        --pre "$TASK_TMP/preprocessor-first-match" --pre-glob '*.archive' \
+        --pre "$TASK_TMP/preprocessor-last-match" --pre-glob '*.archive' \
+        second preprocessor-precedence.archive > "$TASK_TMP/pre-precedence-gg"
+)
+printf 'second preprocessor\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/pre-precedence-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/pre-precedence-gg"
+
 "$TASK_TMP/gg" --help > "$TASK_TMP/actual"
 rg -Fq -- '--pre COMMAND' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre' >&2; exit 1; }
 rg -Fq -- '--pre-glob GLOB' "$TASK_TMP/actual" || { printf '%s\n' '--help does not list --pre-glob' >&2; exit 1; }
