@@ -46,6 +46,181 @@ fn record_file_test(id: const u8[:]) {
     print(str("FILETEST ", id, "\n"));
 }
 
+fn fail_process_test(id: const u8[:], detail: const u8[:]) {
+    print(str("process contract test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_process_test(id: const u8[:]) {
+    print(str("PROCESSTEST ", id, "\n"));
+}
+
+fn collect_process_output(
+    child: process::Child, stdout: u8[>..]&, stderr: u8[>..]&, id: const u8[:],
+) -> process::Outcome {
+    let deadline = clock_ns() + 5_000_000_000;
+    while process::alive(child) {
+        if process::read(child, stdout, stderr) < 0 {
+            process::free(child);
+            fail_process_test(id, "nonblocking output read failed");
+        }
+        if clock_ns() > deadline {
+            process::free(child);
+            fail_process_test(id, "child did not finish before the test deadline");
+        }
+        sleep(0.001);
+    }
+    let outcome = process::wait(child, 0);
+    if process::read(child, stdout, stderr) < 0 {
+        process::free(child);
+        fail_process_test(id, "final output read failed");
+    }
+    process::free(child);
+    return outcome;
+}
+
+fn require_process_bytes(id: const u8[:], actual: const u8[:], expected: const u8[:]) {
+    if actual.len != expected.len { fail_process_test(id, "output length differed"); }
+    for index in expected.len {
+        if actual[index] != expected[index] { fail_process_test(id, "output bytes differed"); }
+    }
+}
+
+fn test_process_argv_preserves_arguments() {
+    const ID = "argv_preserves_spaces_and_punctuation";
+    var arguments: const u8[:][>..] = [];
+    arguments.push("%s|%s");
+    arguments.push("argument with spaces");
+    arguments.push("punctuation:!@#$");
+    var opts = process::options();
+    let child = process::spawn("/usr/bin/printf", arguments, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "printf did not start"); }
+    var stdout: u8[>..] = [];
+    var stderr: u8[>..] = [];
+    let outcome = collect_process_output(child, stdout, stderr, ID);
+    if outcome.status != process::ENDED || outcome.code != 0 {
+        fail_process_test(ID, "child did not exit successfully");
+    }
+    require_process_bytes(ID, stdout, "argument with spaces|punctuation:!@#$");
+    if stderr.len != 0 { fail_process_test(ID, "unexpected stderr output"); }
+    record_process_test(ID);
+}
+
+fn test_process_stdin_eof_binary_roundtrip() {
+    const ID = "stdin_eof_binary_roundtrip";
+    var no_args: const u8[:][>..] = [];
+    var opts = process::options();
+    let child = process::spawn("/bin/cat", no_args, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
+    var input: u8[>..] = [];
+    input.push('A');
+    input.push(0);
+    input.push(0xFF);
+    input.push(10);
+    input.push(0x80);
+    if process::write(child, input) != input.len {
+        process::free(child);
+        fail_process_test(ID, "child did not accept all input bytes");
+    }
+    process::close_input(child);
+    var stdout: u8[>..] = [];
+    var stderr: u8[>..] = [];
+    let outcome = collect_process_output(child, stdout, stderr, ID);
+    if outcome.status != process::ENDED || outcome.code != 0 {
+        fail_process_test(ID, "cat did not exit successfully after EOF");
+    }
+    require_process_bytes(ID, stdout, input);
+    if stderr.len != 0 { fail_process_test(ID, "unexpected stderr output"); }
+    record_process_test(ID);
+}
+
+fn test_process_separates_stdout_and_stderr() {
+    const ID = "separates_stdout_and_stderr";
+    var arguments: const u8[:][>..] = [];
+    arguments.push("-c");
+    arguments.push("printf out; printf err >&2");
+    var opts = process::options();
+    opts.separate = true;
+    let child = process::spawn("/bin/sh", arguments, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
+    var stdout: u8[>..] = [];
+    var stderr: u8[>..] = [];
+    let outcome = collect_process_output(child, stdout, stderr, ID);
+    if outcome.status != process::ENDED || outcome.code != 0 {
+        fail_process_test(ID, "child did not exit successfully");
+    }
+    require_process_bytes(ID, stdout, "out");
+    require_process_bytes(ID, stderr, "err");
+    record_process_test(ID);
+}
+
+fn test_process_preserves_nonzero_exit_status() {
+    const ID = "preserves_nonzero_exit_status";
+    var arguments: const u8[:][>..] = [];
+    arguments.push("-c");
+    arguments.push("exit 23");
+    var opts = process::options();
+    let child = process::spawn("/bin/sh", arguments, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
+    var stdout: u8[>..] = [];
+    var stderr: u8[>..] = [];
+    let outcome = collect_process_output(child, stdout, stderr, ID);
+    if outcome.status != process::ENDED || outcome.code != 23 {
+        fail_process_test(ID, "exit code was not preserved");
+    }
+    record_process_test(ID);
+}
+
+fn test_process_reports_missing_executable() {
+    const ID = "missing_executable_is_not_started";
+    var no_args: const u8[:][>..] = [];
+    var opts = process::options();
+    let child = process::spawn("gripgrep-process-contract-command-that-does-not-exist", no_args, opts);
+    if child.status != process::NOT_STARTED {
+        process::free(child);
+        fail_process_test(ID, "missing executable did not report NOT_STARTED");
+    }
+    record_process_test(ID);
+}
+
+fn test_process_large_bidirectional_stream_does_not_deadlock() {
+    const ID = "large_bidirectional_stream_does_not_deadlock";
+    var no_args: const u8[:][>..] = [];
+    var opts = process::options();
+    let child = process::spawn("/bin/cat", no_args, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
+    var input: u8[>..] = [];
+    for index in 262144 { input.push((index % 251) as u8); }
+    if process::write(child, input) != input.len {
+        process::free(child);
+        fail_process_test(ID, "large input was not fully written");
+    }
+    process::close_input(child);
+    var stdout: u8[>..] = [];
+    var stderr: u8[>..] = [];
+    let outcome = collect_process_output(child, stdout, stderr, ID);
+    if outcome.status != process::ENDED || outcome.code != 0 {
+        fail_process_test(ID, "cat did not exit successfully after the large stream");
+    }
+    require_process_bytes(ID, stdout, input);
+    if stderr.len != 0 { fail_process_test(ID, "unexpected stderr output"); }
+    record_process_test(ID);
+}
+
+fn test_process_free_stops_and_reaps_live_child() {
+    const ID = "free_stops_and_reaps_live_child";
+    var arguments: const u8[:][>..] = [];
+    arguments.push("30");
+    var opts = process::options();
+    let child = process::spawn("/bin/sleep", arguments, opts);
+    if child.status != process::RUNNING { fail_process_test(ID, "sleep did not start"); }
+    if process::free(child) != process::STOPPED {
+        fail_process_test(ID, "free did not report that the live child was stopped");
+    }
+    if process::alive(child) { fail_process_test(ID, "child remained alive after free"); }
+    record_process_test(ID);
+}
+
 fn test_fixture_writer_contract() {
     const PATH = "fixtures/searcher-binary/write-helper";
     var contents: u8[>..] = [];
@@ -2346,6 +2521,13 @@ fn main() {
         print("internal Goose test import failed\n");
         exit(1);
     }
+    test_process_argv_preserves_arguments();
+    test_process_stdin_eof_binary_roundtrip();
+    test_process_separates_stdout_and_stderr();
+    test_process_preserves_nonzero_exit_status();
+    test_process_reports_missing_executable();
+    test_process_large_bidirectional_stream_does_not_deadlock();
+    test_process_free_stops_and_reaps_live_child();
     test_fixture_writer_contract();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();
