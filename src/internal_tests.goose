@@ -613,6 +613,49 @@ fn test_escape_api_cases() {
     record_escape_api_test(LIB_DOC_65);
 }
 
+fn fail_printer_path_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal printer path test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_printer_path_test(id: const u8[:]) {
+    print(str("PRINTERPATHTEST ", id, "\n"));
+}
+
+fn require_printer_path_escape(id: const u8[:], path: const u8[:], expected: const u8[:]) {
+    var options = SearchOptions { .. };
+    var actual: u8[>..] = [];
+    append_display_path_bytes(actual, path, 0, options, true);
+    if actual != expected {
+        fail_printer_path_test(id, "escaped display bytes differed from the pinned Rust case");
+    }
+}
+
+fn test_printer_escape_path() {
+    const ID = "unittests src/lib.rs [grep_printer-022e0d01467e35ce]::util::tests::escape_path";
+    require_printer_path_escape(ID, "a é€ 中", "a é€ 中");
+    require_printer_path_escape(ID, "a\tb\nc\r\nd", "a�b�c��d");
+    require_printer_path_escape(ID, "a\x1b[2Kb\x7fc", "a�[2Kb�c");
+
+    var unicode_c1: u8[>..] = [];
+    unicode_c1.append("a");
+    unicode_c1.push(0xc2);
+    unicode_c1.push(0x9b);
+    unicode_c1.append("b");
+    require_printer_path_escape(ID, unicode_c1, "a�b");
+
+    var invalid_c1: u8[>..] = [];
+    invalid_c1.append("a");
+    invalid_c1.push(0x9b);
+    invalid_c1.append("b");
+    invalid_c1.push(0xe9);
+    var invalid_expected: u8[>..] = [];
+    invalid_expected.append("a�b");
+    invalid_expected.push(0xe9);
+    require_printer_path_escape(ID, invalid_c1, invalid_expected);
+    record_printer_path_test(ID);
+}
+
 fn require_searcher_binary_result(
     id: const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
@@ -2091,6 +2134,7 @@ fn main() {
     test_searcher_glue_binary4();
     test_file_type_invalid_definitions_preserve_state();
     test_escape_api_cases();
+    test_printer_escape_path();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

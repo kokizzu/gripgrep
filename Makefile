@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help goose goose-version goose-help build build-32 run test test-32 test-internals clean-test-internal-scratch test-parallel-search test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases record-glob-internal-tests record-glob-internal-test-results record-ignore-internal-tests record-ignore-internal-test-results record-line-helper-internal-tests record-matcher-api-tests record-pcre2-wrapper-tests record-searcher-binary-tests record-file-type-api-tests record-escape-api-tests plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: record-printer-path-tests
 
 # Goose toolchain and app commands
 help:
@@ -27,6 +28,7 @@ help:
 	@printf '%s\n' '  make record-searcher-binary-tests  Run and record Goose binary offset cases in the upstream matrix'
 	@printf '%s\n' '  make record-file-type-api-tests  Run and record invalid file type definition rollback in the upstream matrix'
 	@printf '%s\n' '  make record-escape-api-tests  Run and record byte escape/unescape cases in the upstream matrix'
+	@printf '%s\n' '  make record-printer-path-tests  Run and record terminal path escaping in the upstream matrix'
 
 goose-version:
 	@bash scripts/gripgrep.sh version
@@ -243,6 +245,11 @@ UPSTREAM_ESCAPE_API_REPORT ?= build/upstream_escape_api_results.log
 record-escape-api-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_ESCAPE_API_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-escape-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_ESCAPE_API_REPORT)"
+
+UPSTREAM_PRINTER_PATH_REPORT ?= build/upstream_printer_path_results.log
+record-printer-path-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_PATH_REPORT))" bash scripts/test-internals.sh
+	@python3 scripts/upstream_test_matrix.py record-printer-path-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_PATH_REPORT)"
 
 plan-clean-upstream-test-scratch:
 	@python3 scripts/upstream_test_matrix.py plan-clean --scratch "$(UPSTREAM_TEST_SCRATCH)"

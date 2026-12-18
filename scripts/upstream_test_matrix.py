@@ -53,7 +53,8 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. PCRE2 FFI allocation details are intentionally not mirrored because the wrapper lifecycle is C-owned.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
-    "printer-api-internals": "Internal-only: Rust printer tests here exercise library-only APIs/helpers that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, PrinterPath's `with_escape(true)`, direct access to the StandardBuilder Stats struct, SummaryBuilder's custom count field separator (the CLI count format keeps `:` and has no separator option) and missing-path errors, and an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior). The `per_match` cases that print every line of a multiline match have no CLI equivalent; single-line cases and one-line-per-match cases map to `--vimgrep`. `UserColorSpec::to_color_spec` returns a `termcolor::ColorSpec` object that the CLI cannot expose; parsing and emitted color behavior are covered through `--colors` CLI tests.",
+    "printer-api-internals": "Internal-only: Rust printer tests exercise library-only APIs that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, direct access to the StandardBuilder Stats struct, SummaryBuilder's custom count field separator (the CLI count format keeps `:` and has no separator option) and missing-path errors, and an arbitrary path-terminator byte (the CLI only offers fixed `--null` behavior). The `per_match` cases that print every line of a multiline match have no CLI equivalent; single-line cases and one-line-per-match cases map to `--vimgrep`. `UserColorSpec::to_color_spec` returns a `termcolor::ColorSpec` object that the CLI cannot expose; parsing and emitted color behavior are covered through `--colors` CLI tests.",
+    "printer-path-escape-tests": "Goose internal tests port the pinned `PrinterPath::with_escape(true)` behavior for ordinary Unicode, C0/DEL controls, valid UTF-8 C1, invalid lone C1 bytes, and preserved invalid non-control bytes. The PTY regression also verifies that CLI path escaping is enabled on a terminal regardless of color mode and remains absent from non-terminal output.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, lossy invalid-UTF-8 output, regression-2260, regression-3593 (including the two-chunk FIFO case and its 9-byte Searcher count), and UTF-8 BOM sniffing cases. On the same fixture, local ripgrep 16.0.0 reports all 15 bytes searched while Goose reports the unit test's 9-byte count; printed match and context lines are identical.",
@@ -261,6 +262,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_pcre2-" in target:
         return "pcre2-wrapper"
     if "[grep_printer-" in target:
+        if name == "util::tests::escape_path":
+            return "printer-path-escape-tests"
         if name == "json::tests::always_begin_end_no_match":
             return "json-printer-internals"
         if name in {"standard::tests::reports_stats", "standard::tests::reports_stats_multiple"}:
@@ -273,7 +276,6 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "summary::tests::path_with_match_error",
             "summary::tests::path_without_match_error",
             "util::tests::custom_decimal_format",
-            "util::tests::escape_path",
         }:
             return "printer-api-internals"
         if name.startswith(("json::", "jsont::")):
@@ -1375,6 +1377,50 @@ def update_escape_api_test_results(
     return len(target_rows)
 
 
+def update_printer_path_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    observed = [
+        line.removeprefix("PRINTERPATHTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("PRINTERPATHTEST ")
+    ]
+    if len(set(observed)) != len(observed):
+        raise ValueError("printer path Goose report contains duplicate test IDs")
+
+    target_rows = {
+        identifier
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        if (identifier := row_id(line)) is not None
+        and unit_doc_coverage_key(identifier) == "printer-path-escape-tests"
+    }
+    if len(target_rows) != 1:
+        raise ValueError(f"expected one printer path test row, found {len(target_rows)}")
+    missing = target_rows - set(observed)
+    if missing:
+        raise ValueError(f"printer path Goose tests did not report upstream IDs: {sorted(missing)}")
+    unknown = set(observed) - target_rows
+    if unknown:
+        raise ValueError(f"printer path Goose report contains unknown upstream IDs: {sorted(unknown)}")
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in target_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: printer-path-escape-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(target_rows)
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1799,7 +1845,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1872,6 +1918,11 @@ def main() -> int:
             raise ValueError("escape API results can only be recorded for the pinned ripgrep revision")
         ported = update_escape_api_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose escape API tests: {ported} ported and passing.")
+    elif args.mode == "record-printer-path-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("printer path results can only be recorded for the pinned ripgrep revision")
+        ported = update_printer_path_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose printer path tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":

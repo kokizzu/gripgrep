@@ -1882,6 +1882,21 @@ cmp -s "$TASK_TMP/expected-error" "$TASK_TMP/error" || {
     exit 1
 }
 
+mkdir -p "$TASK_TMP/path-escape"
+control_name=$'a\tb\rc\x1b[2J\x7fd'
+unicode_c1_name=$'u\u009bv'
+invalid_c1_name=$'i\x9bj'
+invalid_noncontrol_name=$'n\xe9m'
+unicode_name='é€中'
+: > "$TASK_TMP/path-escape/$control_name"
+: > "$TASK_TMP/path-escape/$unicode_c1_name"
+: > "$TASK_TMP/path-escape/$invalid_c1_name"
+: > "$TASK_TMP/path-escape/$invalid_noncontrol_name"
+: > "$TASK_TMP/path-escape/$unicode_name"
+run_isolated_rg --sort path --files "$TASK_TMP/path-escape" > "$TASK_TMP/path-escape-rg"
+run_isolated_gg --sort path --files "$TASK_TMP/path-escape" > "$TASK_TMP/path-escape-gg"
+diff -u "$TASK_TMP/path-escape-rg" "$TASK_TMP/path-escape-gg"
+
 # Newlines are valid filename bytes on Unix; they must not split the traversal
 # queue or the directory-entry list.
 newline_root="$TASK_TMP/path"$'\n'"root"

@@ -22,6 +22,7 @@ from scripts.upstream_test_matrix import (
     update_searcher_binary_test_results,
     update_file_type_api_test_results,
     update_escape_api_test_results,
+    update_printer_path_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -688,6 +689,51 @@ class EscapeApiTestResultTests(unittest.TestCase):
                 update_escape_api_test_results(matrix, report, expected_count=2)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
+class PrinterPathTestResultTests(unittest.TestCase):
+    TEST_ID = (
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::util::tests::escape_path"
+    )
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        row = (
+            f"| `{self.TEST_ID}` | Rust unit/doc | internal-only | pass | "
+            "not-applicable | Coverage: printer-path-escape-tests |"
+        )
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"printer-path-escape-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            row,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_printer_path_case_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-printer-path-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(f"PRINTERPATHTEST {self.TEST_ID}\n", encoding="utf-8")
+            self.assertEqual(update_printer_path_test_results(matrix, report), 1)
+            self.assertIn(
+                "| Rust unit/doc | ported | pass | pass | Coverage: printer-path-escape-tests |",
+                matrix.read_text(encoding="utf-8"),
+            )
+
+    def test_missing_printer_path_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-printer-path-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report upstream IDs"):
+                update_printer_path_test_results(matrix, report)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -792,7 +838,7 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::util::tests::"
         )
-        for name in ("custom_decimal_format", "escape_path"):
+        for name in ("custom_decimal_format",):
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "printer-api-internals"
@@ -976,6 +1022,13 @@ class UnitDocResultTests(unittest.TestCase):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "regex-matcher-internals"
                 )
+
+    def test_printer_escape_path_maps_to_its_goose_internal_test(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+            "::util::tests::escape_path"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-path-escape-tests")
 
     def test_regex_line_terminator_error_maps_to_cli_coverage(self) -> None:
         identifier = (

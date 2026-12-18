@@ -10285,6 +10285,37 @@ fn append_display_path(output: u8[>..]&, path: const u8[:], options: const Searc
     append_display_path_at(output, path, options, 1, 1);
 }
 
+fn append_display_path_bytes(
+    output: u8[>..]&, path: const u8[:], start: i64, options: const SearchOptions&, escape_controls: bool,
+) {
+    var index = start;
+    while index < path.len {
+        let byte = path[index];
+        let displayed = if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte };
+        if escape_controls {
+            if displayed < 0x20 || displayed == 0x7f || (displayed >= 0x80 && displayed <= 0x9f) {
+                append_utf8_codepoint(output, 0xfffd);
+                index += 1;
+                continue;
+            }
+            let length = utf8_sequence_length(path, index);
+            if length > 1 {
+                let codepoint = decode_utf8_codepoint(path, index, length);
+                if codepoint >= 0x80 && codepoint <= 0x9f {
+                    append_utf8_codepoint(output, 0xfffd);
+                    index += length;
+                    continue;
+                }
+                output.append(path[index..index + length]);
+                index += length;
+                continue;
+            }
+        }
+        output.push(displayed);
+        index += 1;
+    }
+}
+
 fn append_percent_encoded_path(output: u8[>..]&, path: const u8[:]) {
     const HEX = "0123456789ABCDEF";
     var index = 0;
@@ -10393,13 +10424,10 @@ fn append_display_path_at(
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
     let colorize_path = options.ColorEnabled && index < path.len;
+    let escape_controls = isatty(1) != 0;
     if !options.HyperlinkActive {
         if colorize_path { append_color_spec_start(output, options.ColorPathSpec); }
-        while index < path.len {
-            let byte = path[index];
-            output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
-            index += 1;
-        }
+        append_display_path_bytes(output, path, index, options, escape_controls);
         if colorize_path { append_color_spec_end(output); }
         return;
     }
@@ -10407,11 +10435,7 @@ fn append_display_path_at(
     let linked = append_hyperlink_url(hyperlink_url, path, options, line_number, column_number);
     if linked { output.append("\x1b]8;;"); output.append(hyperlink_url); output.append("\x1b\\"); }
     if colorize_path { append_color_spec_start(output, options.ColorPathSpec); }
-    while index < path.len {
-        let byte = path[index];
-        output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
-        index += 1;
-    }
+    append_display_path_bytes(output, path, index, options, escape_controls);
     if colorize_path { append_color_spec_end(output); }
     else if linked { output.append("\x1b[0m"); }
     if linked { output.append("\x1b]8;;\x1b\\"); }
