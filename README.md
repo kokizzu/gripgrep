@@ -94,6 +94,9 @@ that executable when the command exits.
 - `--stats` prints match, line, file, byte, and elapsed-time statistics;
   `--no-stats` disables them. Statistics are still collected with `--quiet` and
   respect `--max-count` when accounting for searched bytes.
+  In the two-chunk stdin regression, Goose reports the upstream Searcher test's
+  9 bytes searched; the local ripgrep 16.0.0 CLI reports all 15 fixture bytes.
+  Printed match and context lines are identical.
 - Per-file match limits with `-m N` / `--max-count N`, including count and
   context output.
 - `--max-bytes NUM` stops reading each file or stdin after the configured byte

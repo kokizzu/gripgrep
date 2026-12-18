@@ -412,6 +412,62 @@ expect_printer_input_output() {
     diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-gg"
 }
 
+expect_printer_chunked_input_output() {
+    local label="$1"
+    local first_chunk="$2"
+    local second_chunk="$3"
+    local expected="$4"
+    shift 4
+    printf '%s' "$expected" > "$TASK_TMP/$label-expected"
+
+    for tool in rg gg; do
+        local input="$TASK_TMP/$label-$tool.input"
+        local output="$TASK_TMP/$label-$tool.output"
+        local search_status=0
+        local feeder_status=0
+        mkfifo "$input"
+        {
+            printf '%s' "$first_chunk"
+            sleep 0.1
+            printf '%s' "$second_chunk"
+        } > "$input" &
+        local feeder=$!
+        if [[ "$tool" == rg ]]; then
+            if run_isolated_rg --stats --no-heading --no-filename "$@" - < "$input" > "$output"; then
+                search_status=0
+            else
+                search_status=$?
+            fi
+        else
+            if run_isolated_gg --stats --no-heading --no-filename "$@" - < "$input" > "$output"; then
+                search_status=0
+            else
+                search_status=$?
+            fi
+        fi
+        if wait "$feeder"; then
+            feeder_status=0
+        else
+            feeder_status=$?
+        fi
+        rm -f -- "$input"
+        [[ "$search_status" -eq 0 && "$feeder_status" -eq 0 ]] || {
+            printf '%s %s failed: search=%s feeder=%s\n' \
+                "$label" "$tool" "$search_status" "$feeder_status" >&2
+            return 1
+        }
+        sed -E '/^[0-9]+ matches$/,$d' "$output" | sed '${/^$/d;}' > "$TASK_TMP/$label-$tool-visible"
+        diff -u "$TASK_TMP/$label-expected" "$TASK_TMP/$label-$tool-visible"
+        if [[ "$tool" == gg ]]; then
+            rg -xq '9 bytes searched' "$output" || {
+                printf '%s Goose did not report the upstream Searcher byte count of 9\n' \
+                    "$label" >&2
+                return 1
+            }
+        fi
+    done
+}
+
 expect_upstream_file_type_match() {
     local label="$1"
     local filename="$2"
@@ -6019,6 +6075,12 @@ expect_printer_file_parity upstream-searcher-glue-passthru-invert \
 expect_printer_input_output upstream-searcher-glue-regression-3593 \
     $'a\nb\nfoo\nc\nfoo\nd\n' $'1:0:a\n2:2:b\n3-4-foo\n' \
     --line-number --byte-offset --invert-match --max-count=2 --after-context=1 '\Afoo'
+
+# Ported from grep_searcher::searcher::glue::tests::regression_3593_invert_max_count_after_context_chunks.
+# Goose's CLI stats expose the Rust test's expected 9-byte read count here.
+expect_printer_chunked_input_output upstream-searcher-glue-regression-3593-chunks \
+    $'a\n' $'NEEDLE\nb\nc\nd\n' $'1:0:a\n2-2-NEEDLE\n' \
+    --line-number --byte-offset --invert-match --max-count=1 --after-context=1 NEEDLE
 
 # Ported from grep_searcher::searcher::uft8_bom_sniffing (issue 1638).
 expect_printer_input_output upstream-searcher-utf8-bom-sniffing \
