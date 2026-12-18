@@ -65,7 +65,18 @@ chmod 000 "$TASK_TMP/fixtures/walk/no-read"
 ln -s real-dir "$TASK_TMP/fixtures/walk/root-link"
 mkfifo "$TASK_TMP/fixtures/walk/fifo"
 
-make -C "$ROOT" goose ARGS="build src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
+mkdir -p "$TASK_TMP/goose-src"
+for source in "$ROOT"/src/*.goose; do
+    case "$(basename "$source")" in
+        gripgrep.goose|internal_tests.goose|pcre2.goose) ;;
+        *) ln -s "$source" "$TASK_TMP/goose-src/$(basename "$source")" ;;
+    esac
+done
+cp -- "$ROOT/src/gripgrep.goose" "$TASK_TMP/goose-src/gripgrep.goose"
+cp -- "$ROOT/src/internal_tests.goose" "$TASK_TMP/goose-src/internal_tests.goose"
+cp -- "$ROOT/src/pcre2.goose" "$TASK_TMP/goose-src/pcre2.goose"
+sed -i 's/^const PCRE2_HELPER = false;$/const PCRE2_HELPER = true;/' "$TASK_TMP/goose-src/pcre2.goose"
+make -C "$ROOT" goose ARGS="build $TASK_TMP/goose-src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
 if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
     rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST) ' "$output" | rg -v '^$'

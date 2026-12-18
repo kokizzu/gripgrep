@@ -6,6 +6,7 @@ import base64;
 import ffi;
 import .encoding_tables;
 import .process;
+import .pcre2;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
@@ -14,12 +15,19 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
-extern fn gripgrep_pcre2_available() -> i64;
-extern fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64;
-extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64;
-extern fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64;
-extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64;
-extern fn gripgrep_pcre2_close(handle: i64);
+
+fn gripgrep_pcre2_available() -> i64 { return pcre2::available(); }
+fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64 { return pcre2::version(output, capacity); }
+fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64 {
+    return pcre2::compile(pattern, flags, error_output);
+}
+fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64 {
+    return pcre2::find(handle, text, start_offset, output);
+}
+fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64 {
+    return pcre2::captures(handle, text, slots);
+}
+fn gripgrep_pcre2_close(handle: i64) { pcre2::close(handle); }
 
 extern "libc.so.6" {
     fn gripgrep_os_open_input(path: u8[4096]&, flags: i32) -> i32 = "open";
@@ -16496,6 +16504,92 @@ fn cli_disables_config(cli_argv: u8[:][>..]&) -> bool {
     return false;
 }
 
+fn dispatch_pcre2_helper(cli_argv: u8[:][>..]&) {
+    if pcre2::helper_mode() || gripgrep_pcre2_available() == 0 { return; }
+
+    var proc_exe: u8[16] = [0; 16];
+    let proc_exe_name = "/proc/self/exe";
+    for index in proc_exe_name.len { proc_exe[index] = proc_exe_name[index]; }
+    var executable: u8[4096] = [0; 4096];
+    let executable_length = readlink(proc_exe, executable, 4095) as! i64;
+    if executable_length <= 0 || executable_length + 7 >= executable.len {
+        report_error("could not locate the PCRE2 helper next to grip/gg");
+        exit(2);
+    }
+
+    var helper_path: u8[>..] = [];
+    helper_path.append(executable[..executable_length]);
+    helper_path.append("-pcre2");
+    var helper_argv: const u8[:][>..] = [];
+    helper_argv.push(helper_path[..]);
+    for index in 1..cli_argv.len { helper_argv.push(cli_argv[index]); }
+    if !process::exec_replace(helper_path[..], helper_argv) {
+        report_error("could not execute the PCRE2 helper next to grip/gg");
+        exit(2);
+    }
+    exit(127);
+}
+
+fn short_bundle_selects_pcre2(argument: const u8[:]) -> bool {
+    if argument.len <= 2 || argument[0] != '-' || argument[1] == '-' { return false; }
+    let first = argument[1];
+    if first == 'E' || first == 't' || first == 'T' || first == 'G' || first == 'g'
+        || first == 'A' || first == 'B' || first == 'C' || first == 'm' || first == 'r'
+        || first == 'M' || first == 'd' || first == 'j' || first == 'f' || first == 'e' {
+        return false;
+    }
+    if argument.len >= 3 && (argument[..3] == "-Ff" || argument[..3] == "-vf") { return false; }
+    for flag in argument[1..] {
+        if flag == 'P' { return true; }
+    }
+    return false;
+}
+
+fn pcre2_engine_selected_before_parse(argv: const u8[:][>..]&) -> bool {
+    var selected = false;
+    var index = 1;
+    while index < argv.len {
+        let argument = argv[index];
+        if argument == "--" { break; }
+        if argument == "-P" || argument == "--pcre2" {
+            selected = true;
+            index += 1;
+            continue;
+        }
+        if argument == "--no-pcre2" || argument == "--auto-hybrid-regex"
+            || argument == "--no-auto-hybrid-regex" {
+            selected = false;
+            index += 1;
+            continue;
+        }
+        if argument == "--engine" {
+            if index + 1 < argv.len {
+                selected = argv[index + 1] == "pcre2";
+                index += 2;
+            } else {
+                index += 1;
+            }
+            continue;
+        }
+        if argument.len >= 9 && argument[..9] == "--engine=" {
+            selected = argument[9..] == "pcre2";
+            index += 1;
+            continue;
+        }
+        if short_bundle_selects_pcre2(argument) {
+            selected = true;
+            index += 1;
+            continue;
+        }
+        if option_takes_separate_value(argument) {
+            index += 2;
+        } else {
+            index += 1;
+        }
+    }
+    return selected;
+}
+
 fn main() {
     let process_started_ns = monotonic_ns();
     let cli_argv = args();
@@ -16512,6 +16606,9 @@ fn main() {
         }
     }
     for argument_index in 1..cli_argv.len { argv.push(cli_argv[argument_index]); }
+    // Hand explicit PCRE2 requests to the helper before parsing can consume
+    // stdin used by -f- / --file=-.
+    if pcre2_engine_selected_before_parse(argv) { dispatch_pcre2_helper(cli_argv); }
     var options = SearchOptions { .. };
     initialize_terminal_color_specs(options);
     add_default_file_types(options);
@@ -16552,6 +16649,7 @@ fn main() {
         if !after_double_dash && (argument == "-V" || argument == "--version") {
             version_mode = if argument == "-V" { 1 } else { 2 };
         } else if !after_double_dash && argument == "--pcre2-version" {
+            dispatch_pcre2_helper(cli_argv);
             var version_output: u8[512] = [0; 512];
             let length = gripgrep_pcre2_version(version_output, 512);
             if length <= 0 { report_error("PCRE2 is not available in this build of grip/gg"); exit(2); }
@@ -17237,6 +17335,7 @@ fn main() {
             write_stdout(str("grip/gg ", VERSION, "\n"));
             exit(0);
         } else if version_mode == 2 {
+            dispatch_pcre2_helper(cli_argv);
             var version_output: u8[512] = [0; 512];
             let version_length = gripgrep_pcre2_version(version_output, 512);
             write_stdout(str("grip/gg ", VERSION, "\n\nfeatures:"));
@@ -17401,8 +17500,13 @@ fn main() {
         }
     }
 
+    if options.RegexEngine == REGEX_ENGINE_PCRE2 { dispatch_pcre2_helper(cli_argv); }
+
     var compile_error: u8[>..] = [];
     let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 && options.RegexEngine == REGEX_ENGINE_AUTO {
+        dispatch_pcre2_helper(cli_argv);
+    }
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
     if options.EncodingMode >= ENCODING_SJIS && !initialize_encoding_tables() {
         report_error("failed to initialize the built-in encoding tables");

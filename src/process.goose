@@ -157,6 +157,43 @@ fn free_argument_pointers(pointers: u64[64]&, count: i64) {
     }
 }
 
+fn store_dynamic_pointer_slot(output: u8[>..]&, offset: i64, pointer: u64, width: i64) {
+    for index in width {
+        output[offset + index] = ((pointer >> (index * 8)) & 255) as u8;
+    }
+}
+
+// Replace the current process with path, preserving the supplied argv and all
+// inherited standard streams. Returns false only when execv fails.
+fn exec_replace(path: const u8[:], arguments: const u8[:][>..]&) -> bool {
+    if arguments.len <= 0 || arguments.len > 4095 { return false; }
+    var native_path: u8[4096] = [0; 4096];
+    if !copy_c_string(native_path, path) { return false; }
+
+    let pointer_width = process_pointer_bytes();
+    var argv: u8[>..] = [];
+    var offset = 0;
+    while offset < (arguments.len + 1) * pointer_width {
+        argv.push(0);
+        offset += 1;
+    }
+    var pointers: u64[>..] = [];
+    for index in arguments.len {
+        let length = cut_at_nul(arguments[index]);
+        let pointer = process_strndup(arguments[index][..length]);
+        if pointer == 0 {
+            for allocated in pointers { process_free(allocated); }
+            return false;
+        }
+        pointers.push(pointer);
+        store_dynamic_pointer_slot(argv, index * pointer_width, pointer, pointer_width);
+    }
+
+    process_execv(native_path, argv[..]);
+    for pointer in pointers { process_free(pointer); }
+    return false;
+}
+
 fn set_nonblocking(fd: i32) -> bool {
     let flags = process_fcntl(fd, F_GETFL, 0);
     if flags < 0 { return false; }

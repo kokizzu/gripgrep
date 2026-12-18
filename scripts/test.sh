@@ -743,6 +743,11 @@ expect_printer_two_path_search_output() {
 if [[ -n "${GRIPGREP_TEST_BINARY:-}" ]]; then
     [[ -x "$GRIPGREP_TEST_BINARY" ]] || { printf 'test binary is not executable: %s\n' "$GRIPGREP_TEST_BINARY" >&2; exit 2; }
     cp -- "$GRIPGREP_TEST_BINARY" "$TASK_TMP/gg"
+    for suffix in -pcre2 -pcre2-unversioned; do
+        helper="${GRIPGREP_TEST_BINARY}${suffix}"
+        [[ -x "$helper" ]] || { printf 'test PCRE2 helper is not executable: %s\n' "$helper" >&2; exit 2; }
+        cp -- "$helper" "$TASK_TMP/gg${suffix}"
+    done
 else
     bash "$ROOT/scripts/gripgrep.sh" build "$TASK_TMP/gg"
 fi

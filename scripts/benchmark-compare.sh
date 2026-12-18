@@ -9,9 +9,11 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
 BASELINE_LABEL=${BASELINE_COMMIT:0:7}
 CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
+CURRENT_BINARY=${BENCH_CURRENT_BINARY:-"$ROOT/build/gg"}
 if ! git -C "$ROOT" diff --quiet HEAD -- src/gripgrep.goose; then
     CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted Goose source changes"
 fi
+[[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
 if [[ -f "$ROOT/BENCHMARK.md" ]]; then
     sed -n '/^## Earlier performance follow-ups$/,$p' "$ROOT/BENCHMARK.md" > "$TASK_TMP/earlier-performance.md"
 fi
@@ -19,10 +21,6 @@ mkdir -p "$TASK_TMP/baseline"
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 
 make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline"
-# `build/` is also the normal output directory, so a non-forced `make build`
-# can accept that directory as the target and skip the requested alternate binary.
-make -B -C "$ROOT" build OUT="$TASK_TMP/gg-current"
-
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
 IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
@@ -41,7 +39,7 @@ list_ignore_files() {
     (cd "$IGNORE_FIXTURE" && "$@") > "$TASK_TMP/$label.files"
 }
 list_ignore_files baseline "$TASK_TMP/gg-baseline" --files --sort path data
-list_ignore_files current "$TASK_TMP/gg-current" --files --sort path data
+list_ignore_files current "$CURRENT_BINARY" --files --sort path data
 list_ignore_files rg rg --files --sort path data
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/current.files"
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/rg.files"
@@ -60,22 +58,22 @@ measure_ignore_walk() {
     printf '%s\n' "$((finished - started))" >> "$TASK_TMP/ignore-$label.times"
 }
 measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
-measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
 measure_ignore_walk rg rg --files --sort path data
 for round in 1 2 3 4 5 6 7; do
     case $((round % 3)) in
         1)
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
             measure_ignore_walk rg rg --files --sort path data
-            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             ;;
         2)
             measure_ignore_walk rg rg --files --sort path data
-            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
             ;;
         0)
-            measure_ignore_walk current "$TASK_TMP/gg-current" --files --sort path data
+            measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
             measure_ignore_walk rg rg --files --sort path data
             ;;
@@ -123,10 +121,10 @@ for round in 1 2 3; do
     current_report="$TASK_TMP/round-$round-current.md"
     if (( round % 2 == 1 )); then
         run_benchmark "round-$round-baseline" "$TASK_TMP/gg-baseline" "$BASELINE_LABEL" "$baseline_report"
-        run_benchmark "round-$round-current" "$TASK_TMP/gg-current" \
+        run_benchmark "round-$round-current" "$CURRENT_BINARY" \
             "$CURRENT_SOURCE" "$current_report"
     else
-        run_benchmark "round-$round-current" "$TASK_TMP/gg-current" \
+        run_benchmark "round-$round-current" "$CURRENT_BINARY" \
             "$CURRENT_SOURCE" "$current_report"
         run_benchmark "round-$round-baseline" "$TASK_TMP/gg-baseline" "$BASELINE_LABEL" "$baseline_report"
     fi

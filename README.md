@@ -19,9 +19,13 @@ make build
 make test
 ```
 
-To choose another binary path, use `make build OUT=/path/to/gg`. `make run`
-builds a temporary executable, runs it with the supplied `ARGS`, and removes
-that executable when the command exits.
+To choose another binary path, use `make build OUT=/path/to/gg`. The build
+places optional PCRE2 helper executables beside the main binary; keep those
+three files together when moving an installation. The base binary still starts
+when PCRE2 is absent. PCRE2 options dispatch to a Goose helper when the system
+library is available, using `libpcre2-8.so.0` or the unversioned `.so` fallback.
+`make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
+and removes those temporary files when the command exits.
 
 ## Supported search options
 
@@ -134,7 +138,8 @@ that executable when the command exits.
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. `--no-pcre2` resets to the default engine,
   and a later `--engine` selection takes precedence. `--pcre2-version` prints
-  the runtime-loaded PCRE2 version and JIT availability.
+  the runtime-loaded PCRE2 version and JIT availability. The PCRE2 adapter is
+  implemented in Goose; the external PCRE2 shared library remains optional.
 - `--debug` and `--trace` write per-path diagnostics to stderr; the last logging
   flag on the command line selects the mode.
 - `--stop-on-nonmatch` stops each file after its first non-matching line that

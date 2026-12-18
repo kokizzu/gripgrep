@@ -31,12 +31,87 @@ find_goose() {
     return 127
 }
 
-build_binary() {
+artifacts_current() {
     local output="$1"
-    local compiler
-    compiler=$(find_goose)
+    local artifact source
+    local -a artifacts=("$output" "${output}-pcre2" "${output}-pcre2-unversioned")
+    for artifact in "${artifacts[@]}"; do
+        [[ -x "$artifact" ]] || return 1
+    done
+    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh"; do
+        for artifact in "${artifacts[@]}"; do
+            [[ "$source" -nt "$artifact" ]] && return 1
+        done
+    done
+    return 0
+}
+
+prepare_variant() {
+    local task_tmp="$1" name="$2" helper="$3" target64="$4" soname="$5"
+    local source namepart
+    local source_dir="$task_tmp/$name/src"
+    mkdir -p "$source_dir"
+    for source in "$ROOT"/src/*.goose; do
+        namepart=$(basename "$source")
+        case "$namepart" in
+            gripgrep.goose|pcre2.goose) ;;
+            *) ln -s "$source" "$source_dir/$namepart" ;;
+        esac
+    done
+    cp -- "$ROOT/src/gripgrep.goose" "$source_dir/gripgrep.goose"
+    cp -- "$ROOT/src/pcre2.goose" "$source_dir/pcre2.goose"
+    sed -i \
+        -e "s/^const PCRE2_HELPER = false;$/const PCRE2_HELPER = $helper;/" \
+        -e "s/^const PCRE2_TARGET_64 = true;$/const PCRE2_TARGET_64 = $target64;/" \
+        "$source_dir/pcre2.goose"
+    if [[ "$soname" == unversioned ]]; then
+        sed -i 's/libpcre2-8\.so\.0/libpcre2-8.so/g' "$source_dir/pcre2.goose"
+    fi
+    printf '%s\n' "$source_dir/gripgrep.goose"
+}
+
+compile_variant() {
+    local compiler="$1" source="$2" output="$3" target64="$4" stack_reserve="$5"
     mkdir -p "$(dirname "$output")"
-    "$compiler" build "$ROOT/src/gripgrep.goose" -o "$output"
+    if [[ "$target64" == false ]]; then
+        GOOSE_CC="$ROOT/scripts/gcc-32.sh" "$compiler" build "$source" -o "$output" --stack-reserve "$stack_reserve"
+    else
+        "$compiler" build "$source" -o "$output"
+    fi
+}
+
+build_artifacts() (
+    set -euo pipefail
+    local output="$1" target64="$2" stack_reserve="${3:-32M}"
+    if artifacts_current "$output"; then
+        printf 'Build outputs are current: %s (+ PCRE2 helpers)\n' "$output"
+        exit 0
+    fi
+
+    local compiler task_tmp base_source versioned_source unversioned_source
+    local output_dir
+    compiler=$(find_goose)
+    output_dir=$(dirname "$output")
+    mkdir -p "$output_dir"
+    task_tmp=$(mktemp -d "$output_dir/.pcre2-build.XXXXXX")
+    trap 'rm -rf -- "$task_tmp"' EXIT
+
+    base_source=$(prepare_variant "$task_tmp" base false "$target64" versioned)
+    versioned_source=$(prepare_variant "$task_tmp" versioned true "$target64" versioned)
+    unversioned_source=$(prepare_variant "$task_tmp" unversioned true "$target64" unversioned)
+
+    compile_variant "$compiler" "$base_source" "$task_tmp/gg" "$target64" "$stack_reserve"
+    compile_variant "$compiler" "$versioned_source" "$task_tmp/gg-pcre2" "$target64" "$stack_reserve"
+    compile_variant "$compiler" "$unversioned_source" "$task_tmp/gg-pcre2-unversioned" "$target64" "$stack_reserve"
+
+    mv -- "$task_tmp/gg" "$output"
+    mv -- "$task_tmp/gg-pcre2" "${output}-pcre2"
+    mv -- "$task_tmp/gg-pcre2-unversioned" "${output}-pcre2-unversioned"
+    printf 'Built %s and its Goose PCRE2 helpers\n' "$output"
+)
+
+build_binary() {
+    build_artifacts "$1" true
 }
 
 case "${1:-}" in
@@ -65,11 +140,7 @@ case "${1:-}" in
         stack_reserve="${GOOSE_STACK_RESERVE_32:-32M}"
         [[ -n "$output" ]] || output=build/gg-i686
         [[ "$output" = /* ]] || output="$ROOT/$output"
-        compiler=$(find_goose)
-        mkdir -p "$(dirname "$output")"
-        chmod +x "$ROOT/scripts/gcc-32.sh"
-        GOOSE_CC="$ROOT/scripts/gcc-32.sh" "$compiler" build "$ROOT/src/gripgrep.goose" -o "$output" --stack-reserve "$stack_reserve"
-        printf 'Built %s with 32-bit GCC code generation and %s stack reserve\n' "$output" "$stack_reserve"
+        build_artifacts "$output" false "$stack_reserve"
         ;;
     run)
         shift
@@ -79,16 +150,16 @@ case "${1:-}" in
         fi
         task_tmp=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-run.XXXXXX")
         trap 'rm -rf -- "$task_tmp"' EXIT
-        build_binary "$task_tmp/gg"
+        build_artifacts "$task_tmp/gg" true
         "$task_tmp/gg" "$@"
         ;;
     clean)
-        output="$ROOT/build/gg"
-        if [[ -e "$output" ]]; then
-            printf 'Removing generated build output: %s\n' "$output"
-            rm -f -- "$output"
-        fi
-        rmdir "$ROOT/build" 2>/dev/null || true
+        for output in "$ROOT/build/gg" "$ROOT/build/gg-pcre2" "$ROOT/build/gg-pcre2-unversioned" "$ROOT/build/gg-i686" "$ROOT/build/gg-i686-pcre2" "$ROOT/build/gg-i686-pcre2-unversioned"; do
+            if [[ -e "$output" ]]; then
+                printf 'Removing generated build output: %s\n' "$output"
+                rm -f -- "$output"
+            fi
+        done
         ;;
     *)
         printf 'usage: %s {version|help|goose|build|run|clean}\n' "$0" >&2

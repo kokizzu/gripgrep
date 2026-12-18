@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+BINARY=${1:-"$ROOT/build/gg"}
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-helper.XXXXXX")
+trap 'rm -rf -- "$TASK_TMP"' EXIT
+
+fail() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+expect_helper_dispatch() {
+    local label="$1"
+    shift
+    local status=0
+    if "$TASK_TMP/fake/gg" "$@" < /dev/null > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 37 ]] || fail "$label: expected helper exit 37, got $status"
+    printf 'HELPER_ARGS\n' > "$TASK_TMP/expected"
+    for argument in "$@"; do printf '<%s>\n' "$argument" >> "$TASK_TMP/expected"; done
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+    [[ ! -s "$TASK_TMP/error" ]] || fail "$label: helper wrote unexpected stderr"
+}
+
+[[ -x "$BINARY" ]] || fail "candidate binary is not executable: $BINARY"
+mkdir -p "$TASK_TMP/fake" "$TASK_TMP/real" "$TASK_TMP/unavailable" "$TASK_TMP/unversioned"
+cp -- "$BINARY" "$TASK_TMP/fake/gg"
+cat > "$TASK_TMP/fake/gg-pcre2" <<'EOF'
+#!/bin/sh
+printf 'HELPER_ARGS\n'
+for argument do printf '<%s>\n' "$argument"; done
+cat
+exit 37
+EOF
+chmod +x "$TASK_TMP/fake/gg-pcre2"
+
+printf 'needle with spaces\nfoo bar\n' > "$TASK_TMP/input with spaces.txt"
+
+# A fake colocated helper makes forwarding and process replacement observable.
+expect_helper_dispatch explicit -P 'needle with spaces' "$TASK_TMP/input with spaces.txt"
+expect_helper_dispatch version --version
+expect_helper_dispatch pcre2-version --pcre2-version
+expect_helper_dispatch auto-hybrid --auto-hybrid-regex '(?<=foo )bar' "$TASK_TMP/input with spaces.txt"
+
+printf '%s\n' '--pcre2' > "$TASK_TMP/config"
+RIPGREP_CONFIG_PATH="$TASK_TMP/config" \
+    expect_helper_dispatch config 'needle with spaces' "$TASK_TMP/input with spaces.txt"
+
+set +e
+printf 'stdin marker\n' | "$TASK_TMP/fake/gg" -P needle - > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 37 ]] || fail "stdin dispatch: expected helper exit 37, got $status"
+printf 'HELPER_ARGS\n<-P>\n<needle>\n<->\nstdin marker\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "stdin dispatch: helper wrote unexpected stderr"
+
+# Pattern files read from stdin must reach the helper intact. The base process
+# must dispatch before option parsing consumes this stream.
+set +e
+printf 'needle with spaces\n' | "$TASK_TMP/fake/gg" -nP -f- "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+status=$?
+set -e
+[[ "$status" -eq 37 ]] || fail "stdin pattern dispatch: expected helper exit 37, got $status"
+printf 'HELPER_ARGS\n<-nP>\n<-f->\n<%s>\nneedle with spaces\n' \
+    "$TASK_TMP/input with spaces.txt" > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "stdin pattern dispatch: helper wrote unexpected stderr"
+
+if "$TASK_TMP/fake/gg" -e-P "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 1 ]] || fail "pattern value -P must not trigger helper dispatch, got exit $status"
+[[ ! -s "$TASK_TMP/actual" && ! -s "$TASK_TMP/error" ]] \
+    || fail "pattern value -P unexpectedly invoked helper or wrote output"
+
+# Later options that reset PCRE2 stay in the base executable.
+if "$TASK_TMP/fake/gg" -P --no-pcre2 needle "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || fail "final --no-pcre2 should stay in the base executable, got $status"
+printf 'needle with spaces\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "final --no-pcre2 wrote unexpected stderr"
+
+# An invalid library in each supported lookup name must leave ordinary search
+# available and retain the explicit-PCRE2 diagnostic without invoking helper.
+: > "$TASK_TMP/unavailable/libpcre2-8.so.0"
+: > "$TASK_TMP/unavailable/libpcre2-8.so"
+LD_LIBRARY_PATH="$TASK_TMP/unavailable" \
+    "$TASK_TMP/fake/gg" needle "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
+printf 'needle with spaces\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "default search wrote unexpected stderr without PCRE2"
+if LD_LIBRARY_PATH="$TASK_TMP/unavailable" \
+    "$TASK_TMP/fake/gg" -P needle "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 2 ]] || fail "explicit PCRE2 should fail with status 2 when unavailable"
+rg -q 'PCRE2 is not available in this build of grip/gg' "$TASK_TMP/error" \
+    || fail "explicit PCRE2 should retain the unavailable-library diagnostic"
+if rg -q '^HELPER_ARGS$' "$TASK_TMP/actual"; then
+    fail "unavailable PCRE2 unexpectedly invoked the helper"
+fi
+
+bash "$ROOT/scripts/test_pcre2_api.sh"
+
+# Real helper binaries exercise direct Goose PCRE2 calls through both sonames.
+if [[ ! -x "${BINARY}-pcre2" || ! -x "${BINARY}-pcre2-unversioned" ]]; then
+    fail "build must produce ${BINARY}-pcre2 and ${BINARY}-pcre2-unversioned"
+fi
+cp -- "$BINARY" "$TASK_TMP/real/gg"
+cp -- "${BINARY}-pcre2" "$TASK_TMP/real/gg-pcre2"
+cp -- "${BINARY}-pcre2-unversioned" "$TASK_TMP/real/gg-pcre2-unversioned"
+
+if "$TASK_TMP/real/gg-pcre2" -P --only-matching 'foo' "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || { cat "$TASK_TMP/error" >&2; fail "Goose helper simple-pattern status was $status"; }
+printf 'foo\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "Goose helper rejected a simple PCRE2 pattern"
+
+if "$TASK_TMP/real/gg" -P --only-matching '(?<=foo )bar' "$TASK_TMP/input with spaces.txt" \
+    > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || { cat "$TASK_TMP/error" >&2; fail "Goose helper lookbehind status was $status"; }
+printf 'bar\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+[[ ! -s "$TASK_TMP/error" ]] || fail "Goose helper rejected a lookbehind PCRE2 pattern"
+"$TASK_TMP/real/gg" --pcre2-version > "$TASK_TMP/actual"
+rg -q '^PCRE2 [0-9]+(\.[0-9]+)+ is available \(JIT is (available|not available)\)$' "$TASK_TMP/actual" \
+    || fail "Goose helper returned an invalid PCRE2 version line"
+
+if command -v ldconfig >/dev/null 2>&1; then
+    ldconfig -p > "$TASK_TMP/ldconfig-cache"
+    PCRE2_LIBRARY=$(awk '$1 == "libpcre2-8.so.0" { print $NF; exit }' "$TASK_TMP/ldconfig-cache")
+    [[ -f "$PCRE2_LIBRARY" ]] || fail "could not locate the installed libpcre2-8.so.0 for soname fallback"
+    : > "$TASK_TMP/unversioned/libpcre2-8.so.0"
+    ln -s "$PCRE2_LIBRARY" "$TASK_TMP/unversioned/libpcre2-8.so"
+    LD_LIBRARY_PATH="$TASK_TMP/unversioned" \
+        "$TASK_TMP/real/gg-pcre2-unversioned" -P --only-matching '(?<=foo )bar' "$TASK_TMP/input with spaces.txt" \
+        > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+else
+    fail "ldconfig is required to verify the unversioned PCRE2 soname fallback"
+fi
+
+printf '%s\n' 'Goose PCRE2 helper and optional-loading checks passed.'
