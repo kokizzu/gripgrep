@@ -712,13 +712,19 @@ class UnitDocResultTests(unittest.TestCase):
             "binary2",
             "binary3",
             "binary4",
-            "scratch",
         )
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "searcher-glue-internals"
                 )
+
+    def test_searcher_lossy_sink_case_maps_to_cli_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::searcher::glue::tests::scratch"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "line-search")
 
     def test_searcher_chunked_max_count_context_maps_to_cli_coverage(self) -> None:
         identifier = (

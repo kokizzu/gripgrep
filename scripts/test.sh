@@ -6071,6 +6071,12 @@ expect_printer_file_parity upstream-searcher-glue-passthru \
 expect_printer_file_parity upstream-searcher-glue-passthru-invert \
     "$TASK_TMP/data/sherlock" --passthru --byte-offset --no-line-number --invert-match Sherlock
 
+# Ported from grep_searcher::searcher::glue::tests::scratch (lossy sink).
+expect_printer_input_output upstream-searcher-glue-scratch-lossy \
+    $'For the Doctor Wat\xffsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.' \
+    $'1:For the Doctor Wat\uFFFDsons of this world, as opposed to the Sherlock\n3:be, to a very large extent, the result of luck. Sherlock Holmes\n' \
+    --encoding utf-8 --line-number Sherlock
+
 # Ported from grep_searcher::searcher::glue regression_3593_invert_max_count_after_context.
 expect_printer_input_output upstream-searcher-glue-regression-3593 \
     $'a\nb\nfoo\nc\nfoo\nd\n' $'1:0:a\n2:2:b\n3-4-foo\n' \
