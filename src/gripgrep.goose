@@ -4,6 +4,7 @@ import regex;
 import json;
 import base64;
 import ffi;
+import .encoding_tables;
 import process from "github.com/rekanalar/goose-process@v1.0.0";
 
 // Query the process CWD directly; launchers do not always refresh PWD.
@@ -13,11 +14,6 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
-extern fn gripgrep_encoding_label_kind(value: const u8[:]) -> i64;
-extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
-extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
-extern fn gripgrep_iconv_finish(handle: i64, output: u8[>..]&) -> i32;
-extern fn gripgrep_iconv_close(handle: i64);
 extern fn gripgrep_pcre2_available() -> i64;
 extern fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64;
 extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64;
@@ -4564,14 +4560,16 @@ let ENCODING_KOI8U = 39;
 let ENCODING_XMACCYRILLIC = 40;
 let ENCODING_XUSERDEFINED = 41;
 // Plain --stats accounts for bytes written through the shared output buffer.
-var plain_stats_enabled:        bool = false;
-var plain_stats_bytes_printed:  i64  = 0;
-var stdout_line_buffered:       bool = false;
-var parallel_worker_mode:       bool = false;
-var no_require_git_enabled:     bool = false;
-var no_ignore_exclude_enabled:  bool = false;
-var no_messages_enabled:        bool = false;
-var no_ignore_messages_enabled: bool = false;
+var plain_stats_enabled:        bool    = false;
+var plain_stats_bytes_printed:  i64     = 0;
+var encoding_table_data:        u8[>..] = [];
+var encoding_tables_ready:      bool    = false;
+var stdout_line_buffered:       bool    = false;
+var parallel_worker_mode:       bool    = false;
+var no_require_git_enabled:     bool    = false;
+var no_ignore_exclude_enabled:  bool    = false;
+var no_messages_enabled:        bool    = false;
+var no_ignore_messages_enabled: bool    = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -4942,10 +4940,17 @@ root struct ContextState {
     Stopped:           bool     = false,
 }
 
-root struct Utf16Decoder {
-    LittleEndian: bool,
-    PendingByte:  i64 = -1,
-    PendingHigh:  i64 = -1,
+root struct EncodingDecoder {
+    LittleEndian:  bool,
+    PendingByte:   i64   = -1,
+    PendingHigh:   i64   = -1,
+    Pending:       u8[4] = [0; 4],
+    PendingLen:    i64   = 0,
+    IsoMode:       i64   = 0,
+    IsoState:      i64   = 0,
+    IsoLead:       i64   = -1,
+    IsoEscapeLead: i64   = -1,
+    IsoOutputFlag: bool  = false,
 }
 
 fn usage() {
@@ -12437,23 +12442,90 @@ fn detect_encoding_prefix(
     }
 }
 
-fn utf16_emit_unit(unit: i64, decoder: Utf16Decoder&, output: u8[>..]&) {
+fn initialize_encoding_tables() -> bool {
+    if encoding_tables_ready { return true; }
+    var encoded: u8[>..] = [];
+    append_encoding_table_base64(encoded);
+    if encoded.len != ENCODING_TABLE_BASE64_LENGTH { return false; }
+    var decoded: u8[>..] = [];
+    if !base64::decode(decoded, encoded) || decoded.len != ENCODING_TABLE_BINARY_LENGTH { return false; }
+    encoding_table_data = copy(decoded);
+    encoding_tables_ready = true;
+    return true;
+}
+
+fn encoding_label_kind_from_input(value: const u8[:]) -> i64 {
+    var start = 0;
+    var end = value.len;
+    while start < end {
+        let byte = value[start];
+        if byte != '\t' && byte != '\n' && byte != 0x0C && byte != '\r' && byte != ' ' { break; }
+        start += 1;
+    }
+    while end > start {
+        let byte = value[end - 1];
+        if byte != '\t' && byte != '\n' && byte != 0x0C && byte != '\r' && byte != ' ' { break; }
+        end -= 1;
+    }
+    if end - start > 127 { return -1; }
+    var normalized: u8[>..] = [];
+    for index in start..end {
+        let byte = value[index];
+        normalized.push(if byte >= 'A' && byte <= 'Z' { byte + ('a' - 'A') } else { byte });
+    }
+    return encoding_label_kind(normalized);
+}
+
+fn encoding_table_u24(offset: i64) -> i64 {
+    if offset < 0 || offset + 2 >= encoding_table_data.len { return -1; }
+    return encoding_table_data[offset]
+        | ((encoding_table_data[offset + 1] as i64) << 8)
+        | ((encoding_table_data[offset + 2] as i64) << 16);
+}
+
+fn encoding_emit_pair(table_offset: i64, index: i64, output: u8[>..]&) -> bool {
+    if index < 0 { return false; }
+    let entry = table_offset + index * 6;
+    let first = encoding_table_u24(entry);
+    let second = encoding_table_u24(entry + 3);
+    if first < 0 || first > 0x10FFFF || second < 0 || second > 0x10FFFF { return false; }
+    append_utf8_codepoint(output, first);
+    if second != 0 { append_utf8_codepoint(output, second); }
+    return true;
+}
+
+fn encoding_append_replacement(output: u8[>..]&) {
+    append_utf8_codepoint(output, 0xFFFD);
+}
+
+fn encoding_store_pending(decoder: EncodingDecoder&, tail: const u8[:]) {
+    decoder.PendingLen = min(tail.len, 4);
+    for index in decoder.PendingLen { decoder.Pending[index] = tail[index]; }
+}
+
+fn encoding_join_pending(decoder: EncodingDecoder&, input: const u8[:], combined: u8[>..]&) {
+    for index in decoder.PendingLen { combined.push(decoder.Pending[index]); }
+    combined.append(input);
+    decoder.PendingLen = 0;
+}
+
+fn utf16_emit_unit(unit: i64, decoder: EncodingDecoder&, output: u8[>..]&) {
     if decoder.PendingHigh >= 0 {
         if unit >= 0xDC00 && unit <= 0xDFFF {
             let codepoint = 0x10000 + ((decoder.PendingHigh - 0xD800) << 10) + (unit - 0xDC00);
-            push_utf8(output, codepoint);
+            append_utf8_codepoint(output, codepoint);
             decoder.PendingHigh = -1;
             return;
         }
-        push_utf8(output, 0xFFFD);
+        encoding_append_replacement(output);
         decoder.PendingHigh = -1;
     }
     if unit >= 0xD800 && unit <= 0xDBFF { decoder.PendingHigh = unit; }
-    else if unit >= 0xDC00 && unit <= 0xDFFF { push_utf8(output, 0xFFFD); }
-    else { push_utf8(output, unit); }
+    else if unit >= 0xDC00 && unit <= 0xDFFF { encoding_append_replacement(output); }
+    else { append_utf8_codepoint(output, unit); }
 }
 
-fn utf16_decode_chunk(input: const u8[:], decoder: Utf16Decoder&, output: u8[>..]&) {
+fn utf16_decode_chunk(input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) {
     var index = 0;
     if decoder.PendingByte >= 0 && input.len > 0 {
         let first = decoder.PendingByte;
@@ -12473,51 +12545,391 @@ fn utf16_decode_chunk(input: const u8[:], decoder: Utf16Decoder&, output: u8[>..
     if index < input.len { decoder.PendingByte = input[index]; }
 }
 
-fn utf16_finish(decoder: Utf16Decoder&, output: u8[>..]&) {
-    if decoder.PendingHigh >= 0 { push_utf8(output, 0xFFFD); decoder.PendingHigh = -1; }
-    if decoder.PendingByte >= 0 { push_utf8(output, 0xFFFD); decoder.PendingByte = -1; }
+fn utf16_finish(decoder: EncodingDecoder&, output: u8[>..]&) {
+    if decoder.PendingHigh >= 0 { encoding_append_replacement(output); decoder.PendingHigh = -1; }
+    if decoder.PendingByte >= 0 { encoding_append_replacement(output); decoder.PendingByte = -1; }
+}
+
+fn utf8_decode_chunk(input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) {
+    var combined: u8[>..] = [];
+    encoding_join_pending(decoder, input, combined);
+    var index = 0;
+    while index < combined.len {
+        let first = combined[index] as! i64;
+        if first < 0x80 { output.push(first as u8); index += 1; continue; }
+        var needed = 0;
+        if first >= 0xC2 && first <= 0xDF { needed = 2; }
+        else if first >= 0xE0 && first <= 0xEF { needed = 3; }
+        else if first >= 0xF0 && first <= 0xF4 { needed = 4; }
+        if needed == 0 { encoding_append_replacement(output); index += 1; continue; }
+        var codepoint = if needed == 2 { first & 0x1F } else if needed == 3 { first & 0x0F } else { first & 0x07 };
+        var seen = 1;
+        var invalid = false;
+        while seen < needed && index + seen < combined.len {
+            let byte = combined[index + seen] as! i64;
+            var lower = 0x80;
+            var upper = 0xBF;
+            if seen == 1 && first == 0xE0 { lower = 0xA0; }
+            if seen == 1 && first == 0xED { upper = 0x9F; }
+            if seen == 1 && first == 0xF0 { lower = 0x90; }
+            if seen == 1 && first == 0xF4 { upper = 0x8F; }
+            if byte < lower || byte > upper { invalid = true; break; }
+            codepoint = (codepoint << 6) | (byte & 0x3F);
+            seen += 1;
+        }
+        if invalid {
+            encoding_append_replacement(output);
+            index += seen;
+        } else if seen < needed {
+            encoding_store_pending(decoder, combined[index..]);
+            return;
+        } else {
+            append_utf8_codepoint(output, codepoint);
+            index += needed;
+        }
+    }
+}
+
+fn encoding_decode_single_bytes(kind: i64, input: const u8[:], output: u8[>..]&) -> bool {
+    let table_offset = encoding_single_table_offset(kind);
+    if table_offset < 0 && kind != ENCODING_XUSERDEFINED { return false; }
+    for byte in input {
+        let value = byte as! i64;
+        if value < 0x80 { output.push(byte); }
+        else if kind == ENCODING_XUSERDEFINED {
+            append_utf8_codepoint(output, 0xF780 + value - 0x80);
+        } else {
+            let codepoint = encoding_table_u24(table_offset + (value - 0x80) * 3);
+            if codepoint < 0 { return false; }
+            append_utf8_codepoint(output, codepoint);
+        }
+    }
+    return true;
+}
+
+fn encoding_decode_two_byte(kind: i64, input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) -> bool {
+    var combined: u8[>..] = [];
+    encoding_join_pending(decoder, input, combined);
+    var index = 0;
+    while index < combined.len {
+        let first = combined[index] as! i64;
+        if first < 0x80 { output.push(first as u8); index += 1; continue; }
+        if kind == ENCODING_SJIS && first == 0x80 {
+            append_utf8_codepoint(output, 0x80);
+            index += 1;
+            continue;
+        }
+        if (kind == ENCODING_GBK || kind == ENCODING_GB18030) && first == 0x80 {
+            append_utf8_codepoint(output, 0x20AC);
+            index += 1;
+            continue;
+        }
+        if kind == ENCODING_SJIS && first >= 0xA1 && first <= 0xDF {
+            append_utf8_codepoint(output, 0xFF61 + first - 0xA1);
+            index += 1;
+            continue;
+        }
+        var lead_offset = -1;
+        if kind == ENCODING_SJIS {
+            if first >= 0x81 && first <= 0x9F { lead_offset = first - 0x81; }
+            else if first >= 0xE0 && first <= 0xFC { lead_offset = first - 0xC1; }
+        } else if first >= 0x81 && first <= 0xFE { lead_offset = first - 0x81; }
+        if lead_offset < 0 { encoding_append_replacement(output); index += 1; continue; }
+        if index + 1 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+        let second = combined[index + 1] as! i64;
+        var trail_offset = -1;
+        var trail_width = 0;
+        var table_offset = -1;
+        if kind == ENCODING_SJIS {
+            if second >= 0x40 && second <= 0x7E { trail_offset = second - 0x40; }
+            else if second >= 0x80 && second <= 0xFC { trail_offset = second - 0x41; }
+            trail_width = 188;
+            table_offset = OFFSET_ENCODING_PAIRS_SHIFT_JIS;
+        } else if kind == ENCODING_BIG5 {
+            if second >= 0x40 && second <= 0x7E { trail_offset = second - 0x40; }
+            else if second >= 0xA1 && second <= 0xFE { trail_offset = second - 0x62; }
+            trail_width = 157;
+            table_offset = OFFSET_ENCODING_PAIRS_BIG5;
+        } else if kind == ENCODING_EUCKR {
+            if second >= 0x41 && second <= 0x5A { trail_offset = second - 0x41; }
+            else if second >= 0x61 && second <= 0x7A { trail_offset = second - 0x47; }
+            else if second >= 0x81 && second <= 0xFE { trail_offset = second - 0x4D; }
+            trail_width = 178;
+            table_offset = OFFSET_ENCODING_PAIRS_EUC_KR;
+        } else {
+            if second >= 0x40 && second <= 0x7E { trail_offset = second - 0x40; }
+            else if second >= 0x80 && second <= 0xFE { trail_offset = second - 0x41; }
+            trail_width = 190;
+            table_offset = OFFSET_ENCODING_PAIRS_GBK;
+        }
+        if trail_offset < 0 {
+            encoding_append_replacement(output);
+            index += if second < 0x80 { 1 } else { 2 };
+            continue;
+        }
+        if !encoding_emit_pair(table_offset, lead_offset * trail_width + trail_offset, output) { return false; }
+        index += 2;
+    }
+    return true;
+}
+
+fn encoding_decode_euc_jp(input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) -> bool {
+    var combined: u8[>..] = [];
+    encoding_join_pending(decoder, input, combined);
+    var index = 0;
+    while index < combined.len {
+        let first = combined[index] as! i64;
+        if first < 0x80 { output.push(first as u8); index += 1; continue; }
+        if first == 0x8E {
+            if index + 1 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let second = combined[index + 1] as! i64;
+            if second >= 0xA1 && second <= 0xDF {
+                append_utf8_codepoint(output, 0xFF61 + second - 0xA1);
+                index += 2;
+            } else {
+                encoding_append_replacement(output);
+                index += if second < 0x80 { 1 } else { 2 };
+            }
+            continue;
+        }
+        if first == 0x8F {
+            if index + 1 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let second = combined[index + 1] as! i64;
+            if second < 0xA1 || second > 0xFE {
+                encoding_append_replacement(output);
+                index += if second < 0x80 { 1 } else { 2 };
+                continue;
+            }
+            if index + 2 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let third = combined[index + 2] as! i64;
+            if third < 0xA1 || third > 0xFE {
+                encoding_append_replacement(output);
+                index += if third < 0x80 { 2 } else { 3 };
+                continue;
+            }
+            let pair_index = (second - 0xA1) * 94 + (third - 0xA1);
+            if !encoding_emit_pair(OFFSET_ENCODING_PAIRS_EUC_JP_JIS0212, pair_index, output) { return false; }
+            index += 3;
+            continue;
+        }
+        if first >= 0xA1 && first <= 0xFE {
+            if index + 1 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let second = combined[index + 1] as! i64;
+            if second >= 0xA1 && second <= 0xFE {
+                let pair_index = (first - 0xA1) * 94 + (second - 0xA1);
+                if !encoding_emit_pair(OFFSET_ENCODING_PAIRS_EUC_JP, pair_index, output) { return false; }
+                index += 2;
+            } else {
+                encoding_append_replacement(output);
+                index += if second < 0x80 { 1 } else { 2 };
+            }
+            continue;
+        }
+        encoding_append_replacement(output);
+        index += 1;
+    }
+    return true;
+}
+
+fn encoding_gb18030_pointer_to_codepoint(pointer: i64) -> i64 {
+    var low = 0;
+    var high = COUNT_ENCODING_GB18030_RANGES;
+    while low < high {
+        let middle = (low + high) / 2;
+        let entry = OFFSET_ENCODING_GB18030_RANGES + middle * 9;
+        let start = encoding_table_u24(entry);
+        let end = encoding_table_u24(entry + 3);
+        if pointer < start { high = middle; }
+        else if pointer >= end { low = middle + 1; }
+        else { return encoding_table_u24(entry + 6) + pointer - start; }
+    }
+    return -1;
+}
+
+fn encoding_decode_gb18030(input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) -> bool {
+    var combined: u8[>..] = [];
+    encoding_join_pending(decoder, input, combined);
+    var index = 0;
+    while index < combined.len {
+        let first = combined[index] as! i64;
+        if first < 0x80 { output.push(first as u8); index += 1; continue; }
+        if first == 0x80 { append_utf8_codepoint(output, 0x20AC); index += 1; continue; }
+        if first < 0x81 || first > 0xFE { encoding_append_replacement(output); index += 1; continue; }
+        if index + 1 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+        let second = combined[index + 1] as! i64;
+        if second >= 0x30 && second <= 0x39 {
+            if index + 2 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let third = combined[index + 2] as! i64;
+            if third < 0x81 || third > 0xFE {
+                encoding_append_replacement(output);
+                index += 1;
+                continue;
+            }
+            if index + 3 >= combined.len { encoding_store_pending(decoder, combined[index..]); return true; }
+            let fourth = combined[index + 3] as! i64;
+            if fourth < 0x30 || fourth > 0x39 {
+                encoding_append_replacement(output);
+                index += 1;
+                continue;
+            }
+            let pointer = (((first - 0x81) * 10 + (second - 0x30)) * 126 + (third - 0x81)) * 10 + (fourth - 0x30);
+            let codepoint = encoding_gb18030_pointer_to_codepoint(pointer);
+            if codepoint < 0 || codepoint > 0x10FFFF { encoding_append_replacement(output); }
+            else { append_utf8_codepoint(output, codepoint); }
+            index += 4;
+            continue;
+        }
+        var trail_offset = -1;
+        if second >= 0x40 && second <= 0x7E { trail_offset = second - 0x40; }
+        else if second >= 0x80 && second <= 0xFE { trail_offset = second - 0x41; }
+        if trail_offset < 0 {
+            encoding_append_replacement(output);
+            index += if second < 0x80 { 1 } else { 2 };
+            continue;
+        }
+        if !encoding_emit_pair(OFFSET_ENCODING_PAIRS_GBK, (first - 0x81) * 190 + trail_offset, output) { return false; }
+        index += 2;
+    }
+    return true;
+}
+
+fn encoding_iso2022jp_regular(byte: i64, decoder: EncodingDecoder&, output: u8[>..]&) {
+    decoder.IsoOutputFlag = false;
+    if decoder.IsoMode == 3 {
+        if byte >= 0x21 && byte <= 0x7E { decoder.IsoLead = byte; decoder.IsoState = 3; }
+        else { encoding_append_replacement(output); }
+    } else if decoder.IsoMode == 2 {
+        if byte >= 0x21 && byte <= 0x5F { append_utf8_codepoint(output, 0xFF61 + byte - 0x21); }
+        else { encoding_append_replacement(output); }
+    } else if byte > 0x7F || byte == 0x0E || byte == 0x0F {
+        encoding_append_replacement(output);
+    } else if decoder.IsoMode == 1 && byte == 0x5C {
+        append_utf8_codepoint(output, 0x00A5);
+    } else if decoder.IsoMode == 1 && byte == 0x7E {
+        append_utf8_codepoint(output, 0x203E);
+    } else {
+        output.push(byte as u8);
+    }
+}
+
+fn encoding_decode_iso2022jp(input: const u8[:], decoder: EncodingDecoder&, output: u8[>..]&) -> bool {
+    var index = 0;
+    while index < input.len {
+        let byte = input[index] as! i64;
+        if decoder.IsoState == 0 {
+            if byte == 0x1B { decoder.IsoState = 1; index += 1; continue; }
+            if decoder.IsoMode == 3 {
+                encoding_iso2022jp_regular(byte, decoder, output);
+                index += 1;
+                continue;
+            }
+            encoding_iso2022jp_regular(byte, decoder, output);
+            index += 1;
+            continue;
+        }
+        if decoder.IsoState == 1 {
+            if byte == 0x24 || byte == 0x28 {
+                decoder.IsoEscapeLead = byte;
+                decoder.IsoState = 2;
+                index += 1;
+            } else {
+                encoding_append_replacement(output);
+                decoder.IsoOutputFlag = false;
+                decoder.IsoState = 0;
+            }
+            continue;
+        }
+        if decoder.IsoState == 2 {
+            var next_mode = -1;
+            if decoder.IsoEscapeLead == 0x28 && byte == 0x42 { next_mode = 0; }
+            else if decoder.IsoEscapeLead == 0x28 && byte == 0x4A { next_mode = 1; }
+            else if decoder.IsoEscapeLead == 0x28 && byte == 0x49 { next_mode = 2; }
+            else if decoder.IsoEscapeLead == 0x24 && (byte == 0x40 || byte == 0x42) { next_mode = 3; }
+            if next_mode >= 0 {
+                if decoder.IsoOutputFlag { encoding_append_replacement(output); }
+                decoder.IsoMode = next_mode;
+                decoder.IsoOutputFlag = true;
+                decoder.IsoState = 0;
+                decoder.IsoEscapeLead = -1;
+                index += 1;
+            } else {
+                encoding_append_replacement(output);
+                decoder.IsoOutputFlag = false;
+                decoder.IsoState = 0;
+                encoding_iso2022jp_regular(decoder.IsoEscapeLead, decoder, output);
+                decoder.IsoEscapeLead = -1;
+            }
+            continue;
+        }
+        if decoder.IsoState == 3 {
+            if byte == 0x1B {
+                encoding_append_replacement(output);
+                decoder.IsoState = 1;
+                decoder.IsoLead = -1;
+                index += 1;
+                continue;
+            }
+            if byte >= 0x21 && byte <= 0x7E {
+                let pair_index = (decoder.IsoLead - 0x21) * 94 + byte - 0x21;
+                if !encoding_emit_pair(OFFSET_ENCODING_PAIRS_ISO_2022_JP, pair_index, output) { return false; }
+                decoder.IsoOutputFlag = false;
+            } else {
+                encoding_append_replacement(output);
+                decoder.IsoOutputFlag = false;
+            }
+            decoder.IsoState = 0;
+            decoder.IsoLead = -1;
+            index += 1;
+            continue;
+        }
+    }
+    return true;
 }
 
 fn decode_text_chunk(
-    kind:  i64, decoder: Utf16Decoder&, iconv_handle: i64,
-    input: const u8[:], output: u8[>..]&,
+    kind: i64, decoder: EncodingDecoder&, input: const u8[:], output: u8[>..]&,
 ) -> bool {
     if kind == ENCODING_UTF16LE || kind == ENCODING_UTF16BE {
         utf16_decode_chunk(input, decoder, output);
-    } else if iconv_handle != 0 {
-        return iconv_decode_chunk(iconv_handle, input, output);
-    } else {
-        output.append(input);
+        return true;
     }
-    return true;
+    if kind == ENCODING_RAW { output.append(input); return true; }
+    if kind == ENCODING_UTF8 { utf8_decode_chunk(input, decoder, output); return true; }
+    if kind < ENCODING_SJIS || kind > ENCODING_XUSERDEFINED || !encoding_tables_ready { return false; }
+    if encoding_single_table_offset(kind) >= 0 || kind == ENCODING_XUSERDEFINED {
+        return encoding_decode_single_bytes(kind, input, output);
+    }
+    if kind == ENCODING_EUCJP { return encoding_decode_euc_jp(input, decoder, output); }
+    if kind == ENCODING_GB18030 { return encoding_decode_gb18030(input, decoder, output); }
+    if kind == ENCODING_ISO2022JP { return encoding_decode_iso2022jp(input, decoder, output); }
+    if kind == ENCODING_SJIS || kind == ENCODING_GBK || kind == ENCODING_BIG5 || kind == ENCODING_EUCKR {
+        return encoding_decode_two_byte(kind, input, decoder, output);
+    }
+    return false;
 }
 
-fn finish_text_decoder(
-    kind: i64, decoder: Utf16Decoder&, iconv_handle: i64, output: u8[>..]&,
-) -> bool {
+fn finish_text_decoder(kind: i64, decoder: EncodingDecoder&, output: u8[>..]&) -> bool {
     if kind == ENCODING_UTF16LE || kind == ENCODING_UTF16BE {
         utf16_finish(decoder, output);
-    } else if iconv_handle != 0 {
-        return iconv_finish(iconv_handle, output);
+        return true;
+    }
+    if kind == ENCODING_ISO2022JP {
+        if decoder.IsoState == 1 { encoding_append_replacement(output); }
+        else if decoder.IsoState == 2 {
+            encoding_append_replacement(output);
+            encoding_iso2022jp_regular(decoder.IsoEscapeLead, decoder, output);
+        }
+        if decoder.IsoState == 3 { encoding_append_replacement(output); }
+        decoder.IsoState = 0;
+        decoder.IsoLead = -1;
+        decoder.IsoEscapeLead = -1;
+        return true;
+    }
+    if decoder.PendingLen > 0 {
+        encoding_append_replacement(output);
+        decoder.PendingLen = 0;
     }
     return true;
-}
-
-fn iconv_decode_chunk(handle: i64, input: const u8[:], output: u8[>..]&) -> bool {
-    return gripgrep_iconv_decode(handle, input, output) == 0;
-}
-
-fn iconv_finish(handle: i64, output: u8[>..]&) -> bool {
-    return gripgrep_iconv_finish(handle, output) == 0;
-}
-
-fn iconv_close(handle: i64) {
-    if handle != 0 { gripgrep_iconv_close(handle); }
-}
-
-fn encoding_uses_iconv(kind: i64) -> bool {
-    return kind == ENCODING_UTF8 || kind == ENCODING_SJIS || kind == ENCODING_EUCJP
-        || (kind >= ENCODING_WINDOWS_1250 && kind <= ENCODING_XUSERDEFINED);
 }
 
 fn search_file(
@@ -12561,16 +12973,13 @@ fn search_file(
         state.HadError = true;
         return;
     }
-    var iconv_handle = 0;
-    if encoding_uses_iconv(encoding_kind) {
-        iconv_handle = gripgrep_iconv_open(encoding_kind);
-        if iconv_handle == 0 {
-            gripgrep_decompress_close(reader_handle);
-            report_error(str("encoding conversion is unavailable for ", path));
-            state.HadError = true;
-            return;
-        }
+    if encoding_kind >= ENCODING_SJIS && !encoding_tables_ready {
+        gripgrep_decompress_close(reader_handle);
+        report_error(str("encoding conversion is unavailable for ", path));
+        state.HadError = true;
+        return;
     }
+    var decoder = EncodingDecoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
 
     if !reader_handle.Active && encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData && !options.Json {
         var prefix: u8[>..] = [];
@@ -12598,7 +13007,6 @@ fn search_file(
         var data: u8[>..] = [];
         var raw_offset = encoding_skip;
         var compressed_prefix_pending = reader_handle.Active;
-        var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
         while true {
             var chunk: u8[>..] = [];
             var count = 0;
@@ -12614,7 +13022,6 @@ fn search_file(
                 count = read_search_chunk(path, reader_handle, raw_offset, request_size, chunk);
             }
             if count < 0 {
-                iconv_close(iconv_handle);
                 gripgrep_decompress_close(reader_handle);
                 report_io_error(str("cannot read ", path));
                 state.HadError = true;
@@ -12622,14 +13029,9 @@ fn search_file(
             }
             if count == 0 { break; }
             raw_offset += count;
-            if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
+            if encoding_kind != ENCODING_RAW {
                 var decoded: u8[>..] = [];
-                utf16_decode_chunk(chunk, decoder, decoded);
-                chunk = copy(decoded);
-            } else if iconv_handle != 0 {
-                var decoded: u8[>..] = [];
-                if !iconv_decode_chunk(iconv_handle, chunk, decoded) {
-                    iconv_close(iconv_handle);
+                if !decode_text_chunk(encoding_kind, decoder, chunk, decoded) {
                     gripgrep_decompress_close(reader_handle);
                     report_error(str("cannot decode ", path));
                     state.HadError = true;
@@ -12644,12 +13046,10 @@ fn search_file(
                         data.append(chunk[..relative_nul]);
                         state.JsonFileBytesSearched = data.len;
                         state.JsonBinaryOffset = data.len;
-                        iconv_close(iconv_handle);
                         finish_search_reader(path, reader_handle, state);
                         search_multiline(path, show_filename, data, options, expression, state, output);
                         return;
                     }
-                    iconv_close(iconv_handle);
                     if !implicit || options.BinarySearchAndSuppress {
                         var binary_handle = SearchReader { .. };
                         if reader_handle.Active {
@@ -12665,22 +13065,14 @@ fn search_file(
             data.append(chunk);
             if options.Json { state.JsonFileBytesSearched = data.len; }
         }
-        if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
-            var final_chunk: u8[>..] = [];
-            utf16_finish(decoder, final_chunk);
-            data.append(final_chunk);
-        } else if iconv_handle != 0 {
-            var final_chunk: u8[>..] = [];
-            if !iconv_finish(iconv_handle, final_chunk) {
-                iconv_close(iconv_handle);
-                gripgrep_decompress_close(reader_handle);
-                report_error(str("cannot finish decoding ", path));
-                state.HadError = true;
-                return;
-            }
-            data.append(final_chunk);
-            iconv_close(iconv_handle);
+        var final_chunk: u8[>..] = [];
+        if !finish_text_decoder(encoding_kind, decoder, final_chunk) {
+            gripgrep_decompress_close(reader_handle);
+            report_error(str("cannot finish decoding ", path));
+            state.HadError = true;
+            return;
         }
+        data.append(final_chunk);
         finish_search_reader(path, reader_handle, state);
         search_multiline(path, show_filename, data, options, expression, state, output);
         return;
@@ -12688,7 +13080,6 @@ fn search_file(
 
     var raw_offset = encoding_skip;
     var offset = 0;
-    var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
     var next_line = 1;
     var next_offset = 0;
     var line: u8[>..] = [];
@@ -12711,7 +13102,6 @@ fn search_file(
             count = read_search_chunk(path, reader_handle, raw_offset, request_size, chunk);
         }
         if count < 0 {
-            iconv_close(iconv_handle);
             gripgrep_decompress_close(reader_handle);
             report_io_error(str("cannot read ", path));
             state.HadError = true;
@@ -12719,14 +13109,9 @@ fn search_file(
         }
         if count == 0 { reached_end = true; break; }
         raw_offset += count;
-        if encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE {
+        if encoding_kind != ENCODING_RAW {
             var decoded: u8[>..] = [];
-            utf16_decode_chunk(chunk, decoder, decoded);
-            chunk = copy(decoded);
-        } else if iconv_handle != 0 {
-            var decoded: u8[>..] = [];
-            if !iconv_decode_chunk(iconv_handle, chunk, decoded) {
-                iconv_close(iconv_handle);
+            if !decode_text_chunk(encoding_kind, decoder, chunk, decoded) {
                 gripgrep_decompress_close(reader_handle);
                 report_error(str("cannot decode ", path));
                 state.HadError = true;
@@ -12752,7 +13137,6 @@ fn search_file(
                 }
                 state.JsonBinaryOffset = chunk_start + relative_nul;
                 state.JsonFileBytesSearched = state.JsonBinaryOffset;
-                iconv_close(iconv_handle);
                 finish_search_reader(path, reader_handle, state);
                 finish_search_path(path, show_filename, options, file_matches, state, output);
                 return;
@@ -12765,7 +13149,6 @@ fn search_file(
             }
             if context.Stopped || (max_count_reached(options, file_matches)
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
-            iconv_close(iconv_handle);
             if !implicit || options.BinarySearchAndSuppress {
                 var binary_handle = SearchReader { .. };
                 if reader_handle.Active {
@@ -12789,17 +13172,9 @@ fn search_file(
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }
-    if reached_end && (encoding_kind == ENCODING_UTF16LE || encoding_kind == ENCODING_UTF16BE) {
+    if reached_end {
         var final_chunk: u8[>..] = [];
-        utf16_finish(decoder, final_chunk);
-        if final_chunk.len > 0 {
-            process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
-                options, expression, file_matches, state, context, output);
-        }
-    } else if reached_end && iconv_handle != 0 {
-        var final_chunk: u8[>..] = [];
-        if !iconv_finish(iconv_handle, final_chunk) {
-            iconv_close(iconv_handle);
+        if !finish_text_decoder(encoding_kind, decoder, final_chunk) {
             gripgrep_decompress_close(reader_handle);
             report_error(str("cannot finish decoding ", path));
             state.HadError = true;
@@ -12810,7 +13185,6 @@ fn search_file(
                 options, expression, file_matches, state, context, output);
         }
     }
-    iconv_close(iconv_handle);
     finish_search_reader(path, reader_handle, state);
     if line.len > 0 {
         process_line(path, show_filename, line, next_line, next_offset, false,
@@ -12855,19 +13229,14 @@ fn search_stdin(
     var encoding_kind = ENCODING_RAW;
     var encoding_skip = 0;
     detect_encoding_prefix(prefix, options, encoding_kind, encoding_skip);
-    var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
-    var iconv_handle = 0;
-    if encoding_uses_iconv(encoding_kind) {
-        iconv_handle = gripgrep_iconv_open(encoding_kind);
-        if iconv_handle == 0 {
-            report_error(str("encoding conversion is unavailable for ", path));
-            state.HadError = true;
-            return;
-        }
+    if encoding_kind >= ENCODING_SJIS && !encoding_tables_ready {
+        report_error(str("encoding conversion is unavailable for ", path));
+        state.HadError = true;
+        return;
     }
+    var decoder = EncodingDecoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
     var initial_chunk: u8[>..] = [];
-    if !decode_text_chunk(encoding_kind, decoder, iconv_handle, prefix[encoding_skip..], initial_chunk) {
-        iconv_close(iconv_handle);
+    if !decode_text_chunk(encoding_kind, decoder, prefix[encoding_skip..], initial_chunk) {
         report_error(str("cannot decode ", path));
         state.HadError = true;
         return;
@@ -12888,8 +13257,7 @@ fn search_stdin(
             }
             raw_offset += raw_chunk.len;
             var chunk: u8[>..] = [];
-            if !decode_text_chunk(encoding_kind, decoder, iconv_handle, raw_chunk, chunk) {
-                iconv_close(iconv_handle);
+            if !decode_text_chunk(encoding_kind, decoder, raw_chunk, chunk) {
                 report_error(str("cannot decode ", path));
                 state.HadError = true;
                 return;
@@ -12899,8 +13267,7 @@ fn search_stdin(
         }
         if reached_end {
             var final_chunk: u8[>..] = [];
-            if !finish_text_decoder(encoding_kind, decoder, iconv_handle, final_chunk) {
-                iconv_close(iconv_handle);
+            if !finish_text_decoder(encoding_kind, decoder, final_chunk) {
                 report_error(str("cannot finish decoding ", path));
                 state.HadError = true;
                 return;
@@ -12909,11 +13276,9 @@ fn search_stdin(
             if options.Json { state.JsonFileBytesSearched = data.len; }
         }
         if !options.Text && !options.NullData && find_any(data, BINARY_BYTE_SET) >= 0 {
-            iconv_close(iconv_handle);
             return;
         }
         search_multiline(path, show_filename, data, options, expression, state, output);
-        iconv_close(iconv_handle);
         return;
     }
     var line: u8[>..] = [];
@@ -12941,8 +13306,7 @@ fn search_stdin(
                 break;
             }
             raw_offset += raw_chunk.len;
-            if !decode_text_chunk(encoding_kind, decoder, iconv_handle, raw_chunk, chunk) {
-                iconv_close(iconv_handle);
+            if !decode_text_chunk(encoding_kind, decoder, raw_chunk, chunk) {
                 report_error(str("cannot decode ", path));
                 state.HadError = true;
                 return;
@@ -12977,8 +13341,7 @@ fn search_stdin(
     }
     if reached_end {
         var final_chunk: u8[>..] = [];
-        if !finish_text_decoder(encoding_kind, decoder, iconv_handle, final_chunk) {
-            iconv_close(iconv_handle);
+        if !finish_text_decoder(encoding_kind, decoder, final_chunk) {
             report_error(str("cannot finish decoding ", path));
             state.HadError = true;
             return;
@@ -12994,7 +13357,6 @@ fn search_stdin(
             input_offset += final_chunk.len;
         }
     }
-    iconv_close(iconv_handle);
     if line.len > 0 {
         if binary_mode {
             var end = line.len;
@@ -13840,7 +14202,7 @@ fn set_encoding_mode(value: const u8[:], options: SearchOptions&) -> bool {
     if value == "auto" { options.EncodingMode = ENCODING_AUTO; }
     else if value == "none" { options.EncodingMode = ENCODING_NONE; }
     else {
-        let kind = gripgrep_encoding_label_kind(value);
+        let kind = encoding_label_kind_from_input(value);
         if kind < 0 { report_error(str("unsupported encoding: ", value)); return false; }
         options.EncodingMode = kind;
     }
@@ -17050,6 +17412,10 @@ fn main() {
     var compile_error: u8[>..] = [];
     let expression = compile_search_expression(options, compile_error);
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
+    if options.EncodingMode >= ENCODING_SJIS && !initialize_encoding_tables() {
+        report_error("failed to initialize the built-in encoding tables");
+        exit(2);
+    }
     if !options.Text && !options.FixedStrings && regex_pattern_contains_nul_escape(options.Pattern) {
         report_error("regex can match a NUL byte; use --text (-a) to search binary data");
         exit(2);

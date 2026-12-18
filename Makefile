@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline
+.PHONY: test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables
 
 
 # Goose toolchain and app commands
@@ -9,6 +9,8 @@ help:
 	@printf '%s\n' '  make test-encoding-parity  Differential-test all encoding labels and stream boundaries against pinned ripgrep'
 	@printf '%s\n' '  make test-encoding-exhaustive  Compare exhaustive byte-domain decoder corpora with pinned ripgrep'
 	@printf '%s\n' '  make test-encoding-exhaustive-baseline  Report current host-decoder differences without failing'
+	@printf '%s\n' '  make generate-encoding-tables  Generate Goose decoder tables from pinned ripgrep'
+	@printf '%s\n' '  make check-encoding-tables  Verify generated Goose decoder tables against pinned ripgrep'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make test-directory-enumeration  Check byte-safe directory traversal parity'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
@@ -83,6 +85,12 @@ test-encoding-exhaustive: build
 
 test-encoding-exhaustive-baseline: build
 	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --exhaustive --allow-differences
+
+generate-encoding-tables:
+	@python3 scripts/generate_encoding_tables.py --reference "$(ENCODING_TEST_RG)" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --output src/encoding_tables.goose
+
+check-encoding-tables:
+	@python3 scripts/generate_encoding_tables.py --reference "$(ENCODING_TEST_RG)" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --output src/encoding_tables.goose --check
 
 clean-test-internal-scratch:
 	@test -n "$(TASK_TMP)" || (printf '%s\n' 'Usage: make clean-test-internal-scratch TASK_TMP=/tmp/gripgrep-internal-test.*' >&2; exit 2)

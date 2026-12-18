@@ -140,7 +140,7 @@ def compare_full_stream(
     raw: bytes,
     fixture: Path,
     allow_differences: bool = False,
-) -> tuple[int, float, int]:
+) -> tuple[int, float, float, int]:
     fixture.write_bytes(raw)
     command_tail = [
         "--no-heading",
@@ -154,10 +154,12 @@ def compare_full_stream(
         "GRIPGREP_EXHAUSTIVE_SENTINEL_NOT_IN_FIXTURE",
         str(fixture),
     ]
-    started = time.monotonic()
+    rg_started = time.monotonic()
     rg = subprocess.run([str(reference), *command_tail], check=False, capture_output=True)
+    rg_elapsed = time.monotonic() - rg_started
+    gg_started = time.monotonic()
     gg = subprocess.run([str(candidate), *command_tail], check=False, capture_output=True)
-    elapsed = time.monotonic() - started
+    gg_elapsed = time.monotonic() - gg_started
     if rg.returncode != gg.returncode:
         fail_case(label, f"exhaustive stream exit differs: rg={rg.returncode}, gg={gg.returncode}")
     if rg.stderr or gg.stderr:
@@ -170,17 +172,30 @@ def compare_full_stream(
         )
         difference_count = sum(left != right for left, right in zip(rg.stdout, gg.stdout))
         difference_count += abs(len(rg.stdout) - len(gg.stdout))
+        record_index = min(rg.stdout[:offset].count(b"\0"), gg.stdout[:offset].count(b"\0"))
+        raw_start = 0
+        for _ in range(record_index):
+            raw_start = raw.find(b"\0", raw_start) + 1
+        raw_end = raw.find(b"\0", raw_start)
+        if raw_end < 0:
+            raw_end = len(raw)
+        rg_records = rg.stdout.split(b"\0")
+        gg_records = gg.stdout.split(b"\0")
+        rg_record = rg_records[record_index] if record_index < len(rg_records) else b"<missing>"
+        gg_record = gg_records[record_index] if record_index < len(gg_records) else b"<missing>"
         message = (
             f"exhaustive output differs at byte {offset} "
             f"(rg={len(rg.stdout)} bytes, gg={len(gg.stdout)} bytes, "
             f"{difference_count} differing positions); "
             f"rg={rg.stdout[max(0, offset - 12):offset + 20]!r}, "
-            f"gg={gg.stdout[max(0, offset - 12):offset + 20]!r}"
+            f"gg={gg.stdout[max(0, offset - 12):offset + 20]!r}; "
+            f"record={record_index}, input={raw[raw_start:raw_end].hex()}, "
+            f"rg-record={rg_record!r}, gg-record={gg_record!r}"
         )
         if not allow_differences:
             fail_case(label, message)
         print(f"BASELINE-DIFF {label}: {message}")
-    return len(raw), elapsed, difference_count
+    return len(raw), rg_elapsed, gg_elapsed, difference_count
 
 
 def exhaustive_corpora(labels: list[tuple[str, str]]) -> list[tuple[str, str, bytes]]:
@@ -301,19 +316,21 @@ def main() -> int:
         for index, (kind, label) in enumerate(labels):
             fixture = temp / f"alias-{index}.bin"
             if kind == "REPLACEMENT":
-                fixture.write_bytes(b"A")
-                rg = run_search(reference, label, "A", fixture)
-                gg = run_search(candidate, label, "A", fixture)
-                if rg.returncode != 2 or gg.returncode != 2 or not rg.stderr or not gg.stderr:
-                    fail_case(
-                        label,
-                        f"replacement label must be rejected (rg={rg.returncode}, gg={gg.returncode})",
-                    )
+                for variant in (label, f" \t{label.upper()}\r\n"):
+                    fixture.write_bytes(b"A")
+                    rg = run_search(reference, variant, "A", fixture)
+                    gg = run_search(candidate, variant, "A", fixture)
+                    if rg.returncode != 2 or gg.returncode != 2 or not rg.stderr or not gg.stderr:
+                        fail_case(
+                            variant,
+                            f"replacement label must be rejected (rg={rg.returncode}, gg={gg.returncode})",
+                        )
                 counts[kind] = counts.get(kind, 0) + 1
                 continue
             raw, expected_text = fixtures[kind]
             expected = expected_text.encode("utf-8") + b"\n"
-            compare_decoded_case(reference, candidate, label, expected_text, raw, fixture, expected)
+            for variant in (label, f" \t{label.upper()}\r\n"):
+                compare_decoded_case(reference, candidate, variant, expected_text, raw, fixture, expected)
             counts[kind] = counts.get(kind, 0) + 1
 
         # Incomplete and malformed sequences must produce the same replacement
@@ -338,7 +355,7 @@ def main() -> int:
             counts["malformed"] = counts.get("malformed", 0) + 1
 
         # WHATWG Windows-1252 maps its five undefined bytes to the corresponding
-        # C1 controls; preserve this explicit behavior around the iconv adapter.
+        # C1 controls; preserve the pinned WHATWG decoder behavior.
         for index, byte in enumerate((0x81, 0x8D, 0x8F, 0x90, 0x9D)):
             fixture = temp / f"windows1252-undefined-{index}.bin"
             control = chr(byte)
@@ -428,14 +445,17 @@ def main() -> int:
             exhaustive_cases = exhaustive_corpora(labels)
             for index, (description, label, raw) in enumerate(exhaustive_cases):
                 fixture = temp / f"exhaustive-{index}.bin"
-                input_bytes, elapsed, differences = compare_full_stream(
+                input_bytes, rg_elapsed, gg_elapsed, differences = compare_full_stream(
                     reference, candidate, label, raw, fixture, args.allow_differences
                 )
                 exhaustive_total_bytes += input_bytes
                 exhaustive_difference_count += differences
                 exhaustive_differing_cases += differences != 0
                 if differences == 0:
-                    print(f"PASS {description}: {input_bytes} input bytes, {elapsed:.2f}s differential run")
+                    print(
+                        f"PASS {description}: {input_bytes} input bytes, "
+                        f"rg={rg_elapsed:.2f}s gg={gg_elapsed:.2f}s"
+                    )
             print(
                 f"Exhaustive comparison checked {len(exhaustive_cases)} corpora "
                 f"({exhaustive_total_bytes} input bytes) in "

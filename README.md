@@ -67,8 +67,10 @@ that executable when the command exits.
   7/-8/-8-I/-10/-13/-14/-15/-16, GBK/GB18030, Big5, EUC-KR, ISO-2022-JP,
   Macintosh, KOI8-R/U, Mac Cyrillic, and x-user-defined. It accepts the labels
   and aliases from the pinned ripgrep `encoding_rs` version; replacement
-  encodings remain rejected. Legacy conversion uses system `iconv`, so
-  malformed or uncommon byte sequences may differ by platform.
+  encodings remain rejected. Goose uses bundled WHATWG mapping tables and
+  decoder state machines for platform-independent mappings and malformed-byte
+  recovery. `make generate-encoding-tables`
+  regenerates the tables from the pinned ripgrep binary; see `LICENSE-WHATWG`.
   The default `auto` mode detects and strips UTF-8/UTF-16 BOMs;
   `--no-encoding` resets to that mode.
 - Quiet mode (`-q`, `--quiet`) suppresses results while preserving grep-style
@@ -255,9 +257,11 @@ This is an early port with known compatibility gaps:
   sequential path as listed above; unlike ripgrep, this port does not yet
   parallelize stdin, a single named file, PCRE2, or context output.
 - The pinned encoding labels and aliases are accepted for files and stdin.
-  Differential coverage includes malformed UTF-8/UTF-16, Shift_JIS replacement,
-  and Windows-1252 C1 bytes. Other legacy labels use the host `iconv`
-  implementation, so uncommon mappings can differ by platform.
+  Differential coverage checks all supported aliases, malformed and truncated
+  input, streamed boundaries, every single-byte mapping, all two-byte sequences
+  for the multibyte decoders, all UTF-8 scalars and UTF-16 code units, the full
+  GB18030 four-byte range, and ISO-2022-JP shifted pairs against pinned
+  ripgrep. Mapping behavior is platform-independent.
 - Binary detection scans throughout each file. A directly named binary file
   reports a summary when it matches; recursive search stops after a match
   before a binary byte and prints a warning. `--binary` and `-uuu` search

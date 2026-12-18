@@ -19,7 +19,9 @@ mkdir -p "$TASK_TMP/baseline"
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 
 make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline"
-make -C "$ROOT" build OUT="$TASK_TMP/gg-current"
+# `build/` is also the normal output directory, so a non-forced `make build`
+# can accept that directory as the target and skip the requested alternate binary.
+make -B -C "$ROOT" build OUT="$TASK_TMP/gg-current"
 
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
