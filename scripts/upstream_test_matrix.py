@@ -46,10 +46,10 @@ COVERAGE_DESCRIPTIONS = {
     "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, explicit Unicode-property/nested-class differences, and the matcher::tests::line_terminator_error CLI diagnostic parity case).",
     "regex-literal-internals": "Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark.",
     "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
-    "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases.",
+    "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, BinaryDetection::Convert, custom marker bytes, and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; production-path checks for no-detection text mode and NUL quit offsets are mapped to searcher-binary-tests.",
     "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
     "searcher-glue-internals": "Internal-only: the big-line error tests configure SearcherBuilder's private heap limit and assert errors for line and multiline searches; Goose exposes no equivalent heap-limit option or configured searcher API.",
-    "searcher-binary-tests": "Goose internal tests call production file search in JSON mode on NUL-at-start, match-before-NUL, and large files crossing the 64 KiB detection boundary, then check binary offsets, bytes searched, and matches. JSON may report a match on the partial line before NUL; this matches ripgrep's JSON behavior, while its lower-level Searcher KitchenSink test does not emit incomplete lines. The Rust tests' alternate private slice-reader path is not mirrored because Goose has no separate slice-reader adapter.",
+    "searcher-binary-tests": "Goose internal tests call production file search in JSON mode on NUL-at-start, match-before-NUL, large files crossing the 64 KiB detection boundary, and the pinned LineBufferReader no-detection/NUL-quit fixtures; they check binary offsets, bytes searched, and matches. JSON may report a match on the partial line before NUL; this matches ripgrep's JSON behavior, while its lower-level Searcher KitchenSink test does not emit incomplete lines. Goose has no alternate private slice-reader adapter.",
     "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. PCRE2 FFI allocation details are intentionally not mirrored because the wrapper lifecycle is C-owned.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
@@ -87,10 +87,8 @@ CLI_FLAG_METADATA_INTERNAL_TESTS = {
 LINE_BUFFER_INTERNAL_TESTS = {
     "line_buffer::tests::buffer_zero_capacity", "line_buffer::tests::buffer_small_capacity",
     "line_buffer::tests::buffer_limited_capacity1", "line_buffer::tests::buffer_limited_capacity2",
-    "line_buffer::tests::buffer_limited_capacity3", "line_buffer::tests::buffer_binary_none",
-    "line_buffer::tests::buffer_binary_quit1", "line_buffer::tests::buffer_binary_quit2",
-    "line_buffer::tests::buffer_binary_quit3", "line_buffer::tests::buffer_binary_quit4",
-    "line_buffer::tests::buffer_binary_quit5", "line_buffer::tests::buffer_binary_convert1",
+    "line_buffer::tests::buffer_limited_capacity3", "line_buffer::tests::buffer_binary_quit5",
+    "line_buffer::tests::buffer_binary_convert1",
     "line_buffer::tests::buffer_binary_convert2", "line_buffer::tests::buffer_binary_convert3",
     "line_buffer::tests::buffer_binary_convert4", "line_buffer::tests::replace",
 }
@@ -105,6 +103,9 @@ SEARCHER_GLUE_INTERNAL_TESTS = {
 SEARCHER_BINARY_PORTED_TESTS = {
     "searcher::glue::tests::binary1", "searcher::glue::tests::binary2",
     "searcher::glue::tests::binary3", "searcher::glue::tests::binary4",
+    "line_buffer::tests::buffer_binary_none", "line_buffer::tests::buffer_binary_quit1",
+    "line_buffer::tests::buffer_binary_quit2", "line_buffer::tests::buffer_binary_quit3",
+    "line_buffer::tests::buffer_binary_quit4",
 }
 SEARCHER_CONFIG_INTERNAL_TESTS = {
     "searcher::tests::config_error_heap_limit",
@@ -1224,7 +1225,7 @@ def update_pcre2_wrapper_test_results(
 
 
 def update_searcher_binary_test_results(
-    output: Path, report: Path, *, expected_count: int = 4
+    output: Path, report: Path, *, expected_count: int = 9
 ) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:

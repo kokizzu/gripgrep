@@ -453,6 +453,37 @@ fn require_searcher_binary_result(
     record_searcher_binary_test(id);
 }
 
+fn require_line_buffer_binary_search_result(
+    id: const u8[:], contents: const u8[:], text_mode: bool,
+    expected_offset: i64, expected_bytes_searched: i64, expected_matches: i64,
+) {
+    const PATH = "fixtures/searcher-binary/case";
+    if gripgrep_test_write_file(PATH, contents) == 0 {
+        fail_searcher_binary_test(id, "could not create the line-buffer binary fixture");
+    }
+    var options = SearchOptions { .. };
+    options.Pattern = "maggie";
+    options.Json = true;
+    options.Text = text_mode;
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_searcher_binary_test(id, compile_error); }
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    search_file(PATH, false, false, options, expression, state, output);
+    if state.HadError { fail_searcher_binary_test(id, "production file search reported an error"); }
+    if state.JsonBinaryOffset != expected_offset {
+        fail_searcher_binary_test(id, "binary byte offset differed from the pinned case");
+    }
+    if state.JsonFileBytesSearched != expected_bytes_searched {
+        fail_searcher_binary_test(id, "bytes searched differed from the pinned case");
+    }
+    if state.JsonFileMatches != expected_matches {
+        fail_searcher_binary_test(id, "match count differed from the pinned case");
+    }
+    record_searcher_binary_test(id);
+}
+
 fn test_searcher_glue_binary1() {
     const ID = "searcher::glue::tests::binary1";
     require_searcher_binary_result(ID, "\x00a", 0, 0, 0);
@@ -479,6 +510,31 @@ fn test_searcher_glue_binary4() {
     for _ in 65536 { contents.append("zzz\n"); }
     contents.append("a\nb\x00b\na\x00a\na\n");
     require_searcher_binary_result(ID, contents, 262149, 262149, 2);
+}
+
+fn test_line_buffer_binary_none() {
+    const ID = "line_buffer::tests::buffer_binary_none";
+    require_line_buffer_binary_search_result(ID, "homer\nli\x00sa\nmaggie\n", true, -1, 19, 1);
+}
+
+fn test_line_buffer_binary_quit1() {
+    const ID = "line_buffer::tests::buffer_binary_quit1";
+    require_line_buffer_binary_search_result(ID, "homer\nli\x00sa\nmaggie\n", false, 8, 8, 0);
+}
+
+fn test_line_buffer_binary_quit2() {
+    const ID = "line_buffer::tests::buffer_binary_quit2";
+    require_line_buffer_binary_search_result(ID, "\x00homer\nlisa\nmaggie\n", false, 0, 0, 0);
+}
+
+fn test_line_buffer_binary_quit3() {
+    const ID = "line_buffer::tests::buffer_binary_quit3";
+    require_line_buffer_binary_search_result(ID, "homer\nlisa\nmaggie\n\x00", false, 18, 18, 1);
+}
+
+fn test_line_buffer_binary_quit4() {
+    const ID = "line_buffer::tests::buffer_binary_quit4";
+    require_line_buffer_binary_search_result(ID, "homer\nlisa\nmaggie\x00\n", false, 17, 17, 1);
 }
 
 fn pcre2_test_options(options: SearchOptions&, pattern: const u8[:]) {
@@ -1843,6 +1899,11 @@ fn main() {
     test_searcher_glue_binary2();
     test_searcher_glue_binary3();
     test_searcher_glue_binary4();
+    test_line_buffer_binary_none();
+    test_line_buffer_binary_quit1();
+    test_line_buffer_binary_quit2();
+    test_line_buffer_binary_quit3();
+    test_line_buffer_binary_quit4();
     test_empty_line1();
     test_empty_line2();
     test_empty_line3();

@@ -544,13 +544,23 @@ class Pcre2WrapperTestResultTests(unittest.TestCase):
 
 
 class SearcherBinaryTestResultTests(unittest.TestCase):
-    TEST_NAMES = ("binary1", "binary2", "binary3", "binary4")
+    TEST_IDS = (
+        "searcher::glue::tests::binary1",
+        "searcher::glue::tests::binary2",
+        "searcher::glue::tests::binary3",
+        "searcher::glue::tests::binary4",
+        "line_buffer::tests::buffer_binary_none",
+        "line_buffer::tests::buffer_binary_quit1",
+        "line_buffer::tests::buffer_binary_quit2",
+        "line_buffer::tests::buffer_binary_quit3",
+        "line_buffer::tests::buffer_binary_quit4",
+    )
 
     def make_matrix(self, root: Path) -> Path:
         matrix = root / "matrix.md"
         rows = [
-            f"| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::{name}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-binary-tests |"
-            for name in self.TEST_NAMES
+            f"| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::{test_id}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-binary-tests |"
+            for test_id in self.TEST_IDS
         ]
         matrix.write_text("\n".join((
             "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
@@ -567,13 +577,13 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
             matrix = self.make_matrix(root)
             report = root / "internal.log"
             report.write_text("".join(
-                f"SEARCHBINARYTEST searcher::glue::tests::{name}\n" for name in self.TEST_NAMES
+                f"SEARCHBINARYTEST {test_id}\n" for test_id in self.TEST_IDS
             ), encoding="utf-8")
-            self.assertEqual(update_searcher_binary_test_results(matrix, report), 4)
+            self.assertEqual(update_searcher_binary_test_results(matrix, report), 9)
             result = matrix.read_text(encoding="utf-8")
             self.assertEqual(
                 result.count("| Rust unit/doc | ported | pass | pass | Coverage: searcher-binary-tests |"),
-                4,
+                9,
             )
 
     def test_missing_searcher_binary_result_leaves_matrix_unchanged(self) -> None:
@@ -583,7 +593,7 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
             before = matrix.read_text(encoding="utf-8")
             report = root / "internal.log"
             report.write_text("SEARCHBINARYTEST searcher::glue::tests::binary2\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "did not report 3 upstream IDs"):
+            with self.assertRaisesRegex(ValueError, "did not report 8 upstream IDs"):
                 update_searcher_binary_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
@@ -708,11 +718,6 @@ class UnitDocResultTests(unittest.TestCase):
             "buffer_limited_capacity1",
             "buffer_limited_capacity2",
             "buffer_limited_capacity3",
-            "buffer_binary_none",
-            "buffer_binary_quit1",
-            "buffer_binary_quit2",
-            "buffer_binary_quit3",
-            "buffer_binary_quit4",
             "buffer_binary_quit5",
             "buffer_binary_convert1",
             "buffer_binary_convert2",
@@ -724,6 +729,23 @@ class UnitDocResultTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "line-buffer-internals"
+                )
+
+    def test_line_buffer_production_search_cases_map_to_searcher_binary_tests(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::line_buffer::tests::"
+        )
+        for name in (
+            "buffer_binary_none",
+            "buffer_binary_quit1",
+            "buffer_binary_quit2",
+            "buffer_binary_quit3",
+            "buffer_binary_quit4",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    unit_doc_coverage_key(prefix + name), "searcher-binary-tests"
                 )
 
     def test_line_helper_private_cases_map_to_goose_tests(self) -> None:
