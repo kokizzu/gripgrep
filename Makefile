@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-internals clean-test-internal-scratch test-parallel-search test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases record-glob-internal-tests record-glob-internal-test-results record-ignore-internal-tests record-ignore-internal-test-results record-line-helper-internal-tests record-matcher-api-tests record-pcre2-wrapper-tests record-searcher-binary-tests plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-internals clean-test-internal-scratch test-parallel-search test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases record-glob-internal-tests record-glob-internal-test-results record-ignore-internal-tests record-ignore-internal-test-results record-line-helper-internal-tests record-matcher-api-tests record-pcre2-wrapper-tests record-searcher-binary-tests record-file-type-api-tests plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
@@ -25,6 +25,7 @@ help:
 	@printf '%s\n' '  make record-matcher-api-tests  Run and record Goose matcher, capture, replacement, and empty-line API tests in the upstream matrix'
 	@printf '%s\n' '  make record-pcre2-wrapper-tests  Run and record Goose PCRE2 matcher cases in the upstream matrix'
 	@printf '%s\n' '  make record-searcher-binary-tests  Run and record Goose binary offset cases in the upstream matrix'
+	@printf '%s\n' '  make record-file-type-api-tests  Run and record invalid file type definition rollback in the upstream matrix'
 
 goose-version:
 	@bash scripts/gripgrep.sh version
@@ -231,6 +232,11 @@ UPSTREAM_SEARCHER_BINARY_REPORT ?= build/upstream_searcher_binary_results.log
 record-searcher-binary-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_SEARCHER_BINARY_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-searcher-binary-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_SEARCHER_BINARY_REPORT)"
+
+UPSTREAM_FILE_TYPE_API_REPORT ?= build/upstream_file_type_api_results.log
+record-file-type-api-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_FILE_TYPE_API_REPORT))" bash scripts/test-internals.sh
+	@python3 scripts/upstream_test_matrix.py record-file-type-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_FILE_TYPE_API_REPORT)"
 
 plan-clean-upstream-test-scratch:
 	@python3 scripts/upstream_test_matrix.py plan-clean --scratch "$(UPSTREAM_TEST_SCRATCH)"

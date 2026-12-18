@@ -423,6 +423,50 @@ fn record_searcher_binary_test(id: const u8[:]) {
     print(str("SEARCHBINARYTEST ", id, "\n"));
 }
 
+fn fail_file_type_api_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal file type API test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_file_type_api_test(id: const u8[:]) {
+    print(str("FILETYPETEST ", id, "\n"));
+}
+
+fn require_invalid_file_type_definition_unchanged(
+    id: const u8[:], specification: const u8[:],
+    options: SearchOptions&, original: const FileTypeDef[:],
+) {
+    if add_file_type_definition(specification, options) {
+        fail_file_type_api_test(id, "invalid definition was accepted");
+    }
+    if options.TypeDefinitions.len != original.len {
+        fail_file_type_api_test(id, "invalid definition changed the definition count");
+    }
+    for index in original.len {
+        let before = original[index];
+        let after = options.TypeDefinitions[index];
+        if before.Name != after.Name || before.Pattern != after.Pattern
+            || before.HasAlternates != after.HasAlternates || before.Active != after.Active {
+            fail_file_type_api_test(id, "invalid definition changed existing definitions");
+        }
+    }
+}
+
+fn test_file_type_invalid_definitions_preserve_state() {
+    const ID = "types::tests::test_invalid_defs";
+    var options = SearchOptions { .. };
+    add_file_type_rule(options, "html", "*.htm");
+    add_file_type_rule(options, "html", "*.html");
+    add_file_type_rule(options, "rust", "*.rs");
+    var original: FileTypeDef[>..] = [];
+    for definition in options.TypeDefinitions { original.push(definition); }
+
+    require_invalid_file_type_definition_unchanged(ID, "combo:include:html,qwerty", options, original);
+    require_invalid_file_type_definition_unchanged(ID, "combo:foobar:html,rust", options, original);
+    require_invalid_file_type_definition_unchanged(ID, "", options, original);
+    record_file_type_api_test(ID);
+}
+
 fn require_searcher_binary_result(
     id: const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
@@ -1899,6 +1943,7 @@ fn main() {
     test_searcher_glue_binary2();
     test_searcher_glue_binary3();
     test_searcher_glue_binary4();
+    test_file_type_invalid_definitions_preserve_state();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

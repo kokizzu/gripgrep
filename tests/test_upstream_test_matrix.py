@@ -20,6 +20,7 @@ from scripts.upstream_test_matrix import (
     update_matcher_api_test_results,
     update_pcre2_wrapper_test_results,
     update_searcher_binary_test_results,
+    update_file_type_api_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -597,6 +598,48 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
                 update_searcher_binary_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
+
+class FileTypeApiTestResultTests(unittest.TestCase):
+    TEST_ID = "types::tests::test_invalid_defs"
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        row = (
+            "| `unittests src/lib.rs [ignore-870a608db37e3249]::types::tests::test_invalid_defs` "
+            "| Rust unit/doc | internal-only | pass | not-applicable | Coverage: file-type-api-tests |"
+        )
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"file-type-api-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            row,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_reported_invalid_definition_test_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-file-type-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(f"FILETYPETEST {self.TEST_ID}\n", encoding="utf-8")
+            self.assertEqual(update_file_type_api_test_results(matrix, report), 1)
+            self.assertIn(
+                "| Rust unit/doc | ported | pass | pass | Coverage: file-type-api-tests |",
+                matrix.read_text(encoding="utf-8"),
+            )
+
+    def test_missing_invalid_definition_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-file-type-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_file_type_api_test_results(matrix, report)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -815,12 +858,12 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "searcher-config-internals"
                 )
 
-    def test_invalid_type_builder_definition_maps_to_internal_coverage(self) -> None:
+    def test_invalid_type_builder_definition_maps_to_file_type_api_tests(self) -> None:
         identifier = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"
             "::types::tests::test_invalid_defs"
         )
-        self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-internals")
+        self.assertEqual(unit_doc_coverage_key(identifier), "file-type-api-tests")
 
     def test_walk_builder_only_cases_map_to_internal_coverage(self) -> None:
         prefix = (
