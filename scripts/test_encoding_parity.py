@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -132,12 +133,141 @@ def compare_decoded_case(
         fail_case(display_name, f"unexpected stderr: rg={rg.stderr!r}, gg={gg.stderr!r}")
 
 
+def compare_full_stream(
+    reference: Path,
+    candidate: Path,
+    label: str,
+    raw: bytes,
+    fixture: Path,
+    allow_differences: bool = False,
+) -> tuple[int, float, int]:
+    fixture.write_bytes(raw)
+    command_tail = [
+        "--no-heading",
+        "--no-filename",
+        "--passthru",
+        "--fixed-strings",
+        "--text",
+        "--encoding",
+        label,
+        "--",
+        "GRIPGREP_EXHAUSTIVE_SENTINEL_NOT_IN_FIXTURE",
+        str(fixture),
+    ]
+    started = time.monotonic()
+    rg = subprocess.run([str(reference), *command_tail], check=False, capture_output=True)
+    gg = subprocess.run([str(candidate), *command_tail], check=False, capture_output=True)
+    elapsed = time.monotonic() - started
+    if rg.returncode != gg.returncode:
+        fail_case(label, f"exhaustive stream exit differs: rg={rg.returncode}, gg={gg.returncode}")
+    if rg.stderr or gg.stderr:
+        fail_case(label, f"exhaustive stream stderr: rg={rg.stderr[:500]!r}, gg={gg.stderr[:500]!r}")
+    difference_count = 0
+    if rg.stdout != gg.stdout:
+        offset = next(
+            (index for index, (left, right) in enumerate(zip(rg.stdout, gg.stdout)) if left != right),
+            min(len(rg.stdout), len(gg.stdout)),
+        )
+        difference_count = sum(left != right for left, right in zip(rg.stdout, gg.stdout))
+        difference_count += abs(len(rg.stdout) - len(gg.stdout))
+        message = (
+            f"exhaustive output differs at byte {offset} "
+            f"(rg={len(rg.stdout)} bytes, gg={len(gg.stdout)} bytes, "
+            f"{difference_count} differing positions); "
+            f"rg={rg.stdout[max(0, offset - 12):offset + 20]!r}, "
+            f"gg={gg.stdout[max(0, offset - 12):offset + 20]!r}"
+        )
+        if not allow_differences:
+            fail_case(label, message)
+        print(f"BASELINE-DIFF {label}: {message}")
+    return len(raw), elapsed, difference_count
+
+
+def exhaustive_corpora(labels: list[tuple[str, str]]) -> list[tuple[str, str, bytes]]:
+    cases: list[tuple[str, str, bytes]] = []
+    label_by_kind: dict[str, str] = {}
+    for kind, label in labels:
+        label_by_kind.setdefault(kind, label)
+    single_byte = (
+        "WINDOWS_1250", "WINDOWS_1251", "WINDOWS_1252", "WINDOWS_1253",
+        "WINDOWS_1254", "WINDOWS_1255", "WINDOWS_1256", "WINDOWS_1257",
+        "WINDOWS_1258", "WINDOWS_874", "IBM866", "ISO_8859_2", "ISO_8859_3",
+        "ISO_8859_4", "ISO_8859_5", "ISO_8859_6", "ISO_8859_7", "ISO_8859_8",
+        "ISO_8859_8_I", "ISO_8859_10", "ISO_8859_13", "ISO_8859_14",
+        "ISO_8859_15", "ISO_8859_16", "MACINTOSH", "KOI8_R", "KOI8_U",
+        "X_MAC_CYRILLIC", "X_USER_DEFINED",
+    )
+    for kind in single_byte:
+        label = label_by_kind.get(kind)
+        if label is None:
+            raise ValueError(f"no labels found for {kind}")
+        raw = b"".join(bytes((byte, 0)) for byte in range(256))
+        cases.append((f"all 256 single bytes ({kind})", label, raw))
+
+    pair_bytes = bytearray()
+    for first in range(256):
+        for second in range(256):
+            pair_bytes.extend((first, second, 0))
+    for kind, label in (
+        ("UTF_8", "utf-8"),
+        ("SHIFT_JIS", "shift_jis"),
+        ("EUC_JP", "euc-jp"),
+        ("GBK", "gbk"),
+        ("GB18030", "gb18030"),
+        ("BIG5", "big5"),
+        ("EUC_KR", "euc-kr"),
+    ):
+        cases.append((f"all two-byte inputs ({kind})", label, bytes(pair_bytes)))
+
+    utf8_scalars = bytearray()
+    for codepoint in range(0x110000):
+        if 0xD800 <= codepoint <= 0xDFFF:
+            continue
+        utf8_scalars.extend(chr(codepoint).encode("utf-8"))
+        utf8_scalars.append(0)
+    cases.append(("all Unicode scalar values encoded as UTF-8", "utf-8", bytes(utf8_scalars)))
+
+    for label, endian in (("utf-16le", "little"), ("utf-16be", "big")):
+        raw = bytearray()
+        for unit in range(65536):
+            raw.extend(unit.to_bytes(2, endian))
+            raw.extend(b"\x00\x00")
+        cases.append((f"all UTF-16 {endian}-endian code units", label, bytes(raw)))
+
+    euc_jp_plane = bytearray()
+    for first in range(256):
+        for second in range(256):
+            euc_jp_plane.extend((0x8F, first, second, 0))
+    cases.append(("all EUC-JP JIS X 0212 three-byte inputs", "euc-jp", bytes(euc_jp_plane)))
+
+    iso2022_pairs = bytearray()
+    for first in range(256):
+        for second in range(256):
+            iso2022_pairs.extend((0x1B, 0x24, 0x42, first, second, 0x1B, 0x28, 0x42, 0))
+    cases.append(("all ISO-2022-JP shifted two-byte inputs", "iso-2022-jp", bytes(iso2022_pairs)))
+
+    gb18030_four_byte = bytearray()
+    for first in range(0x81, 0xFF):
+        for second in range(0x30, 0x3A):
+            for third in range(0x81, 0xFF):
+                for fourth in range(0x30, 0x3A):
+                    gb18030_four_byte.extend((first, second, third, fourth, 0))
+    cases.append(("all syntactically valid GB18030 four-byte sequences", "gb18030", bytes(gb18030_four_byte)))
+    return cases
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, required=True, help="pinned ripgrep executable")
     parser.add_argument("--candidate", type=Path, required=True, help="grip/gg executable")
     parser.add_argument("--labels", type=Path, required=True, help="src/encoding_labels.inc")
     parser.add_argument("--upstream-ref", required=True, help="pinned ripgrep source revision")
+    parser.add_argument("--exhaustive", action="store_true", help="compare full byte-domain corpora")
+    parser.add_argument(
+        "--allow-differences",
+        action="store_true",
+        help="report, but do not fail on, current host-decoder differences",
+    )
     args = parser.parse_args()
 
     reference = args.reference.resolve(strict=True)
@@ -289,6 +419,32 @@ def main() -> int:
                 case_name=f"{label} surrogate pair across read boundary",
             )
             counts["stream-boundary"] = counts.get("stream-boundary", 0) + 1
+
+        if args.exhaustive:
+            exhaustive_started = time.monotonic()
+            exhaustive_total_bytes = 0
+            exhaustive_difference_count = 0
+            exhaustive_differing_cases = 0
+            exhaustive_cases = exhaustive_corpora(labels)
+            for index, (description, label, raw) in enumerate(exhaustive_cases):
+                fixture = temp / f"exhaustive-{index}.bin"
+                input_bytes, elapsed, differences = compare_full_stream(
+                    reference, candidate, label, raw, fixture, args.allow_differences
+                )
+                exhaustive_total_bytes += input_bytes
+                exhaustive_difference_count += differences
+                exhaustive_differing_cases += differences != 0
+                if differences == 0:
+                    print(f"PASS {description}: {input_bytes} input bytes, {elapsed:.2f}s differential run")
+            print(
+                f"Exhaustive comparison checked {len(exhaustive_cases)} corpora "
+                f"({exhaustive_total_bytes} input bytes) in "
+                f"{time.monotonic() - exhaustive_started:.2f}s"
+            )
+            print(
+                f"Exhaustive differences: {exhaustive_difference_count} differing byte positions "
+                f"across {exhaustive_differing_cases} corpora"
+            )
 
     version = subprocess.run(
         [str(reference), "--version"], check=True, capture_output=True, text=True

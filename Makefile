@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: test-codec-helper test-encoding-parity
+.PHONY: test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline
 
 
 # Goose toolchain and app commands
@@ -7,6 +7,8 @@ help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make test-internals Run internal Goose unit tests ported from ripgrep' '  make clean-test-internal-scratch TASK_TMP=/tmp/... Remove a reviewed empty test scratch directory' '  make test-parallel-search  Check parallel search behavior and output' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-pcre2-integration-test Run all upstream integration cases with PCRE2 enabled' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-pcre2-integration-32-test Run the 32-bit-only PCRE2 integration case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-encoding-parity  Differential-test all encoding labels and stream boundaries against pinned ripgrep'
+	@printf '%s\n' '  make test-encoding-exhaustive  Compare exhaustive byte-domain decoder corpora with pinned ripgrep'
+	@printf '%s\n' '  make test-encoding-exhaustive-baseline  Report current host-decoder differences without failing'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make test-directory-enumeration  Check byte-safe directory traversal parity'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
@@ -75,6 +77,12 @@ ENCODING_TEST_RG ?= $(UPSTREAM_TEST_SCRATCH)/cargo-target/debug/rg
 
 test-encoding-parity: build
 	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)"
+
+test-encoding-exhaustive: build
+	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --exhaustive
+
+test-encoding-exhaustive-baseline: build
+	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --exhaustive --allow-differences
 
 clean-test-internal-scratch:
 	@test -n "$(TASK_TMP)" || (printf '%s\n' 'Usage: make clean-test-internal-scratch TASK_TMP=/tmp/gripgrep-internal-test.*' >&2; exit 2)
