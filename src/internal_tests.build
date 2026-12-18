@@ -1,1 +1,1 @@
-c_sources = ["encoding_iconv.c", "pcre2_wrapper.c", "../tests/support/internal_test_fs.c"];
+c_sources = ["encoding_iconv.c", "pcre2_wrapper.c"];

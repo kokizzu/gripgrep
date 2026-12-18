@@ -68,7 +68,7 @@ mkfifo "$TASK_TMP/fixtures/walk/fifo"
 make -C "$ROOT" goose ARGS="build src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
 if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
-    rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST) ' "$output" | rg -v '^$'
+    rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST) ' "$output" | rg -v '^$'
     exit 1
 fi
 line_step_output="$TASK_TMP/line-step-invalid-position"
@@ -87,4 +87,4 @@ if [[ -n "$report_path" ]]; then
     mkdir -p "$(dirname "$report_path")"
     cp "$output" "$report_path"
 fi
-rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST) ' "$output" | rg -v '^$'
+rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST) ' "$output" | rg -v '^$'

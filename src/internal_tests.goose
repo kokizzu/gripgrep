@@ -1,8 +1,32 @@
 import json;
+import os;
 import process from "github.com/rekanalar/goose-process@v1.0.0";
 import .gripgrep;
 
-extern fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32;
+fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32 {
+    const PREFIX = "fixtures/";
+    if path.len <= PREFIX.len || path.len > 4095 || path[..PREFIX.len] != PREFIX { return 0; }
+    for byte in path { if byte == 0 { return 0; } }
+
+    var component_start = PREFIX.len;
+    var index = component_start;
+    while index <= path.len {
+        if index == path.len {
+            if index - component_start == 2 && path[component_start] == '.' && path[component_start + 1] == '.' {
+                return 0;
+            }
+            break;
+        }
+        if path[index] == '/' {
+            if index - component_start == 2 && path[component_start] == '.' && path[component_start + 1] == '.' {
+                return 0;
+            }
+            component_start = index + 1;
+        }
+        index += 1;
+    }
+    return if write_file(path, contents) { 1 } else { 0 };
+}
 
 struct LineTestStep { LineTerm: u8, Pos: i64, End: i64 }
 struct LineTestRange { Start: i64, End: i64 }
@@ -11,6 +35,66 @@ struct MatcherNoCapsTest { Expression: regex::Regex }
 fn fail_line_test(id: const u8[:], detail: const u8[:]) {
     print(str("internal line helper test failed: ", id, ": ", detail, "\n"));
     exit(1);
+}
+
+fn fail_file_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal fixture writer test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_file_test(id: const u8[:]) {
+    print(str("FILETEST ", id, "\n"));
+}
+
+fn test_fixture_writer_contract() {
+    const PATH = "fixtures/searcher-binary/write-helper";
+    var contents: u8[>..] = [];
+    contents.push('A');
+    contents.push(0);
+    contents.push(0xFF);
+    if gripgrep_test_write_file(PATH, contents) == 0 {
+        fail_file_test("binary_contents", "could not write a valid fixture path");
+    }
+    var actual: u8[>..] = [];
+    if !read_file(PATH, actual) || actual.len != contents.len {
+        fail_file_test("binary_contents", "binary fixture length differed after reading it back");
+    }
+    for index in contents.len {
+        if actual[index] != contents[index] {
+            fail_file_test("binary_contents", "binary fixture bytes differed after reading them back");
+        }
+    }
+    record_file_test("binary_contents");
+
+    if gripgrep_test_write_file(PATH, "") == 0 {
+        fail_file_test("overwrite_empty", "could not truncate a fixture to an empty file");
+    }
+    actual = [];
+    if !read_file(PATH, actual) || actual.len != 0 {
+        fail_file_test("overwrite_empty", "empty fixture did not replace the prior contents");
+    }
+    record_file_test("overwrite_empty");
+
+    if gripgrep_test_write_file("fixtures/../fixtures-escape", "bad") != 0
+        || file_exists("fixtures-escape") {
+        fail_file_test("reject_parent_component", "parent traversal escaped the fixture root");
+    }
+    record_file_test("reject_parent_component");
+
+    if gripgrep_test_write_file("outside/fixture", "bad") != 0 {
+        fail_file_test("reject_outside_prefix", "a path outside fixtures/ was accepted");
+    }
+    record_file_test("reject_outside_prefix");
+
+    if gripgrep_test_write_file("fixtures/", "bad") != 0 {
+        fail_file_test("reject_empty_relative_path", "the fixtures/ prefix alone was accepted");
+    }
+    record_file_test("reject_empty_relative_path");
+
+    if gripgrep_test_write_file("fixtures/searcher-binary/bad\0name", "bad") != 0 {
+        fail_file_test("reject_nul_path", "an embedded NUL path was accepted");
+    }
+    record_file_test("reject_nul_path");
 }
 
 fn record_line_test(id: const u8[:]) {
@@ -434,7 +518,7 @@ fn record_file_type_api_test(id: const u8[:]) {
 }
 
 fn require_invalid_file_type_definition_unchanged(
-    id: const u8[:], specification: const u8[:],
+    id:      const u8[:], specification: const u8[:],
     options: SearchOptions&, original: const FileTypeDef[:],
 ) {
     if add_file_type_definition(specification, options) {
@@ -787,7 +871,7 @@ fn test_generated_short_option_names_unique() {
 }
 
 fn require_searcher_binary_result(
-    id: const u8[:], contents: const u8[:], expected_offset: i64,
+    id:                      const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
 ) {
     const PATH = "fixtures/searcher-binary/case";
@@ -817,7 +901,7 @@ fn require_searcher_binary_result(
 }
 
 fn require_line_buffer_binary_search_result(
-    id: const u8[:], contents: const u8[:], text_mode: bool,
+    id:              const u8[:], contents: const u8[:], text_mode: bool,
     expected_offset: i64, expected_bytes_searched: i64, expected_matches: i64,
 ) {
     const PATH = "fixtures/searcher-binary/case";
@@ -2262,6 +2346,7 @@ fn main() {
         print("internal Goose test import failed\n");
         exit(1);
     }
+    test_fixture_writer_contract();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();
     test_glob_api_options();
