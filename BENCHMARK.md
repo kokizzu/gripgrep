@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
 Measured: 2026-12-18 19:29 +08
-Source commit: f4be1f4 plus uncommitted Goose source changes
+Source commit: 8ee585e
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -87,7 +87,7 @@ differences.
 
 ## Comparison with earlier Goose build
 
-Baseline source commit: `f4be1f4`; current source: `f4be1f4 plus uncommitted Goose source changes`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
+Baseline source commit: `f4be1f4`; current source: `8ee585e`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
 
 | Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change | Baseline context (ms) | Current context (ms) | Context change |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
