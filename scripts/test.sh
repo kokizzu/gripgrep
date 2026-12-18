@@ -5192,6 +5192,20 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 printf '%s\n' 'binary file matches (found "\0" byte around offset 6)' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+# A child can produce more than a caller's requested read size. Preserve the
+# max-bytes limit while streaming decompressor output.
+mkdir -p "$TASK_TMP/fake-codec-bin"
+cat > "$TASK_TMP/fake-codec-bin/gzip" <<'EOF'
+#!/bin/sh
+printf 'AAAAAA\n'
+EOF
+chmod +x "$TASK_TMP/fake-codec-bin/gzip"
+printf 'fake compressed data\n' > "$TASK_TMP/compressed/limited.gz"
+PATH="$TASK_TMP/fake-codec-bin:$PATH" "$TASK_TMP/gg" \
+    --count-matches --max-bytes=4 -z A "$TASK_TMP/compressed/limited.gz" > "$TASK_TMP/actual"
+printf '4\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
 # Ported from flags::defs::test_search_zip: enabling search-zip clears a prior
 # preprocessor, and a later --pre disables search-zip.
 cp "$TASK_TMP/compressed/sherlock.gz" "$TASK_TMP/compressed/sherlock.opaque"
@@ -5291,6 +5305,43 @@ EOF
     printf 'compressed.xz:1:needle from compressed input\nother.archive:1:needle from compressed input\nraw.txt:1:needle from raw input\n' > "$TASK_TMP/expected"
     diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 fi
+
+# A preprocessor receives both the source path as argv[1] and the file bytes
+# on stdin, and a non-zero child exit remains an input error.
+printf 'needle from preprocessor stdin\n' > "$TASK_TMP/preprocessor-input-source.txt"
+cat > "$TASK_TMP/preprocessor-check-input" <<'EOF'
+#!/bin/sh
+case "$1" in
+    */preprocessor-input-source.txt) ;;
+    *) exit 31 ;;
+esac
+cat
+EOF
+chmod +x "$TASK_TMP/preprocessor-check-input"
+"$TASK_TMP/gg" --no-heading --no-filename --pre="$TASK_TMP/preprocessor-check-input" \
+    needle "$TASK_TMP/preprocessor-input-source.txt" > "$TASK_TMP/actual"
+printf 'needle from preprocessor stdin\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+
+cat > "$TASK_TMP/preprocessor-failing" <<'EOF'
+#!/bin/sh
+cat
+printf 'preprocessor child diagnostic\n' >&2
+exit 7
+EOF
+chmod +x "$TASK_TMP/preprocessor-failing"
+pre_status=0
+"$TASK_TMP/gg" --no-heading --no-filename --pre="$TASK_TMP/preprocessor-failing" \
+    needle "$TASK_TMP/preprocessor-input-source.txt" > "$TASK_TMP/actual" \
+    2> "$TASK_TMP/preprocessor-failing-error" || pre_status=$?
+[[ "$pre_status" -eq 2 ]] || {
+    printf 'expected a failing preprocessor to return 2, got %s\n' "$pre_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+rg -Fxq 'preprocessor child diagnostic' "$TASK_TMP/preprocessor-failing-error"
+rg -Fq "input command failed for $TASK_TMP/preprocessor-input-source.txt" \
+    "$TASK_TMP/preprocessor-failing-error"
 
 # Ported from grep_cli::decompress::tests::last_matching_command_takes_precedence.
 # Two matching preprocessing rules must select the command registered last.

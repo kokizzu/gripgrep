@@ -18,10 +18,6 @@ extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
 extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
 extern fn gripgrep_iconv_finish(handle: i64, output: u8[>..]&) -> i32;
 extern fn gripgrep_iconv_close(handle: i64);
-extern fn gripgrep_decompress_open(path: const u8[:]) -> i64;
-extern fn gripgrep_decompress_read(handle: i64, limit: i64, output: u8[>..]&) -> i64;
-extern fn gripgrep_decompress_close(handle: i64) -> i32;
-extern fn gripgrep_preprocess_open(command: const u8[:], path: const u8[:]) -> i64;
 extern fn gripgrep_pcre2_available() -> i64;
 extern fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64;
 extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output: u8[1024]&) -> i64;
@@ -30,6 +26,9 @@ extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..
 extern fn gripgrep_pcre2_close(handle: i64);
 
 extern "libc.so.6" {
+    fn gripgrep_os_open_input(path: u8[4096]&, flags: i32) -> i32 = "open";
+    fn gripgrep_os_read_input(fd: i32, buffer: u8[65536]&, size: u64) -> i32 = "read";
+    fn gripgrep_os_close_input(fd: i32) -> i32 = "close";
     fn gripgrep_os_open_directory(path: const u8[4096]&, flags: i32) -> i32 = "open";
     fn gripgrep_os_close_directory(fd: i32) -> i32 = "close";
     fn gripgrep_os_getdents64(number: i32, fd: i32, buffer: u8[32768]&, size: u32) -> i32 = "syscall";
@@ -12143,13 +12142,148 @@ fn search_read_size(offset: i64, maximum: i64, requested: i64) -> i64 {
     return min(requested, max(0, maximum - offset));
 }
 
-fn read_search_chunk(path: const u8[:], reader_handle: i64, offset: i64, limit: i64, output: u8[>..]&) -> i64 {
-    if reader_handle != 0 { return gripgrep_decompress_read(reader_handle, limit, output); }
+root struct SearchReader {
+    Active:        bool    = false,
+    Failed:        bool    = false,
+    ChildId:       i32     = -1,
+    Pending:       u8[>..] = [],
+    PendingOffset: i64     = 0,
+    HasInput:      bool    = false,
+    InputFd:       i32     = -1,
+    InputDone:     bool    = true,
+    ReachedEof:    bool    = false,
+    Ended:         bool    = false,
+    ExitCode:      i32     = 0,
+    ReadFailed:    bool    = false,
+}
+
+fn search_reader_child(reader: const SearchReader&) -> process::Child {
+    return process::Child { id: reader.ChildId, status: process::RUNNING };
+}
+
+fn search_reader_capture(reader: SearchReader&) -> bool {
+    if !reader.Active || reader.Ended { return true; }
+    let child = search_reader_child(reader);
+    var child_stdout: u8[>..] = [];
+    var child_stderr: u8[>..] = [];
+    let count = process::read(child, child_stdout, child_stderr);
+    if count < 0 {
+        reader.ReadFailed = true;
+        return false;
+    }
+    if child_stdout.len > 0 { reader.Pending.append(child_stdout); }
+    if child_stderr.len > 0 { write_stderr(child_stderr); }
+    return true;
+}
+
+fn search_reader_feed_input(reader: SearchReader&) -> bool {
+    if !reader.HasInput || reader.InputDone || reader.Ended { return false; }
+    let child = search_reader_child(reader);
+    var input: u8[65536] = [0; 65536];
+    let count = gripgrep_os_read_input(reader.InputFd, input, 65536);
+    if count < 0 {
+        if errno_after_c_call() == 4 { return false; }
+        reader.ReadFailed = true;
+        reader.InputDone = true;
+        gripgrep_os_close_input(reader.InputFd);
+        reader.InputFd = -1;
+        process::close_input(child);
+        return false;
+    }
+    if count == 0 {
+        reader.InputDone = true;
+        gripgrep_os_close_input(reader.InputFd);
+        reader.InputFd = -1;
+        process::close_input(child);
+        return true;
+    }
+    let written = process::write(child, input[..count]);
+    if written <= 0 {
+        reader.InputDone = true;
+        gripgrep_os_close_input(reader.InputFd);
+        reader.InputFd = -1;
+        process::close_input(child);
+        search_reader_capture(reader);
+        return true;
+    }
+    if written < count {
+        reader.InputDone = true;
+        gripgrep_os_close_input(reader.InputFd);
+        reader.InputFd = -1;
+        process::close_input(child);
+    }
+    search_reader_capture(reader);
+    return true;
+}
+
+fn search_reader_update_exit(reader: SearchReader&) -> bool {
+    if !reader.Active || reader.Ended { return true; }
+    let child = search_reader_child(reader);
+    if process::alive(child) { return true; }
+    if !search_reader_capture(reader) { return false; }
+    let outcome = process::wait(child, 0);
+    reader.Ended = true;
+    if outcome.status == process::ENDED { reader.ExitCode = outcome.code; }
+    else { reader.ExitCode = 2; }
+    if reader.InputFd >= 0 {
+        gripgrep_os_close_input(reader.InputFd);
+        reader.InputFd = -1;
+    }
+    if !reader.InputDone { process::close_input(child); }
+    reader.InputDone = true;
+    return true;
+}
+
+fn gripgrep_decompress_read(reader: SearchReader&, limit: i64, output: u8[>..]&) -> i64 {
+    if !reader.Active || limit <= 0 { return 0; }
+    let start = output.len;
+    while output.len - start < limit {
+        let available = reader.Pending.len - reader.PendingOffset;
+        if available > 0 {
+            let take = min(limit - (output.len - start), available);
+            output.append(reader.Pending[reader.PendingOffset..reader.PendingOffset + take]);
+            reader.PendingOffset += take;
+            if reader.PendingOffset == reader.Pending.len {
+                reader.Pending = [];
+                reader.PendingOffset = 0;
+            }
+            continue;
+        }
+        if reader.ReadFailed { return -1; }
+        if reader.Ended {
+            reader.ReachedEof = true;
+            break;
+        }
+        let fed = search_reader_feed_input(reader);
+        if reader.ReadFailed { return -1; }
+        if !search_reader_capture(reader) { return -1; }
+        if !search_reader_update_exit(reader) { return -1; }
+        if reader.Pending.len == reader.PendingOffset && !reader.Ended && !fed { sleep(0.001); }
+    }
+    return output.len - start;
+}
+
+fn gripgrep_decompress_close(reader: SearchReader&) -> i32 {
+    if !reader.Active { return 0; }
+    let child = search_reader_child(reader);
+    let exit_code = if reader.ReachedEof { reader.ExitCode } else { 0 };
+    process::free(child);
+    if reader.InputFd >= 0 { gripgrep_os_close_input(reader.InputFd); }
+    reader.Active = false;
+    reader.ChildId = -1;
+    reader.Pending = [];
+    reader.PendingOffset = 0;
+    reader.InputFd = -1;
+    return exit_code;
+}
+
+fn read_search_chunk(path: const u8[:], reader_handle: SearchReader&, offset: i64, limit: i64, output: u8[>..]&) -> i64 {
+    if reader_handle.Active { return gripgrep_decompress_read(reader_handle, limit, output); }
     return read_file(path, offset, limit, output);
 }
 
-fn finish_search_reader(path: const u8[:], handle: i64, state: SearchState&) {
-    if handle == 0 { return; }
+fn finish_search_reader(path: const u8[:], handle: SearchReader&, state: SearchState&) {
+    if !handle.Active { return; }
     if gripgrep_decompress_close(handle) != 0 {
         report_io_error(str("input command failed for ", path));
         state.HadError = true;
@@ -12158,9 +12292,9 @@ fn finish_search_reader(path: const u8[:], handle: i64, state: SearchState&) {
 
 fn search_binary_file(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
-    expression: regex::Regex&, state: SearchState&, output: u8[>..]&, reader_handle: i64, nul_offset: i64,
+    expression: regex::Regex&, state: SearchState&, output: u8[>..]&, reader_handle: SearchReader&, nul_offset: i64,
 ) {
-    if reader_handle < 0 {
+    if reader_handle.Failed {
         report_io_error(str("cannot run preprocessor ", options.Preprocessor, " for ", path));
         state.HadError = true;
         return;
@@ -12403,8 +12537,9 @@ fn search_file(
     }
     if options.Stats && !options.Json { state.StatsSearches += 1; }
 
-    let reader_handle = open_search_reader(path, options);
-    if reader_handle < 0 {
+    var reader_handle = SearchReader { .. };
+    open_search_reader(reader_handle, path, options);
+    if reader_handle.Failed {
         report_io_error(str("cannot run preprocessor ", options.Preprocessor, " for ", path));
         state.HadError = true;
         return;
@@ -12412,7 +12547,7 @@ fn search_file(
     var compressed_prefix: u8[>..] = [];
     var encoding_kind = ENCODING_RAW;
     var encoding_skip = 0;
-    if reader_handle != 0 {
+    if reader_handle.Active {
         let prefix_limit = if options.MaxBytes < 0 { 4 } else { min(4, options.MaxBytes) };
         if read_search_chunk(path, reader_handle, 0, prefix_limit, compressed_prefix) < 0 {
             gripgrep_decompress_close(reader_handle);
@@ -12437,7 +12572,7 @@ fn search_file(
         }
     }
 
-    if reader_handle == 0 && encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData && !options.Json {
+    if !reader_handle.Active && encoding_kind == ENCODING_RAW && options.Mmap && !options.Text && !options.NullData && !options.Json {
         var prefix: u8[>..] = [];
         let prefix_size = if options.MaxBytes < 0 {
             read_file(path, 0, BINARY_BUFFER_BYTES, prefix)
@@ -12453,7 +12588,7 @@ fn search_file(
         let nul_offset = find_any(prefix, BINARY_BYTE_SET);
         if nul_offset >= 0 {
             if !implicit || options.BinarySearchAndSuppress {
-                search_binary_file(path, show_filename, options, expression, state, output, 0, nul_offset);
+                search_binary_file(path, show_filename, options, expression, state, output, reader_handle, nul_offset);
             }
             return;
         }
@@ -12462,7 +12597,7 @@ fn search_file(
     if options.Multiline {
         var data: u8[>..] = [];
         var raw_offset = encoding_skip;
-        var compressed_prefix_pending = reader_handle != 0;
+        var compressed_prefix_pending = reader_handle.Active;
         var decoder = Utf16Decoder { LittleEndian: encoding_kind == ENCODING_UTF16LE };
         while true {
             var chunk: u8[>..] = [];
@@ -12516,10 +12651,10 @@ fn search_file(
                     }
                     iconv_close(iconv_handle);
                     if !implicit || options.BinarySearchAndSuppress {
-                        var binary_handle = 0;
-                        if reader_handle != 0 {
+                        var binary_handle = SearchReader { .. };
+                        if reader_handle.Active {
                             gripgrep_decompress_close(reader_handle);
-                            binary_handle = open_search_reader(path, options);
+                            open_search_reader(binary_handle, path, options);
                         }
                         search_binary_file(path, show_filename, options, expression, state, output,
                             binary_handle, data.len + relative_nul);
@@ -12560,7 +12695,7 @@ fn search_file(
     var file_matches = 0;
     var context = ContextState { .. };
     var reached_end = false;
-    var compressed_prefix_pending = reader_handle != 0;
+    var compressed_prefix_pending = reader_handle.Active;
     while true {
         var chunk: u8[>..] = [];
         var count = 0;
@@ -12602,7 +12737,7 @@ fn search_file(
         let chunk_start = offset;
         offset += chunk.len;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        let relative_nul = if !options.Text && !options.NullData && (!options.Mmap || reader_handle != 0 || options.Json) {
+        let relative_nul = if !options.Text && !options.NullData && (!options.Mmap || reader_handle.Active || options.Json) {
             find_any(chunk, BINARY_BYTE_SET)
         } else { -1 };
         if relative_nul >= 0 {
@@ -12632,10 +12767,10 @@ fn search_file(
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
             iconv_close(iconv_handle);
             if !implicit || options.BinarySearchAndSuppress {
-                var binary_handle = 0;
-                if reader_handle != 0 {
+                var binary_handle = SearchReader { .. };
+                if reader_handle.Active {
                     gripgrep_decompress_close(reader_handle);
-                    binary_handle = open_search_reader(path, options);
+                    open_search_reader(binary_handle, path, options);
                 }
                 search_binary_file(path, show_filename, options, expression, state, output,
                     binary_handle, chunk_start + relative_nul);
@@ -14664,10 +14799,126 @@ fn preprocessor_applies(path: const u8[:], options: const SearchOptions&) -> boo
     return allowed;
 }
 
-fn open_search_reader(path: const u8[:], options: const SearchOptions&) -> i64 {
-    if preprocessor_applies(path, options) { return gripgrep_preprocess_open(options.Preprocessor, path); }
-    if options.SearchZip { return gripgrep_decompress_open(path); }
+fn path_ends_with(path: const u8[:], suffix: const u8[:]) -> bool {
+    if path.len < suffix.len { return false; }
+    return path[path.len - suffix.len..] == suffix;
+}
+
+fn decompressor_codec_for_path(path: const u8[:]) -> i64 {
+    if path_ends_with(path, ".gz") || path_ends_with(path, ".tgz") { return 1; }
+    if path_ends_with(path, ".bz2") || path_ends_with(path, ".tbz2") { return 2; }
+    if path_ends_with(path, ".xz") || path_ends_with(path, ".txz") { return 3; }
+    if path_ends_with(path, ".lz4") { return 4; }
+    if path_ends_with(path, ".lzma") { return 5; }
+    if path_ends_with(path, ".br") { return 6; }
+    if path_ends_with(path, ".zst") || path_ends_with(path, ".zstd") { return 7; }
+    if path_ends_with(path, ".Z") { return 8; }
     return 0;
+}
+
+fn decompressor_magic_codec(path: const u8[:]) -> i64 {
+    var header: u8[>..] = [];
+    if read_file(path, 0, 8, header) < 0 { return 0; }
+    if header.len >= 2 && header[0] == 0x1f && header[1] == 0x8b { return 1; }
+    if header.len >= 3 && header[0] == 'B' && header[1] == 'Z' && header[2] == 'h' { return 2; }
+    if header.len >= 6 && header[0] == 0xfd && header[1] == '7' && header[2] == 'z'
+        && header[3] == 'X' && header[4] == 'Z' && header[5] == 0 { return 3; }
+    if header.len >= 4 && header[0] == 0x04 && header[1] == 0x22
+        && header[2] == 0x4d && header[3] == 0x18 { return 4; }
+    if header.len >= 4 && header[0] == 0x28 && header[1] == 0xb5
+        && header[2] == 0x2f && header[3] == 0xfd { return 7; }
+    if header.len >= 2 && header[0] == 0x1f && header[1] == 0x9d { return 8; }
+    return 0;
+}
+
+fn spawn_decompressor(reader: SearchReader&, command: const u8[:], arguments: const u8[:][>..]&) -> bool {
+    var options = process::options();
+    options.separate = true;
+    let child = process::spawn(command, arguments, options);
+    if child.status != process::RUNNING { return false; }
+    reader.Active = true;
+    reader.ChildId = child.id;
+    process::close_input(child);
+    return true;
+}
+
+fn goose_decompress_open(reader: SearchReader&, path: const u8[:]) {
+    if path.len <= 0 || path == "-" || path.len >= 4096 { return; }
+    var codec = decompressor_codec_for_path(path);
+    if codec == 0 { codec = decompressor_magic_codec(path); }
+    if codec == 0 { return; }
+
+    var command:   const u8[:]      = "";
+    var arguments: const u8[:][>..] = [];
+    if codec == 1 {
+        command = "gzip";
+        arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 2 {
+        command = "bzip2";
+        arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 3 {
+        command = "xz";
+        arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 4 {
+        command = "lz4";
+        arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 5 {
+        command = "xz";
+        arguments.push("--format=lzma"); arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 6 {
+        command = "brotli";
+        arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 7 {
+        command = "zstd";
+        arguments.push("-q"); arguments.push("-d"); arguments.push("-c"); arguments.push("--");
+    } else if codec == 8 {
+        command = "uncompress";
+        arguments.push("-c"); arguments.push("--");
+    } else {
+        return;
+    }
+    arguments.push(path);
+    spawn_decompressor(reader, command, arguments);
+}
+
+fn goose_preprocess_open(reader: SearchReader&, command: const u8[:], path: const u8[:]) {
+    if command.len <= 0 || command.len >= 4096 || path.len <= 0 || path.len >= 4096 || path == "-" {
+        reader.Failed = true;
+        return;
+    }
+    var native_path: u8[4096] = [0; 4096];
+    for index in path.len {
+        if path[index] == 0 { reader.Failed = true; return; }
+        native_path[index] = path[index];
+    }
+    let input_fd = gripgrep_os_open_input(native_path, 0x80000);
+    if input_fd < 0 {
+        reader.Failed = true;
+        return;
+    }
+    var arguments: const u8[:][>..] = [];
+    arguments.push(path);
+    var options = process::options();
+    options.separate = true;
+    let child = process::spawn(command, arguments, options);
+    if child.status != process::RUNNING {
+        gripgrep_os_close_input(input_fd);
+        reader.Failed = true;
+        return;
+    }
+    reader.Active = true;
+    reader.ChildId = child.id;
+    reader.HasInput = true;
+    reader.InputFd = input_fd;
+    reader.InputDone = false;
+}
+
+fn open_search_reader(reader: SearchReader&, path: const u8[:], options: const SearchOptions&) {
+    if preprocessor_applies(path, options) {
+        goose_preprocess_open(reader, options.Preprocessor, path);
+        return;
+    }
+    if options.SearchZip { goose_decompress_open(reader, path); }
 }
 
 fn trim_ignore_trailing_spaces(raw_line: const u8[:]) -> const u8[:] {
