@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.upstream_test_matrix import (
+    DEFAULT_REF,
     is_codec_bootstrap_scratch,
     coverage_section,
     make_matrix,
@@ -23,6 +24,7 @@ from scripts.upstream_test_matrix import (
     update_file_type_api_test_results,
     update_escape_api_test_results,
     update_printer_path_test_results,
+    update_cli_flag_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -137,34 +139,44 @@ class ExpectedDifferenceIntegrationResultTests(unittest.TestCase):
 
 class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
     target = "unittests crates/core/main.rs [rg-adec4f15ac163288]"
-    names = (
-        "available_shorts",
-        "choices_ascii_alphanumeric",
+    ported_names = (
         "longs_all_ascii_alphanumeric",
         "longs_no_duplicates",
-        "non_switches_have_variable_names",
         "shorts_all_ascii_alphanumeric",
         "shorts_no_duplicates",
+    )
+    internal_names = (
+        "available_shorts",
+        "choices_ascii_alphanumeric",
+        "non_switches_have_variable_names",
         "switches_have_no_choices",
     )
 
-    def test_flag_registry_invariants_are_internal_only(self) -> None:
-        for name in self.names:
+    def test_flag_tests_map_to_available_goose_or_rust_only_metadata(self) -> None:
+        for name in self.ported_names:
+            with self.subTest(name=name):
+                identifier = f"{self.target}::flags::defs::tests::{name}"
+                self.assertEqual(unit_doc_coverage_key(identifier), "cli-completion-option-tests")
+        for name in self.internal_names:
             with self.subTest(name=name):
                 identifier = f"{self.target}::flags::defs::tests::{name}"
                 self.assertEqual(
                     unit_doc_coverage_key(identifier), "cli-flag-metadata-internals"
                 )
 
-    def test_matrix_generation_classifies_flag_registry_invariants(self) -> None:
+    def test_matrix_generation_classifies_each_flag_metadata_group(self) -> None:
         generated = make_matrix(
             "fixture",
             [],
             set(),
-            [(self.target, f"flags::defs::tests::{self.names[0]}")],
+            [(self.target, f"flags::defs::tests::{name}") for name in self.ported_names + self.internal_names],
         )
         self.assertIn(
             "| Rust unit/doc | internal-only | not-run | not-applicable | Coverage: cli-flag-metadata-internals |",
+            generated,
+        )
+        self.assertIn(
+            "| Rust unit/doc | pending | not-run | not-applicable | Coverage: cli-completion-option-tests |",
             generated,
         )
 
@@ -172,7 +184,7 @@ class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)
             matrix = root / "matrix.md"
-            identifier = f"{self.target}::flags::defs::tests::{self.names[0]}"
+            identifier = f"{self.target}::flags::defs::tests::{self.internal_names[0]}"
             matrix.write_text(
                 "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |\n"
                 "| --- | --- | --- | --- | --- | --- |\n"
@@ -188,6 +200,27 @@ class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
                 "| Rust unit/doc | internal-only | pass | not-applicable |",
                 matrix.read_text(encoding="utf-8"),
             )
+
+    def test_completion_option_results_require_and_record_all_ported_ids(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            identifiers = [f"{self.target}::flags::defs::tests::{name}" for name in self.ported_names]
+            matrix.write_text(
+                make_matrix(DEFAULT_REF, [], set(), [(self.target, name) for name in (
+                    f"flags::defs::tests::{name}" for name in self.ported_names
+                )]),
+                encoding="utf-8",
+            )
+            report = root / "flags.log"
+            report.write_text("".join(f"FLAGTEST {name}\n" for name in self.ported_names), encoding="utf-8")
+            self.assertEqual(update_cli_flag_test_results(matrix, report), len(self.ported_names))
+            contents = matrix.read_text(encoding="utf-8")
+            for identifier in identifiers:
+                self.assertIn(
+                    f"| `{identifier}` | Rust unit/doc | ported | pass | pass | Coverage: cli-completion-option-tests |",
+                    contents,
+                )
 
 
 class Pcre2IntegrationResultTests(unittest.TestCase):

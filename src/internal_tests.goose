@@ -691,6 +691,100 @@ fn test_json_always_begin_end_no_match() {
     print("JSONTEST always_begin_end_no_match\n");
 }
 
+fn cli_option_word_at(position: i64) -> const u8[:], i64 {
+    var end = position;
+    while end < GENERATED_OPTION_WORDS.len && GENERATED_OPTION_WORDS[end] != ' ' {
+        end += 1;
+    }
+    return GENERATED_OPTION_WORDS[position..end], end + 1;
+}
+
+fn cli_option_byte_is_alphanumeric(byte: u8) -> bool {
+    return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') || (byte >= '0' && byte <= '9');
+}
+
+fn fail_cli_flag_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal CLI flag metadata test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn test_generated_long_option_names_ascii() {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word.len >= 2 && word[..2] == "--" {
+            if word.len < 4 {
+                fail_cli_flag_test("longs_all_ascii_alphanumeric", "long option has fewer than two name characters");
+            }
+            for index in 2..word.len {
+                let byte = word[index];
+                if !cli_option_byte_is_alphanumeric(byte) && byte != '-' {
+                    fail_cli_flag_test("longs_all_ascii_alphanumeric", "long option contains a non-ASCII name character");
+                }
+            }
+        }
+        position = next;
+    }
+    print("FLAGTEST longs_all_ascii_alphanumeric\n");
+}
+
+fn test_generated_long_option_names_unique() {
+    var position = 0;
+    var has_no_sort_files = false;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word.len >= 2 && word[..2] == "--" {
+            if word == "--no-sort-files" { has_no_sort_files = true; }
+            var previous_position = 0;
+            while previous_position < position {
+                let previous, previous_next = cli_option_word_at(previous_position);
+                if previous == word {
+                    fail_cli_flag_test("longs_no_duplicates", "completion list repeats a long option");
+                }
+                previous_position = previous_next;
+            }
+        }
+        position = next;
+    }
+    if !has_no_sort_files {
+        fail_cli_flag_test("longs_no_duplicates", "completion word list omits --no-sort-files");
+    }
+    print("FLAGTEST longs_no_duplicates\n");
+}
+
+fn test_generated_short_option_names_ascii() {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word.len >= 2 && word[0] == '-' && word[1] != '-' {
+            if word.len != 2 || (!cli_option_byte_is_alphanumeric(word[1]) && word[1] != '.') {
+                fail_cli_flag_test("shorts_all_ascii_alphanumeric", "short option is not one ASCII alphanumeric or dot character");
+            }
+        }
+        position = next;
+    }
+    print("FLAGTEST shorts_all_ascii_alphanumeric\n");
+}
+
+fn test_generated_short_option_names_unique() {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word.len >= 2 && word[0] == '-' && word[1] != '-' {
+            var previous_position = 0;
+            while previous_position < position {
+                let previous, previous_next = cli_option_word_at(previous_position);
+                if previous == word {
+                    fail_cli_flag_test("shorts_no_duplicates", "completion list repeats a short option");
+                }
+                previous_position = previous_next;
+            }
+        }
+        position = next;
+    }
+    print("FLAGTEST shorts_no_duplicates\n");
+}
+
 fn require_searcher_binary_result(
     id: const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
@@ -2171,6 +2265,10 @@ fn main() {
     test_escape_api_cases();
     test_printer_escape_path();
     test_json_always_begin_end_no_match();
+    test_generated_long_option_names_ascii();
+    test_generated_long_option_names_unique();
+    test_generated_short_option_names_ascii();
+    test_generated_short_option_names_unique();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

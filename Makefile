@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-internals clean-test-internal-scratch test-parallel-search test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases record-glob-internal-tests record-glob-internal-test-results record-ignore-internal-tests record-ignore-internal-test-results record-line-helper-internal-tests record-matcher-api-tests record-pcre2-wrapper-tests record-searcher-binary-tests record-file-type-api-tests record-escape-api-tests record-printer-path-tests record-json-printer-tests record-json-printer-test-results plan-clean-upstream-test-scratch clean-upstream-test-scratch
+.PHONY: help goose goose-version goose-help build build-32 run test test-32 test-internals clean-test-internal-scratch test-parallel-search test-upstream-matrix format format-check unicode-casefold-table unicode-general-category-table check-unicode-general-category-table unicode-binary-property-table check-unicode-binary-property-table unicode-script-properties check-unicode-script-properties benchmark benchmark-compare clean plan-source-prune apply-source-prune clean-prune-scratch install-upstream-rust-toolchain upstream-test-matrix refresh-upstream-test-matrix check-upstream-test-matrix upstream-test-codecs upstream-integration-test upstream-pcre2-integration-test upstream-integration-32-test upstream-pcre2-integration-32-test upstream-workspace-test generate-upstream-default-types check-upstream-default-types generate-upstream-glob-cases upstream-glob-port-test record-upstream-glob-port-cases record-glob-internal-tests record-glob-internal-test-results record-ignore-internal-tests record-ignore-internal-test-results record-line-helper-internal-tests record-matcher-api-tests record-pcre2-wrapper-tests record-searcher-binary-tests record-file-type-api-tests record-escape-api-tests record-printer-path-tests record-json-printer-tests record-json-printer-test-results record-cli-flag-tests record-cli-flag-test-results plan-clean-upstream-test-scratch clean-upstream-test-scratch
 
 # Goose toolchain and app commands
 help:
@@ -29,6 +29,7 @@ help:
 	@printf '%s\n' '  make record-escape-api-tests  Run and record byte escape/unescape cases in the upstream matrix'
 	@printf '%s\n' '  make record-printer-path-tests  Run and record terminal path escaping in the upstream matrix'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
+	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
 
 goose-version:
 	@bash scripts/gripgrep.sh version
@@ -258,6 +259,14 @@ record-json-printer-tests:
 
 record-json-printer-test-results:
 	@python3 scripts/upstream_test_matrix.py record-json-printer-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_JSON_PRINTER_REPORT)"
+
+UPSTREAM_CLI_FLAG_REPORT ?= build/upstream_cli_flag_results.log
+record-cli-flag-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_CLI_FLAG_REPORT))" bash scripts/test-internals.sh
+	@$(MAKE) --no-print-directory record-cli-flag-test-results
+
+record-cli-flag-test-results:
+	@python3 scripts/upstream_test_matrix.py record-cli-flag-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_CLI_FLAG_REPORT)"
 
 plan-clean-upstream-test-scratch:
 	@python3 scripts/upstream_test_matrix.py plan-clean --scratch "$(UPSTREAM_TEST_SCRATCH)"
