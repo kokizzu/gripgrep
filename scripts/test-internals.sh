@@ -63,12 +63,23 @@ mkfifo "$TASK_TMP/fixtures/walk/fifo"
 make -C "$ROOT" goose ARGS="build src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
 if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
-    rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF) ' "$output" | rg -v '^$'
+    rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST) ' "$output" | rg -v '^$'
     exit 1
 fi
+line_step_output="$TASK_TMP/line-step-invalid-position"
+if (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests" --test-line-step-past-end) > "$line_step_output" 2>&1; then
+    printf 'Expected line-step past-end validation to fail.\n' >&2
+    exit 1
+fi
+if ! rg -x 'LINESTEP_REJECTED_INVALID_POSITION' "$line_step_output" >/dev/null; then
+    printf 'Line-step past-end test failed for an unexpected reason:\n' >&2
+    cat "$line_step_output" >&2
+    exit 1
+fi
+printf '%s\n' 'LINETEST lines::line_step_advance_to_past_end' >> "$output"
 report_path=${INTERNAL_TEST_REPORT:-${GLOB_INTERNAL_TEST_REPORT:-}}
 if [[ -n "$report_path" ]]; then
     mkdir -p "$(dirname "$report_path")"
     cp "$output" "$report_path"
 fi
-rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF) ' "$output" | rg -v '^$'
+rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST) ' "$output" | rg -v '^$'

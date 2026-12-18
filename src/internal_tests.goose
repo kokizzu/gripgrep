@@ -3,6 +3,102 @@ import .gripgrep;
 
 extern fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32;
 
+struct LineTestStep { LineTerm: u8, Pos: i64, End: i64 }
+struct LineTestRange { Start: i64, End: i64 }
+
+fn fail_line_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal line helper test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_line_test(id: const u8[:]) {
+    print(str("LINETEST ", id, "\n"));
+}
+
+fn line_step_new(line_term: u8, start: i64, end: i64) -> LineTestStep {
+    return LineTestStep { LineTerm: line_term, Pos: start, End: end };
+}
+
+fn line_step_next(step: LineTestStep&, bytes: const u8[:]) -> i64, i64, bool {
+    if step.Pos < 0 || step.End < step.Pos || step.End > bytes.len {
+        return 0, 0, false;
+    }
+    let start = step.Pos;
+    for index in step.Pos..step.End {
+        if bytes[index] == step.LineTerm {
+            step.Pos = index + 1;
+            return start, step.Pos, true;
+        }
+    }
+    if step.Pos < step.End {
+        step.Pos = step.End;
+        return start, step.End, true;
+    }
+    return 0, 0, false;
+}
+
+fn line_step_advance_to(step: LineTestStep&, position: i64) {
+    if position < 0 || position > step.End {
+        print("LINESTEP_REJECTED_INVALID_POSITION\n");
+        exit(1);
+    }
+    step.Pos = position;
+}
+
+fn collect_line_step_ranges(step: LineTestStep&, bytes: const u8[:], ranges: LineTestRange[>..]&) {
+    while true {
+        let start, end, found = line_step_next(step, bytes);
+        if !found { break; }
+        ranges.push(LineTestRange { Start: start, End: end });
+    }
+}
+
+fn line_count(bytes: const u8[:], line_term: u8) -> i64 {
+    var count = 0;
+    for index in bytes.len {
+        if bytes[index] == line_term { count += 1; }
+    }
+    return count;
+}
+
+fn line_locate(bytes: const u8[:], line_term: u8, range_start: i64, range_end: i64) -> i64, i64 {
+    var line_start = 0;
+    for index in 0..range_start {
+        if bytes[index] == line_term { line_start = index + 1; }
+    }
+    if range_end > line_start && bytes[range_end - 1] == line_term {
+        return line_start, range_end;
+    }
+    for index in range_end..bytes.len {
+        if bytes[index] == line_term { return line_start, index + 1; }
+    }
+    return line_start, bytes.len;
+}
+
+fn require_line_range(id: const u8[:], actual_start: i64, actual_end: i64, expected_start: i64, expected_end: i64) {
+    if actual_start != expected_start || actual_end != expected_end {
+        var detail: u8[>..] = [];
+        detail.append("expected=");
+        format_int(detail, expected_start);
+        detail.append("..");
+        format_int(detail, expected_end);
+        detail.append(" actual=");
+        format_int(detail, actual_start);
+        detail.append("..");
+        format_int(detail, actual_end);
+        fail_line_test(id, detail);
+    }
+}
+
+fn require_line_ranges_equal(id: const u8[:], left: const LineTestRange[:], right: const LineTestRange[:]) {
+    if left.len != right.len { fail_line_test(id, "range counts differ"); }
+    for index in left.len {
+        if left[index].Start != right[index].Start || left[index].End != right[index].End {
+            fail_line_test(id, "line ranges differ");
+        }
+    }
+}
+
 fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
     let value, ok = json::as_string(json::member(node, key));
     if !ok { return ""; }
@@ -995,7 +1091,120 @@ fn test_glob_fixture() {
     print(str("upstream glob semantic cases passed: ", tested + adapted_regex_output_only, "; regex-output-only cases adapted to behavior: ", adapted_regex_output_only, "\n"));
 }
 
+fn test_line_count() {
+    const ID = "lines::line_count";
+    if line_count("", '\n') != 0 || line_count("\n", '\n') != 1
+        || line_count("\n\n", '\n') != 2 || line_count("a\nb\nc", '\n') != 2 {
+        fail_line_test(ID, "line terminator count differed from the upstream cases");
+    }
+    record_line_test(ID);
+}
+
+fn check_line_locate(id: const u8[:], text: const u8[:], start: i64, end: i64, expected_start: i64, expected_end: i64) {
+    let actual_start, actual_end = line_locate(text, '\n', start, end);
+    require_line_range(id, actual_start, actual_end, expected_start, expected_end);
+}
+
+fn test_line_locate() {
+    const ID = "lines::line_locate";
+    const SHERLOCK = "For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\nbe, to a very large extent, the result of luck. Sherlock Holmes\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.";
+    var ranges: LineTestRange[>..] = [];
+    var step = line_step_new('\n', 0, SHERLOCK.len);
+    collect_line_step_ranges(step, SHERLOCK, ranges);
+    if ranges.len != 6 { fail_line_test(ID, "expected six Sherlock lines"); }
+    for index in [0, 5] {
+        let line = ranges[index];
+        check_line_locate(ID, SHERLOCK, line.Start, line.End, line.Start, line.End);
+        check_line_locate(ID, SHERLOCK, line.Start + 1, line.End, line.Start, line.End);
+        check_line_locate(ID, SHERLOCK, line.End - 1, line.End, line.Start, line.End);
+        let next_index = if index == 0 { 1 } else { 5 };
+        let expected = ranges[next_index];
+        check_line_locate(ID, SHERLOCK, line.End, line.End, expected.Start, expected.End);
+    }
+    record_line_test(ID);
+}
+
+fn test_line_locate_weird() {
+    const ID = "lines::line_locate_weird";
+    check_line_locate(ID, "", 0, 0, 0, 0);
+    check_line_locate(ID, "\n", 0, 1, 0, 1);
+    check_line_locate(ID, "\n", 1, 1, 1, 1);
+    check_line_locate(ID, "\n\n", 0, 0, 0, 1);
+    check_line_locate(ID, "\n\n", 0, 1, 0, 1);
+    check_line_locate(ID, "\n\n", 1, 1, 1, 2);
+    check_line_locate(ID, "\n\n", 1, 2, 1, 2);
+    check_line_locate(ID, "\n\n", 2, 2, 2, 2);
+    check_line_locate(ID, "a\nb\nc", 0, 1, 0, 2);
+    check_line_locate(ID, "a\nb\nc", 1, 2, 0, 2);
+    check_line_locate(ID, "a\nb\nc", 2, 3, 2, 4);
+    check_line_locate(ID, "a\nb\nc", 3, 4, 2, 4);
+    check_line_locate(ID, "a\nb\nc", 4, 5, 4, 5);
+    check_line_locate(ID, "a\nb\nc", 5, 5, 4, 5);
+    record_line_test(ID);
+}
+
+fn test_line_iter_empty() {
+    const ID = "lines::line_iter_empty";
+    var step = line_step_new('\n', 0, 0);
+    let _, _, found = line_step_next(step, "abc");
+    if found { fail_line_test(ID, "empty step yielded a line"); }
+    record_line_test(ID);
+}
+
+fn test_line_step_advance_to() {
+    const ID = "lines::line_step_advance_to";
+    const TEXT = "abc\nxyz\nfoo\n";
+    var step = line_step_new('\n', 0, TEXT.len);
+    let start, end, found = line_step_next(step, TEXT);
+    if !found { fail_line_test(ID, "initial line was missing"); }
+    require_line_range(ID, start, end, 0, 4);
+    line_step_advance_to(step, 5);
+    let start2, end2, found2 = line_step_next(step, TEXT);
+    if !found2 { fail_line_test(ID, "line after forward advance was missing"); }
+    require_line_range(ID, start2, end2, 5, 8);
+    line_step_advance_to(step, 1);
+    var ranges: LineTestRange[>..] = [];
+    collect_line_step_ranges(step, TEXT, ranges);
+    if ranges.len != 3 { fail_line_test(ID, "backward advance returned the wrong number of lines"); }
+    require_line_range(ID, ranges[0].Start, ranges[0].End, 1, 4);
+    require_line_range(ID, ranges[1].Start, ranges[1].End, 4, 8);
+    require_line_range(ID, ranges[2].Start, ranges[2].End, 8, 12);
+    record_line_test(ID);
+}
+
+fn test_line_step_advance_to_matches_new() {
+    const ID = "lines::line_step_advance_to_matches_new";
+    const TEXT = "a\n\nbc\nd";
+    for start in 0..TEXT.len + 1 {
+        for end in start..TEXT.len + 1 {
+            for consumed in 0..6 {
+                for position in 0..end + 1 {
+                    var moved = line_step_new('\n', start, end);
+                    for _ in 0..consumed {
+                        let _, _, _ = line_step_next(moved, TEXT);
+                    }
+                    line_step_advance_to(moved, position);
+                    var fresh = line_step_new('\n', position, end);
+                    var moved_ranges: LineTestRange[>..] = [];
+                    var fresh_ranges: LineTestRange[>..] = [];
+                    collect_line_step_ranges(moved, TEXT, moved_ranges);
+                    collect_line_step_ranges(fresh, TEXT, fresh_ranges);
+                    require_line_ranges_equal(ID, moved_ranges, fresh_ranges);
+                }
+            }
+        }
+    }
+    record_line_test(ID);
+}
+
 fn main() {
+    let cli_argv = args();
+    if cli_argv.len == 2 && cli_argv[1] == "--test-line-step-past-end" {
+        var step = line_step_new('\n', 4, 8);
+        line_step_advance_to(step, 9);
+        print("LINESTEP_ACCEPTED_INVALID_POSITION\n");
+        exit(0);
+    }
     if lower_ascii('A') != 'a' || lower_ascii('z') != 'z' {
         print("internal Goose test import failed\n");
         exit(1);
@@ -1017,5 +1226,11 @@ fn main() {
     test_ignore_override_paths();
     test_ignore_walker_semantics();
     test_ignore_root_precondition();
+    test_line_count();
+    test_line_locate();
+    test_line_locate_weird();
+    test_line_iter_empty();
+    test_line_step_advance_to();
+    test_line_step_advance_to_matches_new();
     print("internal Goose tests passed\n");
 }

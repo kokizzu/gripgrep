@@ -47,7 +47,7 @@ COVERAGE_DESCRIPTIONS = {
     "regex-literal-internals": "Internal-only: grep_regex::literal::InnerLiterals tests assert the exact mandatory-literal sequences and extraction heuristics used by ripgrep's private prefilter optimization. The Goose CLI exposes no extracted-sequence API; regex match behavior is covered by regex-matching, and performance is evaluated by the comparative benchmark.",
     "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization; line_terminator_error checks RegexMatcherBuilder construction. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
     "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases.",
-    "line-helper-internals": "Internal-only: upstream count/locate helpers and LineStep tests directly inspect private byte ranges, arbitrary iterator offsets, and panic behavior for invalid offsets. Goose exposes file search rather than these library helpers; observable splitting, match-line reporting, and before-context behavior is covered by scripts/test.sh.",
+    "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
     "searcher-glue-internals": "Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed.",
     "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
     "pcre2-wrapper": "Internal-only: Rust PCRE2 FFI types and lifecycle are not Goose APIs. User-visible PCRE2 selection, hybrid fallback, captures, and search behavior are checked through the CLI and all 387 optional PCRE2 integration rows.",
@@ -71,7 +71,7 @@ INTERNAL_ONLY_COVERAGE = {
     "pcre2-wrapper", "test-helper",
     "matcher-api", "decompression-matcher-internals", "json-printer-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
-    "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
+    "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "file-type-api-internals", "cli-flag-metadata-internals",
 }
 CLI_FLAG_METADATA_INTERNAL_TESTS = {
@@ -289,7 +289,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
         if name in LINE_BUFFER_INTERNAL_TESTS:
             return "line-buffer-internals"
         if name in LINE_HELPER_INTERNAL_TESTS:
-            return "line-helper-internals"
+            return "line-helper-tests"
         if name in SEARCHER_GLUE_INTERNAL_TESTS:
             return "searcher-glue-internals"
         if name in SEARCHER_CONFIG_INTERNAL_TESTS:
@@ -1043,6 +1043,65 @@ def update_ignore_internal_test_results(
     return ported, difference_count
 
 
+def line_helper_internal_test_result_key(identifier: str) -> str:
+    target, separator, name = identifier.partition("]::")
+    if not separator or "[grep_searcher-" not in target or not name.startswith("lines::tests::"):
+        raise ValueError(f"unrecognized line helper unit test ID: {identifier}")
+    return f"lines::{name.removeprefix('lines::tests::')}"
+
+
+def update_line_helper_internal_test_results(
+    output: Path, report: Path, *, expected_count: int = 7
+) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    observed = [
+        line.removeprefix("LINETEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("LINETEST ")
+    ]
+    if len(set(observed)) != len(observed):
+        raise ValueError("line helper Goose report contains duplicate test IDs")
+
+    target_rows: dict[str, str] = {}
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None or unit_doc_coverage_key(identifier) != "line-helper-tests":
+            continue
+        test_key = line_helper_internal_test_result_key(identifier)
+        if test_key in target_rows:
+            raise ValueError(f"duplicate line helper Goose result key: {test_key}")
+        target_rows[test_key] = identifier
+
+    if len(target_rows) != expected_count:
+        raise ValueError(f"expected {expected_count} line helper test rows, found {len(target_rows)}")
+    missing = set(target_rows) - set(observed)
+    if missing:
+        raise ValueError(f"line helper Goose tests did not report {len(missing)} upstream IDs: {sorted(missing)}")
+    unknown = set(observed) - set(target_rows)
+    if unknown:
+        raise ValueError(f"line helper Goose report contains unknown upstream IDs: {sorted(unknown)}")
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        identifier = row_id(line)
+        if identifier not in target_rows.values():
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: line-helper-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(target_rows)
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1467,7 +1526,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1510,6 +1569,11 @@ def main() -> int:
             raise ValueError("ignore internal results can only be recorded for the pinned ripgrep revision")
         ported, differences = update_ignore_internal_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose ignore internal tests: {ported} ported and passing, {differences} expected differences.")
+    elif args.mode == "record-line-helper-internal-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("line helper results can only be recorded for the pinned ripgrep revision")
+        ported = update_line_helper_internal_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose line helper tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":

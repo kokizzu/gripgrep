@@ -16,6 +16,7 @@ from scripts.upstream_test_matrix import (
     update_glob_internal_test_results,
     update_glob_port_results,
     update_ignore_internal_test_results,
+    update_line_helper_internal_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -389,6 +390,48 @@ class IgnoreInternalTestResultTests(unittest.TestCase):
                 update_ignore_internal_test_results(matrix, report, expected_count=1)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
+
+class LineHelperInternalTestResultTests(unittest.TestCase):
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = [
+            "| `unittests src/lib.rs [grep_searcher-test]::lines::tests::line_count` | Rust unit/doc | pending | not-run | not-run | Coverage: line-helper-tests |",
+            "| `unittests src/lib.rs [grep_searcher-test]::lines::tests::line_step_advance_to` | Rust unit/doc | pending | not-run | not-run | Coverage: line-helper-tests |",
+        ]
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"line-helper-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_only_reported_line_helper_rows_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-line-helper-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(
+                "LINETEST lines::line_count\n"
+                "LINETEST lines::line_step_advance_to\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_line_helper_internal_test_results(matrix, report, expected_count=2), 2)
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: line-helper-tests |"), 2)
+
+    def test_missing_line_helper_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-line-helper-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("LINETEST lines::line_count\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_line_helper_internal_test_results(matrix, report, expected_count=2)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -528,7 +571,7 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "line-buffer-internals"
                 )
 
-    def test_line_helper_private_cases_map_to_internal_coverage(self) -> None:
+    def test_line_helper_private_cases_map_to_goose_tests(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
             "::lines::tests::"
@@ -545,7 +588,7 @@ class UnitDocResultTests(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
-                    unit_doc_coverage_key(prefix + name), "line-helper-internals"
+                    unit_doc_coverage_key(prefix + name), "line-helper-tests"
                 )
 
     def test_searcher_glue_private_cases_map_to_internal_coverage(self) -> None:
