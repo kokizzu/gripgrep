@@ -19,6 +19,14 @@ record-line-helper-internal-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_LINE_HELPER_INTERNAL_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-line-helper-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_LINE_HELPER_INTERNAL_REPORT)"
 
+UPSTREAM_LINE_BUFFER_INTERNAL_REPORT ?= build/upstream_line_buffer_internal_results.log
+record-line-buffer-internal-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_LINE_BUFFER_INTERNAL_REPORT))" bash scripts/test-internals.sh
+	@$(MAKE) --no-print-directory record-line-buffer-internal-test-results
+
+record-line-buffer-internal-test-results:
+	@python3 scripts/upstream_test_matrix.py record-line-buffer-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_LINE_BUFFER_INTERNAL_REPORT)"
+
 UPSTREAM_MATCHER_API_REPORT ?= build/upstream_matcher_api_results.log
 record-matcher-api-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_MATCHER_API_REPORT))" bash scripts/test-internals.sh

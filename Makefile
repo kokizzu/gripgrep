@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results
+.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -42,6 +42,8 @@ help:
 	@printf '%s\n' '  make record-regex-literal-tests  Run and record all 14 Goose regex literal parity groups'
 	@printf '%s\n' '  make record-regex-matcher-tests  Run and record the five Goose regex matcher parity groups'
 	@printf '%s\n' '  make record-regex-matcher-test-results  Apply a captured regex matcher report to the upstream matrix'
+	@printf '%s\n' '  make record-line-buffer-internal-tests  Run and record the 11 Goose line-buffer parity cases'
+	@printf '%s\n' '  make record-line-buffer-internal-test-results  Apply a captured line-buffer report to the upstream matrix'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
 	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
 

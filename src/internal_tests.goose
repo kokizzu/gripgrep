@@ -4,6 +4,7 @@ import .process;
 import .gripgrep;
 import .regex_literals;
 import .regex_matcher_internals;
+import .line_buffer_internals;
 
 fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32 {
     const PREFIX = "fixtures/";
@@ -1269,6 +1270,219 @@ fn test_line_buffer_binary_quit3() {
 fn test_line_buffer_binary_quit4() {
     const ID = "line_buffer::tests::buffer_binary_quit4";
     require_line_buffer_binary_search_result(ID, "homer\nlisa\nmaggie\x00\n", false, 17, 17, 1);
+}
+
+fn fail_line_buffer_internal_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal line buffer test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_line_buffer_internal_test(id: const u8[:]) {
+    print(str("LINEBUFFERTEST ", id, "\n"));
+}
+
+fn line_buffer_test_consume_all(reader: GooseLineBuffer&) {
+    let current = line_buffer_view(reader);
+    line_buffer_consume(reader, current.len);
+}
+
+fn test_line_buffer_zero_capacity() {
+    const ID = "line_buffer::tests::buffer_zero_capacity";
+    const INPUT = "homer\nlisa\nmaggie";
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, INPUT, 0, -1, 0, 0);
+    if line_buffer_view(reader).len != 0 { fail_line_buffer_internal_test(ID, "new reader was not empty"); }
+    var collected: u8[>..] = [];
+    while true {
+        let status = line_buffer_fill(reader);
+        if status == 0 { break; }
+        if status < 0 { fail_line_buffer_internal_test(ID, "eager zero-capacity growth returned an error"); }
+        collected.append(line_buffer_view(reader));
+        line_buffer_test_consume_all(reader);
+    }
+    if collected != INPUT { fail_line_buffer_internal_test(ID, "zero-capacity reader changed input bytes"); }
+    if reader.AbsoluteOffset != INPUT.len { fail_line_buffer_internal_test(ID, "final absolute offset differed"); }
+    if reader.BinaryOffset != -1 { fail_line_buffer_internal_test(ID, "unexpected binary offset"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn test_line_buffer_small_capacity() {
+    const ID = "line_buffer::tests::buffer_small_capacity";
+    const INPUT = "homer\nlisa\nmaggie";
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, INPUT, 1, -1, 0, 0);
+    var collected: u8[>..] = [];
+    while true {
+        let status = line_buffer_fill(reader);
+        if status == 0 { break; }
+        if status < 0 { fail_line_buffer_internal_test(ID, "eager one-byte growth returned an error"); }
+        collected.append(line_buffer_view(reader));
+        line_buffer_test_consume_all(reader);
+    }
+    if collected != INPUT { fail_line_buffer_internal_test(ID, "small-capacity reader changed input bytes"); }
+    if reader.AbsoluteOffset != INPUT.len { fail_line_buffer_internal_test(ID, "final absolute offset differed"); }
+    if reader.BinaryOffset != -1 { fail_line_buffer_internal_test(ID, "unexpected binary offset"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn test_line_buffer_limited_capacity1() {
+    const ID = "line_buffer::tests::buffer_limited_capacity1";
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, "homer\nlisa\nmaggie", 1, 5, 0, 0);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "homer\n" {
+        fail_line_buffer_internal_test(ID, "first bounded fill differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "lisa\n" {
+        fail_line_buffer_internal_test(ID, "second bounded fill differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != -1 || line_buffer_view(reader) != "m" {
+        fail_line_buffer_internal_test(ID, "bounded long-line error or retained prefix differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "aggie" {
+        fail_line_buffer_internal_test(ID, "reader did not continue after consuming the retained prefix");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 0 { fail_line_buffer_internal_test(ID, "expected EOF after the final partial line"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn test_line_buffer_limited_capacity2() {
+    const ID = "line_buffer::tests::buffer_limited_capacity2";
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, "homer\nlisa\nmaggie", 1, 6, 0, 0);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "homer\n" {
+        fail_line_buffer_internal_test(ID, "first bounded fill differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "lisa\n" {
+        fail_line_buffer_internal_test(ID, "second bounded fill differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != "maggie" {
+        fail_line_buffer_internal_test(ID, "exactly fitting final line was not returned");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 0 { fail_line_buffer_internal_test(ID, "expected EOF after exact-fit final line"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn test_line_buffer_limited_capacity3() {
+    const ID = "line_buffer::tests::buffer_limited_capacity3";
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, "homer\nlisa\nmaggie", 1, 0, 0, 0);
+    if line_buffer_fill(reader) != -1 { fail_line_buffer_internal_test(ID, "zero extra allocation did not fail"); }
+    if line_buffer_view(reader).len != 0 { fail_line_buffer_internal_test(ID, "failed initial fill exposed bytes"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn test_line_buffer_binary_quit5() {
+    const ID = "line_buffer::tests::buffer_binary_quit5";
+    var input: u8[>..] = [];
+    input.append("For the Doctor Watsons of this world, as opposed to the Sherlock\n");
+    input.append("Holmeses, success in the province of detective work must always\n");
+    input.append("be, to a very large extent, the result of luck. Sherlock Holmes\n");
+    input.append("can extract a clew from a wisp of straw or a flake of cigar ash;\n");
+    input.append("but Doctor Watson has to have it taken out for him and dusted,\n");
+    input.append("and exhibited clearly, with a label attached.");
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, input, 65536, -1, 1, 'u');
+    if line_buffer_view(reader).len != 0 { fail_line_buffer_internal_test(ID, "new reader was not empty"); }
+    if line_buffer_fill(reader) != 1 { fail_line_buffer_internal_test(ID, "custom marker did not return the safe prefix"); }
+    var expected: u8[>..] = [];
+    expected.append("For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, s");
+    if line_buffer_view(reader) != expected { fail_line_buffer_internal_test(ID, "custom marker prefix differed"); }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 0 { fail_line_buffer_internal_test(ID, "quit mode did not stop at the marker"); }
+    if reader.AbsoluteOffset != 76 || reader.BinaryOffset != 76 {
+        fail_line_buffer_internal_test(ID, "custom marker offsets differed");
+    }
+    if input[76] != 'u' { fail_line_buffer_internal_test(ID, "pinned marker byte moved"); }
+    record_line_buffer_internal_test(ID);
+}
+
+fn require_line_buffer_convert(
+    id: const u8[:], input: const u8[:], expected: const u8[:], expected_binary_offset: i64,
+) {
+    var reader = GooseLineBuffer { .. };
+    line_buffer_init(reader, input, 65536, -1, 2, 0);
+    if line_buffer_view(reader).len != 0 { fail_line_buffer_internal_test(id, "new reader was not empty"); }
+    if line_buffer_fill(reader) != 1 || line_buffer_view(reader) != expected {
+        fail_line_buffer_internal_test(id, "converted buffer bytes differed");
+    }
+    line_buffer_test_consume_all(reader);
+    if line_buffer_fill(reader) != 0 { fail_line_buffer_internal_test(id, "converted reader did not reach EOF"); }
+    if reader.AbsoluteOffset != input.len {
+        fail_line_buffer_internal_test(id, "converted reader absolute offset differed");
+    }
+    if reader.BinaryOffset != expected_binary_offset {
+        fail_line_buffer_internal_test(id, "first converted-byte offset differed");
+    }
+    record_line_buffer_internal_test(id);
+}
+
+fn test_line_buffer_binary_convert1() {
+    require_line_buffer_convert(
+        "line_buffer::tests::buffer_binary_convert1", "homer\nli\x00sa\nmaggie\n",
+        "homer\nli\nsa\nmaggie\n", 8,
+    );
+}
+
+fn test_line_buffer_binary_convert2() {
+    require_line_buffer_convert(
+        "line_buffer::tests::buffer_binary_convert2", "\x00homer\nlisa\nmaggie\n",
+        "\nhomer\nlisa\nmaggie\n", 0,
+    );
+}
+
+fn test_line_buffer_binary_convert3() {
+    const INPUT = "homer\nlisa\nmaggie\n\x00";
+    require_line_buffer_convert(
+        "line_buffer::tests::buffer_binary_convert3", INPUT,
+        "homer\nlisa\nmaggie\n\n", INPUT.len - 1,
+    );
+}
+
+fn test_line_buffer_binary_convert4() {
+    const INPUT = "homer\nlisa\nmaggie\x00\n";
+    require_line_buffer_convert(
+        "line_buffer::tests::buffer_binary_convert4", INPUT,
+        "homer\nlisa\nmaggie\n\n", INPUT.len - 2,
+    );
+}
+
+fn test_line_buffer_replace() {
+    const ID = "line_buffer::tests::replace";
+    var bytes: u8[>..] = [];
+    var result: i64 = 0;
+
+    bytes = [];
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "" || result != -1 { fail_line_buffer_internal_test(ID, "empty source case differed"); }
+    bytes = []; bytes.append("a");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'a', 'a');
+    if bytes != "a" || result != -1 { fail_line_buffer_internal_test(ID, "identical replacement case differed"); }
+    bytes = []; bytes.append("a");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "a" || result != -1 { fail_line_buffer_internal_test(ID, "missing byte case differed"); }
+    bytes = []; bytes.append("abc");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "azc" || result != 1 { fail_line_buffer_internal_test(ID, "single-byte replacement case differed"); }
+    bytes = []; bytes.append("abb");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "azz" || result != 1 { fail_line_buffer_internal_test(ID, "adjacent-byte replacement case differed"); }
+    bytes = []; bytes.append("aba");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'a', 'z');
+    if bytes != "zbz" || result != 0 { fail_line_buffer_internal_test(ID, "separated-byte replacement case differed"); }
+    bytes = []; bytes.append("bbb");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "zzz" || result != 0 { fail_line_buffer_internal_test(ID, "all-byte replacement case differed"); }
+    bytes = []; bytes.append("bac");
+    result = line_buffer_replace_bytes(bytes, 0, bytes.len, 'b', 'z');
+    if bytes != "zac" || result != 0 { fail_line_buffer_internal_test(ID, "first-byte replacement case differed"); }
+    record_line_buffer_internal_test(ID);
 }
 
 fn pcre2_test_options(options: SearchOptions&, pattern: const u8[:]) {
@@ -2822,6 +3036,17 @@ fn main() {
     test_line_buffer_binary_quit2();
     test_line_buffer_binary_quit3();
     test_line_buffer_binary_quit4();
+    test_line_buffer_zero_capacity();
+    test_line_buffer_small_capacity();
+    test_line_buffer_limited_capacity1();
+    test_line_buffer_limited_capacity2();
+    test_line_buffer_limited_capacity3();
+    test_line_buffer_binary_quit5();
+    test_line_buffer_binary_convert1();
+    test_line_buffer_binary_convert2();
+    test_line_buffer_binary_convert3();
+    test_line_buffer_binary_convert4();
+    test_line_buffer_replace();
     test_empty_line1();
     test_empty_line2();
     test_empty_line3();

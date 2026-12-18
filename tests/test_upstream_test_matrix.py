@@ -19,6 +19,7 @@ from scripts.upstream_test_matrix import (
     update_glob_port_results,
     update_ignore_internal_test_results,
     update_line_helper_internal_test_results,
+    update_line_buffer_internal_test_results,
     update_matcher_api_test_results,
     update_pcre2_wrapper_test_results,
     update_searcher_binary_test_results,
@@ -1416,6 +1417,114 @@ class RegexMatcherInternalTestResultsTests(unittest.TestCase):
         self.assertNotIn("regex-matcher-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
         self.assertIn("32 assertions", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
         self.assertNotIn("Internal-only:", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
+
+
+class LineBufferInternalTestResultsTests(unittest.TestCase):
+    crate_prefix = "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+    names = (
+        "buffer_zero_capacity",
+        "buffer_small_capacity",
+        "buffer_limited_capacity1",
+        "buffer_limited_capacity2",
+        "buffer_limited_capacity3",
+        "buffer_binary_quit5",
+        "buffer_binary_convert1",
+        "buffer_binary_convert2",
+        "buffer_binary_convert3",
+        "buffer_binary_convert4",
+        "replace",
+    )
+
+    @classmethod
+    def identifiers(cls) -> list[str]:
+        return [f"{cls.crate_prefix}::line_buffer::tests::{name}" for name in cls.names]
+
+    @classmethod
+    def report_ids(cls) -> list[str]:
+        return [f"line_buffer::tests::{name}" for name in cls.names]
+
+    def make_matrix(self, path: Path) -> None:
+        path.write_text(
+            make_matrix(
+                DEFAULT_REF,
+                [],
+                set(),
+                [
+                    (self.crate_prefix, f"line_buffer::tests::{name}")
+                    for name in self.names
+                ],
+            ),
+            encoding="utf-8",
+        )
+
+    def test_matrix_maps_all_eleven_cases_to_portable_coverage(self) -> None:
+        self.assertEqual(len(self.identifiers()), 11)
+        for identifier in self.identifiers():
+            self.assertEqual(unit_doc_coverage_key(identifier), "line-buffer-internals")
+
+    def test_recorder_marks_all_eleven_cases_ported_and_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-line-buffer-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "line-buffer.log"
+            self.make_matrix(matrix)
+            report.write_text(
+                "".join(f"LINEBUFFERTEST {identifier}\n" for identifier in self.report_ids()),
+                encoding="utf-8",
+            )
+            self.assertEqual(update_line_buffer_internal_test_results(matrix, report), 11)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                contents.count("| Rust unit/doc | ported | pass | pass | Coverage: line-buffer-internals |"),
+                11,
+            )
+
+    def test_recorder_rejects_missing_duplicate_extra_or_unmapped_cases(self) -> None:
+        report_cases = (
+            self.report_ids()[:-1],
+            [*self.report_ids(), self.report_ids()[0]],
+            [*self.report_ids(), "line_buffer::tests::unexpected"],
+        )
+        for identifiers in report_cases:
+            with self.subTest(count=len(identifiers), last=identifiers[-1]):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-line-buffer-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "line-buffer.log"
+                    self.make_matrix(matrix)
+                    report.write_text(
+                        "".join(f"LINEBUFFERTEST {identifier}\n" for identifier in identifiers),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ValueError):
+                        update_line_buffer_internal_test_results(matrix, report)
+
+    def test_recorder_rejects_a_matrix_missing_a_pinned_case(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-line-buffer-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "line-buffer.log"
+            self.make_matrix(matrix)
+            matrix.write_text(
+                "\n".join(
+                    line for line in matrix.read_text(encoding="utf-8").splitlines()
+                    if self.identifiers()[0] not in line
+                ) + "\n",
+                encoding="utf-8",
+            )
+            report.write_text(
+                "".join(f"LINEBUFFERTEST {identifier}\n" for identifier in self.report_ids()),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                update_line_buffer_internal_test_results(matrix, report)
+
+    def test_line_buffer_coverage_is_not_left_internal_only(self) -> None:
+        self.assertNotIn("line-buffer-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
+        description = matrix_module.COVERAGE_DESCRIPTIONS["line-buffer-internals"]
+        self.assertIn("all 11 pinned", description)
+        self.assertIn("bounded-allocation errors", description)
+        self.assertNotIn("Internal-only:", description)
 
 
 if __name__ == "__main__":
