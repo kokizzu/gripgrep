@@ -789,7 +789,6 @@ class UnitDocResultTests(unittest.TestCase):
         )
         names = (
             "matcher::tests::candidate_lines",
-            "matcher::tests::line_terminator_error",
             "non_matching::tests::anchor",
             "non_matching::tests::dot",
             "non_matching::tests::literal",
@@ -800,6 +799,13 @@ class UnitDocResultTests(unittest.TestCase):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "regex-matcher-internals"
                 )
+
+    def test_regex_line_terminator_error_maps_to_cli_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::"
+            "matcher::tests::line_terminator_error"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "regex-matching")
 
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:

@@ -5842,6 +5842,28 @@ expect_documented_regex_boundary_difference upstream-regex-branch-local-word-bou
     $'foo bar\nbar foo\n' $'foo bar\nbar foo\n' '\bfoo|bar\b'
 expect_printer_input_result upstream-regex-matcher-line-terminator \
     $'abc\nxyz\n' 1 '' 'abc\sxyz'
+expect_printer_input_result upstream-regex-line-terminator-literal-error \
+    $'a\nz\n' 2 '' 'a\nz'
+expect_printer_input_result upstream-regex-line-terminator-hex-error \
+    $'a\nz\n' 2 '' 'a\x0az'
+expect_printer_input_result upstream-regex-line-terminator-unicode-error \
+    $'a\nz\n' 2 '' 'a\u{a}z'
+expect_printer_input_result upstream-regex-line-terminator-class-error \
+    $'a\nz\n' 2 '' '[\n]'
+expect_printer_input_result upstream-regex-line-terminator-class-hex-error \
+    $'a\nz\n' 2 '' '[\x0a]'
+expect_printer_input_result upstream-regex-line-terminator-mixed-class \
+    $'a\nz\n' 0 $'a\n' '[a\n]'
+expect_printer_input_result upstream-regex-line-terminator-escaped-backslash \
+    $'\\n\n' 0 $'\\n\n' '\\n'
+expect_printer_input_result upstream-regex-line-terminator-fixed-string \
+    $'a\\nz\n' 0 $'a\\nz\n' -F 'a\nz'
+expect_printer_input_result upstream-regex-line-terminator-multiline \
+    $'a\nz\n' 0 $'a\nz\n' --multiline 'a\nz'
+expect_printer_input_result upstream-regex-line-terminator-pcre2 \
+    $'a\nz\n' 1 '' -P 'a\nz'
+expect_printer_input_result upstream-regex-line-terminator-auto-hybrid \
+    $'a\nz\n' 1 '' --auto-hybrid-regex 'a\nz'
 expect_printer_input_result upstream-regex-matcher-multiline-terminator \
     $'abc\nxyz\n' 0 $'abc\nxyz\n' --multiline 'abc\sxyz'
 expect_printer_input_result upstream-regex-matcher-crlf-disabled \

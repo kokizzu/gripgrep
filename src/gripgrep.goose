@@ -9422,6 +9422,79 @@ fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
     return false;
 }
 
+fn regex_escape_is_linefeed(pattern: const u8[:], start: i64) -> bool {
+    if start + 1 >= pattern.len { return false; }
+    let escaped = pattern[start + 1];
+    if escaped == 'n' { return true; }
+    if escaped == 'u' {
+        let codepoint, _, valid = parse_unicode_regex_escape(pattern, start);
+        return valid && codepoint == 10;
+    }
+    if escaped != 'x' || start + 2 >= pattern.len { return false; }
+    let digits_start = start + 2;
+    if pattern[digits_start] == '{' {
+        var index = digits_start + 1;
+        var value = 0;
+        var digits = 0;
+        while index < pattern.len && pattern[index] != '}' {
+            let digit = hex_digit(pattern[index]);
+            if digit < 0 { return false; }
+            value = value * 16 + digit;
+            if value > 10 { return false; }
+            digits += 1;
+            index += 1;
+        }
+        return digits > 0 && index < pattern.len && pattern[index] == '}' && value == 10;
+    }
+    if digits_start + 1 >= pattern.len { return false; }
+    let high = hex_digit(pattern[digits_start]);
+    let low = hex_digit(pattern[digits_start + 1]);
+    return high >= 0 && low >= 0 && high * 16 + low == 10;
+}
+
+fn regex_class_set_contains_only_linefeed(pattern: const u8[:], start: i64, end: i64) -> bool {
+    var index = start;
+    var tokens: i64[>..] = [];
+    var valid = true;
+    unicode_class_parse_bracket_rpn(pattern, index, tokens, valid);
+    if !valid || index != end + 1 { return false; }
+    let ranges = unicode_class_evaluate_rpn(tokens, false);
+    return ranges.len == 2 && ranges[0] == 10 && ranges[1] == 10;
+}
+
+fn regex_pattern_contains_line_terminator_literal(pattern: const u8[:]) -> bool {
+    let body = regex_pattern_body(pattern);
+    var index = 0;
+    while index < body.len {
+        if body[index] == '\\' {
+            if regex_escape_is_linefeed(body, index) { return true; }
+            index += max(regex_escape_length(body, index), 1);
+        } else if body[index] == '[' {
+            let class_end = unicode_class_pattern_end(body, index);
+            if class_end < 0 { return false; }
+            var class_index = index + 1;
+            var has_linefeed_literal = false;
+            while class_index < class_end {
+                if body[class_index] == '\\' {
+                    if regex_escape_is_linefeed(body, class_index) { has_linefeed_literal = true; }
+                    class_index += max(regex_escape_length(body, class_index), 1);
+                } else {
+                    if body[class_index] == '\n' { has_linefeed_literal = true; }
+                    class_index += utf8_sequence_length(body, class_index);
+                }
+            }
+            if has_linefeed_literal
+                && regex_class_set_contains_only_linefeed(body, index, class_end) { return true; }
+            index = class_end + 1;
+        } else if body[index] == '\n' {
+            return true;
+        } else {
+            index += utf8_sequence_length(body, index);
+        }
+    }
+    return false;
+}
+
 fn regex_has_prefix_anchor(pattern: const u8[:]) -> bool {
     let body = regex_pattern_body(pattern);
     return body.len > 0 && body[0] == '^';
@@ -9573,6 +9646,14 @@ fn compile_pcre2_pattern(
 
 fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
     if options.FixedStrings { return regex::nothing(); }
+    if options.RegexEngine == REGEX_ENGINE_DEFAULT
+        && !options.Multiline && !options.NullData && !options.StopOnNonmatch
+        && regex_pattern_contains_line_terminator_literal(options.Pattern) {
+        compile_error.append(
+            "the literal \"\\n\" is not allowed in a regex; enable multiline mode with --multiline",
+        );
+        return regex::nothing();
+    }
     if options.RegexEngine == REGEX_ENGINE_PCRE2 {
         let pattern = pcre2_search_expression_pattern(options);
         options.Pcre2Handle = compile_pcre2_pattern(pattern, options, compile_error);
