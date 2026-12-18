@@ -48,8 +48,8 @@ COVERAGE_DESCRIPTIONS = {
     "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
     "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases.",
     "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
-    "searcher-glue-internals": "Internal-only: heap-limit error tests configure SearcherBuilder directly; binary tests distinguish private slice-reader and stream-reader scan boundaries, offsets, and byte counts; the chunked-reader case injects exact internal read boundaries; and scratch tests call a private lossy Sink API. Public binary, stream, and search-limit behavior is covered by the CLI suite where exposed.",
-    "searcher-binary-tests": "Goose internal tests call the production file-search path on NUL-at-start and match-before-NUL fixtures, then check binary offsets, bytes searched, and match counts. This ports the two corresponding Searcher glue cases without recreating ripgrep's private reader or sink APIs.",
+    "searcher-glue-internals": "Internal-only: the big-line error tests configure SearcherBuilder's private heap limit and assert errors for line and multiline searches; Goose exposes no equivalent heap-limit option or configured searcher API.",
+    "searcher-binary-tests": "Goose internal tests call production file search in JSON mode on NUL-at-start, match-before-NUL, and large files crossing the 64 KiB detection boundary, then check binary offsets, bytes searched, and matches. JSON may report a match on the partial line before NUL; this matches ripgrep's JSON behavior, while its lower-level Searcher KitchenSink test does not emit incomplete lines. The Rust tests' alternate private slice-reader path is not mirrored because Goose has no separate slice-reader adapter.",
     "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. PCRE2 FFI allocation details are intentionally not mirrored because the wrapper lifecycle is C-owned.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
@@ -101,10 +101,10 @@ LINE_HELPER_INTERNAL_TESTS = {
 }
 SEARCHER_GLUE_INTERNAL_TESTS = {
     "searcher::glue::tests::big_error_multi_line", "searcher::glue::tests::big_error_one_line",
-    "searcher::glue::tests::binary3", "searcher::glue::tests::binary4",
 }
 SEARCHER_BINARY_PORTED_TESTS = {
     "searcher::glue::tests::binary1", "searcher::glue::tests::binary2",
+    "searcher::glue::tests::binary3", "searcher::glue::tests::binary4",
 }
 SEARCHER_CONFIG_INTERNAL_TESTS = {
     "searcher::tests::config_error_heap_limit",
@@ -1224,7 +1224,7 @@ def update_pcre2_wrapper_test_results(
 
 
 def update_searcher_binary_test_results(
-    output: Path, report: Path, *, expected_count: int = 2
+    output: Path, report: Path, *, expected_count: int = 4
 ) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:

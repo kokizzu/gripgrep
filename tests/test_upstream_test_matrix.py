@@ -544,7 +544,7 @@ class Pcre2WrapperTestResultTests(unittest.TestCase):
 
 
 class SearcherBinaryTestResultTests(unittest.TestCase):
-    TEST_NAMES = ("binary1", "binary2")
+    TEST_NAMES = ("binary1", "binary2", "binary3", "binary4")
 
     def make_matrix(self, root: Path) -> Path:
         matrix = root / "matrix.md"
@@ -569,11 +569,11 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
             report.write_text("".join(
                 f"SEARCHBINARYTEST searcher::glue::tests::{name}\n" for name in self.TEST_NAMES
             ), encoding="utf-8")
-            self.assertEqual(update_searcher_binary_test_results(matrix, report), 2)
+            self.assertEqual(update_searcher_binary_test_results(matrix, report), 4)
             result = matrix.read_text(encoding="utf-8")
             self.assertEqual(
                 result.count("| Rust unit/doc | ported | pass | pass | Coverage: searcher-binary-tests |"),
-                2,
+                4,
             )
 
     def test_missing_searcher_binary_result_leaves_matrix_unchanged(self) -> None:
@@ -583,7 +583,7 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
             before = matrix.read_text(encoding="utf-8")
             report = root / "internal.log"
             report.write_text("SEARCHBINARYTEST searcher::glue::tests::binary2\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+            with self.assertRaisesRegex(ValueError, "did not report 3 upstream IDs"):
                 update_searcher_binary_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
@@ -751,7 +751,7 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
             "::searcher::glue::tests::"
         )
-        names = ("big_error_multi_line", "big_error_one_line", "binary3", "binary4")
+        names = ("big_error_multi_line", "big_error_one_line")
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
@@ -763,7 +763,7 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
             "::searcher::glue::tests::"
         )
-        for name in ("binary1", "binary2"):
+        for name in ("binary1", "binary2", "binary3", "binary4"):
             with self.subTest(name=name):
                 self.assertEqual(unit_doc_coverage_key(prefix + name), "searcher-binary-tests")
 

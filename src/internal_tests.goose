@@ -463,6 +463,24 @@ fn test_searcher_glue_binary2() {
     require_searcher_binary_result(ID, "a\x00", 1, 1, 1);
 }
 
+fn test_searcher_glue_binary3() {
+    const ID = "searcher::glue::tests::binary3";
+    var contents: u8[>..] = [];
+    contents.append("a\n");
+    for _ in 65536 { contents.append("zzz\n"); }
+    contents.append("a\nzzz\na\x00a\nzzz\na\n");
+    require_searcher_binary_result(ID, contents, 262153, 262153, 3);
+}
+
+fn test_searcher_glue_binary4() {
+    const ID = "searcher::glue::tests::binary4";
+    var contents: u8[>..] = [];
+    contents.append("a\n");
+    for _ in 65536 { contents.append("zzz\n"); }
+    contents.append("a\nb\x00b\na\x00a\na\n");
+    require_searcher_binary_result(ID, contents, 262149, 262149, 2);
+}
+
 fn pcre2_test_options(options: SearchOptions&, pattern: const u8[:]) {
     options.Pattern = pattern;
     options.RegexEngine = REGEX_ENGINE_PCRE2;
@@ -1823,6 +1841,8 @@ fn main() {
     test_pcre2_word();
     test_searcher_glue_binary1();
     test_searcher_glue_binary2();
+    test_searcher_glue_binary3();
+    test_searcher_glue_binary4();
     test_empty_line1();
     test_empty_line2();
     test_empty_line3();
