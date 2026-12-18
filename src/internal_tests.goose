@@ -405,6 +405,116 @@ fn test_matcher_match_doc() {
     record_matcher_test(ID);
 }
 
+fn fail_pcre2_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal PCRE2 test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_pcre2_test(id: const u8[:]) {
+    print(str("PCRE2TEST ", id, "\n"));
+}
+
+fn pcre2_test_options(options: SearchOptions&, pattern: const u8[:]) {
+    options.Pattern = pattern;
+    options.RegexEngine = REGEX_ENGINE_PCRE2;
+    options.Pcre2Handle = 0;
+    options.IgnoreCase = false;
+    options.NoUnicode = false;
+    options.SmartCase = false;
+    options.WordRegexp = false;
+    options.Multiline = false;
+    options.Crlf = false;
+}
+
+fn pcre2_test_find(options: SearchOptions&, text: const u8[:]) -> i64, i64 {
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test("matcher", compile_error); }
+    let start, end = find_search_match(text, 0, options, expression);
+    if options.Pcre2Handle != 0 {
+        gripgrep_pcre2_close(options.Pcre2Handle);
+        options.Pcre2Handle = 0;
+    }
+    return start, end;
+}
+
+fn test_pcre2_candidate_lines() {
+    const ID = "matcher::tests::candidate_lines";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "\\wfoo\\s");
+    let start, end = pcre2_test_find(options, "afoo ");
+    if start != 0 || end != 5 {
+        fail_pcre2_test(ID, "candidate regex did not confirm the expected line match");
+    }
+    record_pcre2_test(ID);
+}
+
+fn test_pcre2_case_smart() {
+    const ID = "matcher::tests::case_smart";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "abc");
+    options.SmartCase = true;
+    if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
+    let start, end = pcre2_test_find(options, "ABC");
+    if start != 0 || end != 3 {
+        fail_pcre2_test(ID, "lowercase smart-case pattern did not match uppercase text");
+    }
+
+    pcre2_test_options(options, "aBc");
+    options.SmartCase = true;
+    if options.SmartCase { options.IgnoreCase = smart_case_ignore_case(options.Pattern); }
+    let upper_start, _ = pcre2_test_find(options, "ABC");
+    if upper_start >= 0 {
+        fail_pcre2_test(ID, "uppercase literal did not keep smart-case matching sensitive");
+    }
+    record_pcre2_test(ID);
+}
+
+fn test_pcre2_line_terminator_crlf() {
+    const ID = "matcher::tests::line_terminator_crlf";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "abc$");
+    options.Multiline = true;
+    let lf_start, lf_end = pcre2_test_find(options, "abc\n");
+    if lf_start != 0 || lf_end != 3 {
+        fail_pcre2_test(ID, "dollar did not match before the LF terminator");
+    }
+
+    pcre2_test_options(options, "abc$");
+    options.Multiline = true;
+    let no_crlf_start, _ = pcre2_test_find(options, "abc\r\n");
+    if no_crlf_start >= 0 {
+        fail_pcre2_test(ID, "dollar matched before CRLF without CRLF mode");
+    }
+
+    pcre2_test_options(options, "abc$");
+    options.Multiline = true;
+    options.Crlf = true;
+    let crlf_start, crlf_end = pcre2_test_find(options, "abc\r\n");
+    if crlf_start != 0 || crlf_end != 3 {
+        fail_pcre2_test(ID, "CRLF mode did not match before the CRLF terminator");
+    }
+    record_pcre2_test(ID);
+}
+
+fn test_pcre2_word() {
+    const ID = "matcher::tests::word";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "-2");
+    options.WordRegexp = true;
+    let start, end = pcre2_test_find(options, "abc -2 foo");
+    if start != 4 || end != 6 {
+        fail_pcre2_test(ID, "whole-word matching rejected a hyphenated word");
+    }
+
+    pcre2_test_options(options, "\\b-2\\b");
+    let boundary_start, _ = pcre2_test_find(options, "abc -2 foo");
+    if boundary_start >= 0 {
+        fail_pcre2_test(ID, "regex word boundaries matched around a leading non-word character");
+    }
+    record_pcre2_test(ID);
+}
+
 fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
     let value, ok = json::as_string(json::member(node, key));
     if !ok { return ""; }
@@ -1549,5 +1659,9 @@ fn main() {
     test_matcher_replace();
     test_matcher_replace_with_captures();
     test_matcher_match_doc();
+    test_pcre2_candidate_lines();
+    test_pcre2_case_smart();
+    test_pcre2_line_terminator_crlf();
+    test_pcre2_word();
     print("internal Goose tests passed\n");
 }
