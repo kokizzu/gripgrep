@@ -53,7 +53,7 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. The Goose adapter owns PCRE2 code and match-data lifetimes through its explicit compile, match, and free operations.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Goose internal tests port JSONBuilder::always_begin_end through the production JSON path finalizer: when enabled, an unmatched file emits exactly one begin event and one end event; the CLI default remains unchanged.",
-    "printer-api-internals": "Internal-only: Rust printer tests exercise library-only APIs that ripgrep's CLI cannot invoke or inspect: direct access to the StandardBuilder Stats struct, SummaryBuilder's custom count field separator (the CLI count format keeps `:` and has no separator option) and missing-path errors. `per_match_multi_line3` duplicates a shared line for overlapping multiline matches, a StandardBuilder mode with no CLI option; non-overlapping multiline output is covered by `per_match_multi_line2` through the CLI.",
+    "printer-api-tests": "Goose internal tests port the printer API cases through production output/search helpers: per-match multiline output preserves duplicate lines for overlapping matches, count summaries accept a custom path separator, and path-list summaries reject missing paths.",
     "printer-number-tests": "Goose internal tests exercise the production unsigned-decimal formatter used by binary-match notices, checking every single digit, decimal transitions and representative multi-digit values through the full u64 maximum.",
     "printer-path-escape-tests": "Goose internal tests port the pinned `PrinterPath::with_escape(true)` behavior for ordinary Unicode, C0/DEL controls, valid UTF-8 C1, invalid lone C1 bytes, and preserved invalid non-control bytes. The PTY regression also verifies that CLI path escaping is enabled on a terminal regardless of color mode and remains absent from non-terminal output.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
@@ -71,7 +71,7 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel_builder",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
+    "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "cli-flag-metadata-internals",
 }
@@ -271,17 +271,17 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "printer-path-escape-tests"
         if name == "util::tests::custom_decimal_format":
             return "printer-number-tests"
-        if name == "json::tests::always_begin_end_no_match":
-            return "json-printer-internals"
-        if name in {"standard::tests::reports_stats", "standard::tests::reports_stats_multiple"}:
-            return "statistics"
         if name in {
             "standard::tests::per_match_multi_line3",
             "summary::tests::count_path_field_separator",
             "summary::tests::path_with_match_error",
             "summary::tests::path_without_match_error",
         }:
-            return "printer-api-internals"
+            return "printer-api-tests"
+        if name == "json::tests::always_begin_end_no_match":
+            return "json-printer-internals"
+        if name in {"standard::tests::reports_stats", "standard::tests::reports_stats_multiple"}:
+            return "statistics"
         if name.startswith(("json::", "jsont::")):
             return "json-output"
         if name.startswith("hyperlink::"):
@@ -1475,6 +1475,66 @@ def update_printer_number_test_results(output: Path, report: Path) -> int:
     return 1
 
 
+def update_printer_api_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    expected_report_ids = [
+        "per_match_multi_line3",
+        "count_path_field_separator",
+        "path_with_match_error",
+        "path_without_match_error",
+    ]
+    observed = [
+        line.removeprefix("PRINTERAPITEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("PRINTERAPITEST ")
+    ]
+    if observed != expected_report_ids:
+        raise ValueError(
+            "expected the four printer API Goose tests once and in runner order, "
+            f"observed {observed}"
+        )
+
+    expected_rows = {
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::standard::tests::per_match_multi_line3",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::count_path_field_separator",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::path_with_match_error",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::path_without_match_error",
+    }
+    target_rows = [
+        identifier
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        if (identifier := row_id(line)) is not None
+        and unit_doc_coverage_key(identifier) == "printer-api-tests"
+    ]
+    if len(target_rows) != len(expected_rows) or set(target_rows) != expected_rows:
+        raise ValueError(
+            "expected the four pinned printer API test rows exactly once, "
+            f"found {target_rows}"
+        )
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in expected_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: printer-api-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(expected_rows)
+
+
 def update_json_printer_test_results(output: Path, report: Path) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:
@@ -1990,7 +2050,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -2073,6 +2133,11 @@ def main() -> int:
             raise ValueError("printer number results can only be recorded for the pinned ripgrep revision")
         ported = update_printer_number_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose printer number tests: {ported} ported and passing.")
+    elif args.mode == "record-printer-api-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("printer API results can only be recorded for the pinned ripgrep revision")
+        ported = update_printer_api_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose printer API tests: {ported} ported and passing.")
     elif args.mode == "record-json-printer-tests":
         if args.ref != DEFAULT_REF:
             raise ValueError("JSON printer results can only be recorded for the pinned ripgrep revision")

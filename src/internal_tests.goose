@@ -919,6 +919,79 @@ fn test_printer_custom_decimal_format() {
     record_printer_number_test(ID);
 }
 
+fn fail_printer_api_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal printer API test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_printer_api_test(id: const u8[:]) {
+    print(str("PRINTERAPITEST ", id, "\n"));
+}
+
+fn test_printer_per_match_multi_line3() {
+    const ID = "per_match_multi_line3";
+    var sherlock: u8[>..] = [];
+    sherlock.append("For the Doctor Watsons of this world, as opposed to the Sherlock\n");
+    sherlock.append("Holmeses, success in the province of detective work must always\n");
+    sherlock.append("be, to a very large extent, the result of luck. Sherlock Holmes\n");
+    sherlock.append("can extract a clew from a wisp of straw or a flake of cigar ash;\n");
+    sherlock.append("but Doctor Watson has to have it taken out for him and dusted,\n");
+    sherlock.append("and exhibited clearly, with a label attached.\n");
+    var options = SearchOptions { .. };
+    options.Pattern = "(?s)Watson.+?Holmeses|always.+?be";
+    options.Multiline = true;
+    options.PerMatch = true;
+    options.LineNumber = true;
+    options.Column = true;
+    var expression = compile_matcher_test_regex(options.Pattern);
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    var file_matches = 0;
+    search_multiline_standard("", false, sherlock, file_matches, options, expression, state, output);
+    var expected: u8[>..] = [];
+    expected.append("1:16:For the Doctor Watsons of this world, as opposed to the Sherlock\n");
+    expected.append("2:1:Holmeses, success in the province of detective work must always\n");
+    expected.append("2:58:Holmeses, success in the province of detective work must always\n");
+    expected.append("3:1:be, to a very large extent, the result of luck. Sherlock Holmes\n");
+    if output != expected {
+        fail_printer_api_test(ID, "overlapping multiline matches did not print one full line per match");
+    }
+    record_printer_api_test(ID);
+}
+
+fn test_printer_count_path_field_separator() {
+    var options = SearchOptions { .. };
+    var output: u8[>..] = [];
+    append_count_summary_row(output, "sherlock", 2, true, "ZZ", options);
+    if output != "sherlockZZ2\n" {
+        fail_printer_api_test("count_path_field_separator", "custom count field separator output differed");
+    }
+    record_printer_api_test("count_path_field_separator");
+}
+
+fn require_printer_path_summary_error(id: const u8[:], files_without_match: bool) {
+    var options = SearchOptions { .. };
+    options.FilesWithMatches = !files_without_match;
+    options.FilesWithoutMatch = files_without_match;
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    if finish_search_path("", true, options, 1, state, output) || !state.HadError {
+        fail_printer_api_test(id, "path summary accepted a missing path");
+    }
+    if output.len != 0 {
+        fail_printer_api_test(id, "path summary wrote output before rejecting a missing path");
+    }
+    record_printer_api_test(id);
+}
+
+fn test_printer_path_with_match_error() {
+    require_printer_path_summary_error("path_with_match_error", false);
+}
+
+fn test_printer_path_without_match_error() {
+    require_printer_path_summary_error("path_without_match_error", true);
+}
+
 fn require_printer_path_escape(id: const u8[:], path: const u8[:], expected: const u8[:]) {
     var options = SearchOptions { .. };
     var actual: u8[>..] = [];
@@ -2612,6 +2685,10 @@ fn main() {
     test_escape_api_cases();
     test_printer_escape_path();
     test_printer_custom_decimal_format();
+    test_printer_per_match_multi_line3();
+    test_printer_count_path_field_separator();
+    test_printer_path_with_match_error();
+    test_printer_path_without_match_error();
     test_json_always_begin_end_no_match();
     test_generated_long_option_names_ascii();
     test_generated_long_option_names_unique();

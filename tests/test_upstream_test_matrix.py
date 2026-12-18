@@ -25,6 +25,7 @@ from scripts.upstream_test_matrix import (
     update_escape_api_test_results,
     update_printer_path_test_results,
     update_printer_number_test_results,
+    update_printer_api_test_results,
     update_cli_flag_test_results,
     update_integration_results,
     update_narrow_test_result,
@@ -817,6 +818,74 @@ class PrinterNumberTestResultTests(unittest.TestCase):
                     self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
 
+class PrinterApiTestResultTests(unittest.TestCase):
+    TEST_IDS = (
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::standard::tests::per_match_multi_line3",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::count_path_field_separator",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::path_with_match_error",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::summary::tests::path_without_match_error",
+    )
+    REPORT_IDS = (
+        "per_match_multi_line3",
+        "count_path_field_separator",
+        "path_with_match_error",
+        "path_without_match_error",
+    )
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = [
+            f"| `{identifier}` | Rust unit/doc | internal-only | pass | "
+            "not-applicable | Coverage: printer-api-tests |"
+            for identifier in self.TEST_IDS
+        ]
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"printer-api-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_all_printer_api_cases_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-printer-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(
+                "".join(f"PRINTERAPITEST {test_id}\n" for test_id in self.REPORT_IDS),
+                encoding="utf-8",
+            )
+            self.assertEqual(update_printer_api_test_results(matrix, report), 4)
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: printer-api-tests |"), 4)
+
+    def test_incomplete_or_ambiguous_printer_api_report_leaves_matrix_unchanged(self) -> None:
+        complete = tuple(f"PRINTERAPITEST {test_id}\n" for test_id in self.REPORT_IDS)
+        reports = (
+            "",
+            "".join(complete[:-1]),
+            "".join((*complete, complete[0])),
+            "".join((*complete, "PRINTERAPITEST unexpected\n")),
+        )
+        for report_text in reports:
+            with self.subTest(report=report_text):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-printer-api-matrix-test-") as temporary:
+                    root = Path(temporary)
+                    matrix = self.make_matrix(root)
+                    before = matrix.read_text(encoding="utf-8")
+                    report = root / "internal.log"
+                    report.write_text(report_text, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        update_printer_api_test_results(matrix, report)
+                    self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -894,6 +963,13 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
 
+    def test_overlapping_multiline_per_match_maps_to_goose_api_tests(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+            "::standard::tests::per_match_multi_line3"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-api-tests")
+
     def test_printer_path_terminator_maps_to_cli_coverage(self) -> None:
         identifier = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
@@ -912,7 +988,7 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "statistics"
                 )
 
-    def test_summary_sink_api_cases_map_to_api_or_cli_coverage(self) -> None:
+    def test_summary_sink_api_cases_map_to_goose_api_tests(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::summary::tests::"
@@ -924,7 +1000,7 @@ class UnitDocResultTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertEqual(
-                    unit_doc_coverage_key(prefix + name), "printer-api-internals"
+                    unit_doc_coverage_key(prefix + name), "printer-api-tests"
                 )
         self.assertEqual(
             unit_doc_coverage_key(prefix + "quiet_with_stats"), "statistics"

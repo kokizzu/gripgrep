@@ -4747,6 +4747,7 @@ root struct SearchOptions {
     MultilineAnchors:            bool,
     MultilineAnchorExactOffsets: bool,
     OnlyMatching:                bool,
+    PerMatch:                    bool,
     Trim:                        bool,
     MaxColumnsPreview:           bool,
     Text:                        bool,
@@ -4877,6 +4878,7 @@ struct ParallelSearchConfig {
     MultilineAnchors:            bool,
     MultilineAnchorExactOffsets: bool,
     OnlyMatching:                bool,
+    PerMatch:                    bool,
     Trim:                        bool,
     MaxColumnsPreview:           bool,
     Text:                        bool,
@@ -11380,6 +11382,28 @@ fn print_multiline_only_match(
     }
 }
 
+fn print_multiline_per_match(
+    path:    const u8[:], show_filename: bool, data: const u8[:],
+    records: const MultiLineRecord[:], matched: MultiLineMatch,
+    options: const SearchOptions&, output: u8[>..]&,
+) {
+    for line_index in matched.StartLine..matched.EndLine + 1 {
+        let record = records[line_index];
+        let column = if line_index == matched.StartLine {
+            matched.Start - record.Start + 1
+        } else { 1 };
+        var row: u8[>..] = [];
+        append_multiline_line_prefix(row, path, show_filename, line_index + 1, column, options);
+        row.append(data[record.Start..record.BodyEnd]);
+        if options.Crlf && record.End >= 2 && data[record.End - 2..record.End] == "\r\n" {
+            row.append("\r\n");
+        } else {
+            row.push(record_terminator(options));
+        }
+        append_output(output, row);
+    }
+}
+
 fn append_replaced_multiline_group(
     output:  u8[>..]&, data: const u8[:], records: const MultiLineRecord[:],
     matches: const MultiLineMatch[:], group: MultiLineGroup,
@@ -11510,6 +11534,13 @@ fn search_multiline_standard(
         return;
     }
     if options.Count || options.FilesWithMatches || options.FilesWithoutMatch {
+        finish_search_path(path, show_filename, options, file_matches, state, output);
+        return;
+    }
+    if options.PerMatch && !options.InvertMatch {
+        for matched in matches {
+            print_multiline_per_match(path, show_filename, data, records, matched, options, output);
+        }
         finish_search_path(path, show_filename, options, file_matches, state, output);
         return;
     }
@@ -12383,17 +12414,33 @@ fn print_binary_notice(
     flush_output(output);
 }
 
+fn append_count_summary_row(
+    output:    u8[>..]&, path: const u8[:], count: i64, show_filename: bool,
+    separator: const u8[:], options: const SearchOptions&,
+) {
+    if show_filename && !options.SuppressFilename {
+        append_display_path(output, path, options);
+        output.append(separator);
+    }
+    format_int(output, count);
+    output.push('\n');
+}
+
 fn finish_search_path(
     path:         const u8[:], show_filename: bool, options: const SearchOptions&,
     file_matches: i64, state: SearchState&, output: u8[>..]&,
-) {
+) -> bool {
+    if (options.FilesWithMatches || options.FilesWithoutMatch) && path.len == 0 {
+        state.HadError = true;
+        return false;
+    }
     if file_matches > 0 && !options.FilesWithoutMatch { state.AnyMatch = true; }
     if options.Stats && !options.Json && file_matches > 0 {
         state.StatsSearchesWithMatch += 1;
     }
     if options.Json {
         finish_json_path(path, file_matches, options, state, output);
-        return;
+        return true;
     }
     if options.FilesWithMatches && file_matches > 0 {
         if !options.Quiet {
@@ -12414,15 +12461,13 @@ fn finish_search_path(
         state.AnyMatch = true;
     } else if options.Count && !options.Quiet && (file_matches > 0 || options.IncludeZero) {
         var row: u8[>..] = [];
-        if show_filename && !options.SuppressFilename {
-            append_display_path(row, path, options);
-            row.push(if options.Null { 0 } else { ':' });
-        }
-        format_int(row, if options.CountMatches || options.OnlyMatching { state.MatchCount } else { file_matches });
-        row.push('\n');
+        let count = if options.CountMatches || options.OnlyMatching { state.MatchCount } else { file_matches };
+        append_count_summary_row(row, path, count, show_filename,
+            if options.Null { "\0" } else { ":" }, options);
         append_output(output, row);
         flush_output(output);
     }
+    return true;
 }
 
 fn detect_file_encoding(
@@ -13431,7 +13476,7 @@ fn process_file_path(
 
 fn parallel_search_supported(options: const SearchOptions&) -> bool {
     return options.RegexEngine == REGEX_ENGINE_DEFAULT && options.Pcre2Handle == 0
-        && !options.SortPaths && !options.Quiet && !options.Heading && !context_enabled(options)
+        && !options.SortPaths && !options.Quiet && !options.Heading && !options.PerMatch && !context_enabled(options)
         && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
         && options.Preprocessor.len == 0 && !options.SearchZip && !options.Mmap
         && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet && !options.ColorEnabled
@@ -13488,6 +13533,7 @@ fn copy_parallel_search_config(
     config.MultilineAnchors = options.MultilineAnchors;
     config.MultilineAnchorExactOffsets = options.MultilineAnchorExactOffsets;
     config.OnlyMatching = options.OnlyMatching;
+    config.PerMatch = options.PerMatch;
     config.Trim = options.Trim;
     config.MaxColumnsPreview = options.MaxColumnsPreview;
     config.Text = options.Text;
@@ -13553,6 +13599,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.MultilineAnchors = config.MultilineAnchors;
     options.MultilineAnchorExactOffsets = config.MultilineAnchorExactOffsets;
     options.OnlyMatching = config.OnlyMatching;
+    options.PerMatch = config.PerMatch;
     options.Trim = config.Trim;
     options.MaxColumnsPreview = config.MaxColumnsPreview;
     options.Text = config.Text;
