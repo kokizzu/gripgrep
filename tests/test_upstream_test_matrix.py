@@ -26,6 +26,7 @@ from scripts.upstream_test_matrix import (
     update_printer_path_test_results,
     update_printer_number_test_results,
     update_printer_api_test_results,
+    update_regex_literal_test_results,
     update_cli_flag_test_results,
     update_integration_results,
     update_narrow_test_result,
@@ -1169,7 +1170,7 @@ class UnitDocResultTests(unittest.TestCase):
                     unit_doc_coverage_key(prefix + name), "ignore-internal-tests"
                 )
 
-    def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:
+    def test_regex_inner_literal_cases_map_to_recorded_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
             "::literal::tests::"
@@ -1177,6 +1178,97 @@ class UnitDocResultTests(unittest.TestCase):
         self.assertEqual(
             unit_doc_coverage_key(prefix + "alternation"), "regex-literal-internals"
         )
+
+
+class RegexLiteralInternalTestResultsTests(unittest.TestCase):
+    prefix = (
+        "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
+        "::literal::tests::"
+    )
+    fixture_path = Path(__file__).resolve().parent / "data/upstream_regex_literal_cases.json"
+
+    @classmethod
+    def fixture_ids(cls) -> list[str]:
+        fixture = json.loads(cls.fixture_path.read_text(encoding="utf-8"))
+        return [group["id"] for group in fixture["groups"]]
+
+    def make_matrix(self, path: Path) -> None:
+        names = [identifier.removeprefix(self.prefix) for identifier in self.fixture_ids()]
+        path.write_text(
+            make_matrix(
+                DEFAULT_REF,
+                [],
+                set(),
+                [(self.prefix.removesuffix("::literal::tests::"), f"literal::tests::{name}") for name in names],
+            ),
+            encoding="utf-8",
+        )
+
+    def test_pinned_fixture_has_all_14_groups_and_163_assertions(self) -> None:
+        fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixture["groups"]), 14)
+        self.assertEqual(sum(len(group["cases"]) for group in fixture["groups"]), 163)
+
+    def test_matrix_generation_leaves_regex_literal_rows_pending(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-literal-matrix-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            self.make_matrix(matrix)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(contents.count("| Rust unit/doc | pending | not-run | not-applicable | Coverage: regex-literal-internals |"), 14)
+
+    def test_recorder_marks_all_14_pinned_groups_ported_and_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-literal-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-literal.log"
+            self.make_matrix(matrix)
+            report.write_text(
+                "".join(f"REGEXLITERALTEST {identifier}\n" for identifier in self.fixture_ids()),
+                encoding="utf-8",
+            )
+            self.assertEqual(update_regex_literal_test_results(matrix, report), 14)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(contents.count("| Rust unit/doc | ported | pass | pass | Coverage: regex-literal-internals |"), 14)
+
+    def test_recorder_rejects_incomplete_duplicate_or_extra_reports(self) -> None:
+        report_cases = (
+            self.fixture_ids()[:-1],
+            [*self.fixture_ids(), self.fixture_ids()[0]],
+            [*self.fixture_ids(), self.prefix + "unexpected"],
+        )
+        for identifiers in report_cases:
+            with self.subTest(count=len(identifiers), last=identifiers[-1]):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-regex-literal-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "regex-literal.log"
+                    self.make_matrix(matrix)
+                    report.write_text(
+                        "".join(f"REGEXLITERALTEST {identifier}\n" for identifier in identifiers),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ValueError):
+                        update_regex_literal_test_results(matrix, report)
+
+    def test_recorder_rejects_a_matrix_missing_a_pinned_group(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-literal-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-literal.log"
+            self.make_matrix(matrix)
+            matrix.write_text(
+                "\n".join(
+                    line for line in matrix.read_text(encoding="utf-8").splitlines()
+                    if self.fixture_ids()[0] not in line
+                ) + "\n",
+                encoding="utf-8",
+            )
+            report.write_text(
+                "".join(f"REGEXLITERALTEST {identifier}\n" for identifier in self.fixture_ids()),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                update_regex_literal_test_results(matrix, report)
 
     def test_regex_private_helper_cases_map_to_internal_coverage(self) -> None:
         prefix = (

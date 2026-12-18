@@ -1,0 +1,237 @@
+{
+  "groups": [
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::various",
+      "cases": [
+        {"pattern": "foo", "expected": "E:foo"},
+        {"pattern": "[a-z]foo[a-z]", "expected": "I:foo"},
+        {"pattern": "[a-z](foo)(bar)[a-z]", "expected": "I:foobar"},
+        {"pattern": "[a-z]([a-z]foo)(bar[a-z])[a-z]", "expected": "I:foo"},
+        {"pattern": "[a-z]([a-z]foo)([a-z]foo)[a-z]", "expected": "I:foo"},
+        {"pattern": "(\\d{1,3}\\.){3}\\d{1,3}", "expected": "I:."},
+        {"pattern": "[a-z]([a-z]foo){3}[a-z]", "expected": "I:foo"},
+        {"pattern": "[a-z](foo[a-z]){3}[a-z]", "expected": "I:foo"},
+        {"pattern": "[a-z]([a-z]foo[a-z]){3}[a-z]", "expected": "I:foo"},
+        {"pattern": "[a-z]([a-z]foo){3}(bar[a-z]){3}[a-z]", "expected": "I:foo"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::heuristics",
+      "cases": [
+        {"pattern": "[a-z]+(ab|cd|ef)[a-z]+hiya[a-z]+", "expected": "I:hiya"},
+        {"pattern": "[a-z]+(abc|def|ghi)[a-z]+hiya[a-z]+", "expected": "I:abc|I:def|I:ghi"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::literal",
+      "cases": [
+        {"pattern": "a", "expected": "E:a"},
+        {"pattern": "aaaaa", "expected": "E:aaaaa"},
+        {"pattern": "(?i-u)a", "expected": "E:A|E:a"},
+        {"pattern": "(?i-u)ab", "expected": "E:AB|E:Ab|E:aB|E:ab"},
+        {"pattern": "ab(?i-u)c", "expected": "E:abC|E:abc"},
+        {"pattern": "(?-u:\\xFF)", "expected": "*"},
+        {"pattern": "Z", "expected": "E:Z"},
+        {"pattern": "☃", "expected": "E:☃"},
+        {"pattern": "(?i)☃", "expected": "E:☃"},
+        {"pattern": "☃☃☃☃☃", "expected": "E:☃☃☃☃☃"},
+        {"pattern": "Δ", "expected": "E:Δ"},
+        {"pattern": "δ", "expected": "E:δ"},
+        {"pattern": "(?i)Δ", "expected": "E:Δ|E:δ"},
+        {"pattern": "(?i)δ", "expected": "E:Δ|E:δ"},
+        {"pattern": "(?i)S", "expected": "E:S|E:s|E:ſ"},
+        {"pattern": "(?i)s", "expected": "E:S|E:s|E:ſ"},
+        {"pattern": "(?i)ſ", "expected": "E:S|E:s|E:ſ"},
+        {"pattern": "ͱͳͷΐάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋ", "expected": "E:ͱͳͷΐάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋ"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::class",
+      "cases": [
+        {"pattern": "[abc]", "expected": "E:a|E:b|E:c"},
+        {"pattern": "a[123]b", "expected": "E:a1b|E:a2b|E:a3b"},
+        {"pattern": "[εδ]", "expected": "E:δ|E:ε"},
+        {"pattern": "(?i)[εδ]", "expected": "E:Δ|E:Ε|E:δ|E:ε|E:ϵ"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::look",
+      "cases": [
+        {"pattern": "a\\Ab", "expected": "E:ab"},
+        {"pattern": "a\\zb", "expected": "E:ab"},
+        {"pattern": "a(?m:^)b", "expected": "E:ab"},
+        {"pattern": "a(?m:$)b", "expected": "E:ab"},
+        {"pattern": "a\\bb", "expected": "E:ab"},
+        {"pattern": "a\\Bb", "expected": "E:ab"},
+        {"pattern": "a(?-u:\\b)b", "expected": "E:ab"},
+        {"pattern": "a(?-u:\\B)b", "expected": "E:ab"},
+        {"pattern": "^ab", "expected": "E:ab"},
+        {"pattern": "$ab", "expected": "E:ab"},
+        {"pattern": "(?m:^)ab", "expected": "E:ab"},
+        {"pattern": "(?m:$)ab", "expected": "E:ab"},
+        {"pattern": "\\bab", "expected": "E:ab"},
+        {"pattern": "\\Bab", "expected": "E:ab"},
+        {"pattern": "(?-u:\\b)ab", "expected": "E:ab"},
+        {"pattern": "(?-u:\\B)ab", "expected": "E:ab"},
+        {"pattern": "ab^", "expected": "E:ab"},
+        {"pattern": "ab$", "expected": "E:ab"},
+        {"pattern": "ab(?m:^)" , "expected": "E:ab"},
+        {"pattern": "ab(?m:$)", "expected": "E:ab"},
+        {"pattern": "ab\\b", "expected": "E:ab"},
+        {"pattern": "ab\\B", "expected": "E:ab"},
+        {"pattern": "ab(?-u:\\b)", "expected": "E:ab"},
+        {"pattern": "ab(?-u:\\B)", "expected": "E:ab"},
+        {"pattern": "^aZ*b", "expected": "I:aZ|E:ab"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::repetition",
+      "cases": [
+        {"pattern": "a?", "expected": "*"},
+        {"pattern": "a??", "expected": "*"},
+        {"pattern": "a*", "expected": "*"},
+        {"pattern": "a*?", "expected": "*"},
+        {"pattern": "a+", "expected": "I:a"},
+        {"pattern": "(a+)+", "expected": "I:a"},
+        {"pattern": "aZ{0}b", "expected": "E:ab"},
+        {"pattern": "aZ?b", "expected": "E:aZb|E:ab"},
+        {"pattern": "aZ??b", "expected": "E:ab|E:aZb"},
+        {"pattern": "aZ*b", "expected": "I:aZ|E:ab"},
+        {"pattern": "aZ*?b", "expected": "E:ab|I:aZ"},
+        {"pattern": "aZ+b", "expected": "I:aZ"},
+        {"pattern": "aZ+?b", "expected": "I:aZ"},
+        {"pattern": "aZ{2}b", "expected": "E:aZZb"},
+        {"pattern": "aZ{2,3}b", "expected": "I:aZZ"},
+        {"pattern": "(abc)?", "expected": "*"},
+        {"pattern": "(abc)??", "expected": "*"},
+        {"pattern": "a*b", "expected": "I:a|E:b"},
+        {"pattern": "a*?b", "expected": "E:b|I:a"},
+        {"pattern": "ab+", "expected": "I:ab"},
+        {"pattern": "a*b+", "expected": "I:a|I:b"},
+        {"pattern": "a*b*c", "expected": "I:a|I:b|E:c"},
+        {"pattern": "(a+)?(b+)?c", "expected": "I:a|I:b|E:c"},
+        {"pattern": "(a+|)(b+|)c", "expected": "I:a|I:b|E:c"},
+        {"pattern": "a*b*c*", "expected": "*"},
+        {"pattern": "a*b*c+", "expected": "I:a|I:b|I:c"},
+        {"pattern": "a*b+c", "expected": "I:a|I:b"},
+        {"pattern": "a*b+c*", "expected": "I:a|I:b"},
+        {"pattern": "ab*", "expected": "I:ab|E:a"},
+        {"pattern": "ab*c", "expected": "I:ab|E:ac"},
+        {"pattern": "ab+", "expected": "I:ab"},
+        {"pattern": "ab+c", "expected": "I:ab"},
+        {"pattern": "z*azb", "expected": "I:z|E:azb"},
+        {"pattern": "[ab]{3}", "expected": "E:aaa|E:aab|E:aba|E:abb|E:baa|E:bab|E:bba|E:bbb"},
+        {"pattern": "[ab]{3,4}", "expected": "I:aaa|I:aab|I:aba|I:abb|I:baa|I:bab|I:bba|I:bbb"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::concat",
+      "cases": [
+        {"pattern": "abc()xyz", "expected": "E:abcxyz"},
+        {"pattern": "(abc)(xyz)", "expected": "E:abcxyz"},
+        {"pattern": "abc()mno()xyz", "expected": "E:abcmnoxyz"},
+        {"pattern": "abc[a&&b]xyz", "expected": "*"},
+        {"pattern": "abc[a&&b]*xyz", "expected": "E:abcxyz"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::alternation",
+      "cases": [
+        {"pattern": "abc|mno|xyz", "expected": "E:abc|E:mno|E:xyz"},
+        {"pattern": "abc|mZ*o|xyz", "expected": "E:abc|I:mZ|E:mo|E:xyz"},
+        {"pattern": "abc|M[a&&b]N|xyz", "expected": "E:abc|E:xyz"},
+        {"pattern": "abc|M[a&&b]*N|xyz", "expected": "E:abc|E:MN|E:xyz"},
+        {"pattern": "(?:|aa)aaa", "expected": "E:aaa"},
+        {"pattern": "(?:|aa)(?:aaa)*", "expected": "*"},
+        {"pattern": "(?:|aa)(?:aaa)*?", "expected": "*"},
+        {"pattern": "a|b*", "expected": "*"},
+        {"pattern": "a|b+", "expected": "E:a|I:b"},
+        {"pattern": "a*b|c", "expected": "I:a|E:b|E:c"},
+        {"pattern": "a|(?:b|c*)", "expected": "*"},
+        {"pattern": "(a|b)*c|(a|ab)*c", "expected": "I:a|I:b|E:c"},
+        {"pattern": "(ab|cd)(ef|gh)", "expected": "E:abef|E:abgh|E:cdef|E:cdgh"},
+        {"pattern": "(ab|cd)(ef|gh)(ij|kl)", "expected": "E:abefij|E:abefkl|E:abghij|E:abghkl|E:cdefij|E:cdefkl|E:cdghij|E:cdghkl"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::impossible",
+      "cases": [
+        {"pattern": "[a&&b]", "expected": "*"},
+        {"pattern": "a[a&&b]", "expected": "*"},
+        {"pattern": "[a&&b]b", "expected": "*"},
+        {"pattern": "a[a&&b]b", "expected": "*"},
+        {"pattern": "a|[a&&b]|b", "expected": "E:a|E:b"},
+        {"pattern": "a|c[a&&b]|b", "expected": "E:a|E:b"},
+        {"pattern": "a|[a&&b]d|b", "expected": "E:a|E:b"},
+        {"pattern": "a|c[a&&b]d|b", "expected": "E:a|E:b"},
+        {"pattern": "[a&&b]*", "expected": "*"},
+        {"pattern": "M[a&&b]*N", "expected": "E:MN"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::anything",
+      "cases": [
+        {"pattern": ".", "expected": "*"},
+        {"pattern": "(?s).", "expected": "*"},
+        {"pattern": "[A-Za-z]", "expected": "*"},
+        {"pattern": "[A-Z]", "expected": "*"},
+        {"pattern": "[A-Z]{0}", "expected": "*"},
+        {"pattern": "[A-Z]?", "expected": "*"},
+        {"pattern": "[A-Z]*", "expected": "*"},
+        {"pattern": "[A-Z]+", "expected": "*"},
+        {"pattern": "1[A-Z]", "expected": "I:1"},
+        {"pattern": "1[A-Z]2", "expected": "I:1"},
+        {"pattern": "[A-Z]+123", "expected": "I:123"},
+        {"pattern": "[A-Z]+123[A-Z]+", "expected": "I:123"},
+        {"pattern": "1|[A-Z]|3", "expected": "*"},
+        {"pattern": "1|2[A-Z]|3", "expected": "E:1|I:2|E:3"},
+        {"pattern": "1|[A-Z]2[A-Z]|3", "expected": "E:1|I:2|E:3"},
+        {"pattern": "1|[A-Z]2|3", "expected": "E:1|I:2|E:3"},
+        {"pattern": "1|2[A-Z]3|4", "expected": "E:1|I:2|E:4"},
+        {"pattern": "(?:|1)[A-Z]2", "expected": "I:2"},
+        {"pattern": "a.z", "expected": "I:a"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::empty",
+      "cases": [
+        {"pattern": "", "expected": "*"},
+        {"pattern": "^", "expected": "*"},
+        {"pattern": "$", "expected": "*"},
+        {"pattern": "(?m:^)" , "expected": "*"},
+        {"pattern": "(?m:$)", "expected": "*"},
+        {"pattern": "\\b", "expected": "*"},
+        {"pattern": "\\B", "expected": "*"},
+        {"pattern": "(?-u:\\b)", "expected": "*"},
+        {"pattern": "(?-u:\\B)", "expected": "*"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::crazy_repeats",
+      "cases": [
+        {"pattern": "(?:){4294967295}", "expected": "*"},
+        {"pattern": "(?:){64}{64}{64}{64}{64}{64}", "expected": "*"},
+        {"pattern": "x{0}{4294967295}", "expected": "*"},
+        {"pattern": "(?:|){4294967295}", "expected": "*"},
+        {"pattern": "(?:){8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}", "expected": "*"},
+        {"pattern": "a{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}", "expected": "I:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::optimize",
+      "cases": [
+        {"pattern": "foobarfoobar|foobar|foobarzfoobar|foobarfoobar", "expected": "I:foobar"},
+        {"pattern": "abba|akka|abccba", "expected": "E:abba|E:akka|E:abccba"},
+        {"pattern": "sam|samwise", "expected": "E:sam"},
+        {"pattern": "foobarfoo|foo||foozfoo|foofoo", "expected": "*"},
+        {"pattern": "foobarfoo|foo| |foofoo", "expected": "*"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::literal::tests::case_insensitive_alternation",
+      "cases": [
+        {"pattern": "(?i:e.x|ex)", "expected": "I:X|I:x"}
+      ]
+    }
+  ]
+}

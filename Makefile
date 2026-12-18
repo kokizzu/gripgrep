@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables
+.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests
 
 
 # Goose toolchain and app commands
@@ -39,6 +39,7 @@ help:
 	@printf '%s\n' '  make record-printer-path-tests  Run and record terminal path escaping in the upstream matrix'
 	@printf '%s\n' '  make record-printer-number-tests  Run and record decimal formatter parity in the upstream matrix'
 	@printf '%s\n' '  make record-printer-api-tests  Run and record Goose printer API parity in the upstream matrix'
+	@printf '%s\n' '  make record-regex-literal-tests  Run and record all 14 Goose regex literal parity groups'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
 	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
 
@@ -84,24 +85,6 @@ test-pcre2-helper: build
 test-pcre2-api:
 	@bash scripts/test_pcre2_api.sh
 
-# Encoding compatibility tests
-ENCODING_TEST_RG ?= $(UPSTREAM_TEST_SCRATCH)/cargo-target/debug/rg
-
-test-encoding-parity: build
-	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)"
-
-test-encoding-exhaustive: build
-	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --exhaustive
-
-test-encoding-exhaustive-baseline: build
-	@python3 scripts/test_encoding_parity.py --reference "$(ENCODING_TEST_RG)" --candidate "$(abspath $(UPSTREAM_TEST_BINARY))" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --exhaustive --allow-differences
-
-generate-encoding-tables:
-	@python3 scripts/generate_encoding_tables.py --reference "$(ENCODING_TEST_RG)" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --output src/encoding_tables.goose
-
-check-encoding-tables:
-	@python3 scripts/generate_encoding_tables.py --reference "$(ENCODING_TEST_RG)" --labels src/encoding_labels.inc --upstream-ref "$(UPSTREAM_TEST_REF)" --output src/encoding_tables.goose --check
-
 clean-test-internal-scratch:
 	@test -n "$(TASK_TMP)" || (printf '%s\n' 'Usage: make clean-test-internal-scratch TASK_TMP=/tmp/gripgrep-internal-test.*' >&2; exit 2)
 	@bash scripts/test-internals.sh clean "$(TASK_TMP)"
@@ -118,210 +101,10 @@ format:
 format-check:
 	@bash scripts/gripgrep.sh goose format --check src/gripgrep.goose
 
-# Unicode compatibility data
-UNICODE_CASEFOLD_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/case_folding_simple.rs))
-UNICODE_PROPERTIES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/property_bool.rs))
-UNICODE_GENERAL_CATEGORY_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/general_category.rs))
-UNICODE_PROPERTY_VALUES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/property_values.rs))
-UNICODE_PROPERTY_NAMES_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/property_names.rs))
-UNICODE_SCRIPT_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/script.rs))
-UNICODE_SCRIPT_EXTENSION_SOURCE ?= $(firstword $(wildcard $(HOME)/.cargo/registry/src/*/regex-syntax-0.8.12/src/unicode_tables/script_extension.rs))
 
-unicode-casefold-table:
-	@test -n "$(UNICODE_CASEFOLD_SOURCE)" -a -f "$(UNICODE_CASEFOLD_SOURCE)" || (printf '%s\n' 'Set UNICODE_CASEFOLD_SOURCE to regex-syntax 0.8.12 unicode_tables/case_folding_simple.rs' >&2; exit 2)
-	@test -n "$(UNICODE_PROPERTIES_SOURCE)" -a -f "$(UNICODE_PROPERTIES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTIES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_bool.rs' >&2; exit 2)
-	@python3 scripts/generate_unicode_casefold.py "$(UNICODE_CASEFOLD_SOURCE)" "$(UNICODE_PROPERTIES_SOURCE)" src/gripgrep.goose
-
-unicode-general-category-table:
-	@test -n "$(UNICODE_GENERAL_CATEGORY_SOURCE)" -a -f "$(UNICODE_GENERAL_CATEGORY_SOURCE)" || (printf '%s\n' 'Set UNICODE_GENERAL_CATEGORY_SOURCE to regex-syntax 0.8.12 unicode_tables/general_category.rs' >&2; exit 2)
-	@test -n "$(UNICODE_PROPERTY_VALUES_SOURCE)" -a -f "$(UNICODE_PROPERTY_VALUES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTY_VALUES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_values.rs' >&2; exit 2)
-	@python3 scripts/generate_unicode_general_categories.py "$(UNICODE_GENERAL_CATEGORY_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose
-
-check-unicode-general-category-table:
-	@python3 scripts/generate_unicode_general_categories.py "$(UNICODE_GENERAL_CATEGORY_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose --check
-
-unicode-binary-property-table:
-	@test -n "$(UNICODE_PROPERTIES_SOURCE)" -a -f "$(UNICODE_PROPERTIES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTIES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_bool.rs' >&2; exit 2)
-	@test -n "$(UNICODE_PROPERTY_NAMES_SOURCE)" -a -f "$(UNICODE_PROPERTY_NAMES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTY_NAMES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_names.rs' >&2; exit 2)
-	@python3 scripts/generate_unicode_binary_properties.py "$(UNICODE_PROPERTIES_SOURCE)" "$(UNICODE_PROPERTY_NAMES_SOURCE)" src/gripgrep.goose
-
-check-unicode-binary-property-table:
-	@python3 scripts/generate_unicode_binary_properties.py "$(UNICODE_PROPERTIES_SOURCE)" "$(UNICODE_PROPERTY_NAMES_SOURCE)" src/gripgrep.goose --check
-
-unicode-script-properties:
-	@test -n "$(UNICODE_SCRIPT_SOURCE)" -a -f "$(UNICODE_SCRIPT_SOURCE)" || (printf '%s\n' 'Set UNICODE_SCRIPT_SOURCE to regex-syntax 0.8.12 unicode_tables/script.rs' >&2; exit 2)
-	@test -n "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" -a -f "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" || (printf '%s\n' 'Set UNICODE_SCRIPT_EXTENSION_SOURCE to regex-syntax 0.8.12 unicode_tables/script_extension.rs' >&2; exit 2)
-	@test -n "$(UNICODE_PROPERTY_VALUES_SOURCE)" -a -f "$(UNICODE_PROPERTY_VALUES_SOURCE)" || (printf '%s\n' 'Set UNICODE_PROPERTY_VALUES_SOURCE to regex-syntax 0.8.12 unicode_tables/property_values.rs' >&2; exit 2)
-	@python3 scripts/generate_unicode_script_properties.py "$(UNICODE_SCRIPT_SOURCE)" "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose
-
-check-unicode-script-properties:
-	@python3 scripts/generate_unicode_script_properties.py "$(UNICODE_SCRIPT_SOURCE)" "$(UNICODE_SCRIPT_EXTENSION_SOURCE)" "$(UNICODE_PROPERTY_VALUES_SOURCE)" src/gripgrep.goose --check
-
-# Performance comparison
-BENCH_BINARY ?=
-BENCH_REPORT ?=
-BENCH_SOURCE_COMMIT ?=
-BENCH_BASELINE_REF ?= HEAD
-
-benchmark:
-	@GRIPGREP_BENCH_BINARY="$(BENCH_BINARY)" GRIPGREP_BENCH_REPORT="$(BENCH_REPORT)" GRIPGREP_BENCH_SOURCE_COMMIT="$(BENCH_SOURCE_COMMIT)" bash scripts/benchmark.sh
-
-benchmark-compare: build
-	@BENCH_CURRENT_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" bash scripts/benchmark-compare.sh
-
-clean:
-	@bash scripts/gripgrep.sh clean
-
-# Upstream conversion
-plan-source-prune:
-	@test -n "$(PLAN)" || (printf '%s\n' 'Usage: make plan-source-prune PLAN=/tmp/private-plan' >&2; exit 2)
-	@bash scripts/prune-upstream.sh plan "$(PLAN)"
-
-apply-source-prune:
-	@test -n "$(PLAN)" || (printf '%s\n' 'Usage: make apply-source-prune PLAN=/tmp/private-plan' >&2; exit 2)
-	@bash scripts/prune-upstream.sh apply "$(PLAN)"
-
-clean-prune-scratch:
-	@test -n "$(SCRATCH)" || (printf '%s\n' 'Usage: make clean-prune-scratch SCRATCH=/tmp/gripgrep-prune.task-id' >&2; exit 2)
-	@bash scripts/prune-upstream.sh clean "$(SCRATCH)"
-
-# Upstream test inventory
-UPSTREAM_TEST_REF ?= 3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f
-UPSTREAM_TEST_MATRIX ?= UPSTREAM_TEST_MATRIX.md
-UPSTREAM_TEST_SCRATCH ?= /tmp/gripgrep-upstream-tests-3e85c6c1
-UPSTREAM_TEST_BINARY ?= build/gg
-UPSTREAM_TEST_BINARY_32 ?= build/gg-i686
-UPSTREAM_TEST_ROLE ?= gg
-UPSTREAM_TEST_CODEC_BIN ?= $(UPSTREAM_TEST_SCRATCH)/codec-bin
-
-install-upstream-rust-toolchain:
-	@python3 scripts/upstream_test_matrix.py install-toolchain --rust-version 1.96.0
-
-upstream-test-matrix: install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py create --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
-
-refresh-upstream-test-matrix: install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py refresh --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
-
-check-upstream-test-matrix: install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py check --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
-
-upstream-test-codecs: check-upstream-test-matrix
-	@bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
-
-test-codec-helper: upstream-test-codecs
-	@bash scripts/test-codec-helper.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))"
-
-upstream-integration-test: build install-upstream-rust-toolchain upstream-test-codecs
-	@bash scripts/run-upstream-integration.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))" "$(UPSTREAM_TEST_REF)" "$(UPSTREAM_TEST_MATRIX)" "$(UPSTREAM_TEST_SCRATCH)" "$(UPSTREAM_TEST_BINARY)" "$(UPSTREAM_TEST_ROLE)"
-
-upstream-pcre2-integration-test: build install-upstream-rust-toolchain upstream-test-codecs
-	@bash scripts/run-upstream-pcre2-integration.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))" "$(UPSTREAM_TEST_REF)" "$(UPSTREAM_TEST_MATRIX)" "$(UPSTREAM_TEST_SCRATCH)" "$(UPSTREAM_TEST_BINARY)" "$(UPSTREAM_TEST_ROLE)"
-
-upstream-integration-32-test: build-32 install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py integration-32 --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)" --binary "$(UPSTREAM_TEST_BINARY_32)" --role "$(UPSTREAM_TEST_ROLE)"
-
-upstream-pcre2-integration-32-test: build-32 install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py integration-pcre2-32 --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)" --binary "$(UPSTREAM_TEST_BINARY_32)" --role "$(UPSTREAM_TEST_ROLE)"
-
-upstream-workspace-test: install-upstream-rust-toolchain
-	@python3 scripts/upstream_test_matrix.py workspace-test --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
-
-# Pinned upstream compatibility data generation
-generate-upstream-default-types:
-	@python3 scripts/generate_default_types.py --ref "$(UPSTREAM_TEST_REF)" --write
-
-check-upstream-default-types:
-	@python3 scripts/generate_default_types.py --ref "$(UPSTREAM_TEST_REF)" --check
-
-generate-upstream-glob-cases:
-	@python3 scripts/generate_upstream_glob_cases.py --input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/glob.rs" --library-input "$(UPSTREAM_TEST_SCRATCH)/source/crates/globset/src/lib.rs" --output tests/data/upstream_globset_cases.json
-
-upstream-glob-port-test: build
-	@python3 scripts/test_upstream_glob_cases.py --binary "$(abspath $(UPSTREAM_TEST_BINARY))" --cases tests/data/upstream_globset_cases.json --report build/upstream_globset_results.json
-
-record-upstream-glob-port-cases: upstream-glob-port-test
-	@python3 scripts/upstream_test_matrix.py record-glob-port-cases --output "$(UPSTREAM_TEST_MATRIX)" --report build/upstream_globset_results.json
-
-UPSTREAM_GLOB_INTERNAL_REPORT ?= build/upstream_glob_internal_results.log
-record-glob-internal-tests:
-	@GLOB_INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_GLOB_INTERNAL_REPORT))" bash scripts/test-internals.sh
-	@$(MAKE) --no-print-directory record-glob-internal-test-results
-
-record-glob-internal-test-results:
-	@python3 scripts/upstream_test_matrix.py record-glob-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_GLOB_INTERNAL_REPORT)"
-
-UPSTREAM_IGNORE_INTERNAL_REPORT ?= build/upstream_ignore_internal_results.log
-record-ignore-internal-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_IGNORE_INTERNAL_REPORT))" bash scripts/test-internals.sh
-	@$(MAKE) --no-print-directory record-ignore-internal-test-results
-
-record-ignore-internal-test-results:
-	@python3 scripts/upstream_test_matrix.py record-ignore-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_IGNORE_INTERNAL_REPORT)"
-
-UPSTREAM_LINE_HELPER_INTERNAL_REPORT ?= build/upstream_line_helper_internal_results.log
-record-line-helper-internal-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_LINE_HELPER_INTERNAL_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-line-helper-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_LINE_HELPER_INTERNAL_REPORT)"
-
-UPSTREAM_MATCHER_API_REPORT ?= build/upstream_matcher_api_results.log
-record-matcher-api-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_MATCHER_API_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-matcher-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_MATCHER_API_REPORT)"
-
-UPSTREAM_PCRE2_WRAPPER_REPORT ?= build/upstream_pcre2_wrapper_results.log
-record-pcre2-wrapper-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PCRE2_WRAPPER_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-pcre2-wrapper-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PCRE2_WRAPPER_REPORT)"
-
-UPSTREAM_SEARCHER_BINARY_REPORT ?= build/upstream_searcher_binary_results.log
-record-searcher-binary-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_SEARCHER_BINARY_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-searcher-binary-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_SEARCHER_BINARY_REPORT)"
-
-UPSTREAM_FILE_TYPE_API_REPORT ?= build/upstream_file_type_api_results.log
-record-file-type-api-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_FILE_TYPE_API_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-file-type-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_FILE_TYPE_API_REPORT)"
-
-UPSTREAM_ESCAPE_API_REPORT ?= build/upstream_escape_api_results.log
-record-escape-api-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_ESCAPE_API_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-escape-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_ESCAPE_API_REPORT)"
-
-UPSTREAM_PRINTER_PATH_REPORT ?= build/upstream_printer_path_results.log
-record-printer-path-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_PATH_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-printer-path-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_PATH_REPORT)"
-
-UPSTREAM_PRINTER_NUMBER_REPORT ?= build/upstream_printer_number_results.log
-record-printer-number-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_NUMBER_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-printer-number-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_NUMBER_REPORT)"
-
-UPSTREAM_PRINTER_API_REPORT ?= build/upstream_printer_api_results.log
-record-printer-api-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_API_REPORT))" bash scripts/test-internals.sh
-	@python3 scripts/upstream_test_matrix.py record-printer-api-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_API_REPORT)"
-
-UPSTREAM_JSON_PRINTER_REPORT ?= build/upstream_json_printer_results.log
-record-json-printer-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_JSON_PRINTER_REPORT))" bash scripts/test-internals.sh
-	@$(MAKE) --no-print-directory record-json-printer-test-results
-
-record-json-printer-test-results:
-	@python3 scripts/upstream_test_matrix.py record-json-printer-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_JSON_PRINTER_REPORT)"
-
-UPSTREAM_CLI_FLAG_REPORT ?= build/upstream_cli_flag_results.log
-record-cli-flag-tests:
-	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_CLI_FLAG_REPORT))" bash scripts/test-internals.sh
-	@$(MAKE) --no-print-directory record-cli-flag-test-results
-
-record-cli-flag-test-results:
-	@python3 scripts/upstream_test_matrix.py record-cli-flag-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_CLI_FLAG_REPORT)"
-
-plan-clean-upstream-test-scratch:
-	@python3 scripts/upstream_test_matrix.py plan-clean --scratch "$(UPSTREAM_TEST_SCRATCH)"
-
-clean-upstream-test-scratch:
-	@python3 scripts/upstream_test_matrix.py clean --scratch "$(UPSTREAM_TEST_SCRATCH)"
+include make/encoding.mk
+include make/unicode.mk
+include make/benchmarks.mk
+include make/upstream-source.mk
+include make/upstream-tests.mk
+include make/upstream-internal-tests.mk
