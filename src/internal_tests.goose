@@ -5,6 +5,7 @@ extern fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> 
 
 struct LineTestStep { LineTerm: u8, Pos: i64, End: i64 }
 struct LineTestRange { Start: i64, End: i64 }
+struct MatcherNoCapsTest { Expression: regex::Regex }
 
 fn fail_line_test(id: const u8[:], detail: const u8[:]) {
     print(str("internal line helper test failed: ", id, ": ", detail, "\n"));
@@ -97,6 +98,311 @@ fn require_line_ranges_equal(id: const u8[:], left: const LineTestRange[:], righ
             fail_line_test(id, "line ranges differ");
         }
     }
+}
+
+fn fail_matcher_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal matcher API test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_matcher_test(id: const u8[:]) {
+    print(str("MATCHERTEST ", id, "\n"));
+}
+
+fn compile_matcher_test_regex(pattern: const u8[:]) -> regex::Regex {
+    var error: u8[>..] = [];
+    return regex::compile(pattern, error);
+}
+
+fn matcher_find_at(expression: regex::Regex&, haystack: const u8[:], offset: i64) -> i64, i64 {
+    if offset < 0 || offset > haystack.len { return -1, -1; }
+    let start, end = regex::find(expression, haystack[offset..]);
+    if start < 0 { return -1, -1; }
+    return start + offset, end + offset;
+}
+
+fn require_matcher_range(id: const u8[:], actual_start: i64, actual_end: i64, expected_start: i64, expected_end: i64) {
+    if actual_start != expected_start || actual_end != expected_end {
+        fail_matcher_test(id, "match range differed from the pinned Matcher case");
+    }
+}
+
+fn collect_matcher_find_ranges(
+    expression: regex::Regex&, haystack: const u8[:], stop_after: i64, matches: LineTestRange[>..]&,
+) {
+    var offset = 0;
+    while offset <= haystack.len {
+        let start, end = matcher_find_at(expression, haystack, offset);
+        if start < 0 { break; }
+        matches.push(LineTestRange { Start: start, End: end });
+        if stop_after > 0 && matches.len >= stop_after { break; }
+        offset = if end > start { end } else { end + 1 };
+    }
+}
+
+fn collect_matcher_capture_ranges(
+    expression: regex::Regex&, haystack: const u8[:], stop_after: i64, error_after: i64,
+    matches:    LineTestRange[>..]&, group_count: i64&, callback_error: bool&,
+) {
+    var callback_count = 0;
+    var stopped = false;
+    regex::each_captures(expression, haystack) { captures =>
+        if !stopped {
+            if error_after > 0 && callback_count >= error_after {
+                callback_error = true;
+                stopped = true;
+            } else {
+                group_count = captures.slots.len / 2;
+                for group in group_count {
+                    let start = captures.slots[group * 2];
+                    let end = captures.slots[group * 2 + 1];
+                    if start >= 0 && end >= start {
+                        matches.push(LineTestRange { Start: start, End: end });
+                    } else {
+                        matches.push(LineTestRange { Start: -1, End: -1 });
+                    }
+                }
+                callback_count += 1;
+                if stop_after > 0 && callback_count >= stop_after { stopped = true; }
+            }
+        }
+    };
+}
+
+fn test_matcher_find() {
+    const ID = "test_matcher::find";
+    var expression = compile_matcher_test_regex("(\\w+)\\s+(\\w+)");
+    let start, end = matcher_find_at(expression, " homer simpson ", 0);
+    require_matcher_range(ID, start, end, 1, 14);
+    record_matcher_test(ID);
+}
+
+fn test_matcher_find_iter() {
+    const ID = "test_matcher::find_iter";
+    var expression = compile_matcher_test_regex("(\\w+)\\s+(\\w+)");
+    var matches: LineTestRange[>..] = [];
+    collect_matcher_find_ranges(expression, "aa bb cc dd", 0, matches);
+    if matches.len != 2 { fail_matcher_test(ID, "find_iter returned the wrong number of matches"); }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    require_matcher_range(ID, matches[1].Start, matches[1].End, 6, 11);
+    matches = [];
+    collect_matcher_find_ranges(expression, "aa bb cc dd", 1, matches);
+    if matches.len != 1 { fail_matcher_test(ID, "find_iter ignored callback short-circuiting"); }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    record_matcher_test(ID);
+}
+
+fn test_matcher_try_find_iter() {
+    const ID = "test_matcher::try_find_iter";
+    var expression = compile_matcher_test_regex("(\\w+)\\s+(\\w+)");
+    var matches: LineTestRange[>..] = [];
+    collect_matcher_find_ranges(expression, "aa bb cc dd", 1, matches);
+    let next_start, _ = matcher_find_at(expression, "aa bb cc dd", matches[0].End);
+    let returned_error = next_start >= 0;
+    if matches.len != 1 || !returned_error { fail_matcher_test(ID, "try_find_iter did not preserve the first result before callback error"); }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    record_matcher_test(ID);
+}
+
+fn test_matcher_shortest_match() {
+    const ID = "test_matcher::shortest_match";
+    var expression = compile_matcher_test_regex("a+");
+    let start, end = matcher_find_at(expression, "aaa", 0);
+    require_matcher_range(ID, start, end, 0, 3);
+    var shortest_end = -1;
+    const TEXT = "aaa";
+    for prefix_end in 0..4 {
+        let prefix_start, candidate_end = regex::find(expression, TEXT[0..prefix_end]);
+        if prefix_start == 0 && candidate_end >= 0 { shortest_end = candidate_end; break; }
+    }
+    if shortest_end != 1 { fail_matcher_test(ID, "shortest-match scan did not return the earliest accepting end"); }
+    record_matcher_test(ID);
+}
+
+fn test_matcher_captures() {
+    const ID = "test_matcher::captures";
+    const PATTERN = "(?P<a>\\w+)\\s+(?P<b>\\w+)";
+    var expression = compile_matcher_test_regex(PATTERN);
+    var names: CaptureName[>..] = [];
+    collect_capture_names(PATTERN, names);
+    if names.len != 2 || names[0].Name != "a" || names[0].Index != 1
+        || names[1].Name != "b" || names[1].Index != 2 {
+        fail_matcher_test(ID, "named capture indexes differed");
+    }
+    var matches: LineTestRange[>..] = [];
+    var group_count = 0;
+    var callback_error = false;
+    collect_matcher_capture_ranges(expression, " homer simpson ", 1, 0, matches, group_count, callback_error);
+    if callback_error || group_count != 3 || matches.len != 3 {
+        fail_matcher_test(ID, "capture count or single-match result differed");
+    }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 1, 14);
+    require_matcher_range(ID, matches[1].Start, matches[1].End, 1, 6);
+    require_matcher_range(ID, matches[2].Start, matches[2].End, 7, 14);
+    record_matcher_test(ID);
+}
+
+fn test_matcher_captures_iter() {
+    const ID = "test_matcher::captures_iter";
+    var expression = compile_matcher_test_regex("(?P<a>\\w+)\\s+(?P<b>\\w+)");
+    var matches: LineTestRange[>..] = [];
+    var group_count = 0;
+    var callback_error = false;
+    collect_matcher_capture_ranges(expression, "aa bb cc dd", 0, 0, matches, group_count, callback_error);
+    if callback_error || group_count != 3 || matches.len != 6 {
+        fail_matcher_test(ID, "captures_iter returned the wrong groups");
+    }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    require_matcher_range(ID, matches[1].Start, matches[1].End, 0, 2);
+    require_matcher_range(ID, matches[2].Start, matches[2].End, 3, 5);
+    require_matcher_range(ID, matches[3].Start, matches[3].End, 6, 11);
+    require_matcher_range(ID, matches[4].Start, matches[4].End, 6, 8);
+    require_matcher_range(ID, matches[5].Start, matches[5].End, 9, 11);
+    matches = [];
+    collect_matcher_capture_ranges(expression, "aa bb cc dd", 1, 0, matches, group_count, callback_error);
+    if matches.len != 3 { fail_matcher_test(ID, "captures_iter ignored callback short-circuiting"); }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    require_matcher_range(ID, matches[1].Start, matches[1].End, 0, 2);
+    require_matcher_range(ID, matches[2].Start, matches[2].End, 3, 5);
+    record_matcher_test(ID);
+}
+
+fn test_matcher_try_captures_iter() {
+    const ID = "test_matcher::try_captures_iter";
+    var expression = compile_matcher_test_regex("(?P<a>\\w+)\\s+(?P<b>\\w+)");
+    var matches: LineTestRange[>..] = [];
+    var group_count = 0;
+    var callback_error = false;
+    collect_matcher_capture_ranges(expression, "aa bb cc dd", 0, 1, matches, group_count, callback_error);
+    if !callback_error || matches.len != 3 { fail_matcher_test(ID, "try_captures_iter did not preserve captures before callback error"); }
+    require_matcher_range(ID, matches[0].Start, matches[0].End, 0, 5);
+    require_matcher_range(ID, matches[1].Start, matches[1].End, 0, 2);
+    require_matcher_range(ID, matches[2].Start, matches[2].End, 3, 5);
+    record_matcher_test(ID);
+}
+
+fn no_caps_capture_count(matcher: const MatcherNoCapsTest&) -> i64 {
+    return 0;
+}
+
+fn no_caps_capture_index(matcher: const MatcherNoCapsTest&, name: const u8[:]) -> i64 {
+    return -1;
+}
+
+fn no_caps_captures(matcher: MatcherNoCapsTest&, haystack: const u8[:]) -> bool {
+    let start, _ = regex::find(matcher.Expression, haystack);
+    if start < 0 { return false; }
+    return false;
+}
+
+fn no_caps_captures_iter(matcher: MatcherNoCapsTest&, haystack: const u8[:], callback_called: bool&) {
+    let _, _ = regex::find(matcher.Expression, haystack);
+}
+
+fn test_matcher_no_captures() {
+    const ID = "test_matcher::no_captures";
+    const PATTERN = "(?P<a>\\w+)\\s+(?P<b>\\w+)";
+    var expression = compile_matcher_test_regex(PATTERN);
+    let start, end = matcher_find_at(expression, "homer simpson", 0);
+    require_matcher_range(ID, start, end, 0, 13);
+    var names: CaptureName[>..] = [];
+    collect_capture_names(PATTERN, names);
+    var matcher = MatcherNoCapsTest { Expression: copy(expression) };
+    let capture_count = no_caps_capture_count(matcher);
+    let capture_a = no_caps_capture_index(matcher, "a");
+    let capture_b = no_caps_capture_index(matcher, "b");
+    let capture_nada = no_caps_capture_index(matcher, "nada");
+    let captures_found = no_caps_captures(matcher, "homer simpson");
+    var callback_called = false;
+    no_caps_captures_iter(matcher, "homer simpson", callback_called);
+    if names.len != 2 || capture_count != 0 || capture_a >= 0 || capture_b >= 0 || capture_nada >= 0
+        || captures_found || callback_called {
+        fail_matcher_test(ID, "no-captures adapter exposed capture results");
+    }
+    record_matcher_test(ID);
+}
+
+fn test_matcher_replace() {
+    const ID = "test_matcher::replace";
+    var expression = compile_matcher_test_regex("(\\w+)\\s+(\\w+)");
+    const TEXT = "aa bb cc dd";
+    var output: u8[>..] = [];
+    var offset = 0;
+    var replacements = 0;
+    while true {
+        let start, end = matcher_find_at(expression, TEXT, offset);
+        if start < 0 { break; }
+        output.append(TEXT[offset..start]);
+        output.push('z');
+        replacements += 1;
+        offset = end;
+    }
+    output.append(TEXT[offset..]);
+    if output != "z z" { fail_matcher_test(ID, "replace output differed"); }
+    output = [];
+    offset = 0;
+    replacements = 0;
+    while replacements < 1 {
+        let start, end = matcher_find_at(expression, TEXT, offset);
+        if start < 0 { break; }
+        output.append(TEXT[offset..start]);
+        output.push('z');
+        replacements += 1;
+        offset = end;
+    }
+    output.append(TEXT[offset..]);
+    if output != "z cc dd" { fail_matcher_test(ID, "replace did not append the remaining haystack after short-circuit"); }
+    record_matcher_test(ID);
+}
+
+fn append_matcher_capture_replacements(
+    expression: regex::Regex&, haystack: const u8[:], stop_after: i64, output: u8[>..]&,
+) {
+    var offset = 0;
+    var replacements = 0;
+    while offset <= haystack.len && (stop_after == 0 || replacements < stop_after) {
+        let start, end = matcher_find_at(expression, haystack, offset);
+        if start < 0 { break; }
+        output.append(haystack[offset..start]);
+        let relative_start = start - offset;
+        let relative_end = end - offset;
+        var capture_found = false;
+        regex::each_captures(expression, haystack[offset..]) { captures =>
+            if !capture_found && captures.slots[0] == relative_start && captures.slots[1] == relative_end {
+                output.append(regex::group(captures, 2));
+                output.push(' ');
+                output.append(regex::group(captures, 1));
+                capture_found = true;
+            }
+        };
+        if !capture_found { fail_matcher_test("test_matcher::replace_with_captures", "captures were unavailable for the current match"); }
+        offset = end;
+        replacements += 1;
+    }
+    output.append(haystack[offset..]);
+}
+
+fn test_matcher_replace_with_captures() {
+    const ID = "test_matcher::replace_with_captures";
+    const TEXT = "aa bb cc dd";
+    var expression = compile_matcher_test_regex("(\\w+)\\s+(\\w+)");
+    var output: u8[>..] = [];
+    append_matcher_capture_replacements(expression, TEXT, 0, output);
+    if output != "bb aa dd cc" { fail_matcher_test(ID, "capture replacement output differed"); }
+    output = [];
+    append_matcher_capture_replacements(expression, TEXT, 1, output);
+    if output != "bb aa cc dd" { fail_matcher_test(ID, "capture replacement did not preserve the remainder after short-circuit"); }
+    record_matcher_test(ID);
+}
+
+fn test_matcher_match_doc() {
+    const ID = "Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)";
+    const BYTES = "abcdefghi";
+    let matched = LineTestRange { Start: 2, End: 5 };
+    if matched.Start > matched.End || BYTES[matched.Start..matched.End] != "cde" {
+        fail_matcher_test(ID, "Match range did not select the documented byte slice");
+    }
+    record_matcher_test(ID);
 }
 
 fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
@@ -1232,5 +1538,16 @@ fn main() {
     test_line_iter_empty();
     test_line_step_advance_to();
     test_line_step_advance_to_matches_new();
+    test_matcher_find();
+    test_matcher_find_iter();
+    test_matcher_try_find_iter();
+    test_matcher_shortest_match();
+    test_matcher_captures();
+    test_matcher_captures_iter();
+    test_matcher_try_captures_iter();
+    test_matcher_no_captures();
+    test_matcher_replace();
+    test_matcher_replace_with_captures();
+    test_matcher_match_doc();
     print("internal Goose tests passed\n");
 }

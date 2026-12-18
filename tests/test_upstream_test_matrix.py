@@ -17,6 +17,7 @@ from scripts.upstream_test_matrix import (
     update_glob_port_results,
     update_ignore_internal_test_results,
     update_line_helper_internal_test_results,
+    update_matcher_api_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -430,6 +431,48 @@ class LineHelperInternalTestResultTests(unittest.TestCase):
             report.write_text("LINETEST lines::line_count\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
                 update_line_helper_internal_test_results(matrix, report, expected_count=2)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+
+class MatcherAPITestResultTests(unittest.TestCase):
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = [
+            "| `tests/tests.rs [integration-test]::test_matcher::find` | Rust unit/doc | pending | not-run | not-run | Coverage: matcher-api-tests |",
+            "| `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | pending | not-run | not-run | Coverage: matcher-api-tests |",
+        ]
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"matcher-api-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_reported_matcher_api_rows_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matcher-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text(
+                "MATCHERTEST test_matcher::find\n"
+                "MATCHERTEST Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_matcher_api_test_results(matrix, report, expected_count=2), 2)
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |"), 2)
+
+    def test_missing_matcher_api_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matcher-api-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("MATCHERTEST test_matcher::find\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_matcher_api_test_results(matrix, report, expected_count=2)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
 class UnitDocResultTests(unittest.TestCase):

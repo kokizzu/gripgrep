@@ -33,7 +33,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `line-buffer-internals` | Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, configurable BinaryDetection::None/Quit/Convert modes (including arbitrary marker bytes), and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; public line and binary behavior is covered by line-search and tests/binary.rs CLI cases. |
 | `line-helper-tests` | Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end. |
 | `line-search` | Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, regression-2260, regression-3593, and UTF-8 BOM sniffing cases. |
-| `matcher-api` | Internal-only: ripgrep's Rust Matcher trait and `Match` range type are not part of the Goose command interface. `Match` invariants and byte-slice indexing cannot be observed as a CLI object; matching spans are exercised through `-o` and regex CLI cases. |
+| `matcher-api-tests` | Goose internal tests port the pinned Matcher cases through the regex API: find and shortest-match ranges, iterator short-circuit/error behavior, named and numbered captures, no-capture adaptation, replacement and remainder handling, and the documented match-range slice. Rust Result callbacks are represented by explicit stop/error state in the Goose harness. |
 | `path-helpers` | Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh. |
 | `pcre2-wrapper` | Internal-only: Rust PCRE2 FFI types and lifecycle are not Goose APIs. User-visible PCRE2 selection, hybrid fallback, captures, and search behavior are checked through the CLI and all 387 optional PCRE2 integration rows. |
 | `preprocessor` | Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows. |
@@ -842,16 +842,16 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp7` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp8` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
 | `unittests src/lib.rs [grep_matcher-9ddc4e8af3923851]::interpolate::tests::interp9` | Rust unit/doc | ported | pass | pass | Coverage: replacement |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures_iter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::find` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::find_iter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::no_captures` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::replace` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::replace_with_captures` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::shortest_match` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::try_captures_iter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
-| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::try_find_iter` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::captures_iter` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::find` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::find_iter` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::no_captures` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::replace` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::replace_with_captures` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::shortest_match` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::try_captures_iter` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
+| `tests/tests.rs [integration-6631710a10ed4251]::test_matcher::try_find_iter` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::candidate_lines` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::case_smart` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
 | `unittests src/lib.rs [grep_pcre2-52f8db70ffced31f]::matcher::tests::line_terminator_crlf` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: pcre2-wrapper |
@@ -1431,7 +1431,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `Doc-tests grep_cli::crates/cli/src/lib.rs - (line 65)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: escape-api-internals |
 | `Doc-tests grep_cli::crates/cli/src/pattern.rs - pattern::patterns_from_reader (line 125)` | Rust unit/doc | ported | pass | pass | Coverage: cli-options |
 | `Doc-tests grep_cli::crates/cli/src/process.rs - process::CommandReader (line 157)` | Rust unit/doc | ported | pass | not-applicable | Coverage: preprocessor |
-| `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: matcher-api |
+| `Doc-tests grep_matcher::crates/matcher/src/lib.rs - Match (line 61)` | Rust unit/doc | ported | pass | pass | Coverage: matcher-api-tests |
 | `Doc-tests grep_printer::crates/printer/src/color.rs - color::UserColorSpec (line 136)` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: printer-api-internals |
 | `Doc-tests grep_printer::crates/printer/src/hyperlink/mod.rs - hyperlink::HyperlinkFormat (line 62)` | Rust unit/doc | ported | pass | pass | Coverage: hyperlink-output |
 | `Doc-tests grep_printer::crates/printer/src/lib.rs - (line 26)` | Rust unit/doc | ported | pass | pass | Coverage: printer-output |

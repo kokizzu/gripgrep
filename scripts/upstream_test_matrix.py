@@ -61,7 +61,7 @@ COVERAGE_DESCRIPTIONS = {
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
     "diagnostics": "Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue.",
     "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
-    "matcher-api": "Internal-only: ripgrep's Rust Matcher trait and `Match` range type are not part of the Goose command interface. `Match` invariants and byte-slice indexing cannot be observed as a CLI object; matching spans are exercised through `-o` and regex CLI cases.",
+    "matcher-api-tests": "Goose internal tests port the pinned Matcher cases through the regex API: find and shortest-match ranges, iterator short-circuit/error behavior, named and numbered captures, no-capture adaptation, replacement and remainder handling, and the documented match-range slice. Rust Result callbacks are represented by explicit stop/error state in the Goose harness.",
 }
 IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel",
@@ -69,7 +69,7 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
 }
 INTERNAL_ONLY_COVERAGE = {
     "pcre2-wrapper", "test-helper",
-    "matcher-api", "decompression-matcher-internals", "json-printer-internals",
+    "decompression-matcher-internals", "json-printer-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "file-type-api-internals", "cli-flag-metadata-internals",
@@ -149,7 +149,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
                 return "escape-api-internals"
             return "cli-options"
         if crate == "grep_matcher":
-            return "matcher-api" if "Match (line 61)" in identifier else "regex-matching"
+            return "matcher-api-tests" if "Match (line 61)" in identifier else "regex-matching"
         if crate == "grep_regex":
             return "regex-matching"
         if crate == "grep_printer":
@@ -306,7 +306,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if identifier.startswith("tests/gitignore_"):
         return "ignore-walking"
     if identifier.startswith("tests/tests.rs "):
-        return "matcher-api"
+        return "matcher-api-tests"
     raise ValueError(f"no Goose behavior mapping for Rust unit/doc test: {identifier}")
 
 
@@ -1102,6 +1102,67 @@ def update_line_helper_internal_test_results(
     return len(target_rows)
 
 
+def matcher_api_test_result_key(identifier: str) -> str:
+    if identifier.startswith("Doc-tests grep_matcher::") and "Match (line 61)" in identifier:
+        return identifier
+    target, separator, name = identifier.partition("]::")
+    if not separator or "tests/tests.rs " not in target or not name.startswith("test_matcher::"):
+        raise ValueError(f"unrecognized Matcher API unit/doc test ID: {identifier}")
+    return name
+
+
+def update_matcher_api_test_results(
+    output: Path, report: Path, *, expected_count: int = 11
+) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    observed = [
+        line.removeprefix("MATCHERTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("MATCHERTEST ")
+    ]
+    if len(set(observed)) != len(observed):
+        raise ValueError("Matcher API Goose report contains duplicate test IDs")
+
+    target_rows: dict[str, str] = {}
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None or unit_doc_coverage_key(identifier) != "matcher-api-tests":
+            continue
+        test_key = matcher_api_test_result_key(identifier)
+        if test_key in target_rows:
+            raise ValueError(f"duplicate Matcher API Goose result key: {test_key}")
+        target_rows[test_key] = identifier
+
+    if len(target_rows) != expected_count:
+        raise ValueError(f"expected {expected_count} Matcher API test rows, found {len(target_rows)}")
+    missing = set(target_rows) - set(observed)
+    if missing:
+        raise ValueError(f"Matcher API Goose tests did not report {len(missing)} upstream IDs: {sorted(missing)}")
+    unknown = set(observed) - set(target_rows)
+    if unknown:
+        raise ValueError(f"Matcher API Goose report contains unknown upstream IDs: {sorted(unknown)}")
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        identifier = row_id(line)
+        if identifier not in target_rows.values():
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: matcher-api-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(target_rows)
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1526,7 +1587,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1574,6 +1635,11 @@ def main() -> int:
             raise ValueError("line helper results can only be recorded for the pinned ripgrep revision")
         ported = update_line_helper_internal_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose line helper tests: {ported} ported and passing.")
+    elif args.mode == "record-matcher-api-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("Matcher API results can only be recorded for the pinned ripgrep revision")
+        ported = update_matcher_api_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose Matcher API tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":
