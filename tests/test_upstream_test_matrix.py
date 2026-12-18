@@ -19,6 +19,7 @@ from scripts.upstream_test_matrix import (
     update_line_helper_internal_test_results,
     update_matcher_api_test_results,
     update_pcre2_wrapper_test_results,
+    update_searcher_binary_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -541,6 +542,51 @@ class Pcre2WrapperTestResultTests(unittest.TestCase):
                 update_pcre2_wrapper_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
+
+class SearcherBinaryTestResultTests(unittest.TestCase):
+    TEST_NAMES = ("binary1", "binary2")
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        rows = [
+            f"| `unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::searcher::glue::tests::{name}` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: searcher-binary-tests |"
+            for name in self.TEST_NAMES
+        ]
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"searcher-binary-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *rows,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_reported_searcher_binary_rows_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-searcher-binary-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text("".join(
+                f"SEARCHBINARYTEST searcher::glue::tests::{name}\n" for name in self.TEST_NAMES
+            ), encoding="utf-8")
+            self.assertEqual(update_searcher_binary_test_results(matrix, report), 2)
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                result.count("| Rust unit/doc | ported | pass | pass | Coverage: searcher-binary-tests |"),
+                2,
+            )
+
+    def test_missing_searcher_binary_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-searcher-binary-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("SEARCHBINARYTEST searcher::glue::tests::binary2\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_searcher_binary_test_results(matrix, report)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -705,19 +751,21 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
             "::searcher::glue::tests::"
         )
-        names = (
-            "big_error_multi_line",
-            "big_error_one_line",
-            "binary1",
-            "binary2",
-            "binary3",
-            "binary4",
-        )
+        names = ("big_error_multi_line", "big_error_one_line", "binary3", "binary4")
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
                     unit_doc_coverage_key(prefix + name), "searcher-glue-internals"
                 )
+
+    def test_searcher_binary_cases_map_to_production_path_tests(self) -> None:
+        prefix = (
+            "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+            "::searcher::glue::tests::"
+        )
+        for name in ("binary1", "binary2"):
+            with self.subTest(name=name):
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "searcher-binary-tests")
 
     def test_searcher_lossy_sink_case_maps_to_cli_coverage(self) -> None:
         identifier = (

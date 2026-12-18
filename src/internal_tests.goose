@@ -414,6 +414,55 @@ fn record_pcre2_test(id: const u8[:]) {
     print(str("PCRE2TEST ", id, "\n"));
 }
 
+fn fail_searcher_binary_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal searcher binary test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_searcher_binary_test(id: const u8[:]) {
+    print(str("SEARCHBINARYTEST ", id, "\n"));
+}
+
+fn require_searcher_binary_result(
+    id: const u8[:], contents: const u8[:], expected_offset: i64,
+    expected_bytes_searched: i64, expected_matches: i64,
+) {
+    const PATH = "fixtures/searcher-binary/case";
+    if gripgrep_test_write_file(PATH, contents) == 0 {
+        fail_searcher_binary_test(id, "could not create the binary search fixture");
+    }
+    var options = SearchOptions { .. };
+    options.Pattern = "a";
+    options.Json = true;
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_searcher_binary_test(id, compile_error); }
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    search_file(PATH, false, false, options, expression, state, output);
+    if state.HadError { fail_searcher_binary_test(id, "production file search reported an error"); }
+    if state.JsonBinaryOffset != expected_offset {
+        fail_searcher_binary_test(id, "binary byte offset differed from the pinned case");
+    }
+    if state.JsonFileBytesSearched != expected_bytes_searched {
+        fail_searcher_binary_test(id, "bytes searched differed from the pinned case");
+    }
+    if state.JsonFileMatches != expected_matches {
+        fail_searcher_binary_test(id, "match count differed from the pinned case");
+    }
+    record_searcher_binary_test(id);
+}
+
+fn test_searcher_glue_binary1() {
+    const ID = "searcher::glue::tests::binary1";
+    require_searcher_binary_result(ID, "\x00a", 0, 0, 0);
+}
+
+fn test_searcher_glue_binary2() {
+    const ID = "searcher::glue::tests::binary2";
+    require_searcher_binary_result(ID, "a\x00", 1, 1, 1);
+}
+
 fn pcre2_test_options(options: SearchOptions&, pattern: const u8[:]) {
     options.Pattern = pattern;
     options.RegexEngine = REGEX_ENGINE_PCRE2;
@@ -1772,6 +1821,8 @@ fn main() {
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
+    test_searcher_glue_binary1();
+    test_searcher_glue_binary2();
     test_empty_line1();
     test_empty_line2();
     test_empty_line3();
