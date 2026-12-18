@@ -4,12 +4,10 @@ import regex;
 import json;
 import base64;
 import ffi;
+import process from "github.com/rekanalar/goose-process@v1.0.0";
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
-extern fn gripgrep_hyperlink_canonical_path(path: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
-extern fn gripgrep_hyperlink_hostname(output: u8[256]&, capacity: i64) -> i64;
-extern fn gripgrep_hyperlink_hostname_command(command: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
 // Linux sysconf(_SC_LONG_BIT), used because Goose has no target-width integer cast.
 extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
@@ -38,6 +36,8 @@ extern "libc.so.6" {
     fn gripgrep_os_errno_pointer() -> u64 = "__errno_location";
     fn gripgrep_os_strerror(error: i32) -> u64 = "strerror";
     fn gripgrep_os_getcwd(buffer: u8[4096]&, size: u32) -> u64 = "getcwd";
+    fn gripgrep_os_realpath(path: u8[4096]&, output: u8[4096]&) -> u64 = "realpath";
+    fn gripgrep_os_gethostname(output: u8[256]&, size: u64) -> i32 = "gethostname";
 }
 
 fn stdin_is_readable() -> bool {
@@ -85,6 +85,88 @@ fn goose_path_os_error(path: const u8[:], output: u8[512]&, capacity: i64) -> i6
     if text.len >= capacity { return -1; }
     for index in text.len { output[index] = text[index]; }
     return text.len;
+}
+
+fn goose_hyperlink_canonical_path(path: const u8[:], output: u8[4096]&, capacity: i64) -> i64 {
+    if path.len <= 0 || path.len >= 4096 || capacity <= 0 { return -1; }
+    var native_path: u8[4096] = [0; 4096];
+    for index in path.len {
+        if path[index] == 0 { return -1; }
+        native_path[index] = path[index];
+    }
+    var canonical_path: u8[4096] = [0; 4096];
+    var canonical_pointer = gripgrep_os_realpath(native_path, canonical_path);
+    if sysconf(106) == 32 { canonical_pointer = canonical_pointer & 0xffffffff; }
+    if canonical_pointer == 0 { return -1; }
+    var length = 0;
+    while length < 4096 && canonical_path[length] != 0 { length += 1; }
+    if length >= capacity || length >= 4096 { return -1; }
+    for index in length { output[index] = canonical_path[index]; }
+    return length;
+}
+
+fn goose_hyperlink_hostname(output: u8[256]&, capacity: i64) -> i64 {
+    if capacity < 2 || capacity > 256 { return -1; }
+    var hostname: u8[256] = [0; 256];
+    if gripgrep_os_gethostname(hostname, capacity as! u64) != 0 { return -1; }
+    hostname[capacity - 1] = 0;
+    var length = 0;
+    while length < capacity && hostname[length] != 0 { length += 1; }
+    if length >= capacity { return -1; }
+    for index in length { output[index] = hostname[index]; }
+    return length;
+}
+
+fn ascii_whitespace(byte: u8) -> bool {
+    return byte == ' ' || byte == '\t' || byte == '\n' || byte == '\r' || byte == 12 || byte == 11;
+}
+
+fn capture_process_output(captured: u8[>..]&, chunk: const u8[:], limit: i64, overflow: bool&) {
+    let available = max(0, limit - captured.len);
+    let copied = min(available, chunk.len);
+    if copied > 0 { captured.append(chunk[..copied]); }
+    if copied < chunk.len { overflow = true; }
+}
+
+fn goose_hyperlink_hostname_command(command: const u8[:], output: u8[4096]&, capacity: i64) -> i64 {
+    if command.len <= 0 || command.len >= 4096 || capacity < 2 || capacity > 4096 { return -1; }
+    for byte in command { if byte == 0 { return -1; } }
+    var options = process::options();
+    options.separate = true;
+    var arguments: const u8[:][>..] = [];
+    let child = process::spawn(command, arguments, options);
+    if child.status != process::RUNNING { return -1; }
+    process::close_input(child);
+
+    var captured_stdout: u8[>..] = [];
+    var child_stdout:    u8[>..] = [];
+    var child_stderr:    u8[>..] = [];
+    var overflow = false;
+    let limit = capacity - 1;
+    while process::alive(child) {
+        process::read(child, child_stdout, child_stderr);
+        capture_process_output(captured_stdout, child_stdout, limit, overflow);
+        child_stdout = [];
+        if child_stderr.len > 0 {
+            write_stderr(child_stderr);
+            child_stderr = [];
+        }
+        sleep(0.001);
+    }
+    let outcome = process::wait(child, 0);
+    process::read(child, child_stdout, child_stderr);
+    capture_process_output(captured_stdout, child_stdout, limit, overflow);
+    if child_stderr.len > 0 { write_stderr(child_stderr); }
+    process::free(child);
+    if overflow || outcome.status != process::ENDED || outcome.code != 0 { return -1; }
+
+    var start = 0;
+    while start < captured_stdout.len && ascii_whitespace(captured_stdout[start]) { start += 1; }
+    var end = captured_stdout.len;
+    while end > start && ascii_whitespace(captured_stdout[end - 1]) { end -= 1; }
+    if end == start { return -1; }
+    for index in end - start { output[index] = captured_stdout[start + index]; }
+    return end - start;
 }
 
 fn file_size(path: const u8[:]) -> u64, bool {
@@ -10399,7 +10481,7 @@ fn append_hyperlink_url(
 ) -> bool {
     if options.HyperlinkFormat.len == 0 { return false; }
     var canonical: u8[4096] = [0; 4096];
-    let path_length = gripgrep_hyperlink_canonical_path(path, canonical, 4096);
+    let path_length = goose_hyperlink_canonical_path(path, canonical, 4096);
     if path_length <= 0 { return false; }
     var encoded_path: u8[>..] = [];
     append_percent_encoded_path(encoded_path, canonical[..path_length]);
@@ -10441,14 +10523,14 @@ fn initialize_hyperlink_environment(options: SearchOptions&) {
     options.HyperlinkActive = options.ColorEnabled;
     if options.HostnameBin.len > 0 {
         var command_host: u8[4096] = [0; 4096];
-        let command_host_length = gripgrep_hyperlink_hostname_command(options.HostnameBin, command_host, 4096);
+        let command_host_length = goose_hyperlink_hostname_command(options.HostnameBin, command_host, 4096);
         if command_host_length > 0 && valid_utf8(command_host[..command_host_length]) {
             options.HyperlinkHost.append(command_host[..command_host_length]);
         }
     }
     if options.HyperlinkHost.len == 0 {
         var hostname: u8[256] = [0; 256];
-        let hostname_length = gripgrep_hyperlink_hostname(hostname, 256);
+        let hostname_length = goose_hyperlink_hostname(hostname, 256);
         if hostname_length > 0 && valid_utf8(hostname[..hostname_length]) {
             options.HyperlinkHost.append(hostname[..hostname_length]);
         }
@@ -14655,7 +14737,7 @@ fn ignore_file_line(
         if depth < 0 {
             state.HadError = true;
             var canonical_path: u8[4096] = [0; 4096];
-            let canonical_length = gripgrep_hyperlink_canonical_path(source_path, canonical_path, 4096);
+            let canonical_length = goose_hyperlink_canonical_path(source_path, canonical_path, 4096);
             if canonical_length > 0 {
                 report_ignore_parse_warning(canonical_path[..canonical_length], line_number, original_pattern, validation_error);
             } else {

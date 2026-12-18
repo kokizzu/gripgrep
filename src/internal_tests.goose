@@ -1,4 +1,5 @@
 import json;
+import process from "github.com/rekanalar/goose-process@v1.0.0";
 import .gripgrep;
 
 extern fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32;

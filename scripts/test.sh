@@ -4830,6 +4830,8 @@ case "${GRIPGREP_TEST_HOSTNAME_MODE:-}" in
     whitespace) printf ' \t\r\n' ;;
     nonzero) printf 'partial-host\n'; exit 7 ;;
     overflow) printf '%4096s' x ;;
+    stderr) printf 'hostname-command-stderr\n' >&2 ;;
+    stdin) IFS= read -r value; printf '%s\n' "$value" ;;
     *) exit 9 ;;
 esac
 EOF
@@ -4841,6 +4843,19 @@ for hostname_failure in whitespace nonzero overflow; do
         foo color-context-path.txt > "$TASK_TMP/hostname-fallback-$hostname_failure"
     diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/hostname-fallback-$hostname_failure"
 done
+GRIPGREP_TEST_HOSTNAME_MODE=stderr "$TASK_TMP/gg" \
+    -H --no-heading --colors=path:none --colors=match:none --color=always \
+    --hostname-bin="$TASK_TMP/hostname-fallback" --hyperlink-format=file \
+    foo color-context-path.txt > "$TASK_TMP/hostname-stderr-fallback" \
+    2> "$TASK_TMP/hostname-stderr-output"
+diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/hostname-stderr-fallback"
+printf 'hostname-command-stderr\n' > "$TASK_TMP/expected-hostname-stderr"
+diff -u "$TASK_TMP/expected-hostname-stderr" "$TASK_TMP/hostname-stderr-output"
+printf 'must-not-reach-hostname\n' | GRIPGREP_TEST_HOSTNAME_MODE=stdin "$TASK_TMP/gg" \
+    -H --no-heading --colors=path:none --colors=match:none --color=always \
+    --hostname-bin="$TASK_TMP/hostname-fallback" --hyperlink-format=file \
+    foo color-context-path.txt > "$TASK_TMP/hostname-stdin-fallback"
+diff -u "$TASK_TMP/native-host-link" "$TASK_TMP/hostname-stdin-fallback"
 
 "$TASK_TMP/gg" -H -n --no-heading --colors=path:none --colors=match:none \
     --color=always --hyperlink-format=file --hyperlink-format=grep+ \
