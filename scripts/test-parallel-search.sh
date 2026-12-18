@@ -69,5 +69,6 @@ rg -q '^2 matches$' "$TASK_TMP/stats"
 rg -q '^2 matched lines$' "$TASK_TMP/stats"
 rg -q '^2 files contained matches$' "$TASK_TMP/stats"
 rg -q '^2 files searched$' "$TASK_TMP/stats"
+rg -q '^46 bytes printed$' "$TASK_TMP/stats"
 
 printf 'parallel search regression passed\n'

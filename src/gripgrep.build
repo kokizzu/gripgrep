@@ -1,1 +1,1 @@
-c_sources = ["encoding_iconv.c", "decompress_process.c", "hyperlink.c", "filesystem.c", "pcre2_wrapper.c"];
+c_sources = ["encoding_iconv.c", "decompress_process.c", "hyperlink.c", "pcre2_wrapper.c"];

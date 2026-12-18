@@ -3,6 +3,7 @@ import os;
 import regex;
 import json;
 import base64;
+import ffi;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
@@ -14,9 +15,6 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
-extern fn gripgrep_path_os_error(path: const u8[:], output: u8[512]&, capacity: i64) -> i64;
-extern fn gripgrep_list_dir(path: const u8[:], output: u8[>..]&) -> i32;
-extern fn gripgrep_symlink_loop_ancestor(path: const u8[:], output: u8[4096]&, capacity: i64) -> i64;
 extern fn gripgrep_encoding_label_kind(value: const u8[:]) -> i64;
 extern fn gripgrep_iconv_open(encoding_kind: i64) -> i64;
 extern fn gripgrep_iconv_decode(handle: i64, input: const u8[:], output: u8[>..]&) -> i32;
@@ -32,10 +30,15 @@ extern fn gripgrep_pcre2_compile(pattern: const u8[:], flags: i64, error_output:
 extern fn gripgrep_pcre2_find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64;
 extern fn gripgrep_pcre2_captures(handle: i64, text: const u8[:], slots: i64[>..]&) -> i64;
 extern fn gripgrep_pcre2_close(handle: i64);
-extern fn gripgrep_parallel_write_stdout(data: const u8[:]) -> i64;
-extern fn gripgrep_parallel_stats_reset();
-extern fn gripgrep_parallel_stats_add(bytes: i64);
-extern fn gripgrep_parallel_stats_total() -> i64;
+
+extern "libc.so.6" {
+    fn gripgrep_os_open_directory(path: const u8[4096]&, flags: i32) -> i32 = "open";
+    fn gripgrep_os_close_directory(fd: i32) -> i32 = "close";
+    fn gripgrep_os_getdents64(number: i32, fd: i32, buffer: u8[32768]&, size: u32) -> i32 = "syscall";
+    fn gripgrep_os_errno_pointer() -> u64 = "__errno_location";
+    fn gripgrep_os_strerror(error: i32) -> u64 = "strerror";
+    fn gripgrep_os_getcwd(buffer: u8[4096]&, size: u32) -> u64 = "getcwd";
+}
 
 fn stdin_is_readable() -> bool {
     if isatty(0) != 0 { return false; }
@@ -51,6 +54,37 @@ fn stdin_is_readable() -> bool {
 
 fn monotonic_ns() -> i64 {
     return clock_ns();
+}
+
+fn statx_path(path: const u8[:], flags: i32, mask: u32, info: Statx&) -> bool {
+    if path.len <= 0 || path.len >= 4096 { return false; }
+    var native_path: u8[4096] = [0; 4096];
+    for index in path.len {
+        if path[index] == 0 { return false; }
+        native_path[index] = path[index];
+    }
+    return statx(-100, native_path, flags, mask, info) == 0;
+}
+
+fn goose_path_os_error(path: const u8[:], output: u8[512]&, capacity: i64) -> i64 {
+    if path.len <= 0 || path.len >= 4096 || capacity <= 0 || capacity > 512 { return -1; }
+    var info = Statx { .. };
+    if statx_path(path, 0, 0x1, info) { return 0; }
+
+    let error = errno_after_c_call();
+    if error < 0 || error > 2147483647 { return -1; }
+    var message_pointer = gripgrep_os_strerror(error as! i32);
+    if sysconf(106) == 32 { message_pointer = message_pointer & 0xffffffff; }
+    let message = ffi::cstr(message_pointer);
+    if message.len == 0 { return -1; }
+    var text: u8[>..] = [];
+    text.append(message);
+    text.append(" (os error ");
+    format_int(text, error);
+    text.push(')');
+    if text.len >= capacity { return -1; }
+    for index in text.len { output[index] = text[index]; }
+    return text.len;
 }
 
 fn file_size(path: const u8[:]) -> u64, bool {
@@ -4697,6 +4731,7 @@ struct ParallelResult {
     AnyMatch:               bool,
     HadError:               bool,
     SearchedAny:            bool,
+    PlainStatsBytesPrinted: i64,
     StatsSearches:          i64,
     StatsSearchesWithMatch: i64,
     StatsBytesSearched:     i64,
@@ -5039,7 +5074,7 @@ fn report_io_error(message: const u8[:]) {
 
 fn report_followed_symlink_error(path: const u8[:]) {
     var os_error: u8[512] = [0; 512];
-    let os_error_length = gripgrep_path_os_error(path, os_error, 512);
+    let os_error_length = goose_path_os_error(path, os_error, 512);
     if os_error_length > 0 {
         report_io_error(str(path, ": ", os_error[..os_error_length]));
     } else {
@@ -5049,7 +5084,7 @@ fn report_followed_symlink_error(path: const u8[:]) {
 
 fn report_device_error(path: const u8[:]) {
     var os_error: u8[512] = [0; 512];
-    let os_error_length = gripgrep_path_os_error(path, os_error, 512);
+    let os_error_length = goose_path_os_error(path, os_error, 512);
     if os_error_length > 0 {
         report_io_error(str(path, ": ", os_error[..os_error_length]));
     } else {
@@ -10526,10 +10561,7 @@ fn append_colorized_line_text(
 }
 
 fn append_output(output: u8[>..]&, value: const u8[:]) {
-    if plain_stats_enabled {
-        if parallel_worker_mode { gripgrep_parallel_stats_add(value.len); }
-        else { plain_stats_bytes_printed += value.len; }
-    }
+    if plain_stats_enabled && !parallel_worker_mode { plain_stats_bytes_printed += value.len; }
     output.append(value);
     if stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
 }
@@ -12960,6 +12992,7 @@ fn parallel_merge_result(state: SearchState&, result: ParallelResult) {
     state.AnyMatch = state.AnyMatch || result.AnyMatch;
     state.HadError = state.HadError || result.HadError;
     state.SearchedAny = state.SearchedAny || result.SearchedAny;
+    plain_stats_bytes_printed += result.PlainStatsBytesPrinted;
     state.StatsSearches += result.StatsSearches;
     state.StatsSearchesWithMatch += result.StatsSearchesWithMatch;
     state.StatsBytesSearched += result.StatsBytesSearched;
@@ -12995,9 +13028,14 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
         path.append(job.Path[..job.PathLength]);
         var state = SearchState { .. };
         var output: u8[>..] = [];
+        var stats_bytes_printed = 0;
         if compile_error.len == 0 {
             process_file_path(path, job.ShowFilename, job.Implicit, options, expression, state, output);
-            if gripgrep_parallel_write_stdout(output) != output.len { state.HadError = true; }
+            if output.len > 0 {
+                write_stdout(output);
+                flush_stdout();
+                if plain_stats_enabled { stats_bytes_printed = output.len; }
+            }
         } else {
             state.HadError = true;
         }
@@ -13005,6 +13043,7 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
             AnyMatch:               state.AnyMatch,
             HadError:               state.HadError,
             SearchedAny:            state.SearchedAny,
+            PlainStatsBytesPrinted: stats_bytes_printed,
             StatsSearches:          state.StatsSearches,
             StatsSearchesWithMatch: state.StatsSearchesWithMatch,
             StatsBytesSearched:     state.StatsBytesSearched,
@@ -13069,6 +13108,223 @@ fn log_thread_count(options: const SearchOptions&, count: i64) {
     if level.len > 0 {
         write_stderr(str("gg: ", level, "|gripgrep|using ", count, " thread(s)\n"));
     }
+}
+
+struct DirectoryNameSpan {
+    Start:  i64,
+    Length: i64,
+}
+
+fn directory_name_less(left: DirectoryNameSpan, right: DirectoryNameSpan, names: const u8[:]) -> bool {
+    let shared_length = min(left.Length, right.Length);
+    for index in shared_length {
+        let left_byte = names[left.Start + index];
+        let right_byte = names[right.Start + index];
+        if left_byte != right_byte { return left_byte < right_byte; }
+    }
+    return left.Length < right.Length;
+}
+
+fn directory_names_sift_down(
+    entries: DirectoryNameSpan[>..]&, names: const u8[:], root_start: i64, end: i64,
+) {
+    var root = root_start;
+    loop {
+        let left = root * 2 + 1;
+        if left >= end { break; }
+        var largest = left;
+        let right = left + 1;
+        if right < end && directory_name_less(entries[largest], entries[right], names) {
+            largest = right;
+        }
+        if !directory_name_less(entries[root], entries[largest], names) { break; }
+        swap(entries[root], entries[largest]);
+        root = largest;
+    }
+}
+
+fn directory_names_heap_sort(entries: DirectoryNameSpan[>..]&, names: const u8[:]) {
+    var start = entries.len / 2;
+    while start > 0 {
+        start -= 1;
+        directory_names_sift_down(entries, names, start, entries.len);
+    }
+    var end = entries.len;
+    while end > 1 {
+        end -= 1;
+        swap(entries[0], entries[end]);
+        directory_names_sift_down(entries, names, 0, end);
+    }
+}
+
+fn errno_after_c_call() -> i64 {
+    var pointer = gripgrep_os_errno_pointer();
+    if sysconf(106) == 32 { pointer = pointer & 0xffffffff; }
+    let bytes = ffi::bytes(pointer, 4);
+    if bytes.len != 4 { return -1; }
+    let byte0: i64 = bytes[0];
+    let byte1: i64 = bytes[1];
+    let byte2: i64 = bytes[2];
+    let byte3: i64 = bytes[3];
+    return byte0 + (byte1 << 8) + (byte2 << 16) + (byte3 << 24);
+}
+
+fn same_directory_identity(target: const Statx&, path: const u8[:]) -> bool {
+    var info = Statx { .. };
+    if !statx_path(path, 0, 0x7ff, info) { return false; }
+    return target.DeviceMajor == info.DeviceMajor
+        && target.DeviceMinor == info.DeviceMinor
+        && target.Inode == info.Inode;
+}
+
+fn directory_parent_length(path: u8[4096]&, initial_length: i64) -> i64 {
+    var length = initial_length;
+    while length > 1 && path[length - 1] == '/' {
+        length -= 1;
+        path[length] = 0;
+    }
+    var slash = -1;
+    for index in length { if path[index] == '/' { slash = index; } }
+    if slash < 0 {
+        if length == 1 && path[0] == '.' { return 0; }
+        path[0] = '.';
+        path[1] = 0;
+        return 1;
+    }
+    if slash == 0 {
+        if path[1] == 0 { return 0; }
+        path[1] = 0;
+        return 1;
+    }
+    path[slash] = 0;
+    return slash;
+}
+
+fn copy_ancestor_result(
+    path: u8[4096]&, length: i64, output: u8[4096]&, capacity: i64,
+) -> i64 {
+    if length >= capacity { return -1; }
+    for index in length { output[index] = path[index]; }
+    return length;
+}
+
+fn goose_symlink_loop_ancestor(
+    input: const u8[:], output: u8[4096]&, capacity: i64,
+) -> i64 {
+    if input.len <= 0 || input.len >= 4096 || capacity <= 0 || capacity > 4096 { return -1; }
+    var target = Statx { .. };
+    if !statx_path(input, 0, 0x7ff, target) || target.Mode & 0xf000 != 0x4000 { return 0; }
+
+    var ancestor: u8[4096] = [0; 4096];
+    var slash = -1;
+    for index in input.len { if input[index] == '/' { slash = index; } }
+    var ancestor_length = 0;
+    if slash < 0 {
+        ancestor[0] = '.';
+        ancestor_length = 1;
+    } else if slash == 0 {
+        ancestor[0] = '/';
+        ancestor_length = 1;
+    } else {
+        for index in slash { ancestor[index] = input[index]; }
+        ancestor_length = slash;
+    }
+
+    loop {
+        if same_directory_identity(target, ancestor[..ancestor_length]) {
+            return copy_ancestor_result(ancestor, ancestor_length, output, capacity);
+        }
+        let ancestor_path = ancestor[..ancestor_length];
+        if ancestor_path == "." || ancestor_path == "/" { break; }
+        ancestor_length = directory_parent_length(ancestor, ancestor_length);
+        if ancestor_length <= 0 { break; }
+    }
+
+    var cwd: u8[4096] = [0; 4096];
+    var cwd_pointer = gripgrep_os_getcwd(cwd, 4096);
+    if sysconf(106) == 32 { cwd_pointer = cwd_pointer & 0xffffffff; }
+    if cwd_pointer == 0 { return 0; }
+    var cwd_length = 0;
+    while cwd_length < 4096 && cwd[cwd_length] != 0 { cwd_length += 1; }
+    if cwd_length >= 4096 { return 0; }
+    while cwd[..cwd_length] != "/" {
+        if same_directory_identity(target, cwd[..cwd_length]) {
+            return copy_ancestor_result(cwd, cwd_length, output, capacity);
+        }
+        cwd_length = directory_parent_length(cwd, cwd_length);
+        if cwd_length <= 0 { break; }
+    }
+    if same_directory_identity(target, "/") {
+        ancestor[0] = '/';
+        return copy_ancestor_result(ancestor, 1, output, capacity);
+    }
+    return 0;
+}
+
+fn goose_list_dir(path: const u8[:], output: u8[>..]&) -> i32 {
+    if path.len <= 0 || path.len >= 4096 { return 0; }
+    var native_path: u8[4096] = [0; 4096];
+    for index in path.len {
+        if path[index] == 0 { return 0; }
+        native_path[index] = path[index];
+    }
+
+    let directory_fd = gripgrep_os_open_directory(native_path, 0x90000);
+    if directory_fd < 0 { return 0; }
+
+    let syscall_number: i32 = if sysconf(106) == 32 { 220 } else { 217 };
+    var directory_buffer: u8[32768]              = [0; 32768];
+    var name_data:        u8[>..]                = [];
+    var entries:          DirectoryNameSpan[>..] = [];
+    var success = true;
+    loop {
+        let received = gripgrep_os_getdents64(syscall_number, directory_fd, directory_buffer, 32768);
+        if received == 0 { break; }
+        if received < 0 {
+            if errno_after_c_call() == 4 { continue; }
+            success = false;
+            break;
+        }
+        var offset = 0;
+        while offset < received {
+            if offset + 19 >= received {
+                success = false;
+                break;
+            }
+            let record_low:  i64 = directory_buffer[offset + 16];
+            let record_high: i64 = directory_buffer[offset + 17];
+            let record_length = record_low + (record_high << 8);
+            if record_length < 20 || record_length > received - offset {
+                success = false;
+                break;
+            }
+            let name_start = offset + 19;
+            var name_length = 0;
+            while name_length < record_length - 19 && directory_buffer[name_start + name_length] != 0 {
+                name_length += 1;
+            }
+            if name_length >= record_length - 19 {
+                success = false;
+                break;
+            }
+            let name = directory_buffer[name_start..name_start + name_length];
+            if name != "." && name != ".." {
+                entries.push(DirectoryNameSpan { Start: name_data.len, Length: name.len });
+                name_data.append(name);
+            }
+            offset += record_length;
+        }
+        if !success { break; }
+    }
+    gripgrep_os_close_directory(directory_fd);
+    if !success { return 0; }
+
+    directory_names_heap_sort(entries, name_data);
+    for entry in entries {
+        output.append(name_data[entry.Start..entry.Start + entry.Length]);
+        output.push(0);
+    }
+    return 1;
 }
 
 fn push_sorted_path(paths: WorkPath[>..]&, path_data: u8[>..]&, path: const u8[:], show_filename: bool, implicit: bool, sort_kind: i64, order: i64&) {
@@ -16588,7 +16844,7 @@ fn main() {
             if !depth_match.ShouldDescend { continue; }
             if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
-            if gripgrep_list_dir(path, names) == 0 {
+            if goose_list_dir(path, names) == 0 {
                 report_io_error(str("cannot list ", path));
                 state.HadError = true;
                 continue;
@@ -16617,7 +16873,7 @@ fn main() {
                 }
                 if child_is_symlink && options.FollowSymlinks && child_is_directory {
                     var ancestor: u8[4096] = [0; 4096];
-                    let ancestor_length = gripgrep_symlink_loop_ancestor(child, ancestor, 4096);
+                    let ancestor_length = goose_symlink_loop_ancestor(child, ancestor, 4096);
                     if ancestor_length > 0 {
                         report_symlink_loop(child, ancestor[..ancestor_length]);
                         state.HadError = true;
@@ -16663,7 +16919,6 @@ fn main() {
                             parallel_stop_workers(parallel_workers, state);
                             parallel_started = false;
                             parallel_worker_mode = false;
-                            plain_stats_bytes_printed = gripgrep_parallel_stats_total();
                         }
                         if parallel_has_first_job {
                             process_parallel_job_sequential(parallel_first_job, options, expression, state, output);
@@ -16682,7 +16937,6 @@ fn main() {
                         } else {
                             qlimit<ParallelJob>(64);
                             qlimit<ParallelResult>(64);
-                            gripgrep_parallel_stats_reset();
                             parallel_worker_mode = true;
                             parallel_add_worker(parallel_workers, parallel_config);
                             parallel_add_worker(parallel_workers, parallel_config);
@@ -16715,7 +16969,6 @@ fn main() {
     if parallel_started {
         parallel_stop_workers(parallel_workers, state);
         parallel_worker_mode = false;
-        plain_stats_bytes_printed = gripgrep_parallel_stats_total();
         parallel_started = false;
     } else if parallel_has_first_job {
         process_parallel_job_sequential(parallel_first_job, options, expression, state, output);

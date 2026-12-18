@@ -1394,14 +1394,14 @@ fn test_ignore_walker_semantics() {
 
     const EMPTY = "walk::empty";
     var names: u8[>..] = [];
-    if gripgrep_list_dir("fixtures/walk/empty", names) == 0 || names.len != 0 {
+    if goose_list_dir("fixtures/walk/empty", names) == 0 || names.len != 0 {
         fail_ignore_test(EMPTY, "empty directory produced entries or failed to list");
     }
     record_ignore_test(EMPTY);
 
     const DIRECTORY_ORDER = "walk::directory_entries_sorted_and_byte_safe";
     var directory_entries: u8[>..] = [];
-    if gripgrep_list_dir("fixtures/walk", directory_entries) == 0 {
+    if goose_list_dir("fixtures/walk", directory_entries) == 0 {
         fail_ignore_test(DIRECTORY_ORDER, "could not list the directory-entry fixture");
     }
     var entry_count = 0;
@@ -1449,7 +1449,7 @@ fn test_ignore_walker_semantics() {
 
     const NO_READ = "walk::no_read_permissions";
     var parent_entries: u8[>..] = [];
-    if gripgrep_list_dir("fixtures/walk", parent_entries) == 0 {
+    if goose_list_dir("fixtures/walk", parent_entries) == 0 {
         fail_ignore_test(NO_READ, "could not list the parent of the unreadable directory");
     }
     var found_unreadable_entry = false;
@@ -1468,7 +1468,7 @@ fn test_ignore_walker_semantics() {
     }
     // The pinned Rust test skips this part when the process can read the
     // directory (notably under root). Otherwise, verify that it cannot descend.
-    let can_descend = gripgrep_list_dir("fixtures/walk/no-read", inaccessible_entries) != 0;
+    let can_descend = goose_list_dir("fixtures/walk/no-read", inaccessible_entries) != 0;
     if !can_descend && inaccessible_entries.len != 0 {
         fail_ignore_test(NO_READ, "failed directory listing left partial entries");
     }
