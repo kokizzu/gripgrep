@@ -12346,6 +12346,23 @@ fn search_binary_file(
     }
 }
 
+fn format_u64_decimal(output: u8[>..]&, value: u64) {
+    var digits: u8[20] = [0; 20];
+    var position = 20;
+    var remaining = value;
+    while remaining > 0 {
+        position -= 1;
+        let digit = (remaining % 10) as u8;
+        digits[position] = '0' + digit;
+        remaining /= 10;
+    }
+    if position == 20 {
+        position -= 1;
+        digits[position] = '0';
+    }
+    for index in position..20 { output.push(digits[index]); }
+}
+
 fn print_binary_notice(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     nul_offset: i64, warning: bool, output: u8[>..]&,
@@ -12360,7 +12377,7 @@ fn print_binary_notice(
     } else {
         row.append("binary file matches (found \"\\0\" byte around offset ");
     }
-    format_int(row, nul_offset);
+    format_u64_decimal(row, nul_offset as u64);
     row.append(")\n");
     append_output(output, row);
     flush_output(output);

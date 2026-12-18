@@ -24,6 +24,7 @@ from scripts.upstream_test_matrix import (
     update_file_type_api_test_results,
     update_escape_api_test_results,
     update_printer_path_test_results,
+    update_printer_number_test_results,
     update_cli_flag_test_results,
     update_integration_results,
     update_narrow_test_result,
@@ -767,6 +768,55 @@ class PrinterPathTestResultTests(unittest.TestCase):
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
 
+class PrinterNumberTestResultTests(unittest.TestCase):
+    TEST_ID = (
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::util::tests::custom_decimal_format"
+    )
+
+    def make_matrix(self, root: Path) -> Path:
+        matrix = root / "matrix.md"
+        row = (
+            f"| `{self.TEST_ID}` | Rust unit/doc | internal-only | pass | "
+            "not-applicable | Coverage: printer-number-tests |"
+        )
+        matrix.write_text("\n".join((
+            "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+            *coverage_section({"printer-number-tests"}), "",
+            "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+            "| --- | --- | --- | --- | --- | --- |",
+            row,
+        )) + "\n", encoding="utf-8")
+        return matrix
+
+    def test_marks_decimal_formatter_case_as_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-printer-number-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = self.make_matrix(root)
+            report = root / "internal.log"
+            report.write_text("PRINTERNUMBERTEST custom_decimal_format\n", encoding="utf-8")
+            self.assertEqual(update_printer_number_test_results(matrix, report), 1)
+            self.assertIn(
+                "| Rust unit/doc | ported | pass | pass | Coverage: printer-number-tests |",
+                matrix.read_text(encoding="utf-8"),
+            )
+
+    def test_missing_or_ambiguous_decimal_result_leaves_matrix_unchanged(self) -> None:
+        reports = ("", "PRINTERNUMBERTEST custom_decimal_format\nPRINTERNUMBERTEST custom_decimal_format\n",
+                   "PRINTERNUMBERTEST custom_decimal_format\nPRINTERNUMBERTEST other\n")
+        for report_text in reports:
+            with self.subTest(report=report_text):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-printer-number-matrix-test-") as temporary:
+                    root = Path(temporary)
+                    matrix = self.make_matrix(root)
+                    before = matrix.read_text(encoding="utf-8")
+                    report = root / "internal.log"
+                    report.write_text(report_text, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        update_printer_number_test_results(matrix, report)
+                    self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -885,11 +935,10 @@ class UnitDocResultTests(unittest.TestCase):
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::util::tests::"
         )
-        for name in ("custom_decimal_format",):
-            with self.subTest(name=name):
-                self.assertEqual(
-                    unit_doc_coverage_key(prefix + name), "printer-api-internals"
-                )
+        self.assertEqual(
+            unit_doc_coverage_key(prefix + "custom_decimal_format"),
+            "printer-number-tests",
+        )
 
     def test_line_buffer_private_cases_map_to_internal_coverage(self) -> None:
         prefix = (

@@ -882,6 +882,43 @@ fn record_printer_path_test(id: const u8[:]) {
     print(str("PRINTERPATHTEST ", id, "\n"));
 }
 
+fn fail_printer_number_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal printer number test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_printer_number_test(id: const u8[:]) {
+    print(str("PRINTERNUMBERTEST ", id, "\n"));
+}
+
+fn require_u64_decimal(id: const u8[:], value: u64, expected: const u8[:]) {
+    var actual: u8[>..] = [];
+    format_u64_decimal(actual, value);
+    if actual != expected {
+        fail_printer_number_test(id, "unsigned decimal bytes differed");
+    }
+}
+
+fn test_printer_custom_decimal_format() {
+    const ID = "custom_decimal_format";
+    require_u64_decimal(ID, 0, "0");
+    require_u64_decimal(ID, 1, "1");
+    require_u64_decimal(ID, 2, "2");
+    require_u64_decimal(ID, 3, "3");
+    require_u64_decimal(ID, 4, "4");
+    require_u64_decimal(ID, 5, "5");
+    require_u64_decimal(ID, 6, "6");
+    require_u64_decimal(ID, 7, "7");
+    require_u64_decimal(ID, 8, "8");
+    require_u64_decimal(ID, 9, "9");
+    require_u64_decimal(ID, 10, "10");
+    require_u64_decimal(ID, 20, "20");
+    require_u64_decimal(ID, 100, "100");
+    require_u64_decimal(ID, 123, "123");
+    require_u64_decimal(ID, 18446744073709551615, "18446744073709551615");
+    record_printer_number_test(ID);
+}
+
 fn require_printer_path_escape(id: const u8[:], path: const u8[:], expected: const u8[:]) {
     var options = SearchOptions { .. };
     var actual: u8[>..] = [];
@@ -2574,6 +2611,7 @@ fn main() {
     test_file_type_invalid_definitions_preserve_state();
     test_escape_api_cases();
     test_printer_escape_path();
+    test_printer_custom_decimal_format();
     test_json_always_begin_end_no_match();
     test_generated_long_option_names_ascii();
     test_generated_long_option_names_unique();

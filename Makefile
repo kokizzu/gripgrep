@@ -37,6 +37,7 @@ help:
 	@printf '%s\n' '  make record-file-type-api-tests  Run and record invalid file type definition rollback in the upstream matrix'
 	@printf '%s\n' '  make record-escape-api-tests  Run and record byte escape/unescape cases in the upstream matrix'
 	@printf '%s\n' '  make record-printer-path-tests  Run and record terminal path escaping in the upstream matrix'
+	@printf '%s\n' '  make record-printer-number-tests  Run and record decimal formatter parity in the upstream matrix'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
 	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
 
@@ -291,6 +292,11 @@ UPSTREAM_PRINTER_PATH_REPORT ?= build/upstream_printer_path_results.log
 record-printer-path-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_PATH_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-printer-path-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_PATH_REPORT)"
+
+UPSTREAM_PRINTER_NUMBER_REPORT ?= build/upstream_printer_number_results.log
+record-printer-number-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_PRINTER_NUMBER_REPORT))" bash scripts/test-internals.sh
+	@python3 scripts/upstream_test_matrix.py record-printer-number-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_PRINTER_NUMBER_REPORT)"
 
 UPSTREAM_JSON_PRINTER_REPORT ?= build/upstream_json_printer_results.log
 record-json-printer-tests:
