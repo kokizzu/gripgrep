@@ -1912,6 +1912,8 @@ run_isolated_rg --no-heading -n needle "$newline_tree" > "$TASK_TMP/expected"
 run_isolated_gg --no-heading -n needle "$newline_tree" > "$TASK_TMP/actual"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 
+bash "$ROOT/scripts/test-directory-enumeration.sh" "$TASK_TMP/gg"
+
 set +e
 "$TASK_TMP/gg" --no-messages '[' "$TASK_TMP/quiet/matched.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
 status=$?

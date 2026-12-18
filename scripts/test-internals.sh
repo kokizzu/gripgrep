@@ -57,6 +57,10 @@ printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/reuse-old/.ignore"
 printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/multi-old/.ignore"
 printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/multi-child-old/.ignore"
 touch "$TASK_TMP/fixtures/walk/regular-file"
+walk_dirent_names=(alpha 'backslash\\name' $'line\nbreak' $'tab\tname' zeta $'\xffbyte')
+for name in "${walk_dirent_names[@]}"; do
+    : > "$TASK_TMP/fixtures/walk/$name"
+done
 chmod 000 "$TASK_TMP/fixtures/walk/no-read"
 ln -s real-dir "$TASK_TMP/fixtures/walk/root-link"
 mkfifo "$TASK_TMP/fixtures/walk/fifo"

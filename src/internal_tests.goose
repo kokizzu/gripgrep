@@ -1399,6 +1399,48 @@ fn test_ignore_walker_semantics() {
     }
     record_ignore_test(EMPTY);
 
+    const DIRECTORY_ORDER = "walk::directory_entries_sorted_and_byte_safe";
+    var directory_entries: u8[>..] = [];
+    if gripgrep_list_dir("fixtures/walk", directory_entries) == 0 {
+        fail_ignore_test(DIRECTORY_ORDER, "could not list the directory-entry fixture");
+    }
+    var entry_count = 0;
+    var previous_start = -1;
+    var previous_length = 0;
+    var entry_start = 0;
+    for entry_end in directory_entries.len {
+        if directory_entries[entry_end] != 0 { continue; }
+        let current_length = entry_end - entry_start;
+        if current_length == 0 {
+            fail_ignore_test(DIRECTORY_ORDER, "directory listing returned an empty name");
+        }
+        if previous_start >= 0 {
+            let shared_length = min(previous_length, current_length);
+            var order = 0;
+            for index in shared_length {
+                let previous_byte = directory_entries[previous_start + index];
+                let current_byte = directory_entries[entry_start + index];
+                if previous_byte < current_byte { order = -1; break; }
+                if previous_byte > current_byte { order = 1; break; }
+            }
+            if order == 0 {
+                if previous_length < current_length { order = -1; }
+                else if previous_length > current_length { order = 1; }
+            }
+            if order >= 0 {
+                fail_ignore_test(DIRECTORY_ORDER, "names were not strictly sorted by raw bytes");
+            }
+        }
+        previous_start = entry_start;
+        previous_length = current_length;
+        entry_start = entry_end + 1;
+        entry_count += 1;
+    }
+    if entry_count != 12 {
+        fail_ignore_test(DIRECTORY_ORDER, "directory listing omitted a name or included dot entries");
+    }
+    record_ignore_test(DIRECTORY_ORDER);
+
     const SYMLINK = "walk::first_path_not_symlink";
     if path_is_symlink("fixtures/walk/real-dir") || !path_is_symlink("fixtures/walk/root-link") {
         fail_ignore_test(SYMLINK, "root entry symlink metadata is incorrect");
