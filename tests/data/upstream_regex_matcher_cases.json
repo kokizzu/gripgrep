@@ -1,0 +1,66 @@
+{
+  "groups": [
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::matcher::tests::candidate_lines",
+      "kind": "candidate-line",
+      "cases": [
+        {"pattern": "\\wfoo\\s", "line": "afoo ", "line_terminator": "", "expected": "confirmed"},
+        {"pattern": "\\wfoo\\s", "line": "afoo ", "line_terminator": "\n", "expected": "candidate"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::non_matching::tests::dot",
+      "kind": "non-matching",
+      "cases": [
+        {"pattern": ".", "expected": "only:10,192,193,245,246,247,248,249,250,251,252,253,254,255"},
+        {"pattern": "(?s).", "expected": "only:192,193,245,246,247,248,249,250,251,252,253,254,255"},
+        {"pattern": "(?-u).", "expected": "only:10"},
+        {"pattern": "(?s-u).", "expected": "empty"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::non_matching::tests::literal",
+      "kind": "non-matching",
+      "cases": [
+        {"pattern": "a", "expected": "all-except:97"},
+        {"pattern": "☃", "expected": "all-except:131,152,226"},
+        {"pattern": "\\xFF", "expected": "all-except:191,195"},
+        {"pattern": "(?-u)\\xFF", "expected": "all-except:255"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::non_matching::tests::anchor",
+      "kind": "non-matching",
+      "cases": [
+        {"pattern": "^", "expected": "all-except:10"},
+        {"pattern": "$", "expected": "all-except:10"},
+        {"pattern": "\\A", "expected": "all-except:10"},
+        {"pattern": "\\z", "expected": "all-except:10"},
+        {"pattern": "(?m)^", "expected": "all-except:10"},
+        {"pattern": "(?m)$", "expected": "all-except:10"}
+      ]
+    },
+    {
+      "id": "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::strip::tests::various",
+      "kind": "strip",
+      "cases": [
+        {"pattern": "[a\\n]", "line_terminator": "\n", "expected_error": false, "expected": "a"},
+        {"pattern": "[a\\n]", "line_terminator": "a", "expected_error": false, "expected": "\n"},
+        {"pattern": "[a\\n]", "line_terminator": "\r\n", "expected_error": false, "expected": "a"},
+        {"pattern": "[a\\r]", "line_terminator": "\r\n", "expected_error": false, "expected": "a"},
+        {"pattern": "[a\\r\\n]", "line_terminator": "\r\n", "expected_error": false, "expected": "a"},
+        {"pattern": "(?-u)\\s", "line_terminator": "a", "expected_error": false, "expected": "(?-u:[\\x09-\\x0D\\x20])"},
+        {"pattern": "(?-u)\\s", "line_terminator": "\n", "expected_error": false, "expected": "(?-u:[\\x09\\x0B-\\x0D\\x20])"},
+        {"pattern": "\\n", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "abc\\n", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\\nabc", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "abc\\nxyz", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\\x0A", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\\u000A", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\\U0000000A", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\\u{A}", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"},
+        {"pattern": "\n", "line_terminator": "\n", "expected_error": true, "expected": "ERROR"}
+      ]
+    }
+  ]
+}

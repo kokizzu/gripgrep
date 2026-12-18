@@ -44,7 +44,7 @@ COVERAGE_DESCRIPTIONS = {
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
     "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, explicit Unicode-property/nested-class differences, and the matcher::tests::line_terminator_error CLI diagnostic parity case).",
     "regex-literal-internals": "Goose internal tests port all 14 pinned grep_regex::literal::InnerLiterals groups through a Goose matcher helper and compare all 163 exact mandatory-literal cases, including alternation, classes, flags, Unicode, look assertions, repetition, impossible branches, and extraction heuristics. This validates the private prefilter representation; public regex behavior is separately covered by regex-matching and performance by the comparative benchmark.",
-    "regex-matcher-internals": "Internal-only: non_matching tests assert private byte-prefilter sets; strip::various tests inspect regex-AST rewriting for line terminators and builder errors; candidate_lines inspects the private literal-prefilter result and is ignored upstream pending that optimization. Goose exposes none of these internal APIs, while public matching behavior is covered through the CLI.",
+    "regex-matcher-internals": "Goose internal tests port all five pinned grep_regex matcher-internal groups with 32 assertions: candidate-line confirmation, non-matching byte sets for Unicode and byte-mode dots/literals/anchors, and line-terminator stripping and diagnostics. The candidate-line test is ignored upstream but is exercised here. Cases compare against the pinned Rust test expectations; public matching behavior is also covered by regex-matching CLI and PCRE2 suites.",
     "line-buffer-internals": "Internal-only: direct LineBufferReader tests inspect raw buffer slices, consumed/absolute/binary offsets, allocation policies and errors, BinaryDetection::Convert, custom marker bytes, and the private byte-replacement helper. Goose exposes file search, not a LineBufferBuilder API; production-path checks for no-detection text mode and NUL quit offsets are mapped to searcher-binary-tests.",
     "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
     "searcher-glue-internals": "Internal-only: the big-line error tests configure SearcherBuilder's private heap limit and assert errors for line and multiline searches; Goose exposes no equivalent heap-limit option or configured searcher API.",
@@ -71,7 +71,6 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel_builder",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "cli-flag-metadata-internals",
 }
@@ -1586,6 +1585,57 @@ def update_regex_literal_test_results(output: Path, report: Path) -> int:
     return len(expected_rows)
 
 
+def update_regex_matcher_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    fixture_path = repo_root() / "tests/data/upstream_regex_matcher_cases.json"
+    fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    expected_ids = [str(group["id"]) for group in fixture["groups"]]
+    if len(expected_ids) != 5 or len(set(expected_ids)) != len(expected_ids):
+        raise ValueError("regex matcher fixture must contain the five unique pinned upstream groups")
+
+    observed = [
+        line.removeprefix("REGEXMATCHERTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("REGEXMATCHERTEST ")
+    ]
+    if observed != expected_ids:
+        raise ValueError(
+            "expected all five regex matcher Goose tests once and in fixture order, "
+            f"observed {observed}"
+        )
+
+    expected_rows = set(expected_ids)
+    target_rows = [
+        identifier
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        if (identifier := row_id(line)) is not None
+        and unit_doc_coverage_key(identifier) == "regex-matcher-internals"
+    ]
+    if len(target_rows) != len(expected_rows) or set(target_rows) != expected_rows:
+        raise ValueError(
+            "expected the five pinned regex matcher matrix rows exactly once, "
+            f"found {target_rows}"
+        )
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in expected_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: regex-matcher-internals "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(expected_rows)
+
+
 def update_json_printer_test_results(output: Path, report: Path) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:
@@ -2101,7 +2151,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-regex-matcher-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -2194,6 +2244,11 @@ def main() -> int:
             raise ValueError("regex literal results can only be recorded for the pinned ripgrep revision")
         ported = update_regex_literal_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose regex literal tests: {ported} ported and passing.")
+    elif args.mode == "record-regex-matcher-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("regex matcher results can only be recorded for the pinned ripgrep revision")
+        ported = update_regex_matcher_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose regex matcher tests: {ported} ported and passing.")
     elif args.mode == "record-json-printer-tests":
         if args.ref != DEFAULT_REF:
             raise ValueError("JSON printer results can only be recorded for the pinned ripgrep revision")

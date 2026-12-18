@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import scripts.upstream_test_matrix as matrix_module
 from scripts.upstream_test_matrix import (
     DEFAULT_REF,
     is_codec_bootstrap_scratch,
@@ -1321,6 +1322,100 @@ class RegexLiteralInternalTestResultsTests(unittest.TestCase):
             output = "Running unittests src/lib.rs (grep_printer-test)\ntest json::tests::missing_crlf ... ok\n"
             update_unit_doc_results(matrix, output, root / "test.log")
             self.assertIn("| Rust unit/doc | ported | pass | not-applicable |", matrix.read_text(encoding="utf-8"))
+
+
+class RegexMatcherInternalTestResultsTests(unittest.TestCase):
+    fixture_path = Path(__file__).resolve().parent / "data/upstream_regex_matcher_cases.json"
+    crate_prefix = "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
+
+    @classmethod
+    def fixture_ids(cls) -> list[str]:
+        fixture = json.loads(cls.fixture_path.read_text(encoding="utf-8"))
+        return [group["id"] for group in fixture["groups"]]
+
+    def make_matrix(self, path: Path) -> None:
+        names = [identifier.removeprefix(self.crate_prefix + "::") for identifier in self.fixture_ids()]
+        path.write_text(
+            make_matrix(DEFAULT_REF, [], set(), [(self.crate_prefix, name) for name in names]),
+            encoding="utf-8",
+        )
+
+    def test_pinned_fixture_has_all_five_groups_and_32_assertions(self) -> None:
+        fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.assertEqual(len(fixture["groups"]), 5)
+        self.assertEqual(sum(len(group["cases"]) for group in fixture["groups"]), 32)
+
+    def test_matrix_generation_leaves_matcher_rows_pending(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-matcher-matrix-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            self.make_matrix(matrix)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                contents.count("| Rust unit/doc | pending | not-run | not-applicable | Coverage: regex-matcher-internals |"),
+                5,
+            )
+
+    def test_recorder_marks_all_five_matcher_groups_ported_and_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-matcher-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-matcher.log"
+            self.make_matrix(matrix)
+            report.write_text(
+                "".join(f"REGEXMATCHERTEST {identifier}\n" for identifier in self.fixture_ids()),
+                encoding="utf-8",
+            )
+            self.assertEqual(matrix_module.update_regex_matcher_test_results(matrix, report), 5)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                contents.count("| Rust unit/doc | ported | pass | pass | Coverage: regex-matcher-internals |"),
+                5,
+            )
+
+    def test_recorder_rejects_incomplete_duplicate_or_extra_reports(self) -> None:
+        report_cases = (
+            self.fixture_ids()[:-1],
+            [*self.fixture_ids(), self.fixture_ids()[0]],
+            [*self.fixture_ids(), self.crate_prefix + "::unexpected"],
+        )
+        for identifiers in report_cases:
+            with self.subTest(count=len(identifiers), last=identifiers[-1]):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-regex-matcher-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "regex-matcher.log"
+                    self.make_matrix(matrix)
+                    report.write_text(
+                        "".join(f"REGEXMATCHERTEST {identifier}\n" for identifier in identifiers),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ValueError):
+                        matrix_module.update_regex_matcher_test_results(matrix, report)
+
+    def test_recorder_rejects_a_matrix_missing_a_pinned_group(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-matcher-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-matcher.log"
+            self.make_matrix(matrix)
+            matrix.write_text(
+                "\n".join(
+                    line for line in matrix.read_text(encoding="utf-8").splitlines()
+                    if self.fixture_ids()[0] not in line
+                ) + "\n",
+                encoding="utf-8",
+            )
+            report.write_text(
+                "".join(f"REGEXMATCHERTEST {identifier}\n" for identifier in self.fixture_ids()),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                matrix_module.update_regex_matcher_test_results(matrix, report)
+
+    def test_regex_matcher_coverage_is_not_left_internal_only(self) -> None:
+        self.assertNotIn("regex-matcher-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
+        self.assertIn("32 assertions", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
+        self.assertNotIn("Internal-only:", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
 
 
 if __name__ == "__main__":

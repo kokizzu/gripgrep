@@ -3,6 +3,7 @@ import os;
 import .process;
 import .gripgrep;
 import .regex_literals;
+import .regex_matcher_internals;
 
 fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32 {
     const PREFIX = "fixtures/";
@@ -2670,6 +2671,75 @@ fn test_regex_inner_literal_cases() {
     print(str("upstream regex literal assertions passed: ", case_count, " across ", group_count, " tests\n"));
 }
 
+fn fail_regex_matcher_internal_test(id: const u8[:], pattern: const u8[:], actual: const u8[:], expected: const u8[:]) {
+    print(str("internal regex matcher test failed: ", id, ": pattern=", pattern, " actual=", actual, " expected=", expected, "\n"));
+    exit(1);
+}
+
+fn record_regex_matcher_internal_test(id: const u8[:]) {
+    print(str("REGEXMATCHERTEST ", id, "\n"));
+}
+
+fn test_regex_matcher_internal_cases() {
+    var source: u8[>..] = [];
+    if !read_file("tests/data/upstream_regex_matcher_cases.json", source) {
+        fail_regex_matcher_internal_test("fixture", "", "", "readable upstream cases");
+    }
+    var document: json::Node[>..] = [];
+    var decoded:  u8[>..]         = [];
+    let root, parse_error = json::parse(source, document, decoded);
+    if !root { fail_regex_matcher_internal_test("fixture", "", parse_error, "valid JSON"); }
+    let groups = json::member(root, "groups");
+    if !groups { fail_regex_matcher_internal_test("fixture", "", "", "groups array"); }
+    var group_count = 0;
+    var case_count = 0;
+    var group = groups.first;
+    while group {
+        let id = field_string(group, "id");
+        let kind = field_string(group, "kind");
+        let cases = json::member(group, "cases");
+        if !cases { fail_regex_matcher_internal_test(id, "", "", "cases array"); }
+        var case_node = cases.first;
+        var cases_in_group = 0;
+        while case_node {
+            let pattern = field_string(case_node, "pattern");
+            let expected = field_string(case_node, "expected");
+            var actual: u8[>..] = [];
+            if kind == "candidate-line" {
+                let line = field_string(case_node, "line");
+                let line_terminator = field_string(case_node, "line_terminator");
+                actual.append(regex_matcher_candidate_line_kind(pattern, line, line_terminator));
+            } else if kind == "non-matching" {
+                regex_matcher_non_matching_summary(pattern, actual);
+            } else if kind == "strip" {
+                let line_terminator = field_string(case_node, "line_terminator");
+                let expected_error, has_error_field = json::as_bool(json::member(case_node, "expected_error"));
+                if !has_error_field { fail_regex_matcher_internal_test(id, pattern, "missing expected_error", "boolean"); }
+                let actual_error = regex_matcher_strip_summary(pattern, line_terminator, actual);
+                if actual_error != expected_error {
+                    if actual_error { fail_regex_matcher_internal_test(id, pattern, "ERROR", "success"); }
+                    fail_regex_matcher_internal_test(id, pattern, "success", "ERROR");
+                }
+                if actual_error { actual.append("ERROR"); }
+            } else {
+                fail_regex_matcher_internal_test(id, pattern, kind, "known test group");
+            }
+            if actual != expected { fail_regex_matcher_internal_test(id, pattern, actual, expected); }
+            case_count++;
+            cases_in_group++;
+            case_node .= case_node.next;
+        }
+        if cases_in_group == 0 { fail_regex_matcher_internal_test(id, "", "0 cases", "non-empty upstream group"); }
+        record_regex_matcher_internal_test(id);
+        group_count++;
+        group .= group.next;
+    }
+    if group_count != 5 || case_count != 32 {
+        fail_regex_matcher_internal_test("fixture", "", str("groups=", group_count, " cases=", case_count), "groups=5 cases=32");
+    }
+    print(str("upstream regex matcher assertions passed: ", case_count, " across ", group_count, " tests\n"));
+}
+
 fn main() {
     let cli_argv = args();
     if cli_argv.len == 2 && cli_argv[1] == "--test-line-step-past-end" {
@@ -2725,6 +2795,7 @@ fn main() {
     test_matcher_replace_with_captures();
     test_matcher_match_doc();
     test_regex_inner_literal_cases();
+    test_regex_matcher_internal_cases();
     test_pcre2_candidate_lines();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();

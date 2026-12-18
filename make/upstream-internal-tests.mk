@@ -64,6 +64,14 @@ record-regex-literal-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_REGEX_LITERAL_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-regex-literal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_REGEX_LITERAL_REPORT)"
 
+UPSTREAM_REGEX_MATCHER_REPORT ?= build/upstream_regex_matcher_results.log
+record-regex-matcher-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_REGEX_MATCHER_REPORT))" bash scripts/test-internals.sh
+	@$(MAKE) --no-print-directory record-regex-matcher-test-results
+
+record-regex-matcher-test-results:
+	@python3 scripts/upstream_test_matrix.py record-regex-matcher-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_REGEX_MATCHER_REPORT)"
+
 UPSTREAM_JSON_PRINTER_REPORT ?= build/upstream_json_printer_results.log
 record-json-printer-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_JSON_PRINTER_REPORT))" bash scripts/test-internals.sh

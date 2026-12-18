@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests
+.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results
 
 
 # Goose toolchain and app commands
@@ -40,6 +40,8 @@ help:
 	@printf '%s\n' '  make record-printer-number-tests  Run and record decimal formatter parity in the upstream matrix'
 	@printf '%s\n' '  make record-printer-api-tests  Run and record Goose printer API parity in the upstream matrix'
 	@printf '%s\n' '  make record-regex-literal-tests  Run and record all 14 Goose regex literal parity groups'
+	@printf '%s\n' '  make record-regex-matcher-tests  Run and record the five Goose regex matcher parity groups'
+	@printf '%s\n' '  make record-regex-matcher-test-results  Apply a captured regex matcher report to the upstream matrix'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
 	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
 
