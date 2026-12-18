@@ -804,6 +804,13 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
 
+    def test_printer_path_terminator_maps_to_cli_coverage(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+            "::standard::tests::path_terminator"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
+
     def test_printer_sink_stats_map_to_cli_coverage(self) -> None:
         prefix = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"

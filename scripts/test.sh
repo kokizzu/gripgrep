@@ -4191,6 +4191,14 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
+# Port standard::tests::path_terminator through the CLI's NUL terminator.
+# The Rust builder accepts arbitrary bytes such as `Z`; the CLI only exposes --null.
+run_isolated_rg --null -H --no-heading --no-line-number Watson \
+    "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/path-terminator-rg"
+run_isolated_gg --null -H --no-heading --no-line-number Watson \
+    "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/path-terminator-gg"
+diff -a -u "$TASK_TMP/path-terminator-rg" "$TASK_TMP/path-terminator-gg"
+
 mkdir -p "$TASK_TMP/parent-ignore/testdir/sub/sub2" "$TASK_TMP/git-boundary/foo/.git" \
     "$TASK_TMP/git-boundary/foo/bar" "$TASK_TMP/git-file-boundary/foo/bar" "$TASK_TMP/invalid-glob"
 printf '/testdir/sub/sub2/\n' > "$TASK_TMP/parent-ignore/.ignore"
