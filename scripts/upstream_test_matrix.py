@@ -52,7 +52,7 @@ COVERAGE_DESCRIPTIONS = {
     "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. PCRE2 FFI allocation details are intentionally not mirrored because the wrapper lifecycle is C-owned.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
-    "json-printer-internals": "Internal-only: JSONBuilder::always_begin_end is a library-only setting; the Goose CLI has no option to emit begin/end events for files with no matches.",
+    "json-printer-internals": "Goose internal tests port JSONBuilder::always_begin_end through the production JSON path finalizer: when enabled, an unmatched file emits exactly one begin event and one end event; the CLI default remains unchanged.",
     "printer-api-internals": "Internal-only: Rust printer tests exercise library-only APIs that ripgrep's CLI cannot invoke or inspect: DecimalFormatter's full-width u64 conversion, direct access to the StandardBuilder Stats struct, SummaryBuilder's custom count field separator (the CLI count format keeps `:` and has no separator option) and missing-path errors. `per_match_multi_line3` duplicates a shared line for overlapping multiline matches, a StandardBuilder mode with no CLI option; non-overlapping multiline output is covered by `per_match_multi_line2` through the CLI.",
     "printer-path-escape-tests": "Goose internal tests port the pinned `PrinterPath::with_escape(true)` behavior for ordinary Unicode, C0/DEL controls, valid UTF-8 C1, invalid lone C1 bytes, and preserved invalid non-control bytes. The PTY regression also verifies that CLI path escaping is enabled on a terminal regardless of color mode and remains absent from non-terminal output.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
@@ -69,7 +69,6 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel_builder",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "json-printer-internals",
     "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "searcher-glue-internals",
     "searcher-config-internals", "cli-flag-metadata-internals",
@@ -1417,6 +1416,45 @@ def update_printer_path_test_results(output: Path, report: Path) -> int:
     return len(target_rows)
 
 
+def update_json_printer_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    expected = "unittests src/lib.rs [grep_printer-022e0d01467e35ce]::json::tests::always_begin_end_no_match"
+    observed = [
+        line.removeprefix("JSONTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("JSONTEST ")
+    ]
+    if observed != ["always_begin_end_no_match"]:
+        raise ValueError(f"expected the JSON printer Goose test exactly once, observed {observed}")
+
+    target_rows = {
+        row_id(line)
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        and row_id(line) == expected
+        and unit_doc_coverage_key(expected) == "json-printer-internals"
+    }
+    if len(target_rows) != 1:
+        raise ValueError(f"expected one JSON always-begin-end upstream test row, found {len(target_rows)}")
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in target_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: json-printer-internals "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(target_rows)
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1841,7 +1879,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-json-printer-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1919,6 +1957,11 @@ def main() -> int:
             raise ValueError("printer path results can only be recorded for the pinned ripgrep revision")
         ported = update_printer_path_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose printer path tests: {ported} ported and passing.")
+    elif args.mode == "record-json-printer-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("JSON printer results can only be recorded for the pinned ripgrep revision")
+        ported = update_json_printer_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose JSON printer tests: {ported} ported and passing.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":

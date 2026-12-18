@@ -656,6 +656,41 @@ fn test_printer_escape_path() {
     record_printer_path_test(ID);
 }
 
+fn json_test_has_prefix(value: const u8[:], prefix: const u8[:]) -> bool {
+    return value.len >= prefix.len && value[..prefix.len] == prefix;
+}
+
+fn json_test_find_byte(value: const u8[:], byte: u8) -> i64 {
+    for index in value.len {
+        if value[index] == byte { return index; }
+    }
+    return -1;
+}
+
+fn fail_json_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal JSON printer test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn test_json_always_begin_end_no_match() {
+    var options = SearchOptions { .. };
+    options.Json = true;
+    options.JsonAlwaysBeginEnd = true;
+    var state = SearchState { .. };
+    state.JsonBinaryOffset = -1;
+    state.JsonFileStartNs = monotonic_ns();
+    var output: u8[>..] = [];
+    finish_json_path("sherlock", 0, options, state, output);
+
+    let first_newline = json_test_find_byte(output, '\n');
+    if first_newline < 0 || line_count(output, '\n') != 2
+        || !json_test_has_prefix(output, "{\"type\":\"begin\"")
+        || !json_test_has_prefix(output[first_newline + 1..], "{\"type\":\"end\"") {
+        fail_json_test("always_begin_end_no_match", "expected one begin and one end event for an unmatched path");
+    }
+    print("JSONTEST always_begin_end_no_match\n");
+}
+
 fn require_searcher_binary_result(
     id: const u8[:], contents: const u8[:], expected_offset: i64,
     expected_bytes_searched: i64, expected_matches: i64,
@@ -2135,6 +2170,7 @@ fn main() {
     test_file_type_invalid_definitions_preserve_state();
     test_escape_api_cases();
     test_printer_escape_path();
+    test_json_always_begin_end_no_match();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

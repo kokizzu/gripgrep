@@ -4613,6 +4613,7 @@ root struct SearchOptions {
     PreGlobText:                 u8[>..],
     PreGlobRules:                GlobRule[>..],
     Json:                        bool,
+    JsonAlwaysBeginEnd:          bool,
     Stats:                       bool,
     Files:                       bool,
     FilesWithMatches:            bool,
@@ -4742,6 +4743,7 @@ struct ParallelSearchConfig {
     ColorLineNone:               bool,
     BinarySearchAndSuppress:     bool,
     Json:                        bool,
+    JsonAlwaysBeginEnd:          bool,
     Stats:                       bool,
     FilesWithMatches:            bool,
     FilesWithoutMatch:           bool,
@@ -10768,6 +10770,9 @@ fn finish_json_path(path: const u8[:], file_matches: i64, options: const SearchO
     state.JsonMatchedLines += state.JsonFileMatchedLines;
     state.JsonMatches += state.JsonFileMatches;
     state.JsonElapsedNs += elapsed_ns;
+    if options.JsonAlwaysBeginEnd && !options.Quiet {
+        ensure_json_begin(path, options, state, output);
+    }
     if state.JsonBeginPrinted && !options.Quiet {
         var row: u8[>..] = [];
         row.append("{\"type\":\"end\",\"data\":{\"path\":");
@@ -12846,6 +12851,7 @@ fn copy_parallel_search_config(
     config.ColorLineNone = options.ColorLineNone;
     config.BinarySearchAndSuppress = options.BinarySearchAndSuppress;
     config.Json = options.Json;
+    config.JsonAlwaysBeginEnd = options.JsonAlwaysBeginEnd;
     config.Stats = options.Stats;
     config.FilesWithMatches = options.FilesWithMatches;
     config.FilesWithoutMatch = options.FilesWithoutMatch;
@@ -12910,6 +12916,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.ColorLineNone = config.ColorLineNone;
     options.BinarySearchAndSuppress = config.BinarySearchAndSuppress;
     options.Json = config.Json;
+    options.JsonAlwaysBeginEnd = config.JsonAlwaysBeginEnd;
     options.Stats = config.Stats;
     options.FilesWithMatches = config.FilesWithMatches;
     options.FilesWithoutMatch = config.FilesWithoutMatch;
