@@ -4590,6 +4590,7 @@ root struct SearchOptions {
     ColorAlways:                 bool,
     ColorNever:                  bool,
     ColorEnabled:                bool,
+    EscapePathControls:          bool,
     ColorPathSpec:               TerminalColorSpec,
     ColorLineSpec:               TerminalColorSpec,
     ColorColumnSpec:             TerminalColorSpec,
@@ -4734,6 +4735,7 @@ struct ParallelSearchConfig {
     IncludeZero:                 bool,
     ColorAlways:                 bool,
     ColorNever:                  bool,
+    EscapePathControls:          bool,
     ColorPathNone:               bool,
     ColorMatchBackground:        bool,
     ColorMatchDisabled:          bool,
@@ -10289,27 +10291,33 @@ fn append_display_path_bytes(
     output: u8[>..]&, path: const u8[:], start: i64, options: const SearchOptions&, escape_controls: bool,
 ) {
     var index = start;
+    if !escape_controls {
+        while index < path.len {
+            let byte = path[index];
+            output.push(if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte });
+            index += 1;
+        }
+        return;
+    }
     while index < path.len {
         let byte = path[index];
         let displayed = if byte == '/' && options.PathSeparatorSet { options.PathSeparator } else { byte };
-        if escape_controls {
-            if displayed < 0x20 || displayed == 0x7f || (displayed >= 0x80 && displayed <= 0x9f) {
+        if displayed < 0x20 || displayed == 0x7f || (displayed >= 0x80 && displayed <= 0x9f) {
+            append_utf8_codepoint(output, 0xfffd);
+            index += 1;
+            continue;
+        }
+        let length = utf8_sequence_length(path, index);
+        if length > 1 {
+            let codepoint = decode_utf8_codepoint(path, index, length);
+            if codepoint >= 0x80 && codepoint <= 0x9f {
                 append_utf8_codepoint(output, 0xfffd);
-                index += 1;
-                continue;
-            }
-            let length = utf8_sequence_length(path, index);
-            if length > 1 {
-                let codepoint = decode_utf8_codepoint(path, index, length);
-                if codepoint >= 0x80 && codepoint <= 0x9f {
-                    append_utf8_codepoint(output, 0xfffd);
-                    index += length;
-                    continue;
-                }
-                output.append(path[index..index + length]);
                 index += length;
                 continue;
             }
+            output.append(path[index..index + length]);
+            index += length;
+            continue;
         }
         output.push(displayed);
         index += 1;
@@ -10424,7 +10432,7 @@ fn append_display_path_at(
     var index = 0;
     if options.ImplicitPath && path.len >= 2 && path[..2] == "./" { index = 2; }
     let colorize_path = options.ColorEnabled && index < path.len;
-    let escape_controls = isatty(1) != 0;
+    let escape_controls = options.EscapePathControls;
     if !options.HyperlinkActive {
         if colorize_path { append_color_spec_start(output, options.ColorPathSpec); }
         append_display_path_bytes(output, path, index, options, escape_controls);
@@ -12831,6 +12839,7 @@ fn copy_parallel_search_config(
     config.IncludeZero = options.IncludeZero;
     config.ColorAlways = options.ColorAlways;
     config.ColorNever = options.ColorNever;
+    config.EscapePathControls = options.EscapePathControls;
     config.ColorPathNone = options.ColorPathNone;
     config.ColorMatchBackground = options.ColorMatchBackground;
     config.ColorMatchDisabled = options.ColorMatchDisabled;
@@ -12894,6 +12903,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.IncludeZero = config.IncludeZero;
     options.ColorAlways = config.ColorAlways;
     options.ColorNever = config.ColorNever;
+    options.EscapePathControls = config.EscapePathControls;
     options.ColorPathNone = config.ColorPathNone;
     options.ColorMatchBackground = config.ColorMatchBackground;
     options.ColorMatchDisabled = config.ColorMatchDisabled;
@@ -13188,9 +13198,11 @@ fn set_color_mode(value: const u8[:], options: SearchOptions&) -> bool {
 }
 
 fn initialize_color_environment(options: SearchOptions&) {
+    let stdout_is_terminal = isatty(1) != 0;
+    options.EscapePathControls = stdout_is_terminal;
     options.ColorEnabled = false;
     if options.ColorAlways { options.ColorEnabled = true; return; }
-    if options.ColorNever || isatty(1) == 0 { return; }
+    if options.ColorNever || !stdout_is_terminal { return; }
     var no_color: u8[>..] = [];
     var terminal: u8[>..] = [];
     if env("NO_COLOR", no_color) && no_color.len > 0 { return; }
@@ -16412,7 +16424,7 @@ fn main() {
     if paths.len == 1 && (paths[0] == "-" || !is_dir(paths[0])) { options.ThreadCount = 1; }
     for path in paths { if path == "-" { options.ThreadCount = 1; } }
     stdout_line_buffered = options.BufferMode == BUFFER_LINE
-        || (options.BufferMode == BUFFER_AUTO && isatty(1) != 0);
+        || (options.BufferMode == BUFFER_AUTO && options.EscapePathControls);
     if options.LineRegexp {
         if !options.FixedStrings && !options.PatternSet {
             let _, _, valid_anchors = analyze_line_anchors(options.Pattern);
