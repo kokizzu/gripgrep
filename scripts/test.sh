@@ -4199,6 +4199,16 @@ run_isolated_gg --null -H --no-heading --no-line-number Watson \
     "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/path-terminator-gg"
 diff -a -u "$TASK_TMP/path-terminator-rg" "$TASK_TMP/path-terminator-gg"
 
+# Port standard::tests::per_match_multi_line2 through multiline CLI output.
+# Its two matches do not overlap, so both CLIs should emit the same four lines.
+run_isolated_rg -U --line-number --column \
+    '(?s)Watson.+?(Holmeses|clearly)' "$TASK_TMP/printer-sherlock.txt" \
+    > "$TASK_TMP/per-match-multiline2-rg"
+run_isolated_gg -U --line-number --column \
+    '(?s)Watson.+?(Holmeses|clearly)' "$TASK_TMP/printer-sherlock.txt" \
+    > "$TASK_TMP/per-match-multiline2-gg"
+diff -a -u "$TASK_TMP/per-match-multiline2-rg" "$TASK_TMP/per-match-multiline2-gg"
+
 mkdir -p "$TASK_TMP/parent-ignore/testdir/sub/sub2" "$TASK_TMP/git-boundary/foo/.git" \
     "$TASK_TMP/git-boundary/foo/bar" "$TASK_TMP/git-file-boundary/foo/bar" "$TASK_TMP/invalid-glob"
 printf '/testdir/sub/sub2/\n' > "$TASK_TMP/parent-ignore/.ignore"
