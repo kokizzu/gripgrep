@@ -174,7 +174,7 @@ check-upstream-test-matrix: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py check --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
 
 upstream-test-codecs: check-upstream-test-matrix
-	@CC="$(CC)" bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
+	@bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
 
 test-codec-helper: upstream-test-codecs
 	@bash scripts/test-codec-helper.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))"

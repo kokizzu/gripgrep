@@ -26,6 +26,10 @@ fail() {
 marker_dir="$task_tmp/markers"
 mkdir -p "$marker_dir"
 gzip -dc "$root/tests/data/sherlock.gz" > "$task_tmp/expected"
+expected_size="$(wc -c < "$task_tmp/expected")"
+if [[ "$expected_size" -le 64 ]]; then
+    fail 'pinned Brotli fixture is too small to exercise output-buffer growth'
+fi
 printf 'decoded\n' > "$task_tmp/expected-marker"
 
 run_codec() {
