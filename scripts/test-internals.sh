@@ -32,14 +32,43 @@ fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-internal-test.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+mkdir -p \
+    "$TASK_TMP/fixtures/ignore-invalid" \
+    "$TASK_TMP/fixtures/ignore/custom" \
+    "$TASK_TMP/fixtures/cache/allowed" \
+    "$TASK_TMP/fixtures/cache/blocked" \
+    "$TASK_TMP/fixtures/cache/directory/a/b" \
+    "$TASK_TMP/fixtures/cache/reuse-old" \
+    "$TASK_TMP/fixtures/cache/multi-old" \
+    "$TASK_TMP/fixtures/cache/multi-child-old" \
+    "$TASK_TMP/fixtures/walk/empty" \
+    "$TASK_TMP/fixtures/walk/no-read" \
+    "$TASK_TMP/fixtures/walk/real-dir"
+ln -s "$ROOT/tests" "$TASK_TMP/tests"
+printf '\357\273\277before\r\n\377\376\r\nafter\r\nspace\\ \r\nlast' \
+    > "$TASK_TMP/fixtures/ignore-invalid/.gitignore"
+printf 'foo\n' > "$TASK_TMP/fixtures/ignore/custom/.customignore"
+printf 'bar\n' > "$TASK_TMP/fixtures/ignore/custom/.ignore"
+printf 'ignored\n' > "$TASK_TMP/fixtures/cache/allowed/.ignore"
+printf 'blocked/\n' > "$TASK_TMP/fixtures/cache/.ignore"
+printf '**\n' > "$TASK_TMP/fixtures/cache/directory/a/b/.ignore"
+printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/reuse-old/.ignore"
+printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/multi-old/.ignore"
+printf '*.tmp\n' > "$TASK_TMP/fixtures/cache/multi-child-old/.ignore"
+touch "$TASK_TMP/fixtures/walk/regular-file"
+chmod 000 "$TASK_TMP/fixtures/walk/no-read"
+ln -s real-dir "$TASK_TMP/fixtures/walk/root-link"
+mkfifo "$TASK_TMP/fixtures/walk/fifo"
+
 make -C "$ROOT" goose ARGS="build src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
-if ! "$TASK_TMP/gg-internal-tests" > "$output"; then
-    cat "$output"
+if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
+    rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF) ' "$output" | rg -v '^$'
     exit 1
 fi
-if [[ -n "${GLOB_INTERNAL_TEST_REPORT:-}" ]]; then
-    mkdir -p "$(dirname "$GLOB_INTERNAL_TEST_REPORT")"
-    cp "$output" "$GLOB_INTERNAL_TEST_REPORT"
+report_path=${INTERNAL_TEST_REPORT:-${GLOB_INTERNAL_TEST_REPORT:-}}
+if [[ -n "$report_path" ]]; then
+    mkdir -p "$(dirname "$report_path")"
+    cp "$output" "$report_path"
 fi
-rg -v '^GLOBTEST ' "$output"
+rg -v '^(GLOBTEST|IGNORETEST|IGNOREDIFF) ' "$output" | rg -v '^$'

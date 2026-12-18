@@ -32,7 +32,8 @@ COVERAGE_DESCRIPTIONS = {
     "glob-internal-tests": "Goose internal tests port the pinned globset API cases: GlobBuilder matching options, empty and non-empty GlobSet match indices and `matches_all`, glob escaping, MatchStrategy literal/basename/extension/prefix/suffix extraction, literal-length boundaries, parent-component matching, and concise debug formatting. Tests call Goose production matcher/extractor code; the application keeps its CLI-specific separator and path-root rules. The 275 extracted matching cases remain in `tests/data/upstream_globset_cases.json`, including 37 API-only cases exercised by the internal runner.",
     "path-helpers": "Goose CLI behavior: Rust path helpers map to filename/type filtering, hidden and trailing-dot handling, relative path display, Unix backslash path preservation, and component-boundary ignore rules; see tests/feature.rs::f275_pathsep, tests/regression.rs::*path*, and the `pathutil-*` fixtures in scripts/test.sh.",
     "ignore-walking": "Goose CLI behavior: hidden files, case-sensitive and case-insensitive ignore matching, Git and Jujutsu repository markers and boundaries, absolute parent rules, multi-root order independence, anchored matching, malformed ignore-file glob diagnostics with later valid-rule handling, broken symlink behavior with -L, symlink aliases, ancestor-loop detection including ancestors above the search root, following non-ancestor targets outside the root, one-file-system boundary pruning, max-depth pruning, max-filesize filtering, and directory traversal; see tests/misc.rs::ignore_*, tests/feature.rs::*ignore*, tests/regression.rs::*gitignore* and broken-symlink rows, the 66 pinned pattern cases in tests/data/upstream_gitignore_cases.json, and tests/test.sh's isolated .git/.jj/no-repository markers, ignore precedence including .rgignore over .ignore and repeated explicit ignore-file ordering, nested repository boundaries, absolute parent/no-parent and anchored rules, parent rules through empty directories for .ignore/.gitignore/.git/info/exclude/custom files, repository roots without ancestor rules, relative/absolute multi-root .gitignore/.rgignore order fixtures, path/parent, negation, whitespace, global excludesFile tilde-expansion, basic no-ignore traversal, hidden trailing-dot, same-filesystem versus crossed-filesystem `--files -L` fixture, max-depth/unreachable-ignore, max-filesize/filtering, and hidden/ignored/broken symlink traversal fixtures. The ignore crate's `Walk` and `WalkBuilder::hidden(false)` examples map to `--files` and `--hidden`; the `IncrementalIgnore` `.rgignore` example maps to filtered `--files` output in the Rust-doc fixtures in scripts/test.sh.",
-    "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. WalkBuilder::add_custom_ignore_filename auto-discovers arbitrary ignore filenames but has no corresponding ripgrep CLI option; explicit --ignore-file behavior is tested through the CLI. WalkBuilder::empty creates a zero-root iterator, while the CLI defaults to . when no roots are supplied. WalkBuilder::min_depth changes which directory entries its iterator yields, but ripgrep/Goose expose no matching CLI option or Goose builder API. IncrementalIgnore's matched/normalize APIs accept caller-supplied root-relative candidates and return minimum-depth, within-depth, should-descend, and stdin-root results that the CLI does not expose; CLI --max-depth traversal, including hidden-directory boundaries, is covered separately. Override::matched tests for absolute candidate paths and matching the search root as a directory are also library-only; the remaining override matcher cases are exercised through glob-filtering CLI tests. The no_read_permissions case asserts that an unreadable directory itself is still yielded as a DirEntry; the CLI's --files output omits directory entries, so there is no equivalent observable result. Parallel visitor panic recovery tests require WalkBuilder::build_parallel callbacks, which the CLI does not expose. is_regular_file distinguishes disk files from stdout pipes so ripgrep avoids reopening every walked file when stdout is a pipe; this private handle predicate is not directly observable through the CLI. DirEntry::path_is_symlink exposes library metadata that the CLI does not print. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
+    "ignore-internal-tests": "Goose internal tests port 25 ignore matcher, snapshot, depth, override, and walker scenarios against the corresponding production helpers, including rewriting ignore files after a rules snapshot is loaded and checking both the retained and freshly loaded results. Two upstream panic-in-visitor tests are recorded as expected differences because Goose has no user-supplied WalkBuilder visitor callback or panic-unwinding API. The tests also cover invalid UTF-8 line recovery, path normalization, root-relative matching, custom ignore filenames, symlink metadata, empty and unreadable directory listing, regular-file/FIFO path classification, and depth traversal decisions.",
+    "ignore-api-internals": "Internal-only: Gitignore::matched_path_or_any_parents requires candidate paths to be under a configured Rust matcher root and panics otherwise. The Goose CLI accepts search roots through its own path traversal and exposes no equivalent matcher API or panic precondition. Direct root matching and empty-builder root/count metadata are library-only. WalkBuilder::add_custom_ignore_filename auto-discovers arbitrary ignore filenames but has no corresponding ripgrep CLI option; explicit --ignore-file behavior is tested through the CLI. WalkBuilder::empty creates a zero-root iterator, while the CLI defaults to . when no roots are supplied. WalkBuilder::min_depth changes which directory entries its iterator yields, but ripgrep/Goose expose no matching CLI option or Goose builder API. IncrementalIgnore's matched/normalize APIs accept caller-supplied root-relative candidates and return minimum-depth, within-depth, should-descend, and stdin-root results that the CLI does not expose; CLI --max-depth traversal, including hidden-directory boundaries, is covered separately. Override::matched tests for absolute candidate paths and matching the search root as a directory are also library-only; the remaining override matcher cases are exercised through glob-filtering CLI tests. The no_read_permissions assertion inspects an emitted DirEntry, so it cannot be compared through --files, which emits files rather than directory entries; the Goose internal test checks parent enumeration, retained directory metadata, and the unreadable-child listing boundary. Parallel visitor panic recovery tests require WalkBuilder::build_parallel callbacks, which the CLI does not expose. Rust's is_regular_file checks an opened file descriptor against an anonymous pipe; the Goose internal adaptation checks regular path versus FIFO classification, while Goose has no corresponding descriptor predicate. DirEntry::path_is_symlink exposes library metadata that the CLI does not print. GitignoreBuilder::add partial errors for malformed UTF-8 are also library-only; the CLI preserves later valid rules, covered in tests/data/upstream_gitignore_cases.json.",
     "file-types": "Goose CLI behavior: exact `--type-list` parity for all 231 pinned default names and sorted patterns, custom definitions, included types, alias matching, and include/exclude precedence; see tests/misc.rs::*type* and tests/feature.rs::*type* rows plus the pinned matching cases in scripts/test.sh. The four ignore::types documentation examples are exercised with --type rust, --type-not c, custom foo/bar definitions, and include:foo,cpp.",
     "file-type-api-internals": "Internal-only: `TypesBuilder::add_def` tests verify that its private definitions remain unchanged after invalid input. The CLI exits immediately on an invalid `--type-add`, so it cannot expose post-error builder state; invalid-definition diagnostics are checked through the CLI.",
     "ignore-cache": "Internal-only: Rust incremental matcher tests inspect private CachedDir state and retain stale compiled ignore snapshots after files change. The CLI exposes neither the IncrementalIgnore object nor cache lifetime controls, so those assertions cannot be reproduced through its normal interface; current filtering decisions remain covered by ignore-walking CLI cases.",
@@ -62,9 +63,13 @@ COVERAGE_DESCRIPTIONS = {
     "test-helper": "Internal-only: test fixture and assertion helpers are Rust test infrastructure, not product behavior. Their observable scenarios are represented by the CLI integration rows.",
     "matcher-api": "Internal-only: ripgrep's Rust Matcher trait and `Match` range type are not part of the Goose command interface. `Match` invariants and byte-slice indexing cannot be observed as a CLI object; matching spans are exercised through `-o` and regex CLI cases.",
 }
+IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
+    "walk::panic_in_parallel",
+    "walk::panic_in_parallel_builder",
+}
 INTERNAL_ONLY_COVERAGE = {
-    "ignore-cache", "pcre2-wrapper", "test-helper",
-    "matcher-api", "decompression-matcher-internals", "json-printer-internals", "ignore-api-internals",
+    "pcre2-wrapper", "test-helper",
+    "matcher-api", "decompression-matcher-internals", "json-printer-internals",
     "escape-api-internals", "printer-api-internals", "regex-literal-internals", "regex-matcher-internals",
     "line-buffer-internals", "line-helper-internals", "searcher-glue-internals",
     "searcher-config-internals", "file-type-api-internals", "cli-flag-metadata-internals",
@@ -183,7 +188,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "path-helpers"
         if name.startswith("overrides::tests::"):
             if name in {"overrides::tests::absolute_path", "overrides::tests::root_directory"}:
-                return "ignore-api-internals"
+                return "ignore-internal-tests"
             return "glob-filtering"
         if name in {
             "incremental::tests::depth_limits",
@@ -193,7 +198,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "incremental::tests::paths_are_relative_to_the_root",
             "incremental::tests::stdin_is_inert_with_depth_limits",
         }:
-            return "ignore-api-internals"
+            return "ignore-internal-tests"
         if name in {
             "walk::tests::custom_ignore",
             "walk::tests::custom_ignore_exclusive_use",
@@ -205,7 +210,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "walk::tests::panic_in_parallel_builder",
             "walk::tests::regular_file_excludes_pipes",
         }:
-            return "ignore-api-internals"
+            return "ignore-internal-tests"
         if name == "types::tests::test_invalid_defs":
             return "file-type-api-internals"
         if name.startswith(("default_types::", "types::")):
@@ -215,17 +220,17 @@ def unit_doc_coverage_key(identifier: str) -> str:
             "gitignore::tests::invalid_utf8_preserves_later_patterns",
             "gitignore::tests::root_directory",
         }:
-            return "ignore-api-internals"
+            return "ignore-internal-tests"
         if name.startswith("incremental::") and any(token in name for token in (
             "cached_allowed_parent_matches_children", "cached_ignored_parent_matches_children",
             "cached_parent_matcher_is_used_for_directory", "compiled_matchers_are_reused",
             "compiled_multi",
         )):
-            return "ignore-cache"
+            return "ignore-internal-tests"
         return "ignore-walking"
     if "gitignore_matched_path_or_any_parents_tests.rs" in target:
         if name == "test_path_should_be_under_root":
-            return "ignore-api-internals"
+            return "ignore-internal-tests"
         return "ignore-walking"
     if "[grep_cli-" in target:
         if name.startswith("escape::"):
@@ -954,6 +959,90 @@ def update_glob_internal_test_results(
     return updated
 
 
+def ignore_internal_test_result_key(identifier: str) -> str:
+    target, separator, name = identifier.partition("]::")
+    if not separator:
+        raise ValueError(f"unrecognized ignore unit/doc test ID: {identifier}")
+    if "[ignore-" in target:
+        suite, marker, case = name.partition("::tests::")
+        if marker:
+            return f"{suite}::{case}"
+    if "gitignore_matched_path_or_any_parents_tests.rs" in target:
+        return f"gitignore_matched_path_or_any_parents_tests::{name}"
+    raise ValueError(f"ignore internal test has no Goose result key: {identifier}")
+
+
+def update_ignore_internal_test_results(
+    output: Path, report: Path, *, expected_count: int = 27
+) -> tuple[int, int]:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    def observed(prefix: str) -> list[str]:
+        return [
+            line.removeprefix(prefix).strip()
+            for line in report.read_text(encoding="utf-8").splitlines()
+            if line.startswith(prefix)
+        ]
+
+    passed_rows = observed("IGNORETEST ")
+    difference_rows = observed("IGNOREDIFF ")
+    if len(set(passed_rows)) != len(passed_rows) or len(set(difference_rows)) != len(difference_rows):
+        raise ValueError("ignore internal Goose report contains duplicate test IDs")
+    if set(passed_rows) & set(difference_rows):
+        raise ValueError("ignore internal Goose test is both passing and an expected difference")
+
+    target_rows: dict[str, str] = {}
+    for line in text.splitlines():
+        if "| Rust unit/doc |" not in line:
+            continue
+        identifier = row_id(line)
+        if identifier is None or unit_doc_coverage_key(identifier) != "ignore-internal-tests":
+            continue
+        test_key = ignore_internal_test_result_key(identifier)
+        if test_key in target_rows:
+            raise ValueError(f"duplicate ignore internal Goose result key: {test_key}")
+        target_rows[test_key] = identifier
+
+    if len(target_rows) != expected_count:
+        raise ValueError(f"expected {expected_count} ignore internal test rows, found {len(target_rows)}")
+    expected_differences = IGNORE_INTERNAL_EXPECTED_DIFFERENCES & set(target_rows)
+    if set(difference_rows) != expected_differences:
+        raise ValueError(
+            "ignore internal expected-difference IDs do not match the documented Goose API gaps: "
+            f"expected {sorted(expected_differences)}, observed {sorted(set(difference_rows))}"
+        )
+    observed_ids = set(passed_rows) | set(difference_rows)
+    missing = set(target_rows) - observed_ids
+    if missing:
+        raise ValueError(f"ignore internal Goose tests did not report {len(missing)} upstream IDs: {sorted(missing)}")
+    unknown = observed_ids - set(target_rows)
+    if unknown:
+        raise ValueError(f"ignore internal Goose report contains unknown upstream IDs: {sorted(unknown)}")
+
+    differences = set(difference_rows)
+    changed: list[str] = []
+    ported = 0
+    for line in text.splitlines():
+        identifier = row_id(line)
+        if identifier is None or identifier not in target_rows.values():
+            changed.append(line)
+            continue
+        test_key = ignore_internal_test_result_key(identifier)
+        parts = line.split("|")
+        parts[3] = " expected-difference " if test_key in differences else " ported "
+        parts[4] = " pass "
+        parts[5] = " not-applicable " if test_key in differences else " pass "
+        parts[6] = " Coverage: ignore-internal-tests "
+        changed.append("|".join(parts))
+        if test_key not in differences:
+            ported += 1
+    difference_count = len(differences)
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return ported, difference_count
+
+
 def update_unit_doc_results(output: Path, test_output: str, log: Path) -> tuple[int, int, int, set[str]]:
     results = parse_workspace_results(test_output)
     lines = output.read_text(encoding="utf-8").splitlines()
@@ -1378,7 +1467,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -1416,6 +1505,11 @@ def main() -> int:
             raise ValueError("glob internal results can only be recorded for the pinned ripgrep revision")
         ported = update_glob_internal_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose glob internal tests: {ported} ported and passing.")
+    elif args.mode == "record-ignore-internal-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("ignore internal results can only be recorded for the pinned ripgrep revision")
+        ported, differences = update_ignore_internal_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose ignore internal tests: {ported} ported and passing, {differences} expected differences.")
     elif args.mode == "install-toolchain":
         install_toolchain(args.rust_version)
     elif args.mode == "plan-clean":

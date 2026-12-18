@@ -15,6 +15,7 @@ from scripts.upstream_test_matrix import (
     unit_doc_coverage_key,
     update_glob_internal_test_results,
     update_glob_port_results,
+    update_ignore_internal_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -341,6 +342,53 @@ class GlobInternalTestResultTests(unittest.TestCase):
                 update_glob_internal_test_results(matrix, report, expected_count=2)
 
 
+class IgnoreInternalTestResultTests(unittest.TestCase):
+    def test_records_ported_and_language_difference_cases(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-internal-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            rows = [
+                "| `unittests src/lib.rs [ignore-test]::gitignore::tests::root_directory` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |",
+                "| `unittests src/lib.rs [ignore-test]::incremental::tests::depth_limits` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |",
+                "| `unittests src/lib.rs [ignore-test]::walk::tests::panic_in_parallel` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |",
+                "| `unittests src/lib.rs [ignore-test]::walk::tests::panic_in_parallel_builder` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |",
+            ]
+            matrix.write_text("\n".join((
+                "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+                *coverage_section({"ignore-api-internals", "ignore-internal-tests"}), "",
+                "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+                "| --- | --- | --- | --- | --- | --- |",
+                *rows,
+            )) + "\n", encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text(
+                "IGNORETEST gitignore::root_directory\n"
+                "IGNORETEST incremental::depth_limits\n"
+                "IGNOREDIFF walk::panic_in_parallel\n"
+                "IGNOREDIFF walk::panic_in_parallel_builder\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_ignore_internal_test_results(matrix, report, expected_count=4), (2, 2))
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: ignore-internal-tests |"), 2)
+            self.assertEqual(result.count("| Rust unit/doc | expected-difference | pass | not-applicable | Coverage: ignore-internal-tests |"), 2)
+            self.assertNotIn("| `ignore-api-internals` |", result)
+
+    def test_missing_ignore_result_leaves_matrix_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-internal-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text("\n".join((
+                "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+                "| `unittests src/lib.rs [ignore-test]::gitignore::tests::root_directory` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-api-internals |",
+            )) + "\n", encoding="utf-8")
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text("", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report 1 upstream IDs"):
+                update_ignore_internal_test_results(matrix, report, expected_count=1)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
 class UnitDocResultTests(unittest.TestCase):
     def test_incremental_hidden_and_ignored_cases_map_to_cli_coverage(self) -> None:
         prefix = (
@@ -358,7 +406,7 @@ class UnitDocResultTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-walking")
 
-    def test_incremental_cache_state_cases_are_internal_only(self) -> None:
+    def test_incremental_cache_state_cases_map_to_goose_internal_tests(self) -> None:
         prefix = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"
             "::incremental::tests::"
@@ -371,7 +419,7 @@ class UnitDocResultTests(unittest.TestCase):
             "compiled_multi_matchers_are_reused",
         ):
             with self.subTest(name=name):
-                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-cache")
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-internal-tests")
 
     def test_one_file_system_cases_map_to_cli_coverage(self) -> None:
         walker = (
@@ -389,20 +437,20 @@ class UnitDocResultTests(unittest.TestCase):
         prefix = "tests/gitignore_matched_path_or_any_parents_tests.rs [gitignore_matched_path_or_any_parents_tests-test]::"
         self.assertEqual(unit_doc_coverage_key(prefix + "test_files_in_root"), "ignore-walking")
         self.assertEqual(unit_doc_coverage_key(prefix + "test_dirs_in_deep"), "ignore-walking")
-        self.assertEqual(unit_doc_coverage_key(prefix + "test_path_should_be_under_root"), "ignore-api-internals")
+        self.assertEqual(unit_doc_coverage_key(prefix + "test_path_should_be_under_root"), "ignore-internal-tests")
 
-    def test_invalid_utf8_builder_error_maps_to_api_coverage(self) -> None:
+    def test_invalid_utf8_builder_error_maps_to_goose_internal_coverage(self) -> None:
         identifier = (
             "unittests src/lib.rs [ignore-870a608db37e3249]"
             "::gitignore::tests::invalid_utf8_preserves_later_patterns"
         )
-        self.assertEqual(unit_doc_coverage_key(identifier), "ignore-api-internals")
+        self.assertEqual(unit_doc_coverage_key(identifier), "ignore-internal-tests")
 
-    def test_gitignore_root_builder_cases_map_to_api_coverage(self) -> None:
+    def test_gitignore_root_builder_cases_map_to_goose_internal_coverage(self) -> None:
         prefix = "unittests src/lib.rs [ignore-870a608db37e3249]::gitignore::tests::"
         for name in ("empty_builder_preserves_root", "root_directory"):
             with self.subTest(name=name):
-                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-api-internals")
+                self.assertEqual(unit_doc_coverage_key(prefix + name), "ignore-internal-tests")
 
     def test_printer_per_match_replacement_maps_to_cli_coverage(self) -> None:
         identifier = (
@@ -559,7 +607,7 @@ class UnitDocResultTests(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(
-                    unit_doc_coverage_key(prefix + name), "ignore-api-internals"
+                    unit_doc_coverage_key(prefix + name), "ignore-internal-tests"
                 )
 
     def test_regex_inner_literal_cases_map_to_internal_coverage(self) -> None:

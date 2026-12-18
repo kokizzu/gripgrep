@@ -4139,7 +4139,8 @@ printf 'Sherlock\n' > "$TASK_TMP/git-file-boundary/foo/bar/sherlock"
         status=$?
     fi
     [[ "$status" -eq 1 && ! -s "$TASK_TMP/actual" ]] || {
-        printf 'expected parent ignore to exclude every file, got exit %s\n' "$status" >&2
+        printf 'expected parent ignore to exclude every file, got exit %s and output:\n' "$status" >&2
+        cat "$TASK_TMP/actual" >&2
         exit 1
     }
 )

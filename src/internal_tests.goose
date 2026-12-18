@@ -1,6 +1,8 @@
 import json;
 import .gripgrep;
 
+extern fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32;
+
 fn field_string(node: json::Node&, key: const u8[:]) -> const u8[:] {
     let value, ok = json::as_string(json::member(node, key));
     if !ok { return ""; }
@@ -16,12 +18,348 @@ fn record_glob_test(id: const u8[:]) {
     print(str("GLOBTEST ", id, "\n"));
 }
 
+fn fail_ignore_test(id: const u8[:], detail: const u8[:]) {
+    print(str("internal ignore test failed: ", id, ": ", detail, "\n"));
+    exit(1);
+}
+
+fn record_ignore_test(id: const u8[:]) {
+    print(str("IGNORETEST ", id, "\n"));
+}
+
+fn record_ignore_difference(id: const u8[:]) {
+    print(str("IGNOREDIFF ", id, "\n"));
+}
+
+fn require_ignore_result(id: const u8[:], state: const SearchState&, path: const u8[:], is_directory: bool, expected: i64) {
+    let matched, included = ignored_path(path, is_directory, state);
+    let actual = if !matched { -1 } else if included { 1 } else { 0 };
+    if actual != expected {
+        var detail: u8[>..] = [];
+        detail.append("path=");
+        detail.append(path);
+        detail.append(" expected=");
+        format_int(detail, expected);
+        detail.append(" actual=");
+        format_int(detail, actual);
+        fail_ignore_test(id, detail);
+    }
+}
+
+fn add_ignore_lines(contents: const u8[:], base: const u8[:], state: SearchState&) {
+    var start = 0;
+    var line_number = 1;
+    while start < contents.len {
+        let newline = find(contents[start..], "\n");
+        let end = if newline < 0 { contents.len } else { start + newline };
+        ignore_file_line(contents[start..end], base, IGNORE_RANK_IGNORE, 0, state, "", "<internal-test>", line_number);
+        if newline < 0 { break; }
+        start = end + 1;
+        line_number += 1;
+    }
+}
+
+fn test_ignore_invalid_utf8_preserves_later_patterns() {
+    var state = SearchState { .. };
+    load_ignore_file("fixtures/ignore-invalid", ".gitignore", IGNORE_RANK_IGNORE, 0, true, state);
+    const ID = "gitignore::invalid_utf8_preserves_later_patterns";
+    if state.HadError { fail_ignore_test(ID, "recoverable ignore-file warning became a fatal search error"); }
+    require_ignore_result(ID, state, "fixtures/ignore-invalid/before", false, 0);
+    require_ignore_result(ID, state, "fixtures/ignore-invalid/after", false, 0);
+    require_ignore_result(ID, state, "fixtures/ignore-invalid/space ", false, 0);
+    require_ignore_result(ID, state, "fixtures/ignore-invalid/last", false, 0);
+    if state.IgnoreRules.len != 4 { fail_ignore_test(ID, "valid rules were not retained around the malformed line"); }
+    record_ignore_test(ID);
+}
+
+fn check_ignore_case(id: const u8[:], contents: const u8[:], base: const u8[:], path: const u8[:], is_directory: bool, expected: i64) {
+    var state = SearchState { .. };
+    add_ignore_lines(contents, base, state);
+    require_ignore_result(id, state, path, is_directory, expected);
+    record_ignore_test(id);
+}
+
+fn require_depth_result(id: const u8[:], depth: i64, min_depth: i64, max_depth: i64, is_directory: bool, hidden: bool, stdin_root: bool, expected_ignore: bool, expected_within: bool, expected_descend: bool) {
+    let result = ignore_depth_match(depth, min_depth, max_depth, is_directory, hidden, stdin_root);
+    if result.IsIgnored != expected_ignore || result.WithinDepth != expected_within || result.ShouldDescend != expected_descend {
+        fail_ignore_test(id, "unexpected depth-filter result");
+    }
+}
+
+fn test_ignore_empty_builder_preserves_root() {
+    var state = SearchState { .. };
+    if state.IgnoreRules.len != 0 || state.IgnoreText.len != 0 || state.IgnoreSequence != 0 {
+        fail_ignore_test("gitignore::empty_builder_preserves_root", "empty state contains ignore rules");
+    }
+    require_ignore_result("gitignore::empty_builder_preserves_root", state, "anything", false, -1);
+    record_ignore_test("gitignore::empty_builder_preserves_root");
+}
+
+fn test_ignore_root_directory() {
+    const ROOT = "/home/andrew/foo";
+    var unanchored = SearchState { .. };
+    add_ignore_lines("foo/", ROOT, unanchored);
+    let rule = unanchored.IgnoreRules[0];
+    let pattern = unanchored.IgnoreText[rule.PatternStart..rule.PatternEnd];
+    if !ignore_rule_matches_one(rule, pattern, ROOT, true) || ignore_rule_matches_one(rule, pattern, ROOT, false) {
+        fail_ignore_test("gitignore::root_directory", "unanchored directory rule did not match the root directory only");
+    }
+    require_ignore_result("gitignore::root_directory", unanchored, str(ROOT, "/foo"), true, 0);
+
+    var anchored = SearchState { .. };
+    add_ignore_lines("/foo/", ROOT, anchored);
+    let anchored_rule = anchored.IgnoreRules[0];
+    let anchored_pattern = anchored.IgnoreText[anchored_rule.PatternStart..anchored_rule.PatternEnd];
+    if ignore_rule_matches_one(anchored_rule, anchored_pattern, ROOT, true) {
+        fail_ignore_test("gitignore::root_directory", "anchored child rule matched the root itself");
+    }
+    require_ignore_result("gitignore::root_directory", anchored, str(ROOT, "/foo"), true, 0);
+    record_ignore_test("gitignore::root_directory");
+}
+
+fn test_ignore_cache_semantics() {
+    const ALLOWED = "incremental::cached_allowed_parent_matches_children";
+    var allowed = SearchState { .. };
+    load_ignore_file("fixtures/cache/allowed", ".ignore", IGNORE_RANK_IGNORE, 0, true, allowed);
+    require_ignore_result(ALLOWED, allowed, "fixtures/cache/allowed/allowed", false, -1);
+    require_ignore_result(ALLOWED, allowed, "fixtures/cache/allowed/ignored", false, 0);
+    if gripgrep_test_write_file("fixtures/cache/allowed/.ignore", "!ignored\nallowed\n") == 0 {
+        fail_ignore_test(ALLOWED, "could not update the ignore-file fixture");
+    }
+    require_ignore_result(ALLOWED, allowed, "fixtures/cache/allowed/./ignored", false, 0);
+    require_ignore_result(ALLOWED, allowed, "fixtures/cache/allowed//ignored", false, 0);
+    require_ignore_result(ALLOWED, allowed, "fixtures/cache/allowed/.///allowed", false, -1);
+    record_ignore_test(ALLOWED);
+
+    const IGNORED = "incremental::cached_ignored_parent_matches_children";
+    var ignored = SearchState { .. };
+    load_ignore_file("fixtures/cache", ".ignore", IGNORE_RANK_IGNORE, 0, true, ignored);
+    require_ignore_result(IGNORED, ignored, "fixtures/cache/blocked/first", false, 0);
+    require_ignore_result(IGNORED, ignored, "fixtures/cache/blocked/second", false, 0);
+    record_ignore_test(IGNORED);
+
+    const DIRECTORY = "incremental::cached_parent_matcher_is_used_for_directory";
+    var directory = SearchState { .. };
+    load_ignore_file("fixtures/cache/directory/a/b", ".ignore", IGNORE_RANK_IGNORE, 0, true, directory);
+    require_ignore_result(DIRECTORY, directory, "fixtures/cache/directory/a/b", true, -1);
+    require_ignore_result(DIRECTORY, directory, "fixtures/cache/directory/a/b/file", false, 0);
+    for path in [
+        "fixtures/cache/directory/a/b", "fixtures/cache/directory/a/b/",
+        "fixtures/cache/directory/a/b/.", "fixtures/cache/directory/a//b/",
+        "fixtures/cache/directory/a/./b/.",
+    ] {
+        require_ignore_result(DIRECTORY, directory, path, true, -1);
+    }
+    record_ignore_test(DIRECTORY);
+
+    const REUSED = "incremental::compiled_matchers_are_reused";
+    var old_snapshot = SearchState { .. };
+    var new_snapshot = SearchState { .. };
+    load_ignore_file("fixtures/cache/reuse-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, old_snapshot);
+    require_ignore_result(REUSED, old_snapshot, "fixtures/cache/reuse-old/first.tmp", false, 0);
+    if gripgrep_test_write_file("fixtures/cache/reuse-old/.ignore", "!*.tmp\n*.rs\n") == 0 {
+        fail_ignore_test(REUSED, "could not update the ignore-file fixture");
+    }
+    require_ignore_result(REUSED, old_snapshot, "fixtures/cache/reuse-old/first.tmp", false, 0);
+    require_ignore_result(REUSED, old_snapshot, "fixtures/cache/reuse-old/second.tmp", false, 0);
+    require_ignore_result(REUSED, old_snapshot, "fixtures/cache/reuse-old/keep.rs", false, -1);
+    load_ignore_file("fixtures/cache/reuse-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, new_snapshot);
+    require_ignore_result(REUSED, new_snapshot, "fixtures/cache/reuse-old/first.tmp", false, 1);
+    require_ignore_result(REUSED, new_snapshot, "fixtures/cache/reuse-old/keep.rs", false, 0);
+    record_ignore_test(REUSED);
+
+    const MULTI = "incremental::compiled_multi_matchers_are_reused";
+    var first_root = SearchState { .. };
+    var second_root = SearchState { .. };
+    load_ignore_file("fixtures/cache/multi-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, first_root);
+    load_ignore_file("fixtures/cache/multi-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, second_root);
+    if gripgrep_test_write_file("fixtures/cache/multi-old/.ignore", "!*.tmp\n") == 0 {
+        fail_ignore_test(MULTI, "could not update the shared multi-root fixture");
+    }
+    require_ignore_result(MULTI, first_root, "fixtures/cache/multi-old/first.tmp", false, 0);
+    require_ignore_result(MULTI, second_root, "fixtures/cache/multi-old/first.tmp", false, 0);
+    var rebuilt_root = SearchState { .. };
+    load_ignore_file("fixtures/cache/multi-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, rebuilt_root);
+    require_ignore_result(MULTI, rebuilt_root, "fixtures/cache/multi-old/first.tmp", false, 1);
+    record_ignore_test(MULTI);
+
+    const MULTI_CHILD = "incremental::compiled_multi_child_matchers_are_not_reused";
+    var stale_child = SearchState { .. };
+    var fresh_child = SearchState { .. };
+    load_ignore_file("fixtures/cache/multi-child-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, stale_child);
+    if gripgrep_test_write_file("fixtures/cache/multi-child-old/.ignore", "!*.tmp\n") == 0 {
+        fail_ignore_test(MULTI_CHILD, "could not update the child matcher fixture");
+    }
+    load_ignore_file("fixtures/cache/multi-child-old", ".ignore", IGNORE_RANK_IGNORE, 0, true, fresh_child);
+    require_ignore_result(MULTI_CHILD, stale_child, "fixtures/cache/multi-child-old/first.tmp", false, 0);
+    require_ignore_result(MULTI_CHILD, fresh_child, "fixtures/cache/multi-child-old/first.tmp", false, 1);
+    record_ignore_test(MULTI_CHILD);
+}
+
+fn test_ignore_depth_and_paths() {
+    const DEPTH = "incremental::depth_limits";
+    require_depth_result(DEPTH, 1, 2, 3, true, false, false, false, false, true);
+    require_depth_result(DEPTH, 1, 2, 3, false, false, false, true, false, false);
+    require_depth_result(DEPTH, 2, 2, 3, true, false, false, false, true, true);
+    require_depth_result(DEPTH, 3, 2, 3, true, false, false, false, true, false);
+    require_depth_result(DEPTH, 4, 2, 3, true, false, false, true, false, false);
+    record_ignore_test(DEPTH);
+
+    const ROOT_DEPTH = "incremental::depth_limits_apply_to_root";
+    require_depth_result(ROOT_DEPTH, 0, 1, -1, true, false, false, false, false, true);
+    require_depth_result(ROOT_DEPTH, 0, 0, 0, true, false, false, false, true, false);
+    record_ignore_test(ROOT_DEPTH);
+
+    const HIDDEN_DEPTH = "incremental::hidden_directories_outside_depth_limits";
+    require_depth_result(HIDDEN_DEPTH, 2, 3, -1, true, true, false, true, false, false);
+    require_depth_result(HIDDEN_DEPTH, 2, 0, 1, true, true, false, true, false, false);
+    record_ignore_test(HIDDEN_DEPTH);
+
+    const DOT_SLASH = "incremental::leading_dot_slash_impacts_matching";
+    var state = SearchState { .. };
+    add_ignore_lines("/foo", ".", state);
+    require_ignore_result(DOT_SLASH, state, "foo", false, 0);
+    require_ignore_result(DOT_SLASH, state, "./foo", false, -1);
+    record_ignore_test(DOT_SLASH);
+
+    const RELATIVE = "incremental::paths_are_relative_to_the_root";
+    var relative = SearchState { .. };
+    add_ignore_lines("file", "/tmp/gripgrep-root", relative);
+    require_ignore_result(RELATIVE, relative, "/tmp/gripgrep-root/file", false, 0);
+    require_ignore_result(RELATIVE, relative, "/tmp/gripgrep-outside/file", false, -1);
+    require_ignore_result(RELATIVE, relative, "dir/../file", false, -1);
+    record_ignore_test(RELATIVE);
+
+    const STDIN_DEPTH = "incremental::stdin_is_inert_with_depth_limits";
+    require_depth_result(STDIN_DEPTH, 1, 2, -1, false, false, true, false, true, false);
+    require_depth_result(STDIN_DEPTH, 1, 0, 0, true, false, true, false, true, true);
+    record_ignore_test(STDIN_DEPTH);
+}
+
+fn require_glob_decision(id: const u8[:], options: const SearchOptions&, path: const u8[:], is_directory: bool, expected_allowed: bool, expected_matched: bool) {
+    let allowed, matched = command_glob_decision(path, is_directory, options);
+    if allowed != expected_allowed || matched != expected_matched {
+        fail_ignore_test(id, str("unexpected override decision for ", path));
+    }
+}
+
+fn test_ignore_override_paths() {
+    const ABSOLUTE = "overrides::absolute_path";
+    var absolute = SearchOptions { .. };
+    if !add_command_glob("!/bar", true, false, absolute) { fail_ignore_test(ABSOLUTE, "override glob failed to parse"); }
+    require_glob_decision(ABSOLUTE, absolute, "./foo/bar", false, true, false);
+    record_ignore_test(ABSOLUTE);
+
+    const ROOT = "overrides::root_directory";
+    var excluded = SearchOptions { .. };
+    if !add_command_glob("!foo/", true, false, excluded) { fail_ignore_test(ROOT, "root override failed to parse"); }
+    require_glob_decision(ROOT, excluded, "foo", true, false, true);
+    require_glob_decision(ROOT, excluded, "foo", false, true, false);
+    require_glob_decision(ROOT, excluded, "foo/bar", false, false, true);
+
+    var ordered = SearchOptions { .. };
+    if !add_command_glob("!foo/", true, false, ordered) || !add_command_glob("foo/", true, false, ordered) {
+        fail_ignore_test(ROOT, "ordered root overrides failed to parse");
+    }
+    require_glob_decision(ROOT, ordered, "foo", true, true, true);
+    var reversed = SearchOptions { .. };
+    if !add_command_glob("foo/", true, false, reversed) || !add_command_glob("!foo/", true, false, reversed) {
+        fail_ignore_test(ROOT, "reversed root overrides failed to parse");
+    }
+    require_glob_decision(ROOT, reversed, "foo", true, false, true);
+    record_ignore_test(ROOT);
+}
+
+fn test_ignore_walker_semantics() {
+    const CUSTOM = "walk::custom_ignore";
+    var custom = SearchState { .. };
+    load_ignore_file("fixtures/ignore/custom", ".customignore", IGNORE_RANK_IGNORE, 0, true, custom);
+    require_ignore_result(CUSTOM, custom, "fixtures/ignore/custom/foo", false, 0);
+    require_ignore_result(CUSTOM, custom, "fixtures/ignore/custom/a/foo", false, 0);
+    require_ignore_result(CUSTOM, custom, "fixtures/ignore/custom/bar", false, -1);
+    record_ignore_test(CUSTOM);
+
+    const CUSTOM_EXCLUSIVE = "walk::custom_ignore_exclusive_use";
+    var exclusive = SearchState { NoIgnoreDot: true, NoIgnoreVCS: true, .. };
+    load_ignore_file("fixtures/ignore/custom", ".customignore", IGNORE_RANK_IGNORE, 0, true, exclusive);
+    require_ignore_result(CUSTOM_EXCLUSIVE, exclusive, "fixtures/ignore/custom/foo", false, 0);
+    require_ignore_result(CUSTOM_EXCLUSIVE, exclusive, "fixtures/ignore/custom/bar", false, -1);
+    record_ignore_test(CUSTOM_EXCLUSIVE);
+
+    const EMPTY = "walk::empty";
+    var names: u8[>..] = [];
+    if gripgrep_list_dir("fixtures/walk/empty", names) == 0 || names.len != 0 {
+        fail_ignore_test(EMPTY, "empty directory produced entries or failed to list");
+    }
+    record_ignore_test(EMPTY);
+
+    const SYMLINK = "walk::first_path_not_symlink";
+    if path_is_symlink("fixtures/walk/real-dir") || !path_is_symlink("fixtures/walk/root-link") {
+        fail_ignore_test(SYMLINK, "root entry symlink metadata is incorrect");
+    }
+    record_ignore_test(SYMLINK);
+
+    const NO_READ = "walk::no_read_permissions";
+    var parent_entries: u8[>..] = [];
+    if gripgrep_list_dir("fixtures/walk", parent_entries) == 0 {
+        fail_ignore_test(NO_READ, "could not list the parent of the unreadable directory");
+    }
+    var found_unreadable_entry = false;
+    var entry_start = 0;
+    for entry_end in parent_entries.len {
+        if parent_entries[entry_end] != 0 { continue; }
+        if parent_entries[entry_start..entry_end] == "no-read" { found_unreadable_entry = true; }
+        entry_start = entry_end + 1;
+    }
+    if !found_unreadable_entry {
+        fail_ignore_test(NO_READ, "parent directory omitted the unreadable directory entry");
+    }
+    var inaccessible_entries: u8[>..] = [];
+    if !is_dir("fixtures/walk/no-read") {
+        fail_ignore_test(NO_READ, "unreadable directory entry lost its directory metadata");
+    }
+    // The pinned Rust test skips this part when the process can read the
+    // directory (notably under root). Otherwise, verify that it cannot descend.
+    let can_descend = gripgrep_list_dir("fixtures/walk/no-read", inaccessible_entries) != 0;
+    if !can_descend && inaccessible_entries.len != 0 {
+        fail_ignore_test(NO_READ, "failed directory listing left partial entries");
+    }
+    record_ignore_test(NO_READ);
+
+    const MIN_DEPTH = "walk::min_depth";
+    require_depth_result(MIN_DEPTH, 1, 2, -1, true, false, false, false, false, true);
+    require_depth_result(MIN_DEPTH, 2, 2, -1, true, false, false, false, true, true);
+    require_depth_result(MIN_DEPTH, 3, 10, -1, true, false, false, false, false, true);
+    record_ignore_test(MIN_DEPTH);
+
+    // Goose has no user-supplied walker visitor callback or panic unwinding.
+    // The exact Rust panic assertions therefore have no callable equivalent.
+    record_ignore_difference("walk::panic_in_parallel");
+    record_ignore_difference("walk::panic_in_parallel_builder");
+
+    const FIFO = "walk::regular_file_excludes_pipes";
+    if !path_is_regular_file("fixtures/walk/regular-file") || path_is_regular_file("fixtures/walk/fifo") {
+        fail_ignore_test(FIFO, "regular file and FIFO were not distinguished");
+    }
+    record_ignore_test(FIFO);
+}
+
+fn test_ignore_root_precondition() {
+    const ID = "gitignore_matched_path_or_any_parents_tests::test_path_should_be_under_root";
+    let inside, is_inside = relative_to_base("/tmp/gripgrep-root/child", "/tmp/gripgrep-root");
+    let outside, is_outside = relative_to_base("/tmp/gripgrep-other/child", "/tmp/gripgrep-root");
+    if !is_inside || inside != "child" || is_outside || outside.len != 0 {
+        fail_ignore_test(ID, "candidate path root-boundary check failed");
+    }
+    record_ignore_test(ID);
+}
+
 fn glob_api_match(
-    pattern: const u8[:],
-    path: const u8[:],
-    literal_separator: bool,
-    backslash_escape: bool,
-    case_insensitive: bool,
+    pattern:                const u8[:],
+    path:                   const u8[:],
+    literal_separator:      bool,
+    backslash_escape:       bool,
+    case_insensitive:       bool,
     allow_empty_alternates: bool,
 ) -> bool {
     return glob_match_with_options(pattern, path, literal_separator, backslash_escape, case_insensitive, allow_empty_alternates);
@@ -36,14 +374,14 @@ fn check_glob_case(id: const u8[:], pattern: const u8[:], path: const u8[:], exp
 }
 
 fn check_glob_options(
-    id: const u8[:],
-    pattern: const u8[:],
-    path: const u8[:],
-    expected: bool,
+    id:                const u8[:],
+    pattern:           const u8[:],
+    path:              const u8[:],
+    expected:          bool,
     literal_separator: bool,
-    backslash_escape: bool,
-    case_insensitive: bool,
-    empty_alternates: bool,
+    backslash_escape:  bool,
+    case_insensitive:  bool,
+    empty_alternates:  bool,
 ) {
     let actual = glob_api_match(pattern, path, literal_separator, backslash_escape, case_insensitive, empty_alternates);
     if actual != expected {
@@ -53,14 +391,14 @@ fn check_glob_options(
 }
 
 fn check_glob_extraction(
-    id: const u8[:],
-    pattern: const u8[:],
-    extraction: i64,
-    case_insensitive: bool,
-    literal_separator: bool,
-    backslash_escape: bool,
-    expected_found: bool,
-    expected_value: const u8[:],
+    id:                 const u8[:],
+    pattern:            const u8[:],
+    extraction:         i64,
+    case_insensitive:   bool,
+    literal_separator:  bool,
+    backslash_escape:   bool,
+    expected_found:     bool,
+    expected_value:     const u8[:],
     expected_component: bool,
 ) {
     var actual_value: u8[>..] = [];
@@ -171,11 +509,11 @@ fn glob_set_match_count(patterns: const u8[:][>..]&, path: const u8[:], literal_
 }
 
 fn check_glob_set(
-    id: const u8[:],
-    patterns: const u8[:][>..]&,
-    path: const u8[:],
-    expected_matches: i64,
-    expected_all: bool,
+    id:                const u8[:],
+    patterns:          const u8[:][>..]&,
+    path:              const u8[:],
+    expected_matches:  i64,
+    expected_all:      bool,
     literal_separator: bool,
 ) {
     let actual_matches = glob_set_match_count(patterns, path, literal_separator);
@@ -188,7 +526,7 @@ fn check_glob_set(
 }
 
 fn check_glob_set_indices_with_separator(
-    id: const u8[:], patterns: const u8[:][>..]&, path: const u8[:],
+    id:       const u8[:], patterns: const u8[:][>..]&, path: const u8[:],
     expected: const i64[:], literal_separator: bool,
 ) {
     var actual: i64[>..] = [];
@@ -209,7 +547,7 @@ fn check_glob_set_indices(id: const u8[:], patterns: const u8[:][>..]&, path: co
 }
 
 fn check_glob_set_refs(
-    id: const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
+    id:   const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
     path: const u8[:], expected_matches: i64, expected_all: bool,
 ) {
     var indices: i64[>..] = [];
@@ -223,7 +561,7 @@ fn check_glob_set_refs(
 }
 
 fn check_glob_set_indices_refs(
-    id: const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
+    id:   const u8[:], pattern_data: const u8[:], patterns: const PatternRef[>..]&,
     path: const u8[:], expected: const i64[:],
 ) {
     var actual: i64[>..] = [];
@@ -443,8 +781,8 @@ fn repeated_ascii(byte: u8, count: i64) -> u8[>..] {
 
 fn test_literal_length_filters() {
     let lengths = [0, 1, 63, 64, 65, 127, 128, 129];
-    var pattern_data: u8[>..] = [];
-    var patterns: PatternRef[>..] = [];
+    var pattern_data: u8[>..]         = [];
+    var patterns:     PatternRef[>..] = [];
     for index in lengths.len {
         let literal = repeated_ascii('a', lengths[index]);
         append_pattern(literal, pattern_data, patterns);
@@ -470,8 +808,8 @@ fn test_literal_length_filters() {
     }
 
     let duplicate = repeated_ascii('a', 65);
-    var duplicate_data: u8[>..] = [];
-    var duplicates: PatternRef[>..] = [];
+    var duplicate_data: u8[>..]         = [];
+    var duplicates:     PatternRef[>..] = [];
     append_pattern(duplicate, duplicate_data, duplicates);
     append_pattern(duplicate, duplicate_data, duplicates);
     let duplicate_matches = [0, 1];
@@ -484,8 +822,8 @@ fn test_literal_length_filters() {
 
 fn test_basename_literal_length_filters() {
     let lengths = [1, 63, 64, 65, 127, 128, 129];
-    var pattern_data: u8[>..] = [];
-    var patterns: PatternRef[>..] = [];
+    var pattern_data: u8[>..]         = [];
+    var patterns:     PatternRef[>..] = [];
     for index in lengths.len {
         let literal = repeated_ascii('a', lengths[index]);
         var pattern: u8[>..] = [];
@@ -513,8 +851,8 @@ fn test_basename_literal_length_filters() {
     var duplicate_pattern: u8[>..] = [];
     duplicate_pattern.append("**/");
     duplicate_pattern.append(literal);
-    var duplicate_data: u8[>..] = [];
-    var duplicates: PatternRef[>..] = [];
+    var duplicate_data: u8[>..]         = [];
+    var duplicates:     PatternRef[>..] = [];
     append_pattern(duplicate_pattern, duplicate_data, duplicates);
     append_pattern(duplicate_pattern, duplicate_data, duplicates);
     var path: u8[>..] = [];
@@ -564,8 +902,8 @@ fn test_allow_unclosed_classes() {
 }
 
 fn test_alternate_depth_limit() {
-    var accepted: u8[>..] = [];
-    var rejected: u8[>..] = [];
+    var accepted:  u8[>..] = [];
+    var rejected:  u8[>..] = [];
     var excessive: u8[>..] = [];
     for i in 100 { accepted.push('{'); }
     accepted.push('a');
@@ -591,7 +929,7 @@ fn test_glob_fixture() {
         fail_glob_test("fixture", "could not read upstream globset cases");
     }
     var document: json::Node[>..] = [];
-    var decoded: u8[>..] = [];
+    var decoded:  u8[>..]         = [];
     let root, parse_error = json::parse(source, document, decoded);
     if !root { fail_glob_test("fixture", parse_error); }
     let cases = json::member(root, "cases");
@@ -671,5 +1009,13 @@ fn main() {
     test_glob_escape();
     test_literal_length_filters();
     test_basename_literal_length_filters();
+    test_ignore_invalid_utf8_preserves_later_patterns();
+    test_ignore_empty_builder_preserves_root();
+    test_ignore_root_directory();
+    test_ignore_cache_semantics();
+    test_ignore_depth_and_paths();
+    test_ignore_override_paths();
+    test_ignore_walker_semantics();
+    test_ignore_root_precondition();
     print("internal Goose tests passed\n");
 }

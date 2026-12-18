@@ -62,6 +62,15 @@ fn file_size(path: const u8[:]) -> u64, bool {
     return info.Size, true;
 }
 
+fn path_is_regular_file(path: const u8[:]) -> bool {
+    if path.len >= 4096 { return false; }
+    var c_path: u8[4096] = [0; 4096];
+    for index in path.len { c_path[index] = path[index]; }
+    var info = Statx { .. };
+    if statx(-100, c_path, 0, 0x1, info) != 0 { return false; }
+    return info.Mode & 0xf000 == 0x8000;
+}
+
 fn path_device(path: const u8[:]) -> u64, bool {
     if path.len >= 4096 { return 0, false; }
     var c_path: u8[4096] = [0; 4096];
@@ -4482,20 +4491,21 @@ struct WorkPath {
 }
 
 struct IgnoreRule {
-    Include:          bool = false,
-    DirectoryOnly:    bool = false,
-    Anchored:         bool = false,
-    HasSlash:         bool = false,
-    CaseInsensitive:  bool = false,
-    MatchPrefixStart: i64  = 0,
-    MatchPrefixEnd:   i64  = 0,
-    BaseStart:        i64  = 0,
-    BaseEnd:          i64  = 0,
-    PatternStart:     i64  = 0,
-    PatternEnd:       i64  = 0,
-    TypeRank:         i64  = 0,
-    Depth:            i64  = 0,
-    Sequence:         i64  = 0,
+    Include:                bool = false,
+    DirectoryOnly:          bool = false,
+    Anchored:               bool = false,
+    HasSlash:               bool = false,
+    BaseNeedsNormalization: bool = false,
+    CaseInsensitive:        bool = false,
+    MatchPrefixStart:       i64  = 0,
+    MatchPrefixEnd:         i64  = 0,
+    BaseStart:              i64  = 0,
+    BaseEnd:                i64  = 0,
+    PatternStart:           i64  = 0,
+    PatternEnd:             i64  = 0,
+    TypeRank:               i64  = 0,
+    Depth:                  i64  = 0,
+    Sequence:               i64  = 0,
 }
 
 struct CaptureName { Name: const u8[:], Index: i64 }
@@ -6144,6 +6154,33 @@ fn ignore_rule_matches_one(
     return glob_matches_path(pattern, relative, rule.Anchored, rule.HasSlash);
 }
 
+fn normalize_ignore_path(path: const u8[:]) -> u8[>..] {
+    var normalized: u8[>..] = [];
+    let absolute = path.len > 0 && path[0] == '/';
+    if absolute { normalized.push('/'); }
+    var start = if absolute { 1 } else { 0 };
+    while start <= path.len {
+        let relative_slash = find(path[start..], "/");
+        let end = if relative_slash < 0 { path.len } else { start + relative_slash };
+        let component = path[start..end];
+        if component.len > 0 && component != "." {
+            if normalized.len > 0 && normalized[normalized.len - 1] != '/' { normalized.push('/'); }
+            normalized.append(component);
+        }
+        if relative_slash < 0 { break; }
+        start = end + 1;
+    }
+    if normalized.len == 0 && path == "." { normalized.push('.'); }
+    return normalized;
+}
+
+fn ignore_path_needs_normalization(path: const u8[:]) -> bool {
+    if path == "." || find(path, "./") >= 0 || find(path, "//") >= 0 { return true; }
+    if path.len > 0 && path[path.len - 1] == '/' { return true; }
+    if path.len >= 2 && path[path.len - 2..] == "/." { return true; }
+    return false;
+}
+
 fn remember_vcs_marker(path: const u8[:], state: SearchState&) {
     var marker_path = path;
     while marker_path.len > 1 && marker_path[marker_path.len - 1] == '/' {
@@ -6172,10 +6209,31 @@ fn has_nested_vcs_marker(base: const u8[:], path: const u8[:], state: const Sear
 }
 
 fn ignore_rule_matches(
-    rule:  const IgnoreRule&, path: const u8[:], is_directory: bool, rules_text: const u8[:],
-    state: const SearchState&,
+    rule:          const IgnoreRule&, candidate_path: const u8[:], normalized_candidate_path: const u8[:],
+    original_path: const u8[:], is_directory: bool, rules_text: const u8[:], state: const SearchState&,
 ) -> bool {
-    let relative, inside = relative_to_base(path, rules_text[rule.BaseStart..rule.BaseEnd]);
+    let base = rules_text[rule.BaseStart..rule.BaseEnd];
+    if rule.Anchored && base == "." && candidate_path.len >= 2 && candidate_path[..2] == "./" {
+        return false;
+    }
+    if rule.BaseNeedsNormalization {
+        let normalized_base = normalize_ignore_path(base);
+        return ignore_rule_matches_normalized(
+            rule, original_path, base, normalized_candidate_path, normalized_base,
+            is_directory, rules_text, state,
+        );
+    }
+    return ignore_rule_matches_normalized(
+        rule, original_path, base, normalized_candidate_path, base, is_directory, rules_text, state,
+    );
+}
+
+fn ignore_rule_matches_normalized(
+    rule:            const IgnoreRule&, original_path: const u8[:], original_base: const u8[:],
+    normalized_path: const u8[:], normalized_base: const u8[:], is_directory: bool,
+    rules_text:      const u8[:], state: const SearchState&,
+) -> bool {
+    let relative, inside = relative_to_base(normalized_path, normalized_base);
     if !inside || relative.len == 0 { return false; }
     let pattern = rules_text[rule.PatternStart..rule.PatternEnd];
     let prefix = rules_text[rule.MatchPrefixStart..rule.MatchPrefixEnd];
@@ -6201,7 +6259,7 @@ fn ignore_rule_matches(
     }
     if !matched { return false; }
     if (rule.TypeRank == IGNORE_RANK_GIT_EXCLUDE || rule.TypeRank == IGNORE_RANK_GITIGNORE)
-        && has_nested_vcs_marker(rules_text[rule.BaseStart..rule.BaseEnd], path, state) {
+        && has_nested_vcs_marker(original_base, original_path, state) {
         return false;
     }
     return true;
@@ -14256,6 +14314,7 @@ fn ignore_file_line(
     rule.DirectoryOnly = directory_only;
     rule.Anchored = anchored;
     rule.HasSlash = inherited_all || find(line, "/") >= 0;
+    rule.BaseNeedsNormalization = base != "." && base != "/" && ignore_path_needs_normalization(base);
     rule.CaseInsensitive = state.IgnoreCaseInsensitive;
     rule.TypeRank = type_rank;
     rule.Depth = depth;
@@ -14272,6 +14331,42 @@ fn ignore_file_line(
     else { state.IgnoreText.append(line); }
     rule.PatternEnd = state.IgnoreText.len;
     state.IgnoreRules.push(rule);
+}
+
+fn report_invalid_ignore_utf8(source_path: const u8[:], line_number: i64, offset: i64) {
+    if no_messages_enabled || no_ignore_messages_enabled { return; }
+    var message: u8[>..] = [];
+    message.append(source_path);
+    message.append(": line ");
+    format_int(message, line_number);
+    message.append(": invalid UTF-8 in ignore file at byte offset ");
+    format_int(message, offset);
+    report_error(message);
+}
+
+fn parse_ignore_file_contents(
+    contents: const u8[:], base: const u8[:], type_rank: i64, depth: i64,
+    state:    SearchState&, inherited_prefix: const u8[:], source_path: const u8[:],
+) {
+    var start = 0;
+    var line_number = 1;
+    if contents.len >= 3 && contents[0] == 0xEF && contents[1] == 0xBB && contents[2] == 0xBF {
+        start = 3;
+    }
+    while start < contents.len {
+        let relative_newline = find(contents[start..], "\n");
+        let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
+        let line = contents[start..end];
+        let invalid_offset = invalid_utf8_offset(line);
+        if invalid_offset >= 0 {
+            report_invalid_ignore_utf8(source_path, line_number, invalid_offset);
+        } else {
+            ignore_file_line(line, base, type_rank, depth, state, inherited_prefix, source_path, line_number);
+        }
+        if relative_newline < 0 { break; }
+        start = end + 1;
+        line_number += 1;
+    }
 }
 
 fn load_ignore_file(
@@ -14297,19 +14392,7 @@ fn load_ignore_file(
         contents.append(chunk);
         offset += count;
     }
-    var start = 0;
-    var line_number = 1;
-    if contents.len >= 3 && contents[0] == 0xEF && contents[1] == 0xBB && contents[2] == 0xBF {
-        start = 3;
-    }
-    while start < contents.len {
-        let relative_newline = find(contents[start..], "\n");
-        let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
-        ignore_file_line(contents[start..end], base, type_rank, depth, state, "", path, line_number);
-        if relative_newline < 0 { break; }
-        start = end + 1;
-        line_number += 1;
-    }
+    parse_ignore_file_contents(contents, base, type_rank, depth, state, "", path);
 }
 
 fn is_git_config_whitespace(byte: u8) -> bool {
@@ -14493,16 +14576,7 @@ fn load_ancestor_ignore_file(
         contents.append(chunk);
         offset += count;
     }
-    var start = 0;
-    var line_number = 1;
-    while start < contents.len {
-        let relative_newline = find(contents[start..], "\n");
-        let end = if relative_newline < 0 { contents.len } else { start + relative_newline };
-        ignore_file_line(contents[start..end], ".", type_rank, depth, state, cwd_prefix, path, line_number);
-        if relative_newline < 0 { break; }
-        start = end + 1;
-        line_number += 1;
-    }
+    parse_ignore_file_contents(contents, ".", type_rank, depth, state, cwd_prefix, path);
 }
 
 fn load_ancestor_ignores(no_require_git: bool, state: SearchState&) {
@@ -14550,6 +14624,25 @@ fn load_ancestor_ignores(no_require_git: bool, state: SearchState&) {
         ancestor_path = copy(next_ancestor_path);
         depth -= 1;
     }
+}
+
+struct IgnoreDepthMatch {
+    IsIgnored:     bool,
+    WithinDepth:   bool,
+    ShouldDescend: bool,
+}
+
+fn ignore_depth_match(
+    depth: i64, min_depth: i64, max_depth: i64, is_directory: bool, hidden: bool, stdin_root: bool,
+) -> IgnoreDepthMatch {
+    if stdin_root { return IgnoreDepthMatch { IsIgnored: false, WithinDepth: true, ShouldDescend: is_directory }; }
+    let above_max = max_depth >= 0 && depth > max_depth;
+    let below_min = min_depth >= 0 && depth < min_depth;
+    let within = !below_min && !above_max;
+    let ignored = above_max || (is_directory && hidden) || (!is_directory && below_min);
+    let descend = is_directory && max_depth >= 0 && depth < max_depth && !hidden
+        || is_directory && max_depth < 0 && !hidden;
+    return IgnoreDepthMatch { IsIgnored: ignored, WithinDepth: within, ShouldDescend: descend };
 }
 
 fn directory_depth(path: const u8[:]) -> i64 {
@@ -14668,6 +14761,28 @@ fn load_parent_ignores(path: const u8[:], no_require_git: bool, state: SearchSta
 }
 
 fn ignored_path(path: const u8[:], is_directory: bool, state: const SearchState&) -> bool, bool {
+    return ignored_path_with_candidate(path, path, is_directory, state);
+}
+
+fn ignored_path_with_candidate(
+    original_path: const u8[:], candidate_path: const u8[:], is_directory: bool,
+    state:         const SearchState&,
+) -> bool, bool {
+    if ignore_path_needs_normalization(candidate_path) {
+        let normalized_candidate_path = normalize_ignore_path(candidate_path);
+        return ignored_path_with_normalized_candidate(
+            original_path, candidate_path, normalized_candidate_path, is_directory, state,
+        );
+    }
+    return ignored_path_with_normalized_candidate(
+        original_path, candidate_path, candidate_path, is_directory, state,
+    );
+}
+
+fn ignored_path_with_normalized_candidate(
+    original_path: const u8[:], candidate_path: const u8[:], normalized_candidate_path: const u8[:],
+    is_directory:  bool, state: const SearchState&,
+) -> bool, bool {
     var found = false;
     var include = false;
     var best_type = -1;
@@ -14675,7 +14790,10 @@ fn ignored_path(path: const u8[:], is_directory: bool, state: const SearchState&
     var best_sequence = -1;
     for index in state.IgnoreRules.len {
         let rule = state.IgnoreRules[index];
-        if !ignore_rule_matches(rule, path, is_directory, state.IgnoreText, state) { continue; }
+        if !ignore_rule_matches(
+            rule, candidate_path, normalized_candidate_path, original_path,
+            is_directory, state.IgnoreText, state,
+        ) { continue; }
         let more_precedent = rule.TypeRank > best_type
             || (rule.TypeRank == best_type && rule.Depth > best_depth)
             || (rule.TypeRank == best_type && rule.Depth == best_depth && rule.Sequence > best_sequence);
@@ -14707,7 +14825,9 @@ fn path_is_allowed(path: const u8[:], is_directory: bool, options: const SearchO
     let glob_allowed, glob_matched = command_glob_decision(path, is_directory, options);
     if !glob_allowed { return false; }
     if glob_matched { return true; }
-    let ignore_matched, ignore_whitelisted = ignored_path(path, is_directory, state);
+    let ignore_matched, ignore_whitelisted = ignored_path_with_candidate(
+        path, strip_dot_slash(path), is_directory, state,
+    );
     if ignore_matched && !ignore_whitelisted { return false; }
     if !options.Hidden && path_is_hidden(path) && !ignore_whitelisted { return false; }
     return true;
@@ -16342,7 +16462,9 @@ fn main() {
                 }
                 if device != root_device { continue; }
             }
-            if depth >= MAX_DEPTH || (options.MaxDepth >= 0 && depth >= options.MaxDepth) { continue; }
+            let search_max_depth = if options.MaxDepth < 0 { MAX_DEPTH } else { min(MAX_DEPTH, options.MaxDepth) };
+            let depth_match = ignore_depth_match(depth, 0, search_max_depth, true, false, false);
+            if !depth_match.ShouldDescend { continue; }
             if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names: u8[>..] = [];
             if gripgrep_list_dir(path, names) == 0 {
