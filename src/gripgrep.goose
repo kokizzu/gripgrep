@@ -5,7 +5,7 @@ import json;
 import base64;
 import ffi;
 import .encoding_tables;
-import process from "github.com/rekanalar/goose-process@v1.0.0";
+import .process;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
@@ -130,7 +130,7 @@ fn goose_hyperlink_hostname_command(command: const u8[:], output: u8[4096]&, cap
     options.separate = true;
     var arguments: const u8[:][>..] = [];
     let child = process::spawn(command, arguments, options);
-    if child.status != process::RUNNING { return -1; }
+    if child.Status != process::RUNNING { return -1; }
     process::close_input(child);
 
     var captured_stdout: u8[>..] = [];
@@ -12148,30 +12148,25 @@ fn search_read_size(offset: i64, maximum: i64, requested: i64) -> i64 {
 }
 
 root struct SearchReader {
-    Active:        bool    = false,
-    Failed:        bool    = false,
-    ChildId:       i32     = -1,
-    Pending:       u8[>..] = [],
-    PendingOffset: i64     = 0,
-    HasInput:      bool    = false,
-    InputFd:       i32     = -1,
-    InputDone:     bool    = true,
-    ReachedEof:    bool    = false,
-    Ended:         bool    = false,
-    ExitCode:      i32     = 0,
-    ReadFailed:    bool    = false,
-}
-
-fn search_reader_child(reader: const SearchReader&) -> process::Child {
-    return process::Child { id: reader.ChildId, status: process::RUNNING };
+    Active:        bool           = false,
+    Failed:        bool           = false,
+    Child:         process::Child = process::Child {},
+    Pending:       u8[>..]        = [],
+    PendingOffset: i64            = 0,
+    HasInput:      bool           = false,
+    InputFd:       i32            = -1,
+    InputDone:     bool           = true,
+    ReachedEof:    bool           = false,
+    Ended:         bool           = false,
+    ExitCode:      i32            = 0,
+    ReadFailed:    bool           = false,
 }
 
 fn search_reader_capture(reader: SearchReader&) -> bool {
     if !reader.Active || reader.Ended { return true; }
-    let child = search_reader_child(reader);
     var child_stdout: u8[>..] = [];
     var child_stderr: u8[>..] = [];
-    let count = process::read(child, child_stdout, child_stderr);
+    let count = process::read(reader.Child, child_stdout, child_stderr);
     if count < 0 {
         reader.ReadFailed = true;
         return false;
@@ -12183,7 +12178,6 @@ fn search_reader_capture(reader: SearchReader&) -> bool {
 
 fn search_reader_feed_input(reader: SearchReader&) -> bool {
     if !reader.HasInput || reader.InputDone || reader.Ended { return false; }
-    let child = search_reader_child(reader);
     var input: u8[65536] = [0; 65536];
     let count = gripgrep_os_read_input(reader.InputFd, input, 65536);
     if count < 0 {
@@ -12192,22 +12186,22 @@ fn search_reader_feed_input(reader: SearchReader&) -> bool {
         reader.InputDone = true;
         gripgrep_os_close_input(reader.InputFd);
         reader.InputFd = -1;
-        process::close_input(child);
+        process::close_input(reader.Child);
         return false;
     }
     if count == 0 {
         reader.InputDone = true;
         gripgrep_os_close_input(reader.InputFd);
         reader.InputFd = -1;
-        process::close_input(child);
+        process::close_input(reader.Child);
         return true;
     }
-    let written = process::write(child, input[..count]);
+    let written = process::write(reader.Child, input[..count]);
     if written <= 0 {
         reader.InputDone = true;
         gripgrep_os_close_input(reader.InputFd);
         reader.InputFd = -1;
-        process::close_input(child);
+        process::close_input(reader.Child);
         search_reader_capture(reader);
         return true;
     }
@@ -12215,7 +12209,7 @@ fn search_reader_feed_input(reader: SearchReader&) -> bool {
         reader.InputDone = true;
         gripgrep_os_close_input(reader.InputFd);
         reader.InputFd = -1;
-        process::close_input(child);
+        process::close_input(reader.Child);
     }
     search_reader_capture(reader);
     return true;
@@ -12223,10 +12217,9 @@ fn search_reader_feed_input(reader: SearchReader&) -> bool {
 
 fn search_reader_update_exit(reader: SearchReader&) -> bool {
     if !reader.Active || reader.Ended { return true; }
-    let child = search_reader_child(reader);
-    if process::alive(child) { return true; }
+    if process::alive(reader.Child) { return true; }
     if !search_reader_capture(reader) { return false; }
-    let outcome = process::wait(child, 0);
+    let outcome = process::wait(reader.Child, 0);
     reader.Ended = true;
     if outcome.status == process::ENDED { reader.ExitCode = outcome.code; }
     else { reader.ExitCode = 2; }
@@ -12234,7 +12227,7 @@ fn search_reader_update_exit(reader: SearchReader&) -> bool {
         gripgrep_os_close_input(reader.InputFd);
         reader.InputFd = -1;
     }
-    if !reader.InputDone { process::close_input(child); }
+    if !reader.InputDone { process::close_input(reader.Child); }
     reader.InputDone = true;
     return true;
 }
@@ -12270,12 +12263,11 @@ fn gripgrep_decompress_read(reader: SearchReader&, limit: i64, output: u8[>..]&)
 
 fn gripgrep_decompress_close(reader: SearchReader&) -> i32 {
     if !reader.Active { return 0; }
-    let child = search_reader_child(reader);
     let exit_code = if reader.ReachedEof { reader.ExitCode } else { 0 };
-    process::free(child);
+    process::free(reader.Child);
     if reader.InputFd >= 0 { gripgrep_os_close_input(reader.InputFd); }
     reader.Active = false;
-    reader.ChildId = -1;
+    reader.Child = process::Child {};
     reader.Pending = [];
     reader.PendingOffset = 0;
     reader.InputFd = -1;
@@ -15197,10 +15189,10 @@ fn spawn_decompressor(reader: SearchReader&, command: const u8[:], arguments: co
     var options = process::options();
     options.separate = true;
     let child = process::spawn(command, arguments, options);
-    if child.status != process::RUNNING { return false; }
+    if child.Status != process::RUNNING { return false; }
     reader.Active = true;
-    reader.ChildId = child.id;
-    process::close_input(child);
+    reader.Child = copy(child);
+    process::close_input(reader.Child);
     return true;
 }
 
@@ -15263,13 +15255,13 @@ fn goose_preprocess_open(reader: SearchReader&, command: const u8[:], path: cons
     var options = process::options();
     options.separate = true;
     let child = process::spawn(command, arguments, options);
-    if child.status != process::RUNNING {
+    if child.Status != process::RUNNING {
         gripgrep_os_close_input(input_fd);
         reader.Failed = true;
         return;
     }
     reader.Active = true;
-    reader.ChildId = child.id;
+    reader.Child = copy(child);
     reader.HasInput = true;
     reader.InputFd = input_fd;
     reader.InputDone = false;

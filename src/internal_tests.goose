@@ -1,6 +1,6 @@
 import json;
 import os;
-import process from "github.com/rekanalar/goose-process@v1.0.0";
+import .process;
 import .gripgrep;
 
 fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32 {
@@ -56,7 +56,7 @@ fn record_process_test(id: const u8[:]) {
 }
 
 fn collect_process_output(
-    child: process::Child, stdout: u8[>..]&, stderr: u8[>..]&, id: const u8[:],
+    child: process::Child&, stdout: u8[>..]&, stderr: u8[>..]&, id: const u8[:],
 ) -> process::Outcome {
     let deadline = clock_ns() + 5_000_000_000;
     while process::alive(child) {
@@ -94,7 +94,7 @@ fn test_process_argv_preserves_arguments() {
     arguments.push("punctuation:!@#$");
     var opts = process::options();
     let child = process::spawn("/usr/bin/printf", arguments, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "printf did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "printf did not start"); }
     var stdout: u8[>..] = [];
     var stderr: u8[>..] = [];
     let outcome = collect_process_output(child, stdout, stderr, ID);
@@ -111,7 +111,7 @@ fn test_process_stdin_eof_binary_roundtrip() {
     var no_args: const u8[:][>..] = [];
     var opts = process::options();
     let child = process::spawn("/bin/cat", no_args, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
     var input: u8[>..] = [];
     input.push('A');
     input.push(0);
@@ -142,7 +142,7 @@ fn test_process_separates_stdout_and_stderr() {
     var opts = process::options();
     opts.separate = true;
     let child = process::spawn("/bin/sh", arguments, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
     var stdout: u8[>..] = [];
     var stderr: u8[>..] = [];
     let outcome = collect_process_output(child, stdout, stderr, ID);
@@ -161,7 +161,7 @@ fn test_process_preserves_nonzero_exit_status() {
     arguments.push("exit 23");
     var opts = process::options();
     let child = process::spawn("/bin/sh", arguments, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "shell did not start"); }
     var stdout: u8[>..] = [];
     var stderr: u8[>..] = [];
     let outcome = collect_process_output(child, stdout, stderr, ID);
@@ -176,7 +176,7 @@ fn test_process_reports_missing_executable() {
     var no_args: const u8[:][>..] = [];
     var opts = process::options();
     let child = process::spawn("gripgrep-process-contract-command-that-does-not-exist", no_args, opts);
-    if child.status != process::NOT_STARTED {
+    if child.Status != process::NOT_STARTED {
         process::free(child);
         fail_process_test(ID, "missing executable did not report NOT_STARTED");
     }
@@ -188,7 +188,7 @@ fn test_process_large_bidirectional_stream_does_not_deadlock() {
     var no_args: const u8[:][>..] = [];
     var opts = process::options();
     let child = process::spawn("/bin/cat", no_args, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "cat did not start"); }
     var input: u8[>..] = [];
     for index in 262144 { input.push((index % 251) as u8); }
     if process::write(child, input) != input.len {
@@ -213,7 +213,7 @@ fn test_process_free_stops_and_reaps_live_child() {
     arguments.push("30");
     var opts = process::options();
     let child = process::spawn("/bin/sleep", arguments, opts);
-    if child.status != process::RUNNING { fail_process_test(ID, "sleep did not start"); }
+    if child.Status != process::RUNNING { fail_process_test(ID, "sleep did not start"); }
     if process::free(child) != process::STOPPED {
         fail_process_test(ID, "free did not report that the live child was stopped");
     }
