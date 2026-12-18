@@ -4506,6 +4506,7 @@ done
 # line-number and match styles plus custom foreground/background/style specs.
 for color_case in \
     'default|--color always -H -n --column Sherlock color-style.txt' \
+    'user-color-spec-doc|--color always -H --no-heading --no-line-number --colors path:fg:blue --colors match:bg:0xff,0x7f,0x00 Sherlock color-style.txt' \
     'custom|--color always -H -n --column --colors path:fg:cyan --colors line:fg:yellow --colors column:fg:0x8a --colors match:fg:0xFF,0x7f,0 --colors match:bg:blue --colors match:style:italic Sherlock color-style.txt' \
     'highlight|--color always --no-heading --no-filename --colors highlight:bg:240 --colors match:fg:white Sherlock color-style.txt' \
     'only-matching|--color always --only-matching -H -n --column --colors path:fg:blue --colors line:fg:green --colors column:fg:red --colors match:fg:yellow --colors match:style:underline Sherlock color-style.txt' \

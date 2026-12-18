@@ -1030,6 +1030,13 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "printer-path-escape-tests")
 
+    def test_user_color_spec_doc_maps_to_cli_coverage(self) -> None:
+        identifier = (
+            "Doc-tests grep_printer::crates/printer/src/color.rs - "
+            "color::UserColorSpec (line 136)"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
+
     def test_regex_line_terminator_error_maps_to_cli_coverage(self) -> None:
         identifier = (
             "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::"
