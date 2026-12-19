@@ -16,6 +16,13 @@ EXPECTED_WORKER_COUNT=2
 if [[ "${GRIPGREP_TEST_BITS:-64}" == 32 ]]; then
     EXPECTED_WORKER_COUNT=1
 fi
+EXPECTED_DEFAULT_WORKER_COUNT=$(getconf _NPROCESSORS_ONLN)
+if (( EXPECTED_DEFAULT_WORKER_COUNT > 4 )); then
+    EXPECTED_DEFAULT_WORKER_COUNT=4
+fi
+if [[ "${GRIPGREP_TEST_BITS:-64}" == 32 ]]; then
+    EXPECTED_DEFAULT_WORKER_COUNT=1
+fi
 mkdir -p "$TASK_TMP/fixture"
 printf 'hit alpha\nmiss alpha\n' > "$TASK_TMP/fixture/alpha.txt"
 printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
@@ -24,6 +31,8 @@ printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
     cd "$TASK_TMP/fixture"
     RIPGREP_THREADS=1 "$BIN" --threads 2 --debug --no-heading -n hit . \
         > "$TASK_TMP/actual" 2> "$TASK_TMP/debug"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/default-actual" 2> "$TASK_TMP/default-debug"
     RIPGREP_THREADS=2 "$BIN" --debug --no-heading -n hit . \
         > "$TASK_TMP/env-actual" 2> "$TASK_TMP/env-debug"
     RIPGREP_THREADS=2 "$BIN" --threads 1 --debug --no-heading -n hit . \
@@ -45,6 +54,13 @@ LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
 LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
 diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/actual.sorted"
 rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/debug"
+LC_ALL=C sort "$TASK_TMP/default-actual" > "$TASK_TMP/default-actual.sorted"
+diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/default-actual.sorted"
+if ! rg -Fq "using $EXPECTED_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/default-debug"; then
+    printf 'expected default worker count %s, got:\n' "$EXPECTED_DEFAULT_WORKER_COUNT" >&2
+    cat "$TASK_TMP/default-debug" >&2
+    exit 1
+fi
 LC_ALL=C sort "$TASK_TMP/implicit-expected" > "$TASK_TMP/implicit-expected.sorted"
 LC_ALL=C sort "$TASK_TMP/implicit-actual" > "$TASK_TMP/implicit-actual.sorted"
 diff -u "$TASK_TMP/implicit-expected.sorted" "$TASK_TMP/implicit-actual.sorted"

@@ -42,6 +42,46 @@ for engine in fixed regex; do
         printf 'chunk-boundary %s output mismatch\n' "$engine" >&2
         exit 1
     fi
+    "$binary" --line-buffered "${common[@]}" "${mode[@]}" -- needle "$fixture" \
+        > "$TASK_TMP/gg-context-buffered.out"
+    diff -u "$TASK_TMP/gg-context-buffered.out" "$TASK_TMP/gg.out"
+
+    # Line buffering disables the parallel/fast output path, giving us a
+    # reference for the plain-search chunk path added to the benchmark.
+    fast_common=(--no-heading --line-number)
+    "$binary" "${fast_common[@]}" "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/gg-fast.out"
+    "$binary" --line-buffered "${fast_common[@]}" "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/gg-buffered.out"
+    rg "${fast_common[@]}" "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/rg-fast.out"
+    diff -u "$TASK_TMP/rg-fast.out" "$TASK_TMP/gg-fast.out"
+    diff -u "$TASK_TMP/gg-buffered.out" "$TASK_TMP/gg-fast.out"
 done
 
-printf '%s\n' 'Search chunk-boundary parity passed (fixed and regex, including context).'
+null_fixture="$TASK_TMP/null-data.bin"
+printf 'before\0needle\0after\0' > "$null_fixture"
+for engine in fixed regex; do
+    mode=()
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    fi
+    rg --null-data --no-heading --line-number "${mode[@]}" -- needle "$null_fixture" \
+        > "$TASK_TMP/rg-null.out"
+    "$binary" --null-data --no-heading --line-number "${mode[@]}" -- needle "$null_fixture" \
+        > "$TASK_TMP/gg-null.out"
+    diff -u "$TASK_TMP/rg-null.out" "$TASK_TMP/gg-null.out"
+done
+
+no_final_newline="$TASK_TMP/no-final-newline.txt"
+printf 'miss\nneedle' > "$no_final_newline"
+for engine in fixed regex; do
+    mode=()
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    fi
+    rg --no-heading --line-number "${mode[@]}" -- needle "$no_final_newline" \
+        > "$TASK_TMP/rg-no-final-newline.out"
+    "$binary" --no-heading --line-number "${mode[@]}" -- needle "$no_final_newline" \
+        > "$TASK_TMP/gg-no-final-newline.out"
+    diff -u "$TASK_TMP/rg-no-final-newline.out" "$TASK_TMP/gg-no-final-newline.out"
+done
+
+printf '%s\n' 'Search chunk-boundary parity passed (fixed and regex, including context and plain output).'

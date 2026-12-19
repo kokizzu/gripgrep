@@ -9,6 +9,8 @@ help:
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare Goose literal -P throughput with ripgrep'
+	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125  Compare worker counts and corpus shapes'
+	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'

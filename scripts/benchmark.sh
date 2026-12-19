@@ -8,10 +8,20 @@ FIXTURE="$TASK_TMP/corpus"
 BENCH_BINARY="${GRIPGREP_BENCH_BINARY:-}"
 BIN="${BENCH_BINARY:-$TASK_TMP/gg}"
 REPORT="${GRIPGREP_BENCH_REPORT:-$ROOT/BENCHMARK.md}"
-FILES=24
-ROWS_PER_FILE=25000
+FILES=${GRIPGREP_BENCH_FILES:-24}
+ROWS_PER_FILE=${GRIPGREP_BENCH_ROWS_PER_FILE:-25000}
 RUNS=7
-THREADS=4
+THREADS=${GRIPGREP_BENCH_THREADS:-4}
+for value in "$FILES" "$ROWS_PER_FILE"; do
+    [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
+        printf 'invalid benchmark corpus size: %s\n' "$value" >&2
+        exit 2
+    }
+done
+[[ "$THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid benchmark thread count: %s\n' "$THREADS" >&2
+    exit 2
+}
 PATTERN=needle
 REGEX='needle|target-[0-9]{2}'
 

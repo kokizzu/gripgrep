@@ -7796,13 +7796,16 @@ LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg Watson \
     "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"
 printf 'Sherlock Watson\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg -P Watson \
+    "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 if LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg --pcre2-version \
     > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"; then
     printf 'expected --pcre2-version to fail when PCRE2 is unavailable\n' >&2
     exit 1
 fi
 rg -q 'PCRE2 is not available in this build of grip/gg' "$TASK_TMP/actual-error"
-if LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg -P Watson \
+if LD_LIBRARY_PATH="$TASK_TMP/pcre2-unavailable" run_isolated_gg -P '(?<=Sherlock )Watson' \
     "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual" 2> "$TASK_TMP/actual-error"; then
     printf 'expected -P to fail when PCRE2 is unavailable\n' >&2
     exit 1
