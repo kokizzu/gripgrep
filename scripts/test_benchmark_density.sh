@@ -30,6 +30,7 @@ run_case sparse 101 251 4 5
 run_case dense 2 0 202
 run_case every-line 1 0 404
 run_case split-boundary 101 0 3 3 2 200
+run_case no-matches 0 0 0 0 2 202
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
@@ -38,4 +39,4 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid benchmark match interval: -1' "$TASK_TMP/invalid.log"
-printf 'Benchmark density settings passed (sparse, dense, every-line).\n'
+printf 'Benchmark density settings passed (sparse, dense, every-line, no matches).\n'

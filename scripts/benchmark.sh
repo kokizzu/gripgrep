@@ -45,6 +45,47 @@ if [[ -n "$BENCH_BINARY" ]]; then
 else
     bash "$ROOT/scripts/gripgrep.sh" build "$BIN"
 fi
+
+SEARCH_STATUS=0
+run_search_to_file() {
+    local label="$1" output="$2"
+    shift 2
+    if "$@" > "$output"; then
+        SEARCH_STATUS=0
+    else
+        SEARCH_STATUS=$?
+    fi
+    if (( SEARCH_STATUS > 1 )); then
+        printf 'benchmark %s search failed with exit status %s\n' "$label" "$SEARCH_STATUS" >&2
+        return "$SEARCH_STATUS"
+    fi
+}
+
+run_search_discard() {
+    local label="$1"
+    shift
+    if "$@" > /dev/null; then
+        SEARCH_STATUS=0
+    else
+        SEARCH_STATUS=$?
+    fi
+    if (( SEARCH_STATUS > 1 )); then
+        printf 'benchmark %s search failed with exit status %s\n' "$label" "$SEARCH_STATUS" >&2
+        return "$SEARCH_STATUS"
+    fi
+}
+
+assert_search_statuses() {
+    local label="$1" expected="$2"
+    shift 2
+    for actual in "$@"; do
+        if [[ "$actual" != "$expected" ]]; then
+            printf 'benchmark %s search status was %s; expected %s\n' "$label" "$actual" "$expected" >&2
+            return 1
+        fi
+    done
+}
+
 mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
@@ -60,8 +101,8 @@ for ((file_number = 1; file_number <= FILES; file_number++)); do
     }' > "$FIXTURE/$filename"
 done
 
-env -u RIPGREP_THREADS "$BIN" --debug -F "$PATTERN" "$FIXTURE" \
-    > /dev/null 2> "$TASK_TMP/default-threads.debug"
+run_search_discard 'default thread discovery' env -u RIPGREP_THREADS "$BIN" --debug -F "$PATTERN" "$FIXTURE" \
+    2> "$TASK_TMP/default-threads.debug"
 DEFAULT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' "$TASK_TMP/default-threads.debug" | head -n 1)
 [[ -n "$DEFAULT_THREADS" ]] || { printf 'could not determine default thread count\n' >&2; exit 1; }
 
@@ -75,11 +116,19 @@ assert_same_output() {
 }
 
 # Verify identical matching lines before comparing speed.
-"$BIN" --threads 1 -F "$PATTERN" "$FIXTURE" > "$TASK_TMP/gg_single.out"
-"$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE" > "$TASK_TMP/gg_parallel.out"
-env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE" > "$TASK_TMP/gg_default.out"
-rg --no-heading -F -- "$PATTERN" "$FIXTURE" > "$TASK_TMP/rg.out"
-grep -rF -- "$PATTERN" "$FIXTURE" > "$TASK_TMP/grep.out"
+run_search_to_file 'fixed gg single-thread' "$TASK_TMP/gg_single.out" \
+    "$BIN" --threads 1 -F "$PATTERN" "$FIXTURE"
+gg_single_status=$SEARCH_STATUS
+run_search_to_file 'fixed gg parallel' "$TASK_TMP/gg_parallel.out" \
+    "$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
+gg_parallel_status=$SEARCH_STATUS
+run_search_to_file 'fixed gg default' "$TASK_TMP/gg_default.out" \
+    env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE"
+gg_default_status=$SEARCH_STATUS
+run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" rg --no-heading -F -- "$PATTERN" "$FIXTURE"
+rg_fixed_status=$SEARCH_STATUS
+run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" grep -rF -- "$PATTERN" "$FIXTURE"
+grep_fixed_status=$SEARCH_STATUS
 LC_ALL=C sort "$TASK_TMP/gg_single.out" > "$TASK_TMP/gg_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.out" > "$TASK_TMP/gg_parallel.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_default.out" > "$TASK_TMP/gg_default.sorted"
@@ -90,12 +139,24 @@ assert_same_output "$TASK_TMP/grep.sorted" "$TASK_TMP/gg_single.sorted"
 assert_same_output "$TASK_TMP/gg_single.sorted" "$TASK_TMP/gg_parallel.sorted"
 assert_same_output "$TASK_TMP/gg_single.sorted" "$TASK_TMP/gg_default.sorted"
 match_lines=$(wc -l < "$TASK_TMP/gg_single.out")
+expected_fixed_status=0
+if [[ "$match_lines" -eq 0 ]]; then expected_fixed_status=1; fi
+assert_search_statuses fixed "$expected_fixed_status" "$gg_single_status" "$gg_parallel_status" \
+    "$gg_default_status" "$rg_fixed_status" "$grep_fixed_status"
 
-"$BIN" --threads 1 "$REGEX" "$FIXTURE" > "$TASK_TMP/gg_single.regex.out"
-"$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE" > "$TASK_TMP/gg_parallel.regex.out"
-env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE" > "$TASK_TMP/gg_default.regex.out"
-rg --no-heading -- "$REGEX" "$FIXTURE" > "$TASK_TMP/rg.regex.out"
-grep -rE -- "$REGEX" "$FIXTURE" > "$TASK_TMP/grep.regex.out"
+run_search_to_file 'regex gg single-thread' "$TASK_TMP/gg_single.regex.out" \
+    "$BIN" --threads 1 "$REGEX" "$FIXTURE"
+gg_single_regex_status=$SEARCH_STATUS
+run_search_to_file 'regex gg parallel' "$TASK_TMP/gg_parallel.regex.out" \
+    "$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE"
+gg_parallel_regex_status=$SEARCH_STATUS
+run_search_to_file 'regex gg default' "$TASK_TMP/gg_default.regex.out" \
+    env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE"
+gg_default_regex_status=$SEARCH_STATUS
+run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" rg --no-heading -- "$REGEX" "$FIXTURE"
+rg_regex_status=$SEARCH_STATUS
+run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" grep -rE -- "$REGEX" "$FIXTURE"
+grep_regex_status=$SEARCH_STATUS
 LC_ALL=C sort "$TASK_TMP/gg_single.regex.out" > "$TASK_TMP/gg_single.regex.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.regex.out" > "$TASK_TMP/gg_parallel.regex.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_default.regex.out" > "$TASK_TMP/gg_default.regex.sorted"
@@ -106,10 +167,18 @@ assert_same_output "$TASK_TMP/grep.regex.sorted" "$TASK_TMP/gg_single.regex.sort
 assert_same_output "$TASK_TMP/gg_single.regex.sorted" "$TASK_TMP/gg_parallel.regex.sorted"
 assert_same_output "$TASK_TMP/gg_single.regex.sorted" "$TASK_TMP/gg_default.regex.sorted"
 regex_match_lines=$(wc -l < "$TASK_TMP/gg_single.regex.out")
+expected_regex_status=0
+if [[ "$regex_match_lines" -eq 0 ]]; then expected_regex_status=1; fi
+assert_search_statuses regex "$expected_regex_status" "$gg_single_regex_status" \
+    "$gg_parallel_regex_status" "$gg_default_regex_status" "$rg_regex_status" "$grep_regex_status"
 
-"$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE" > "$TASK_TMP/gg.context_single.out"
-"$BIN" --threads "$THREADS" --debug -n -C 1 -F "$PATTERN" "$FIXTURE" \
-    > "$TASK_TMP/gg.context.out" 2> "$TASK_TMP/context-threads.debug"
+run_search_to_file 'context gg single-thread' "$TASK_TMP/gg.context_single.out" \
+    "$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE"
+gg_context_single_status=$SEARCH_STATUS
+run_search_to_file 'context gg parallel' "$TASK_TMP/gg.context.out" \
+    "$BIN" --threads "$THREADS" --debug -n -C 1 -F "$PATTERN" "$FIXTURE" \
+    2> "$TASK_TMP/context-threads.debug"
+gg_context_parallel_status=$SEARCH_STATUS
 CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' "$TASK_TMP/context-threads.debug" | head -n 1)
 [[ "$CONTEXT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'could not determine context worker count from:\n' >&2
@@ -122,9 +191,12 @@ if [[ "$EXPECTED_CONTEXT_THREADS" != auto && "$CONTEXT_THREADS" != "$EXPECTED_CO
     cat "$TASK_TMP/context-threads.debug" >&2
     exit 1
 fi
-rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE" > "$TASK_TMP/rg.context.out"
-grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE" \
-    > "$TASK_TMP/grep.context.out"
+run_search_to_file 'context ripgrep' "$TASK_TMP/rg.context.out" \
+    rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
+rg_context_status=$SEARCH_STATUS
+run_search_to_file 'context grep' "$TASK_TMP/grep.context.out" \
+    grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE"
+grep_context_status=$SEARCH_STATUS
 LC_ALL=C sort "$TASK_TMP/gg.context_single.out" > "$TASK_TMP/gg.context_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg.context.out" > "$TASK_TMP/gg.context.sorted"
 LC_ALL=C sort "$TASK_TMP/rg.context.out" > "$TASK_TMP/rg.context.sorted"
@@ -133,13 +205,20 @@ assert_same_output "$TASK_TMP/rg.context.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/grep.context.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/gg.context_single.sorted" "$TASK_TMP/gg.context.sorted"
 context_output_lines=$(wc -l < "$TASK_TMP/gg.context.out")
+assert_search_statuses context "$expected_fixed_status" "$gg_context_single_status" \
+    "$gg_context_parallel_status" "$rg_context_status" "$grep_context_status"
 
 measure() {
     local label="$1"
     shift
-    local started finished
+    local started finished status
     started=$(date +%s%N)
-    "$@" > /dev/null
+    if "$@" > /dev/null; then
+        status=0
+    else
+        status=$?
+    fi
+    if (( status > 1 )); then return "$status"; fi
     finished=$(date +%s%N)
     printf '%s\n' "$((finished - started))" >> "$TASK_TMP/$label.times"
 }
@@ -174,20 +253,20 @@ measure_context() {
 }
 
 # Warm the page cache once, then collect repeated measurements.
-"$BIN" --threads 1 -F "$PATTERN" "$FIXTURE" > /dev/null
-"$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE" > /dev/null
-env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE" > /dev/null
-rg --no-heading -F -- "$PATTERN" "$FIXTURE" > /dev/null
-grep -rF -- "$PATTERN" "$FIXTURE" > /dev/null
-"$BIN" --threads 1 "$REGEX" "$FIXTURE" > /dev/null
-"$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE" > /dev/null
-env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE" > /dev/null
-rg --no-heading -- "$REGEX" "$FIXTURE" > /dev/null
-grep -rE -- "$REGEX" "$FIXTURE" > /dev/null
-"$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE" > /dev/null
-"$BIN" --threads "$THREADS" -n -C 1 -F "$PATTERN" "$FIXTURE" > /dev/null
-rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE" > /dev/null
-grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE" > /dev/null
+run_search_discard 'fixed gg single-thread warmup' "$BIN" --threads 1 -F "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed gg parallel warmup' "$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed gg default warmup' env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed ripgrep warmup' rg --no-heading -F -- "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed grep warmup' grep -rF -- "$PATTERN" "$FIXTURE"
+run_search_discard 'regex gg single-thread warmup' "$BIN" --threads 1 "$REGEX" "$FIXTURE"
+run_search_discard 'regex gg parallel warmup' "$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE"
+run_search_discard 'regex gg default warmup' env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE"
+run_search_discard 'regex ripgrep warmup' rg --no-heading -- "$REGEX" "$FIXTURE"
+run_search_discard 'regex grep warmup' grep -rE -- "$REGEX" "$FIXTURE"
+run_search_discard 'context gg single-thread warmup' "$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE"
+run_search_discard 'context gg parallel warmup' "$BIN" --threads "$THREADS" -n -C 1 -F "$PATTERN" "$FIXTURE"
+run_search_discard 'context ripgrep warmup' rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
+run_search_discard 'context grep warmup' grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE"
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
 context_order=(gg_single gg_parallel rg grep)
