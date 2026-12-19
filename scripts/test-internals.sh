@@ -79,9 +79,16 @@ cp -- "$ROOT/src/pcre2.goose" "$TASK_TMP/goose-src/pcre2.goose"
 sed -i 's/^const PCRE2_HELPER = false;$/const PCRE2_HELPER = true;/' "$TASK_TMP/goose-src/pcre2.goose"
 make -C "$ROOT" goose ARGS="build $TASK_TMP/goose-src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
-if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
-    rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|REGEXBANTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
-    exit 1
+test_status=0
+(cd "$TASK_TMP" && timeout --kill-after=2s 30s "$TASK_TMP/gg-internal-tests") > "$output" || test_status=$?
+if ((test_status != 0)); then
+    rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNORELOCALTEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|REGEXBANTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
+    if ((test_status == 124)); then
+        printf '%s\n' 'Goose internal test runner exceeded its 30-second no-hang limit.' >&2
+    else
+        printf 'Goose internal test runner failed with status %s.\n' "$test_status" >&2
+    fi
+    exit "$test_status"
 fi
 line_step_output="$TASK_TMP/line-step-invalid-position"
 if (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests" --test-line-step-past-end) > "$line_step_output" 2>&1; then
@@ -99,4 +106,4 @@ if [[ -n "$report_path" ]]; then
     mkdir -p "$(dirname "$report_path")"
     cp "$output" "$report_path"
 fi
-rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|REGEXBANTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
+rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNORELOCALTEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|REGEXBANTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'

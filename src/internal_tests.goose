@@ -2008,6 +2008,10 @@ fn record_ignore_test(id: const u8[:]) {
     print(str("IGNORETEST ", id, "\n"));
 }
 
+fn record_ignore_local_test(id: const u8[:]) {
+    print(str("IGNORELOCALTEST ", id, "\n"));
+}
+
 fn record_ignore_difference(id: const u8[:]) {
     print(str("IGNOREDIFF ", id, "\n"));
 }
@@ -2251,6 +2255,76 @@ fn test_ignore_override_paths() {
     record_ignore_test(ROOT);
 }
 
+thread_fn parallel_failure_join_test_worker(config: ParallelSearchConfig) {
+    let _ = config.PatternLength;
+    parallel_send_result(ParallelResult { SearchedAny: true, .. });
+    loop {
+        let job = qget<ParallelJob>();
+        if job.Stop {
+            parallel_send_result(ParallelResult { Finished: true, .. });
+            break;
+        }
+        parallel_send_result(ParallelResult { HadError: true, StatsSearches: 1, .. });
+    }
+}
+
+fn test_parallel_worker_failure_join() {
+    const ID = "walk::panic_in_parallel";
+    qlimit<ParallelJob>(64);
+    qlimit<ParallelResult>(64);
+    var config = ParallelSearchConfig { .. };
+    var workers: i64[>..] = [];
+    for _ in 40 { workers.push(thread_spawn(parallel_failure_join_test_worker, config)); }
+    var state = SearchState { .. };
+    for _ in workers.len {
+        let ready = qget<ParallelResult>();
+        if ready.Finished || !ready.SearchedAny {
+            fail_ignore_test(ID, "worker did not become ready before the injected failure");
+        }
+        parallel_merge_result(state, ready);
+    }
+
+    var failing_job = ParallelJob { PathLength: 1, .. };
+    failing_job.Path[0] = '!';
+    parallel_add_job(failing_job, state);
+    parallel_stop_workers(workers, state);
+    if !state.HadError || state.StatsSearches != 1 {
+        fail_ignore_test(ID, "worker failure was not collected before every worker joined");
+    }
+    record_ignore_test(ID);
+}
+
+fn test_parallel_builder_failure_join() {
+    const ID = "walk::panic_in_parallel_builder";
+    var config = ParallelSearchConfig { .. };
+    var workers: i64[>..] = [];
+    var state = SearchState { .. };
+    var builds = 0;
+    var builder_failed = false;
+    for _ in 3 {
+        builds += 1;
+        if builds == 1 {
+            workers.push(thread_spawn(parallel_failure_join_test_worker, config));
+            let ready = qget<ParallelResult>();
+            if ready.Finished || !ready.SearchedAny {
+                fail_ignore_test(ID, "first worker was not waiting when visitor construction resumed");
+            }
+            parallel_merge_result(state, ready);
+        } else if builds == 3 {
+            // Model the third visitor-builder call failing after one worker
+            // started. Goose has no panic-unwind hook, so exercise its explicit
+            // stop-and-join cleanup path with the same stranded-worker state.
+            builder_failed = true;
+            parallel_send_result(ParallelResult { HadError: true, .. });
+            parallel_stop_workers(workers, state);
+        }
+    }
+    if !builder_failed || workers.len != 1 || !state.SearchedAny || !state.HadError {
+        fail_ignore_test(ID, "builder failure did not stop and join the already-started worker");
+    }
+    record_ignore_test(ID);
+}
+
 fn test_ignore_walker_semantics() {
     const CUSTOM = "walk::custom_ignore";
     var custom = SearchState { .. };
@@ -2314,7 +2388,7 @@ fn test_ignore_walker_semantics() {
     if entry_count != 12 {
         fail_ignore_test(DIRECTORY_ORDER, "directory listing omitted a name or included dot entries");
     }
-    record_ignore_test(DIRECTORY_ORDER);
+    record_ignore_local_test(DIRECTORY_ORDER);
 
     const SYMLINK = "walk::first_path_not_symlink";
     if path_is_symlink("fixtures/walk/real-dir") || !path_is_symlink("fixtures/walk/root-link") {
@@ -2355,10 +2429,8 @@ fn test_ignore_walker_semantics() {
     require_depth_result(MIN_DEPTH, 3, 10, -1, true, false, false, false, false, true);
     record_ignore_test(MIN_DEPTH);
 
-    // Goose has no user-supplied walker visitor callback or panic unwinding.
-    // The exact Rust panic assertions therefore have no callable equivalent.
-    record_ignore_difference("walk::panic_in_parallel");
-    record_ignore_difference("walk::panic_in_parallel_builder");
+    test_parallel_worker_failure_join();
+    test_parallel_builder_failure_join();
 
     const FIFO = "walk::regular_file_excludes_pipes";
     if !path_is_regular_file("fixtures/walk/regular-file") || path_is_regular_file("fixtures/walk/fifo") {

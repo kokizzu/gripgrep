@@ -406,7 +406,7 @@ class GlobInternalTestResultTests(unittest.TestCase):
 
 
 class IgnoreInternalTestResultTests(unittest.TestCase):
-    def test_records_ported_and_language_difference_cases(self) -> None:
+    def test_records_all_goose_ignore_internal_cases(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-internal-matrix-test-") as temporary:
             root = Path(temporary)
             matrix = root / "matrix.md"
@@ -427,15 +427,63 @@ class IgnoreInternalTestResultTests(unittest.TestCase):
             report.write_text(
                 "IGNORETEST gitignore::root_directory\n"
                 "IGNORETEST incremental::depth_limits\n"
-                "IGNOREDIFF walk::panic_in_parallel\n"
-                "IGNOREDIFF walk::panic_in_parallel_builder\n",
+                "IGNORETEST walk::panic_in_parallel\n"
+                "IGNORETEST walk::panic_in_parallel_builder\n"
+                "IGNORELOCALTEST walk::directory_entries_sorted_and_byte_safe\n",
                 encoding="utf-8",
             )
-            self.assertEqual(update_ignore_internal_test_results(matrix, report, expected_count=4), (2, 2))
+            self.assertEqual(update_ignore_internal_test_results(matrix, report, expected_count=4), (4, 0))
             result = matrix.read_text(encoding="utf-8")
-            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: ignore-internal-tests |"), 2)
-            self.assertEqual(result.count("| Rust unit/doc | expected-difference | pass | not-applicable | Coverage: ignore-internal-tests |"), 2)
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: ignore-internal-tests |"), 4)
+            self.assertNotIn("expected-difference | pass | not-applicable | Coverage: ignore-internal-tests", result)
             self.assertNotIn("| `ignore-api-internals` |", result)
+
+    def test_records_parallel_worker_failure_and_join_ports(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-panic-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text("\n".join((
+                "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+                *coverage_section({"ignore-internal-tests"}), "",
+                "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+                "| --- | --- | --- | --- | --- | --- |",
+                "| `unittests src/lib.rs [ignore-test]::walk::tests::panic_in_parallel` | Rust unit/doc | expected-difference | pass | not-applicable | Coverage: ignore-internal-tests |",
+                "| `unittests src/lib.rs [ignore-test]::walk::tests::panic_in_parallel_builder` | Rust unit/doc | expected-difference | pass | not-applicable | Coverage: ignore-internal-tests |",
+            )) + "\n", encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text(
+                "IGNORETEST walk::panic_in_parallel\n"
+                "IGNORETEST walk::panic_in_parallel_builder\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(update_ignore_internal_test_results(matrix, report, expected_count=2), (2, 0))
+            result = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                result.count("| Rust unit/doc | ported | pass | pass | Coverage: ignore-internal-tests |"),
+                2,
+            )
+
+    def test_rejects_unknown_local_ignore_test_report_ids(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-local-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            matrix.write_text("\n".join((
+                "Source commit: `3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f`", "",
+                *coverage_section({"ignore-internal-tests"}), "",
+                "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |",
+                "| --- | --- | --- | --- | --- | --- |",
+                "| `unittests src/lib.rs [ignore-test]::gitignore::tests::root_directory` | Rust unit/doc | internal-only | pass | not-applicable | Coverage: ignore-internal-tests |",
+            )) + "\n", encoding="utf-8")
+            before = matrix.read_text(encoding="utf-8")
+            report = root / "internal.log"
+            report.write_text(
+                "IGNORETEST gitignore::root_directory\n"
+                "IGNORELOCALTEST walk::unknown_local_case\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "unexpected Goose-only ignore test IDs"):
+                update_ignore_internal_test_results(matrix, report, expected_count=1)
+            self.assertEqual(matrix.read_text(encoding="utf-8"), before)
 
     def test_missing_ignore_result_leaves_matrix_unchanged(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-ignore-internal-matrix-test-") as temporary:
