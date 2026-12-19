@@ -31,6 +31,10 @@ printf 'before-a\nhit first\nafter-a\ngap-a\ngap-b\nhit second\nafter-b\n' \
     > "$TASK_TMP/context-fixture/alpha.txt"
 printf 'before-b\nmiss-b\nhit third\nafter-c\n' \
     > "$TASK_TMP/context-fixture/beta.txt"
+mkdir -p "$TASK_TMP/queue-fixture"
+for ((index = 1; index <= 96; index++)); do
+    printf 'hit file-%03d\nmiss\n' "$index" > "$TASK_TMP/queue-fixture/file-$index.txt"
+done
 
 (
     cd "$TASK_TMP/fixture"
@@ -119,5 +123,19 @@ rg -q '^2 matched lines$' "$TASK_TMP/stats"
 rg -q '^2 files contained matches$' "$TASK_TMP/stats"
 rg -q '^2 files searched$' "$TASK_TMP/stats"
 rg -q '^46 bytes printed$' "$TASK_TMP/stats"
+
+(
+    cd "$TASK_TMP/queue-fixture"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n hit . > "$TASK_TMP/queue-expected"
+    RIPGREP_THREADS=4 "$BIN" --threads 4 --no-heading -n hit . > "$TASK_TMP/queue-actual"
+    RIPGREP_THREADS=4 "$BIN" --threads 4 --stats -n hit . > "$TASK_TMP/queue-stats"
+)
+LC_ALL=C sort "$TASK_TMP/queue-expected" > "$TASK_TMP/queue-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/queue-actual" > "$TASK_TMP/queue-actual.sorted"
+diff -u "$TASK_TMP/queue-expected.sorted" "$TASK_TMP/queue-actual.sorted"
+rg -q '^96 matches$' "$TASK_TMP/queue-stats"
+rg -q '^96 matched lines$' "$TASK_TMP/queue-stats"
+rg -q '^96 files contained matches$' "$TASK_TMP/queue-stats"
+rg -q '^96 files searched$' "$TASK_TMP/queue-stats"
 
 printf 'parallel search regression passed\n'

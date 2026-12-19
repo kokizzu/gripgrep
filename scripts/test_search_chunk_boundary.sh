@@ -145,4 +145,32 @@ rg --crlf --no-heading --line-number -- 'a\s|x' "$crlf_fixture" \
     > "$TASK_TMP/gg-regex-crlf.out"
 diff -u "$TASK_TMP/rg-regex-crlf.out" "$TASK_TMP/gg-regex-crlf.out"
 
+# Characterize the first-read path for files with BOM-based encodings. The
+# searcher must decode the first chunk exactly once and preserve byte offsets.
+utf8_bom="$TASK_TMP/utf8-bom.txt"
+printf '\357\273\277needle\nmiss\n' > "$utf8_bom"
+utf16le_bom="$TASK_TMP/utf16le-bom.txt"
+printf '\377\376n\0e\0e\0d\0l\0e\0\n\0m\0i\0s\0s\0\n\0' > "$utf16le_bom"
+for encoding_fixture in "$utf8_bom" "$utf16le_bom"; do
+    for engine in fixed regex; do
+        mode=()
+        pattern=needle
+        if [[ "$engine" == fixed ]]; then
+            mode=(-F)
+        else
+            pattern='needle|other'
+        fi
+        rg --no-heading --line-number "${mode[@]}" -- "$pattern" "$encoding_fixture" \
+            > "$TASK_TMP/rg-bom.out"
+        "$binary" --no-heading --line-number "${mode[@]}" -- "$pattern" "$encoding_fixture" \
+            > "$TASK_TMP/gg-bom.out"
+        diff -u "$TASK_TMP/rg-bom.out" "$TASK_TMP/gg-bom.out"
+        rg --no-heading --line-number --max-count 1 "${mode[@]}" -- "$pattern" "$encoding_fixture" \
+            > "$TASK_TMP/rg-bom-max-count.out"
+        "$binary" --no-heading --line-number --max-count 1 "${mode[@]}" -- "$pattern" "$encoding_fixture" \
+            > "$TASK_TMP/gg-bom-max-count.out"
+        diff -u "$TASK_TMP/rg-bom-max-count.out" "$TASK_TMP/gg-bom-max-count.out"
+    done
+done
+
 printf '%s\n' 'Search chunk-boundary parity passed (fixed and regex, including context and plain output).'
