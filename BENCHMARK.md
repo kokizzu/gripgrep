@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
 Measured: 2026-12-19 19:52 +08
-Source commit: d582211 plus uncommitted Goose source changes
+Source commit: 21422ae
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -87,7 +87,7 @@ differences.
 
 ## Comparison with earlier Goose build
 
-Baseline source commit: `d582211`; current source: `d582211 plus uncommitted Goose source changes`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
+Baseline source commit: `d582211`; current source: `21422ae`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
 
 | Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change | Baseline context (ms) | Current context (ms) | Context change |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -113,6 +113,12 @@ The generated Git repository has 5000 ignored `.tmp` files and 5000 visible `.tx
 The Goose working-tree change versus baseline was +0.1%. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.
 
 ## Earlier performance follow-ups
+
+A chunk-wide regex candidate-scan experiment initially included `-C 1` context.
+It reduced plain-regex time by 67.7% but made context 20.5% slower versus
+`d582211`; that variant was rejected. The published scan is restricted to
+context-free plain regex. In the accepted comparison, fixed changed +1.5%,
+context -1.3%, and ignore walking +0.1%, with byte-identical search output.
 
 The `--no-require-git` checkpoint measured 6.5% slower fixed search and 3.0%
 slower regex search versus `538c87b`; this remains unresolved. The subsequent
