@@ -48,12 +48,14 @@ fi
 mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
-    awk -v rows="$ROWS_PER_FILE" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" 'BEGIN {
+    start_row=$(((file_number - 1) * ROWS_PER_FILE))
+    awk -v rows="$ROWS_PER_FILE" -v start_row="$start_row" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" 'BEGIN {
         for (i = 1; i <= rows; i++) {
+            row = start_row + i
             value = "haystack"
-            if (needle_every > 0 && i % needle_every == 0) value = "needle"
-            else if (target_every > 0 && i % target_every == 0) value = "target-42"
-            printf "row-%06d %s\n", i, value
+            if (needle_every > 0 && row % needle_every == 0) value = "needle"
+            else if (target_every > 0 && row % target_every == 0) value = "target-42"
+            printf "row-%06d %s\n", row, value
         }
     }' > "$FIXTURE/$filename"
 done
@@ -316,8 +318,9 @@ Host: $kernel; $logical_cpus logical CPUs
 
 All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
-needle; the regex was $REGEX. The generator emits needle every $NEEDLE_EVERY lines
-and target-42 every $TARGET_EVERY lines, with 0 disabling that token. Context
+needle; the regex was $REGEX. The generator uses a global row index across files,
+emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
+with 0 disabling that token. Context
 mode used \`-C 1\` with the fixed pattern.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); ripgrep and GNU grep used their defaults. Context mode

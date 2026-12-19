@@ -1,6 +1,6 @@
 # grip/gg search benchmark
 
-Measured: 2026-12-20 02:35 +08
+Measured: 2026-12-20 02:57 +08
 Source commit: 6e774ef
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
@@ -10,17 +10,18 @@ Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
 
 All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
-needle; the regex was needle|target-[0-9]{2}. The generator emits needle every 101 lines
-and target-42 every 251 lines, with 0 disabling that token. Context
+needle; the regex was needle|target-[0-9]{2}. The generator uses a global row index across files,
+emitting needle every 101 lines and target-42 every 251 lines,
+with 0 disabling that token. Context
 mode used `-C 1` with the fixed pattern.
 Goose was measured with `-j1`, `-j4`, and its default thread count
 (4); ripgrep and GNU grep used their defaults. Context mode
 requested both Goose thread counts, and debug output confirmed that its
 multi-file search used 4 threads.
 The corpus has 192 files, each with 3125 lines
-(600000 lines total), and 11990784 bytes on disk.
-Fixed search matched 5760 lines; regex search matched 8064
-lines; context output contained 23039 lines, including group
+(600000 lines total), and 11990487 bytes on disk.
+Fixed search matched 5940 lines; regex search matched 8307
+lines; context output contained 23756 lines, including group
 separators. Outputs were sorted and compared byte-for-byte before timing. One
 warm-up run preceded 7 measured runs per tool/mode combination. Timings use wall-clock nanoseconds
 with the file cache warm; output was discarded during timing. The median and
@@ -31,57 +32,57 @@ suite.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
-| Fixed string: grip/gg -j1 | 13.438 | 12.665–16.590 | 851.0 |
-| Fixed string: grip/gg -j4 | 13.533 | 12.546–14.677 | 845.0 |
-| Fixed string: grip/gg default (-j4) | 15.132 | 14.152–16.473 | 755.7 |
-| Fixed string: rg | 7.770 | 6.988–8.899 | 1471.7 |
-| Fixed string: GNU grep | 5.708 | 4.478–6.193 | 2003.2 |
-| Regex: grip/gg -j1 | 13.071 | 12.053–13.484 | 874.8 |
-| Regex: grip/gg -j4 | 14.947 | 13.844–15.747 | 765.0 |
-| Regex: grip/gg default (-j4) | 15.836 | 14.958–16.714 | 722.1 |
-| Regex: rg | 8.260 | 6.739–10.200 | 1384.5 |
-| Regex: GNU grep | 5.628 | 4.661–6.775 | 2032.0 |
-| Context (-C 1): grip/gg -j1 | 22.927 | 21.085–24.816 | 498.8 |
-| Context (-C 1): grip/gg -j4 (uses -j4) | 16.840 | 15.699–17.663 | 679.1 |
-| Context (-C 1): rg | 8.500 | 7.320–9.503 | 1345.3 |
-| Context (-C 1): GNU grep | 5.888 | 5.188–6.259 | 1942.1 |
+| Fixed string: grip/gg -j1 | 11.757 | 11.048–12.427 | 972.6 |
+| Fixed string: grip/gg -j4 | 13.073 | 12.158–13.289 | 874.7 |
+| Fixed string: grip/gg default (-j4) | 13.680 | 13.180–15.144 | 835.9 |
+| Fixed string: rg | 6.943 | 6.651–7.952 | 1646.9 |
+| Fixed string: GNU grep | 5.157 | 4.782–5.848 | 2217.4 |
+| Regex: grip/gg -j1 | 12.401 | 12.112–13.309 | 922.1 |
+| Regex: grip/gg -j4 | 14.214 | 14.016–14.752 | 804.5 |
+| Regex: grip/gg default (-j4) | 14.908 | 14.508–15.190 | 767.0 |
+| Regex: rg | 7.977 | 6.700–8.505 | 1433.5 |
+| Regex: GNU grep | 4.960 | 4.466–5.783 | 2305.6 |
+| Context (-C 1): grip/gg -j1 | 21.198 | 20.641–22.177 | 539.4 |
+| Context (-C 1): grip/gg -j4 (uses -j4) | 15.730 | 15.233–16.191 | 726.9 |
+| Context (-C 1): rg | 7.430 | 7.148–9.160 | 1539.1 |
+| Context (-C 1): GNU grep | 5.381 | 4.819–5.874 | 2125.0 |
 
-The `-j1` / `-j4` median-time ratio was 0.99x for fixed
+The `-j1` / `-j4` median-time ratio was 0.90x for fixed
 search and 0.87x for regex search; values above 1 indicate a lower
-`-j4` median. At `-j4`, fixed search took 1.74x the
-rg median and 2.37x the GNU grep median. Regex search took
-1.81x the rg median and 2.66x the GNU grep median.
-The automatic `-j4` median was 1.12x
+`-j4` median. At `-j4`, fixed search took 1.88x the
+rg median and 2.54x the GNU grep median. Regex search took
+1.78x the rg median and 2.87x the GNU grep median.
+The automatic `-j4` median was 1.05x
 the `-j4` median for fixed search and
-1.06x for regex search, so the automatic count
+1.05x for regex search, so the automatic count
 did not select the fastest setting on this 192-file workload.
 These figures show the measured scaling on this workload and host; they do not
 predict speedup for other file sizes, storage, or CPU counts. In context mode,
-the `-j4` request used 4 thread(s) and took 1.98x
-the rg median and 2.86x the GNU grep median.
+the `-j4` request used 4 thread(s) and took 2.12x
+the rg median and 2.92x the GNU grep median.
 
 Raw samples in nanoseconds (run order):
 
-- grip/gg -j1: 16589791 15189173 13795715 13005774 13324502 13437996 12664624
-- grip/gg -j4: 13194108 12545792 13533008 14131885 14677149 13443586 14417542
-- grip/gg default: 14891685 14152155 15401398 15132472 15383009 16472878 14747871
-- rg: 8898532 8378518 7263747 7106654 7770051 6988090 8255904
-- grep: 6193389 4477732 5448938 5652544 5708396 6145307 5751226
+- grip/gg -j1: 12392496 11757159 11749739 12427037 11620465 12007066 11047629
+- grip/gg -j4: 13222619 12958432 13176737 12157669 13288880 12159390 13073444
+- grip/gg default: 14109563 13188478 13179887 13730633 13679991 15144021 13292481
+- rg: 6943299 7458122 6687062 7398771 6792734 7952446 6651491
+- grep: 5596032 4782140 5156930 5134069 5606132 5848279 4943224
 
 Raw regex samples in nanoseconds (run order):
 
-- grip/gg -j1: 13071206 12632694 12053188 13233550 13074795 13483567 13053866
-- grip/gg -j4: 14940487 13844347 15388209 14947206 14891945 14991248 15747208
-- grip/gg default: 16108318 15000138 14958167 15268665 15835931 15917843 16714245
-- rg: 9992161 7563236 8279665 6739004 10200248 8256485 8259584
-- grep: 5620533 6774634 4660787 5627683 6238239 5934031 5448088
+- grip/gg -j1: 12757826 12111579 13144337 12401406 12131599 12296753 13309461
+- grip/gg -j4: 14751590 14604207 14381090 14213765 14016301 14129073 14151034
+- grip/gg default: 14959446 14938156 14508494 14907805 14886123 15190192 14580506
+- rg: 8068579 6700492 7977047 7120284 8038628 7932296 8504970
+- grep: 5458498 5658214 4737539 4887753 4959614 5783417 4466341
 
 Raw `-C 1` context samples in nanoseconds (run order):
 
-- grip/gg -j1: 24815545 23562171 21084983 24490926 22927413 21199666 22073111
-- grip/gg -j4 (uses -j4): 15698667 15986445 16587602 16839848 17517477 17663471 17651191
-- rg: 8006508 7493264 8521391 8500102 8617145 7319659 9503139
-- grep: 6068745 5188371 5602442 5463718 6259241 6142507 5888200
+- grip/gg -j1: 20975230 20892047 21197835 20640730 21257797 22176601 21750760
+- grip/gg -j4 (uses -j4): 15637644 15233103 15730497 15765617 16190940 15977674 15479580
+- rg: 7250516 8075019 7429742 9159939 7302938 7148183 8270824
+- grep: 5116808 5534710 5541651 5381296 5874349 4872522 4818871
 
 This report measures fixed-string, regex, and one-line-context plain-text
 search, not every ripgrep feature. See README.md for the current compatibility
