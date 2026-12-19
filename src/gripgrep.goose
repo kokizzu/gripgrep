@@ -12056,9 +12056,7 @@ fn remember_context_line(
 ) {
     if options.BeforeContext <= 0 { return; }
     if options.BeforeContext == 1 {
-        context.BeforeText.resize(0, 0);
-        context.BeforeText.append(text);
-        context.BeforeText.push(record_terminator(options));
+        context.BeforeText = text;
         context.BeforeOneNumber = line_number;
         context.BeforeOneOffset = absolute_offset;
         context.BeforeTextStart = 0;
@@ -12101,10 +12099,9 @@ fn emit_before_context(
     if options.BeforeContext == 1 {
         let number = context.BeforeOneNumber;
         if number > context.LastPrinted {
-            let end = max(0, context.BeforeText.len - 1);
             if options.Json {
                 var raw: u8[>..] = [];
-                raw.append(context.BeforeText[..end]);
+                raw.append(context.BeforeText);
                 if options.Crlf { raw.push('\r'); }
                 raw.push(record_terminator(options));
                 emit_json_line(path, raw, number, context.BeforeOneOffset, true,
@@ -12112,7 +12109,7 @@ fn emit_before_context(
             } else {
                 separate_context_group(context, number, options, output);
                 print_context_line(path, show_filename, number, context.BeforeOneOffset,
-                    context.BeforeText[..end], options, expression, output);
+                    context.BeforeText, options, expression, output);
             }
             context.LastPrinted = number;
         }

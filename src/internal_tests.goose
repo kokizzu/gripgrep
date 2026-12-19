@@ -285,14 +285,23 @@ fn test_single_before_context_uses_constant_metadata_space() {
             ": one-line context allocated per-line number/offset vectors\n"));
         exit(1);
     }
-    if context.BeforeText != "previous line\n" {
+    if context.BeforeText != "previous line" {
         print(str("context optimization test failed: ", ID,
-            ": retained text differed\n"));
+            ": retained line view should exclude its terminator\n"));
         exit(1);
     }
     if context.BeforeOneNumber != 7 || context.BeforeOneOffset != 42 {
         print(str("context optimization test failed: ", ID,
             ": scalar line metadata differed\n"));
+        exit(1);
+    }
+    var expression = regex::nothing();
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    emit_before_context("", false, options, expression, state, context, output);
+    if output != "previous line\n" {
+        print(str("context optimization test failed: ", ID,
+            ": emitted before-context line differed\n"));
         exit(1);
     }
     print(str("CONTEXTTEST ", ID, "\n"));
