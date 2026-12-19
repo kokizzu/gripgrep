@@ -4198,8 +4198,8 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
     diff -a -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 )
 
-# Port standard::tests::path_terminator through the CLI's NUL terminator.
-# The Rust builder accepts arbitrary bytes such as `Z`; the CLI only exposes --null.
+# Compare the CLI's NUL path separator with ripgrep; the Goose internal API test
+# separately covers the arbitrary-byte `Z` terminator from standard::tests::path_terminator.
 run_isolated_rg --null -H --no-heading --no-line-number Watson \
     "$TASK_TMP/printer-sherlock.txt" > "$TASK_TMP/path-terminator-rg"
 run_isolated_gg --null -H --no-heading --no-line-number Watson \

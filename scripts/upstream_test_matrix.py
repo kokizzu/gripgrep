@@ -53,11 +53,11 @@ COVERAGE_DESCRIPTIONS = {
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. The Goose adapter owns PCRE2 code and match-data lifetimes through its explicit compile, match, and free operations.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Goose internal tests port JSONBuilder::always_begin_end through the production JSON path finalizer: when enabled, an unmatched file emits exactly one begin event and one end event; the CLI default remains unchanged.",
-    "printer-api-tests": "Goose internal tests port the printer API cases through production output/search helpers: per-match multiline output preserves duplicate lines for overlapping matches, count summaries accept a custom path separator, and path-list summaries reject missing paths.",
+    "printer-api-tests": "Goose internal tests port the printer API cases through production output/search helpers: per-match multiline output preserves duplicate lines for overlapping matches, arbitrary-byte path termination matches the pinned Sherlock output, count summaries accept a custom path separator, and path-list summaries reject missing paths.",
     "printer-number-tests": "Goose internal tests exercise the production unsigned-decimal formatter used by binary-match notices, checking every single digit, decimal transitions and representative multi-digit values through the full u64 maximum.",
     "printer-path-escape-tests": "Goose internal tests port the pinned `PrinterPath::with_escape(true)` behavior for ordinary Unicode, C0/DEL controls, valid UTF-8 C1, invalid lone C1 bytes, and preserved invalid non-control bytes. The PTY regression also verifies that CLI path escaping is enabled on a terminal regardless of color mode and remains absent from non-terminal output.",
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
-    "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. The `UserColorSpec` doc's blue path foreground and RGB match background are checked through the `--colors` CLI. `standard::tests::path_terminator` is compared through `--null`; Goose does not expose ripgrep's library-only arbitrary-byte terminator setting, recorded as an expected difference. `per_match_multi_line2` is compared through `-U --line-number --column` on its non-overlapping matches. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
+    "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. The `UserColorSpec` doc's blue path foreground and RGB match background are checked through the `--colors` CLI. `standard::tests::path_terminator` is also covered by an executable Goose internal test for the arbitrary-byte path terminator. `per_match_multi_line2` is compared through `-U --line-number --column` on its non-overlapping matches. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, lossy invalid-UTF-8 output, regression-2260, regression-3593 (including the two-chunk FIFO case and its 9-byte Searcher count), and UTF-8 BOM sniffing cases. On the same fixture, local ripgrep 16.0.0 reports all 15 bytes searched while Goose reports the unit test's 9-byte count; printed match and context lines are identical.",
     "cli-option-metadata-tests": "Goose internal tests validate its generated option catalog: unused short-option inventory, ASCII documented choices, argument names for every value option, no choices on switches, and exact catalog coverage of generated long-option spellings.",
     "cli-completion-option-tests": "Goose internal tests validate the actual option-word list used by Bash, Zsh, and PowerShell completion: long names are ASCII alphanumeric/hyphen, short names are one ASCII alphanumeric/dot, and neither spelling is duplicated.",
@@ -269,6 +269,7 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "printer-number-tests"
         if name in {
             "standard::tests::per_match_multi_line3",
+            "standard::tests::path_terminator",
             "summary::tests::count_path_field_separator",
             "summary::tests::path_with_match_error",
             "summary::tests::path_without_match_error",
@@ -1533,6 +1534,7 @@ def update_printer_api_test_results(output: Path, report: Path) -> int:
     expected_report_ids = [
         "per_match_multi_line3",
         "count_path_field_separator",
+        "path_terminator",
         "path_with_match_error",
         "path_without_match_error",
     ]
@@ -1543,13 +1545,15 @@ def update_printer_api_test_results(output: Path, report: Path) -> int:
     ]
     if observed != expected_report_ids:
         raise ValueError(
-            "expected the four printer API Goose tests once and in runner order, "
+            "expected the five printer API Goose tests once and in runner order, "
             f"observed {observed}"
         )
 
     expected_rows = {
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
         "::standard::tests::per_match_multi_line3",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::standard::tests::path_terminator",
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
         "::summary::tests::count_path_field_separator",
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
@@ -1566,7 +1570,7 @@ def update_printer_api_test_results(output: Path, report: Path) -> int:
     ]
     if len(target_rows) != len(expected_rows) or set(target_rows) != expected_rows:
         raise ValueError(
-            "expected the four pinned printer API test rows exactly once, "
+            "expected the five pinned printer API test rows exactly once, "
             f"found {target_rows}"
         )
 

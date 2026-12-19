@@ -943,6 +943,8 @@ class PrinterApiTestResultTests(unittest.TestCase):
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
         "::standard::tests::per_match_multi_line3",
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
+        "::standard::tests::path_terminator",
+        "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
         "::summary::tests::count_path_field_separator",
         "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
         "::summary::tests::path_with_match_error",
@@ -952,6 +954,7 @@ class PrinterApiTestResultTests(unittest.TestCase):
     REPORT_IDS = (
         "per_match_multi_line3",
         "count_path_field_separator",
+        "path_terminator",
         "path_with_match_error",
         "path_without_match_error",
     )
@@ -981,9 +984,9 @@ class PrinterApiTestResultTests(unittest.TestCase):
                 "".join(f"PRINTERAPITEST {test_id}\n" for test_id in self.REPORT_IDS),
                 encoding="utf-8",
             )
-            self.assertEqual(update_printer_api_test_results(matrix, report), 4)
+            self.assertEqual(update_printer_api_test_results(matrix, report), 5)
             result = matrix.read_text(encoding="utf-8")
-            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: printer-api-tests |"), 4)
+            self.assertEqual(result.count("| Rust unit/doc | ported | pass | pass | Coverage: printer-api-tests |"), 5)
 
     def test_incomplete_or_ambiguous_printer_api_report_leaves_matrix_unchanged(self) -> None:
         complete = tuple(f"PRINTERAPITEST {test_id}\n" for test_id in self.REPORT_IDS)
@@ -1090,12 +1093,12 @@ class UnitDocResultTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "printer-api-tests")
 
-    def test_printer_path_terminator_maps_to_cli_coverage(self) -> None:
+    def test_printer_path_terminator_maps_to_goose_api_tests(self) -> None:
         identifier = (
             "unittests src/lib.rs [grep_printer-022e0d01467e35ce]"
             "::standard::tests::path_terminator"
         )
-        self.assertEqual(unit_doc_coverage_key(identifier), "printer-output")
+        self.assertEqual(unit_doc_coverage_key(identifier), "printer-api-tests")
 
     def test_printer_sink_stats_map_to_cli_coverage(self) -> None:
         prefix = (

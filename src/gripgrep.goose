@@ -4751,6 +4751,7 @@ root struct SearchOptions {
     FilesWithMatches:            bool,
     FilesWithoutMatch:           bool,
     Null:                        bool,
+    PathTerminator:              i64 = -1,
     NullData:                    bool,
     Crlf:                        bool,
     Multiline:                   bool,
@@ -10600,6 +10601,20 @@ fn append_line_field_separator(row: u8[>..]&, options: const SearchOptions&, con
     }
 }
 
+fn append_path_field_separator(row: u8[>..]&, options: const SearchOptions&, context_line: bool) {
+    if options.PathTerminator >= 0 {
+        row.push(options.PathTerminator as u8);
+    } else if options.Null {
+        row.push(0);
+    } else {
+        append_line_field_separator(row, options, context_line);
+    }
+}
+
+fn append_custom_path_terminator(row: u8[>..]&, options: const SearchOptions&, default_separator: u8) {
+    row.push(if options.PathTerminator >= 0 { options.PathTerminator as u8 } else { default_separator });
+}
+
 fn append_line_number(row: u8[>..]&, line_number: i64, options: const SearchOptions&) {
     append_colorized_integer(row, line_number, options, options.ColorLineSpec);
 }
@@ -11279,7 +11294,7 @@ fn append_multiline_line_prefix(
 ) {
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path_at(row, path, options, line_number, column_number);
-        row.push(':');
+        append_custom_path_terminator(row, options, ':');
     }
     if options.LineNumber {
         append_line_number(row, line_number, options);
@@ -11306,7 +11321,7 @@ fn print_multiline_vimgrep(
     var row: u8[>..] = [];
     if !options.SuppressFilename {
         append_display_path_at(row, path, options, matched.StartLine + 1, column);
-        row.push(':');
+        append_custom_path_terminator(row, options, ':');
     }
     append_line_number(row, matched.StartLine + 1, options);
     row.push(':');
@@ -11746,8 +11761,7 @@ fn print_line_marked(
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
         append_display_path_at(row, path, options, line_number, display_column);
-        if options.Null { row.push(0); }
-        else { append_line_field_separator(row, options, context_line); }
+        append_path_field_separator(row, options, context_line);
     }
     if options.LineNumber {
         append_line_number(row, line_number, options);
@@ -11834,8 +11848,7 @@ fn print_only_matching(
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path_at(row, path, options, line_number, match_start + 1);
-            if options.Null { row.push(0); }
-            else { append_line_field_separator(row, options, context_line); }
+            append_path_field_separator(row, options, context_line);
         }
         if options.LineNumber {
             append_line_number(row, line_number, options);
@@ -11923,7 +11936,11 @@ fn print_vimgrep_line(
         var row: u8[>..] = [];
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
             append_display_path_at(row, path, options, line_number, max(1, match_start - leading + 1));
-            append_line_field_separator(row, options, false);
+            if options.PathTerminator >= 0 {
+                row.push(options.PathTerminator as u8);
+            } else {
+                append_line_field_separator(row, options, false);
+            }
         }
         if options.LineNumber {
             append_line_number(row, line_number, options);
@@ -12049,7 +12066,8 @@ fn ensure_heading(
     if !options.Heading || !(show_filename || options.Vimgrep) || options.SuppressFilename || context.HeadingPrinted { return; }
     if state.PreviousHeadingOutput { append_output(output, "\n"); }
     append_display_path(output, path, options);
-    append_output(output, "\n");
+    if options.PathTerminator >= 0 { output.push(options.PathTerminator as u8); }
+    else { output.push('\n'); }
     context.HeadingPrinted = true;
     state.PreviousHeadingOutput = true;
 }
@@ -12458,7 +12476,8 @@ fn print_binary_notice(
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename {
         append_display_path(row, path, options);
-        row.append(": ");
+        if options.PathTerminator >= 0 { row.push(options.PathTerminator as u8); }
+        else { row.append(": "); }
     }
     if warning {
         row.append("WARNING: stopped searching binary file after match (found \"\\0\" byte around offset ");

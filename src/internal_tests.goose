@@ -972,6 +972,52 @@ fn test_printer_count_path_field_separator() {
     record_printer_api_test("count_path_field_separator");
 }
 
+fn test_printer_path_terminator() {
+    const ID = "path_terminator";
+    var options = SearchOptions { .. };
+    options.Pattern = "Watson";
+    options.PathTerminator = 'Z';
+    var expression = compile_matcher_test_regex(options.Pattern);
+    var output: u8[>..] = [];
+    print_line_marked("books/sherlock", true, 1, 0,
+        "For the Doctor Watsons of this world, as opposed to the Sherlock\n",
+        false, 1, options, expression, output, 0);
+    print_line_marked("books/sherlock", true, 5, 0,
+        "but Doctor Watson has to have it taken out for him and dusted,\n",
+        false, 1, options, expression, output, 0);
+    var expected: u8[>..] = [];
+    expected.append("books/sherlockZFor the Doctor Watsons of this world, as opposed to the Sherlock\n");
+    expected.append("books/sherlockZbut Doctor Watson has to have it taken out for him and dusted,\n");
+    if output != expected {
+        fail_printer_api_test(ID, "custom path terminator output differed");
+    }
+
+    options.Vimgrep = true;
+    options.LineNumber = true;
+    options.Column = true;
+    var custom_vimgrep: u8[>..] = [];
+    print_vimgrep_line("books/sherlock", true, 1, 0, "Watson",
+        options, expression, custom_vimgrep);
+    if custom_vimgrep != "books/sherlockZ1:1:Watson\n" {
+        fail_printer_api_test(ID, "custom path terminator differed in vimgrep output");
+    }
+
+    options.PathTerminator = -1;
+    options.Null = true;
+    var default_prefix: u8[>..] = [];
+    append_multiline_line_prefix(default_prefix, "books/sherlock", true, 1, 1, options);
+    if default_prefix != "books/sherlock:1:1:" {
+        fail_printer_api_test(ID, "default vimgrep path separator changed with --null");
+    }
+    var default_vimgrep: u8[>..] = [];
+    print_vimgrep_line("books/sherlock", true, 1, 0, "Watson",
+        options, expression, default_vimgrep);
+    if default_vimgrep != "books/sherlock:1:1:Watson\n" {
+        fail_printer_api_test(ID, "default vimgrep path separator changed with --null");
+    }
+    record_printer_api_test(ID);
+}
+
 fn require_printer_path_summary_error(id: const u8[:], files_without_match: bool) {
     var options = SearchOptions { .. };
     options.FilesWithMatches = !files_without_match;
@@ -3271,6 +3317,7 @@ fn main() {
     test_printer_custom_decimal_format();
     test_printer_per_match_multi_line3();
     test_printer_count_path_field_separator();
+    test_printer_path_terminator();
     test_printer_path_with_match_error();
     test_printer_path_without_match_error();
     test_json_always_begin_end_no_match();
