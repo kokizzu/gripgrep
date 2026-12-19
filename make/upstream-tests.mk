@@ -22,11 +22,18 @@ check-upstream-test-matrix: install-upstream-rust-toolchain
 upstream-test-codecs: check-upstream-test-matrix test-lz4-frame
 	@bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
 
-test-codec-helper: upstream-test-codecs
+test-codec-helper: upstream-test-codecs test-brotli-decoder
 	@bash scripts/test-codec-helper.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))"
 
 test-lz4-frame:
 	@bash scripts/test-lz4-frame.sh
+
+test-brotli-decoder:
+	@bash scripts/test-brotli-decoder.sh
+
+import-brotli-test-data:
+	@test -n "$(BROTLI_REFERENCE_ROOT)" || (printf '%s\n' 'Set BROTLI_REFERENCE_ROOT to the reviewed Burli source checkout.' >&2; exit 2)
+	@PYTHONDONTWRITEBYTECODE=1 python3 scripts/import_brotli_dictionary.py --reference-root "$(BROTLI_REFERENCE_ROOT)" --output-dir tests/support
 
 upstream-integration-test: build install-upstream-rust-toolchain upstream-test-codecs
 	@bash scripts/run-upstream-integration.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))" "$(UPSTREAM_TEST_REF)" "$(UPSTREAM_TEST_MATRIX)" "$(UPSTREAM_TEST_SCRATCH)" "$(UPSTREAM_TEST_BINARY)" "$(UPSTREAM_TEST_ROLE)"

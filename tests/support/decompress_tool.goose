@@ -1,16 +1,7 @@
 import os;
 import .lz4_frame;
+import .brotli_decoder;
 
-extern "brotlidec" {
-    fn BrotliDecoderDecompress(
-        encoded_size:   u64,
-        encoded_buffer: const u8&,
-        decoded_size:   u64&,
-        decoded_buffer: u8&,
-    ) -> i32;
-}
-
-const BROTLI_INITIAL_OUTPUT = 64;
 const BROTLI_OUTPUT_LIMIT = 67108864;
 
 fn brotli_output_limit() -> i64 {
@@ -56,31 +47,10 @@ fn record_successful_decode(program: const u8[:]) {
 }
 
 fn write_brotli(input: const u8[:]) -> bool {
-    if input.len == 0 { return false; }
     var output: u8[>..] = [];
-    // Start small so the pinned fixture exercises output-buffer growth.
-    let output_limit = brotli_output_limit();
-    var capacity = BROTLI_INITIAL_OUTPUT;
-    if capacity > output_limit { capacity = output_limit; }
-    loop {
-        output.resize(capacity, 0);
-        var output_size = capacity as! u64;
-        let status = BrotliDecoderDecompress(
-            input.len as! u64, input[0], output_size, output[0]);
-        if status == 1 {
-            output.resize(output_size as! i64, 0);
-            write_stdout(output);
-            return true;
-        }
-        if output_size == capacity as! u64 && capacity < output_limit {
-            capacity *= 2;
-            if capacity > output_limit { capacity = output_limit; }
-            continue;
-        }
-        output.resize(output_size as! i64, 0);
-        write_stdout(output);
-        return false;
-    }
+    let success = brotli_decoder::decode(input, output, brotli_output_limit());
+    if output.len > 0 { write_stdout(output); }
+    return success;
 }
 
 fn write_lz4(input: const u8[:]) -> bool {

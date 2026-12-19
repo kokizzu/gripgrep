@@ -38,6 +38,12 @@ if rg -F -q 'liblz4' "$task_tmp/lz4.dynamic"; then
 fi
 printf '%s\n' 'PASS LZ4 adapter has no liblz4 dynamic dependency'
 
+readelf -d "$codec_bin/brotli" > "$task_tmp/brotli.dynamic"
+if rg -F -q -e 'libbrotlidec' -e 'libbrotlicommon' "$task_tmp/brotli.dynamic"; then
+    fail 'pure Goose Brotli adapter still links a Brotli C library'
+fi
+printf '%s\n' 'PASS Brotli adapter has no Brotli C dynamic dependency'
+
 run_codec() {
     local codec="$1"
     shift

@@ -1,0 +1,2 @@
+tests/support/brotli_context_lookup.bin binary
+tests/support/brotli_static_dictionary.bin binary
