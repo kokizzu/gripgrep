@@ -18374,7 +18374,9 @@ fn main() {
         var path: u8[>..] = [];
         let show_filename = pending[pending_index] != 0;
         let depth = pending[pending_index + 1] as i64;
-        let implicit = pending[pending_index + 2] != 0;
+        let queue_kind = pending[pending_index + 2];
+        let implicit = queue_kind != 0;
+        let known_directory = queue_kind == 2;
         var root_device_valid = false;
         var root_device: u64 = 0;
         let header_length = if options.OneFileSystem { 12 } else { 3 };
@@ -18399,7 +18401,7 @@ fn main() {
         if path == "-" {
             if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, false, options.SortKind, sorted_path_order); }
             else { search_stdin(path, show_filename, options, expression, state, output); }
-        } else if is_dir(path) {
+        } else if (implicit && known_directory) || (!implicit && is_dir(path)) {
             if options.OneFileSystem && root_device_valid && !implicit {
                 let device, ok = path_device(path);
                 if !ok {
@@ -18460,7 +18462,7 @@ fn main() {
                 if child_exists && child_allowed {
                     child_pending.push(1);
                     child_pending.push((depth + 1) as u8);
-                    child_pending.push(1);
+                    child_pending.push(if child_is_directory { 2 } else { 1 });
                     if options.OneFileSystem {
                         child_pending.push(if root_device_valid { 1 } else { 0 });
                         for byte_index in 8 {
@@ -18478,7 +18480,7 @@ fn main() {
                 pending = copy(next_pending);
                 pending_index = 0;
             }
-        } else if file_exists(path) {
+        } else if implicit || file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed && file_type_allowed(path, false, options) {
                 if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortKind, sorted_path_order); }

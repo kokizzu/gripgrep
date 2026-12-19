@@ -98,7 +98,7 @@ test-internals:
 	@bash scripts/test-internals.sh
 
 # Application regression tests
-test-directory-enumeration: build
+test-directory-enumeration: build-main
 	@GRIPGREP_TEST_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" bash scripts/test-directory-enumeration.sh
 
 test-search-chunk-boundary: build-main

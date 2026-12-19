@@ -214,6 +214,21 @@ Both 32-bit issues were caught by the test suite. Full paired reports remain
 under `/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-tie-*` and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-reader-postabi-120mb-20261220.md`.
 
+A 2026-12-20 traversal checkpoint stores the already-known file/directory kind
+in the existing pending-path tag. Recursive discovery no longer repeats
+`is_dir` and `file_exists` checks when dequeuing each child. Against `a12aee2`,
+three paired runs over 5,000 ignored and 5,000 visible files reduced Goose
+ignore-walk medians by 19.9%–23.3% (72.453 to 56.903 ms on the sparse run,
+71.636 to 57.406 ms on the dense run, and 70.230 to 53.840 ms on the dense
+repeat). All runs listed the same 5,000 paths as ripgrep. Fixed, regex, and
+context search deltas varied across those paired runs; the trials do not
+establish a scan-throughput improvement. No matcher or file-reading loop was
+changed. Native and i686 test suites, including the new nested traversal,
+explicit-file, and `--one-file-system` parity cases, pass. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-traversal-compact-sparse-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-traversal-compact-dense-20261220.md`,
+and `/home/kyz/.local/state/codex/benchmarks/gripgrep-traversal-compact-dense-repeat-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free

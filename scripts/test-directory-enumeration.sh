@@ -38,3 +38,22 @@ if ! cmp -s "$TASK_TMP/rg" "$TASK_TMP/gg"; then
     while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/gg"
     exit 1
 fi
+
+search_tree="$TASK_TMP/search-discovered-types"
+mkdir -p "$search_tree/nested/deeper" "$search_tree/empty"
+printf 'root needle\nroot skip\n' > "$search_tree/root.txt"
+printf 'nested needle\n' > "$search_tree/nested/child.txt"
+printf 'deep needle\n' > "$search_tree/nested/deeper/leaf.txt"
+search_args=(--threads 1 --sort path --no-heading --line-number -F -- needle)
+run_isolated_rg "${search_args[@]}" "$search_tree" > "$TASK_TMP/rg-search"
+run_isolated_gg "${search_args[@]}" "$search_tree" > "$TASK_TMP/gg-search"
+diff -u "$TASK_TMP/rg-search" "$TASK_TMP/gg-search"
+
+onefs_args=(--threads 1 --sort path --one-file-system --no-heading --line-number -F -- needle)
+run_isolated_rg "${onefs_args[@]}" "$search_tree" > "$TASK_TMP/rg-onefs"
+run_isolated_gg "${onefs_args[@]}" "$search_tree" > "$TASK_TMP/gg-onefs"
+diff -u "$TASK_TMP/rg-onefs" "$TASK_TMP/gg-onefs"
+
+run_isolated_rg "${search_args[@]}" "$search_tree/root.txt" > "$TASK_TMP/rg-explicit"
+run_isolated_gg "${search_args[@]}" "$search_tree/root.txt" > "$TASK_TMP/gg-explicit"
+diff -u "$TASK_TMP/rg-explicit" "$TASK_TMP/gg-explicit"
