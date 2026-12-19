@@ -327,7 +327,7 @@ $gg_regex_vs_rg the rg median and $gg_regex_vs_grep the GNU grep median.
 The automatic \`-j$DEFAULT_THREADS\` median was $gg_fixed_default_vs_parallel
 the \`-j$THREADS\` median for fixed search and
 $gg_regex_default_vs_parallel for regex search, so the automatic count
-did not select the fastest setting on this 24-file workload.
+did not select the fastest setting on this ${FILES}-file workload.
 These figures show the measured scaling on this workload and host; they do not
 predict speedup for other file sizes, storage, or CPU counts. In context mode,
 the \`-j$THREADS\` request used the sequential fallback and took $gg_context_vs_rg

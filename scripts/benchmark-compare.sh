@@ -3,6 +3,11 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
+BENCH_THREADS=${BENCH_THREADS:-4}
+BENCH_FILES=${BENCH_FILES:-24}
+BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
+REPORT=${BENCH_REPORT:-"$ROOT/BENCHMARK.md"}
+if [[ "$REPORT" != /* ]]; then REPORT="$ROOT/$REPORT"; fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-bench-compare.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
@@ -14,8 +19,10 @@ if ! git -C "$ROOT" diff --quiet HEAD -- src/gripgrep.goose; then
     CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted Goose source changes"
 fi
 [[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
-if [[ -f "$ROOT/BENCHMARK.md" ]]; then
-    sed -n '/^## Earlier performance follow-ups$/,$p' "$ROOT/BENCHMARK.md" > "$TASK_TMP/earlier-performance.md"
+EARLIER_REPORT=$REPORT
+if [[ ! -f "$EARLIER_REPORT" ]]; then EARLIER_REPORT="$ROOT/BENCHMARK.md"; fi
+if [[ -f "$EARLIER_REPORT" ]]; then
+    sed -n '/^## Earlier performance follow-ups$/,$p' "$EARLIER_REPORT" > "$TASK_TMP/earlier-performance.md"
 fi
 mkdir -p "$TASK_TMP/baseline"
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
@@ -99,7 +106,9 @@ run_benchmark() {
     local label="$1" binary="$2" source="$3" report="$4"
     local log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark BENCH_BINARY="$binary" BENCH_REPORT="$report" \
-        BENCH_SOURCE_COMMIT="$source" > "$log" 2>&1; then
+        BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
+        BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
+        > "$log" 2>&1; then
         cat "$log" >&2
         return 1
     fi
@@ -145,7 +154,8 @@ for round in 1 2 3; do
     done
 done
 
-cat "${current_report}" > "$ROOT/BENCHMARK.md"
+mkdir -p "$(dirname "$REPORT")"
+cat "${current_report}" > "$REPORT"
 baseline_fixed_median=$(median_of_three "${baseline_fixed[1]}" "${baseline_fixed[2]}" "${baseline_fixed[3]}")
 current_fixed_median=$(median_of_three "${current_fixed[1]}" "${current_fixed[2]}" "${current_fixed[3]}")
 baseline_regex_median=$(median_of_three "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}")
@@ -189,7 +199,7 @@ context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$curr
     printf '\nThe comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text. '
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'
-} >> "$ROOT/BENCHMARK.md"
+} >> "$REPORT"
 
 {
     printf '\n## Ignore-walk comparison\n\n'
@@ -203,11 +213,11 @@ context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$curr
     printf '| ripgrep | %s | %s |\n' "$rg_ignore_ms" "$rg_ignore_range"
     printf '\nThe Goose working-tree change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.\n' \
         "$ignore_delta_pct"
-} >> "$ROOT/BENCHMARK.md"
+} >> "$REPORT"
 
 if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
-    printf '\n' >> "$ROOT/BENCHMARK.md"
-    cat "$TASK_TMP/earlier-performance.md" >> "$ROOT/BENCHMARK.md"
+    printf '\n' >> "$REPORT"
+    cat "$TASK_TMP/earlier-performance.md" >> "$REPORT"
 fi
 
 printf 'Baseline %s vs working tree; per-round medians (ms):\n' "$BASELINE_LABEL"
@@ -222,4 +232,4 @@ printf '  context: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${current_context[1]}" "${current_context[2]}" "${current_context[3]}"
 printf '  ignore walk: Goose baseline %s ms; working tree %s ms (%s); rg %s ms\n' \
     "$baseline_ignore_ms" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
-printf 'Benchmark report written to %s\n' "$ROOT/BENCHMARK.md"
+printf 'Benchmark report written to %s\n' "$REPORT"
