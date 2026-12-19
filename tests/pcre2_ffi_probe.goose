@@ -98,18 +98,99 @@ fn require_literal_parity(
         print(str("PCRE2 API probe failed: native literal ", id, " did not compile\n"));
         exit(1);
     }
+    let goose_handle = pcre2_goose::compile_literal(pattern, caseless);
+    if goose_handle == 0 {
+        print(str("PCRE2 API probe failed: Goose literal ", id, " did not compile\n"));
+        pcre2::close(handle);
+        exit(1);
+    }
     var expected: i64[2] = [-1, -1];
     var actual:   i64[2] = [-1, -1];
     let expected_status = pcre2::find(handle, text, start_offset, expected);
-    let actual_status = pcre2_goose::find_literal(pattern, text, start_offset, caseless, actual);
+    let actual_status = pcre2_goose::find(goose_handle, text, start_offset, actual);
     if actual_status != expected_status || actual[0] != expected[0] || actual[1] != expected[1] {
         print(str("PCRE2 API probe failed: Goose literal ", id, " status=", actual_status,
             " offsets=", actual[0], "..", actual[1], " expected=", expected_status,
             " ", expected[0], "..", expected[1], "\n"));
+        pcre2_goose::close(goose_handle);
         pcre2::close(handle);
         exit(1);
     }
+    pcre2_goose::close(goose_handle);
     pcre2::close(handle);
+}
+
+fn require_compiled_literal_reuse() {
+    var error_output: u8[1024] = [0; 1024];
+    let reference = pcre2::compile("aa", 64, error_output);
+    let candidate = pcre2_goose::compile_literal("aa", false);
+    if reference == 0 || candidate == 0 {
+        print("PCRE2 API probe failed: reusable literal did not compile\n");
+        if reference != 0 { pcre2::close(reference); }
+        if candidate != 0 { pcre2_goose::close(candidate); }
+        exit(1);
+    }
+    let text = "zaa-aa";
+    var offsets: i64[4] = [0, 2, 4, 6];
+    for index in offsets.len {
+        var expected: i64[2] = [-1, -1];
+        var actual:   i64[2] = [-1, -1];
+        let expected_status = pcre2::find(reference, text, offsets[index], expected);
+        let actual_status = pcre2_goose::find(candidate, text, offsets[index], actual);
+        if actual_status != expected_status || actual[0] != expected[0] || actual[1] != expected[1] {
+            print(str("PCRE2 API probe failed: compiled literal reuse at offset ", offsets[index], "\n"));
+            pcre2_goose::close(candidate);
+            pcre2::close(reference);
+            exit(1);
+        }
+    }
+    pcre2_goose::close(candidate);
+    pcre2::close(reference);
+}
+
+fn require_literal_close_and_slot_limit() {
+    let closed = pcre2_goose::compile_literal("a", false);
+    if closed == 0 {
+        print("PCRE2 API probe failed: Goose literal did not allocate a slot\n");
+        exit(1);
+    }
+    pcre2_goose::close(closed);
+    var closed_output: i64[2] = [-1, -1];
+    if pcre2_goose::find(closed, "a", 0, closed_output) != -34
+        || closed_output[0] != -1 || closed_output[1] != -1 {
+        print("PCRE2 API probe failed: closed Goose literal remained usable\n");
+        exit(1);
+    }
+
+    var error_output:      u8[1024] = [0; 1024];
+    var reference_handles: i64[>..] = [];
+    var goose_handles:     i64[>..] = [];
+    for index in 256 {
+        let reference = pcre2::compile("x", 64, error_output);
+        let candidate = pcre2_goose::compile_literal("x", false);
+        if reference == 0 || candidate == 0 {
+            print(str("PCRE2 API probe failed: matcher slot allocation at ", index, "\n"));
+            if reference != 0 { pcre2::close(reference); }
+            if candidate != 0 { pcre2_goose::close(candidate); }
+            for prior in reference_handles.len { pcre2::close(reference_handles[prior]); }
+            for prior in goose_handles.len { pcre2_goose::close(goose_handles[prior]); }
+            exit(1);
+        }
+        reference_handles.push(reference);
+        goose_handles.push(candidate);
+    }
+    let reference_overflow = pcre2::compile("x", 64, error_output);
+    let goose_overflow = pcre2_goose::compile_literal("x", false);
+    if reference_overflow != 0 || goose_overflow != 0 {
+        print("PCRE2 API probe failed: matcher slot overflow behavior differed\n");
+        if reference_overflow != 0 { pcre2::close(reference_overflow); }
+        if goose_overflow != 0 { pcre2_goose::close(goose_overflow); }
+        for index in reference_handles.len { pcre2::close(reference_handles[index]); }
+        for index in goose_handles.len { pcre2_goose::close(goose_handles[index]); }
+        exit(1);
+    }
+    for index in reference_handles.len { pcre2::close(reference_handles[index]); }
+    for index in goose_handles.len { pcre2_goose::close(goose_handles[index]); }
 }
 
 fn main() {
@@ -226,6 +307,8 @@ fn main() {
     var binary_literal: u8[>..] = [0xff, 'a'];
     var binary_text:    u8[>..] = ['x', 0xff, 'a', 'y'];
     require_literal_parity("arbitrary byte pattern", binary_literal, binary_text, 0, false);
+    require_compiled_literal_reuse();
+    require_literal_close_and_slot_limit();
 
-    print("PCRE2 Goose API probe passed (33 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (39 semantic cases).\n");
 }

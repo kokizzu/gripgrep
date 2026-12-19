@@ -3,6 +3,13 @@ namespace pcre2_goose;
 import std;
 
 const ERROR_BADOPTION = -34;
+const MATCHER_SLOTS = 256;
+const MAX_LITERAL_PATTERN = 1024;
+
+var LITERAL_PATTERNS: u8[262144] = [0; 262144];
+var LITERAL_LENGTHS:  i64[256]   = [0; 256];
+var LITERAL_CASELESS: u8[256]    = [0; 256];
+var LITERAL_USED:     u8[256]    = [0; 256];
 
 fn ascii_lower(value: u8) -> u8 {
     if value >= 'A' && value <= 'Z' { return (value as i64 + 32) as u8; }
@@ -39,4 +46,45 @@ fn find_literal(
         candidate += 1;
     }
     return 0;
+}
+
+// Compiles a byte-exact literal into a reusable immutable matcher slot.
+// A zero handle means the pattern exceeds this first slice's bounded storage.
+fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
+    if pattern.len > MAX_LITERAL_PATTERN { return 0; }
+    for index in MATCHER_SLOTS {
+        if LITERAL_USED[index] != 0 { continue; }
+        let base = index * MAX_LITERAL_PATTERN;
+        for offset in pattern.len { LITERAL_PATTERNS[base + offset] = pattern[offset]; }
+        LITERAL_LENGTHS[index] = pattern.len;
+        LITERAL_CASELESS[index] = if caseless { 1 } else { 0 };
+        LITERAL_USED[index] = 1;
+        return index + 1;
+    }
+    return 0;
+}
+
+// Finds the first match with PCRE2-compatible byte offsets.
+fn find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i64 {
+    output[0] = -1;
+    output[1] = -1;
+    if handle <= 0 || handle > MATCHER_SLOTS { return ERROR_BADOPTION; }
+    let index = handle - 1;
+    if LITERAL_USED[index] == 0 { return ERROR_BADOPTION; }
+    let length = LITERAL_LENGTHS[index];
+    let base = index * MAX_LITERAL_PATTERN;
+    return find_literal(LITERAL_PATTERNS[base..base + length], text, start_offset,
+        LITERAL_CASELESS[index] != 0, output);
+}
+
+// Releases a matcher slot. Call only after all searches using the handle end.
+fn close(handle: i64) {
+    if handle <= 0 || handle > MATCHER_SLOTS { return; }
+    let index = handle - 1;
+    if LITERAL_USED[index] == 0 { return; }
+    let base = index * MAX_LITERAL_PATTERN;
+    for offset in MAX_LITERAL_PATTERN { LITERAL_PATTERNS[base + offset] = 0; }
+    LITERAL_LENGTHS[index] = 0;
+    LITERAL_CASELESS[index] = 0;
+    LITERAL_USED[index] = 0;
 }
