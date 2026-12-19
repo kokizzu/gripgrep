@@ -141,6 +141,39 @@ fn require_plain_literal_support(id: const u8[:], pattern: const u8[:], expected
     }
 }
 
+fn require_ascii_pattern_parity(
+    id: const u8[:], pattern: const u8[:], text: const u8[:], start_offset: i64, caseless: bool,
+) {
+    var error_output: u8[1024] = [0; 1024];
+    var flags:        i64      = 0;
+    if caseless { flags |= 1; }
+    let reference = pcre2::compile(pattern, flags, error_output);
+    if reference == 0 {
+        print(str("PCRE2 API probe failed: reference pattern ", id, " did not compile\n"));
+        exit(1);
+    }
+    let candidate = pcre2_goose::compile_ascii_literal_pattern(pattern, caseless);
+    if candidate == 0 {
+        print(str("PCRE2 API probe failed: Goose ASCII pattern ", id, " did not compile\n"));
+        pcre2::close(reference);
+        exit(1);
+    }
+    var expected: i64[2] = [-1, -1];
+    var actual:   i64[2] = [-1, -1];
+    let expected_status = pcre2::find(reference, text, start_offset, expected);
+    let actual_status = pcre2_goose::find(candidate, text, start_offset, actual);
+    if actual_status != expected_status || actual[0] != expected[0] || actual[1] != expected[1] {
+        print(str("PCRE2 API probe failed: Goose ASCII pattern ", id, " status=", actual_status,
+            " offsets=", actual[0], "..", actual[1], " expected=", expected_status,
+            " ", expected[0], "..", expected[1], "\n"));
+        pcre2_goose::close(candidate);
+        pcre2::close(reference);
+        exit(1);
+    }
+    pcre2_goose::close(candidate);
+    pcre2::close(reference);
+}
+
 fn require_compiled_literal_reuse() {
     var error_output: u8[1024] = [0; 1024];
     let reference = pcre2::compile("aa", 64, error_output);
@@ -416,10 +449,25 @@ fn main() {
     var binary_literal: u8[>..] = [0xff, 'a'];
     var binary_text:    u8[>..] = ['x', 0xff, 'a', 'y'];
     require_literal_parity("arbitrary byte pattern", binary_literal, binary_text, 0, false);
+    require_ascii_pattern_parity("escaped dot", "\\.", "x.y", 0, false);
+    require_ascii_pattern_parity("escaped plus", "\\+", "x+y", 0, false);
+    require_ascii_pattern_parity("escaped star", "\\*", "x*y", 0, false);
+    require_ascii_pattern_parity("escaped braces", "\\{\\}", "x{}y", 0, false);
+    require_ascii_pattern_parity("escaped brackets", "\\[x\\]", "x[x]y", 0, false);
+    require_ascii_pattern_parity("escaped parentheses", "\\(x\\)", "x(x)y", 0, false);
+    require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
+    require_ascii_pattern_parity("escaped backslash", "\\\\", "x\\y", 0, false);
+    require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
+    require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
+    require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
+    require_ascii_pattern_parity("hex caseless", "\\x41", "xay", 0, true);
+    require_ascii_pattern_parity("start offset", "\\.", "x.x.", 2, false);
+    require_ascii_pattern_parity("no match", "\\.", "xyz", 0, false);
+    require_ascii_pattern_parity("bad start offset", "\\.", "x.y", 4, false);
     require_compiled_literal_reuse();
     require_literal_close_and_slot_limit();
 
-    // The CLI may bypass native PCRE2 only for literal-only ASCII patterns.
+    // The CLI may bypass native PCRE2 only for the tested ASCII literal subset.
     require_plain_literal_support("plain word", "foo", true);
     require_plain_literal_support("hyphen", "alpha-beta", true);
     require_plain_literal_support("punctuation and spaces", "one:two;three, four", true);
@@ -428,6 +476,18 @@ fn main() {
     require_plain_literal_support("ampersand", "a&b", true);
     require_plain_literal_support("equals", "a=b", true);
     require_plain_literal_support("apostrophe", "quoted's", true);
+    require_plain_literal_support("escaped dot literal", "\\.", true);
+    require_plain_literal_support("escaped plus literal", "\\+", true);
+    require_plain_literal_support("escaped backslash literal", "\\\\", true);
+    require_plain_literal_support("ASCII hex escape", "\\x41", true);
+    require_plain_literal_support("mixed hex and raw ASCII", "literal\\x2Ebar", true);
+    require_plain_literal_support("character class escape", "\\d", false);
+    require_plain_literal_support("braced hex escape", "\\x{41}", false);
+    require_plain_literal_support("control-byte hex escape", "\\x0A", false);
+    require_plain_literal_support("short hex escape", "\\x4", false);
+    require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
+    require_plain_literal_support("DEL hex escape", "\\x7F", false);
+    require_plain_literal_support("invalid hex escape", "\\xGG", false);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
     require_plain_literal_support("end anchor", "$", false);
@@ -454,7 +514,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (68 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (95 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

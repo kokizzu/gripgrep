@@ -16,21 +16,64 @@ fn ascii_lower(value: u8) -> u8 {
     return value;
 }
 
-// Returns whether a PCRE2 pattern is an ASCII literal with no regex syntax.
-// This deliberately accepts a small subset so the CLI can avoid its native
-// PCRE2 adapter without changing behavior for less-trivial expressions.
-fn supports_plain_literal(pattern: const u8[:]) -> bool {
-    if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN { return false; }
-    for value in pattern {
-        if value < 0x20 || value > 0x7e { return false; }
-        if value == '.' || value == '^' || value == '$' || value == '*'
-            || value == '+' || value == '?' || value == '{' || value == '}'
-            || value == '[' || value == ']' || value == '(' || value == ')'
-            || value == '|' || value == '\\' {
-            return false;
+fn regex_metacharacter(value: u8) -> bool {
+    return value == '.' || value == '^' || value == '$' || value == '*'
+        || value == '+' || value == '?' || value == '{' || value == '}'
+        || value == '[' || value == ']' || value == '(' || value == ')'
+        || value == '|' || value == '\\';
+}
+
+fn ascii_hex_value(value: u8) -> i64 {
+    if value >= '0' && value <= '9' { return value as i64 - '0'; }
+    if value >= 'a' && value <= 'f' { return value as i64 - 'a' + 10; }
+    if value >= 'A' && value <= 'F' { return value as i64 - 'A' + 10; }
+    return -1;
+}
+
+// Decodes the Rust reference parser's ASCII literal subset: escaped PCRE2
+// metacharacters and exactly two hexadecimal digits after \x. Incomplete,
+// non-ASCII, control-byte, and semantic escapes remain on native PCRE2.
+fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
+    if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
+    var input_index = 0;
+    var output_length = 0;
+    while input_index < pattern.len {
+        if output_length >= MAX_LITERAL_PATTERN { return 0; }
+        let value = pattern[input_index];
+        if value == '\\' {
+            if input_index + 1 >= pattern.len { return 0; }
+            let escaped = pattern[input_index + 1];
+            if escaped == 'x' {
+                if input_index + 3 >= pattern.len { return 0; }
+                let high = ascii_hex_value(pattern[input_index + 2]);
+                let low = ascii_hex_value(pattern[input_index + 3]);
+                if high < 0 || low < 0 { return 0; }
+                let decoded = high * 16 + low;
+                if decoded < 0x20 || decoded > 0x7e { return 0; }
+                output[output_length] = decoded as u8;
+                output_length += 1;
+                input_index += 4;
+                continue;
+            }
+            if !regex_metacharacter(escaped) { return 0; }
+            output[output_length] = escaped;
+            output_length += 1;
+            input_index += 2;
+        } else {
+            if value < 0x20 || value > 0x7e || regex_metacharacter(value) { return 0; }
+            output[output_length] = value;
+            output_length += 1;
+            input_index += 1;
         }
     }
-    return true;
+    return output_length;
+}
+
+// Returns whether a PCRE2 pattern can be decoded to one printable ASCII
+// literal without interpreting regex operators.
+fn supports_plain_literal(pattern: const u8[:]) -> bool {
+    var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
+    return decode_ascii_literal_pattern(pattern, decoded) > 0;
 }
 
 // Searches a byte subject for the first occurrence of a literal PCRE2 pattern.
@@ -79,6 +122,14 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
         return index + 1;
     }
     return 0;
+}
+
+// Compiles the supported ASCII literal-regex subset into a reusable matcher.
+fn compile_ascii_literal_pattern(pattern: const u8[:], caseless: bool) -> i64 {
+    var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
+    let length = decode_ascii_literal_pattern(pattern, decoded);
+    if length <= 0 { return 0; }
+    return compile_literal(decoded[..length], caseless);
 }
 
 // Finds the first match with PCRE2-compatible byte offsets.

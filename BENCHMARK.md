@@ -144,11 +144,12 @@ point for future benchmark runs.
 
 ## PCRE2 plain-literal Goose route
 
-Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The new C-free
-CLI path accepts only a single printable-ASCII literal with no PCRE2 operators
-and no case, word, line, replacement, multiline, or CRLF mode. Its output was
-compared with ripgrep PCRE2 on the same 24-file, 600000-line, 11990520-byte
-corpus. Seven warm-cache samples alternated order; both tools used one thread.
+Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
+CLI path at that time accepted only a single printable-ASCII literal with no
+PCRE2 operators and no case, word, line, replacement, multiline, or CRLF mode.
+Its output was compared with ripgrep PCRE2 on the same 24-file, 600000-line,
+11990520-byte corpus. Seven warm-cache samples alternated order; both tools
+used one thread.
 
 | Tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
@@ -169,3 +170,10 @@ native-wrapper time). That microbenchmark isolates matcher calls and does not
 represent filesystem or CLI costs; it does not erase the end-to-end gap above.
 The native adapter remains the fallback for all unsupported patterns and
 options, so this checkpoint does not remove the PCRE2 C library requirement.
+
+On 2026-12-19, the Goose route was extended to escaped regex metacharacters and
+two-digit \xHH escapes that decode to printable ASCII. The 95-case API probe
+and 11 CLI output comparisons pass; 12 unsupported CLI forms still verify the
+native-helper fallback. These escapes are decoded once when compiling the
+pattern, so the recorded search-loop benchmark above still measures the same
+Goose byte matcher.

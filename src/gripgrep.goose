@@ -9805,7 +9805,9 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
     }
     if options.RegexEngine == REGEX_ENGINE_PCRE2 {
         if pcre2_goose_options_supported(options) {
-            options.Pcre2GooseHandle = pcre2_goose::compile_literal(pcre2_goose_pattern(options), false);
+            options.Pcre2GooseHandle = pcre2_goose::compile_ascii_literal_pattern(
+                pcre2_goose_pattern(options), false,
+            );
             if options.Pcre2GooseHandle != 0 {
                 options.MultilineAnchors = false;
                 return regex::nothing();

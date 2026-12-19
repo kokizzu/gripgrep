@@ -23,9 +23,11 @@ To choose another binary path, use `make build OUT=/path/to/gg`. The full build
 places optional PCRE2 helper executables beside the main binary; keep those
 three files together when moving an installation. `make build-main` builds
 only the primary binary, which starts even when PCRE2 is absent. A single
-printable-ASCII literal selected with `-P` uses the Goose byte matcher
-directly; other PCRE2 patterns and modes still use the helper when
-`libpcre2-8.so.0` or the unversioned `.so` is available.
+printable-ASCII literal pattern selected with `-P` uses the Goose byte matcher
+directly. This includes raw literal text, escaped regex metacharacters, and
+two-digit \xHH escapes whose values are printable ASCII; other PCRE2 patterns
+and modes still use the helper when `libpcre2-8.so.0` or the unversioned `.so`
+is available.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
@@ -38,8 +40,9 @@ backend requirement, not unconverted gripgrep code. Goose's embedded TinyCC
 programs that create threads, and gripgrep supports threaded searches.
 
 The process and Linux filesystem adapters are Goose code that call POSIX/Linux
-APIs through FFI. The Goose byte matcher handles only simple ASCII literals;
-`libpcre2-8` remains an optional runtime dependency for the other PCRE2 behavior.
+APIs through FFI. The Goose byte matcher handles one printable-ASCII literal
+pattern, including escaped regex metacharacters and printable two-digit \xHH
+escapes; `libpcre2-8` remains an optional runtime dependency for other PCRE2 behavior.
 The built-in Goose regex module follows Rust's `regex` syntax, which does not
 support look-around or backreferences. Removing `libpcre2-8` before a Goose
 engine covers those remaining PCRE2 forms would break `-P` and auto-hybrid
@@ -158,8 +161,9 @@ independently. Neither codec library is a `gg` runtime dependency.
   Dot-all only applies while multiline search is enabled. `--crlf` and
   `--no-crlf` control CRLF handling.
 - `-P` / `--pcre2` selects PCRE2-compatible matching; a single printable-ASCII
-  literal uses the Goose matcher, while other PCRE2 forms use `libpcre2-8` when
-  installed;
+  literal pattern, including escaped metacharacters and printable \xHH
+  escapes, uses the Goose matcher, while other PCRE2 forms use `libpcre2-8`
+  when installed;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. `--no-pcre2` resets to the default engine,
   and a later `--engine` selection takes precedence. `--pcre2-version` prints

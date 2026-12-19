@@ -11,7 +11,7 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-goose-cli.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 cp -- "$binary" "$TASK_TMP/gg"
-printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\n' > "$TASK_TMP/valid.txt"
+printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\n' > "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
@@ -35,6 +35,11 @@ compare_with_ripgrep 'separate --engine form on invalid UTF-8 input' foo invalid
 compare_with_ripgrep 'long --regexp form' alpha-beta valid.txt --pcre2 --regexp alpha-beta
 compare_with_ripgrep '--regexp= form with punctuation literals' 'one:two;three, four' valid.txt --engine=pcre2 '--regexp=one:two;three, four'
 compare_with_ripgrep 'short -e form with path punctuation literals' 'path/to_file#tag=100%@host' valid.txt -P -e 'path/to_file#tag=100%@host'
+compare_with_ripgrep 'escaped dot literal' '\.' valid.txt -P '\.'
+compare_with_ripgrep 'escaped plus literal' '\+' valid.txt -P '\+'
+compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
+compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
+compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 
 assert_uses_fallback() {
     local description="$1"
@@ -61,5 +66,9 @@ assert_uses_fallback 'replacement mode' -P -r bar foo
 assert_uses_fallback 'multiline mode' -P -U foo
 assert_uses_fallback 'pattern files' -P -f "$TASK_TMP/patterns.txt"
 assert_uses_fallback 'multiple patterns' -P -e foo -e bar
+assert_uses_fallback 'character class escape' -P '\d'
+assert_uses_fallback 'braced hex escape' -P '\x{41}'
+assert_uses_fallback 'control-byte hex escape' -P '\x0A'
+assert_uses_fallback 'short hex escape' -P '\x4'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (6 literal cases; 8 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (11 literal cases; 12 unsupported forms retained helper fallback; no helper copied).'
