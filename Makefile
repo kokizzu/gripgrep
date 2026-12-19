@@ -6,7 +6,7 @@
 help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg and optional PCRE2 helpers' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make test-internals Run internal Goose unit tests ported from ripgrep' '  make clean-test-internal-scratch TASK_TMP=/tmp/... Remove a reviewed empty test scratch directory' '  make test-parallel-search  Check parallel search behavior and output' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-pcre2-integration-test Run all upstream integration cases with PCRE2 enabled' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-pcre2-integration-32-test Run the 32-bit-only PCRE2 integration case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-pcre2-helper  Check optional Goose PCRE2 helper dispatch and both sonames'
-	@printf '%s\n' '  make test-pcre2-api  Check Goose PCRE2 compile, match, and capture FFI'
+	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'
 	@printf '%s\n' '  make test-brotli-decoder  Run Goose Brotli decoder and Huffman tests'
@@ -108,6 +108,8 @@ test-upstream-matrix:
 
 format:
 	@bash scripts/gripgrep.sh goose format src/gripgrep.goose
+	@bash scripts/gripgrep.sh goose format src/pcre2_goose.goose
+	@bash scripts/gripgrep.sh goose format tests/pcre2_ffi_probe.goose
 	@bash scripts/gripgrep.sh goose format tests/support/decompress_tool.goose
 	@bash scripts/gripgrep.sh goose format tests/support/lz4_frame.goose
 	@bash scripts/gripgrep.sh goose format tests/support/lz4_frame_tests.goose
@@ -119,6 +121,8 @@ format:
 
 format-check:
 	@bash scripts/gripgrep.sh goose format --check src/gripgrep.goose
+	@bash scripts/gripgrep.sh goose format --check src/pcre2_goose.goose
+	@bash scripts/gripgrep.sh goose format --check tests/pcre2_ffi_probe.goose
 	@bash scripts/gripgrep.sh goose format --check tests/support/decompress_tool.goose
 	@bash scripts/gripgrep.sh goose format --check tests/support/lz4_frame.goose
 	@bash scripts/gripgrep.sh goose format --check tests/support/lz4_frame_tests.goose

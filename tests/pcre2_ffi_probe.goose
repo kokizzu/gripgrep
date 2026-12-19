@@ -1,5 +1,6 @@
 import std;
 import .pcre2;
+import .pcre2_goose;
 
 extern "libc.so.6" {
     fn pcre2_probe_memcmp(left: const u8&, right: const u8&, length: u64) -> i32 = "memcmp";
@@ -22,7 +23,7 @@ fn require_match(id: const u8[:], handle: i64, text: const u8[:], expected_start
 }
 
 fn require_match_case(
-    id: const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
+    id:           const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
     start_offset: i64, expected_status: i64, expected_start: i64, expected_end: i64,
 ) {
     var error_output: u8[1024] = [0; 1024];
@@ -43,7 +44,7 @@ fn require_match_case(
 }
 
 fn require_capture_case(
-    id: const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
+    id:       const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
     expected: const i64[:], expected_count: i64,
 ) {
     var error_output: u8[1024] = [0; 1024];
@@ -85,6 +86,32 @@ fn require_compile_error_offset(id: const u8[:], pattern: const u8[:], expected_
     }
 }
 
+fn require_literal_parity(
+    id:           const u8[:], pattern: const u8[:], text: const u8[:],
+    start_offset: i64, caseless: bool,
+) {
+    var error_output: u8[1024] = [0; 1024];
+    var flags:        i64      = 64;
+    if caseless { flags |= 1; }
+    let handle = pcre2::compile(pattern, flags, error_output);
+    if handle == 0 {
+        print(str("PCRE2 API probe failed: native literal ", id, " did not compile\n"));
+        exit(1);
+    }
+    var expected: i64[2] = [-1, -1];
+    var actual:   i64[2] = [-1, -1];
+    let expected_status = pcre2::find(handle, text, start_offset, expected);
+    let actual_status = pcre2_goose::find_literal(pattern, text, start_offset, caseless, actual);
+    if actual_status != expected_status || actual[0] != expected[0] || actual[1] != expected[1] {
+        print(str("PCRE2 API probe failed: Goose literal ", id, " status=", actual_status,
+            " offsets=", actual[0], "..", actual[1], " expected=", expected_status,
+            " ", expected[0], "..", expected[1], "\n"));
+        pcre2::close(handle);
+        exit(1);
+    }
+    pcre2::close(handle);
+}
+
 fn main() {
     if pcre2::available() != 1 {
         print("PCRE2 FFI probe failed: helper did not report PCRE2 available\n");
@@ -97,7 +124,7 @@ fn main() {
         print("PCRE2 FFI probe failed: byte reference did not reach C intact\n");
         exit(1);
     }
-    var direct_error_code: i32 = 0;
+    var direct_error_code:   i32 = 0;
     var direct_error_offset: u64 = 0;
     let direct_code = pcre2_probe_compile("foo"[0], 3, 0, direct_error_code, direct_error_offset, 0);
     let direct_data = pcre2_probe_match_data(direct_code, 0);
@@ -109,7 +136,7 @@ fn main() {
     pcre2_probe_match_data_free(direct_data);
     pcre2_probe_code_free(direct_code);
 
-    var api_error_code: i32 = 0;
+    var api_error_code:   i32 = 0;
     var api_error_offset: i64 = 0;
     let api_code = pcre2::api_compile("foo"[0], 3, 0, api_error_code, api_error_offset, 0);
     let api_data = pcre2::api_match_data_create(api_code);
@@ -184,5 +211,21 @@ fn main() {
     require_capture_case("nested capture offsets", "((ab)c)", 0, "zabc!", [1, 4, 1, 4, 1, 3], 3);
     require_compile_error_offset("unclosed group diagnostic", "(", "PCRE2 compilation failed at offset 1:");
 
-    print("PCRE2 Goose API probe passed (21 semantic cases).\n");
+    // Differential checks for the first C-free Goose engine slice.
+    require_literal_parity("metacharacters stay literal", "a.b", "xa.by", 0, false);
+    require_literal_parity("find after earlier occurrence", "aa", "zaa-aa", 4, false);
+    require_literal_parity("empty literal at offset", "", "abc", 2, false);
+    require_literal_parity("empty subject and pattern", "", "", 0, false);
+    require_literal_parity("empty literal at end", "", "abc", 3, false);
+    require_literal_parity("no match", "xyz", "abc", 0, false);
+    require_literal_parity("pattern longer than remaining subject", "abcd", "abc", 0, false);
+    require_literal_parity("overlapping occurrences choose first", "aba", "ababa", 0, false);
+    require_literal_parity("ASCII caseless", "FOO", "xfoo!", 0, true);
+    require_literal_parity("bad start offset", "a", "abc", 4, false);
+    require_literal_parity("negative start offset", "a", "abc", -1, false);
+    var binary_literal: u8[>..] = [0xff, 'a'];
+    var binary_text:    u8[>..] = ['x', 0xff, 'a', 'y'];
+    require_literal_parity("arbitrary byte pattern", binary_literal, binary_text, 0, false);
+
+    print("PCRE2 Goose API probe passed (33 semantic cases).\n");
 }
