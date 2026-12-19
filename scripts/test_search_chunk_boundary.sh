@@ -56,6 +56,36 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-buffered.out" "$TASK_TMP/gg-fast.out"
 done
 
+# Without line numbers or context, ordinary search only needs to visit matched
+# records. Keep these characterizations for the sparse-match path and its
+# buffered fallback, including one record split across the 1 MiB read edge.
+sparse_fixture="$TASK_TMP/sparse-matches.txt"
+printf 'skip\nneedle one needle two\nmiss\nlast needle' > "$sparse_fixture"
+for engine in fixed regex; do
+    mode=()
+    pattern=needle
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    else
+        pattern='needle|target-[0-9]{2}'
+    fi
+    rg --no-heading "${mode[@]}" -- "$pattern" "$sparse_fixture" > "$TASK_TMP/rg-sparse.out"
+    "$binary" --no-heading "${mode[@]}" -- "$pattern" "$sparse_fixture" \
+        > "$TASK_TMP/gg-sparse.out"
+    "$binary" --line-buffered --no-heading "${mode[@]}" -- "$pattern" "$sparse_fixture" \
+        > "$TASK_TMP/gg-sparse-buffered.out"
+    diff -u "$TASK_TMP/rg-sparse.out" "$TASK_TMP/gg-sparse.out"
+    diff -u "$TASK_TMP/gg-sparse-buffered.out" "$TASK_TMP/gg-sparse.out"
+
+    rg --no-heading "${mode[@]}" -- "$pattern" "$fixture" > "$TASK_TMP/rg-sparse-boundary.out"
+    "$binary" --no-heading "${mode[@]}" -- "$pattern" "$fixture" \
+        > "$TASK_TMP/gg-sparse-boundary.out"
+    "$binary" --line-buffered --no-heading "${mode[@]}" -- "$pattern" "$fixture" \
+        > "$TASK_TMP/gg-sparse-boundary-buffered.out"
+    diff -u "$TASK_TMP/rg-sparse-boundary.out" "$TASK_TMP/gg-sparse-boundary.out"
+    diff -u "$TASK_TMP/gg-sparse-boundary-buffered.out" "$TASK_TMP/gg-sparse-boundary.out"
+done
+
 null_fixture="$TASK_TMP/null-data.bin"
 printf 'before\0needle\0after\0' > "$null_fixture"
 for engine in fixed regex; do
