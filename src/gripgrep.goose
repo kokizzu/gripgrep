@@ -4960,6 +4960,8 @@ root struct ContextState {
     BeforeNumbers:     i64[>..] = [],
     BeforeNumberStart: i64      = 0,
     BeforeOffsets:     i64[>..] = [],
+    BeforeOneNumber:   i64      = 0,
+    BeforeOneOffset:   i64      = 0,
     AfterUntil:        i64      = 0,
     LastPrinted:       i64      = 0,
     PrintedAny:        bool     = false,
@@ -12048,10 +12050,8 @@ fn remember_context_line(
         context.BeforeText.resize(0, 0);
         context.BeforeText.append(text);
         context.BeforeText.push(record_terminator(options));
-        context.BeforeNumbers.resize(0, 0);
-        context.BeforeNumbers.push(line_number);
-        context.BeforeOffsets.resize(0, 0);
-        context.BeforeOffsets.push(absolute_offset);
+        context.BeforeOneNumber = line_number;
+        context.BeforeOneOffset = absolute_offset;
         context.BeforeTextStart = 0;
         context.BeforeNumberStart = 0;
         return;
@@ -12089,6 +12089,26 @@ fn emit_before_context(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
+    if options.BeforeContext == 1 {
+        let number = context.BeforeOneNumber;
+        if number > context.LastPrinted {
+            let end = max(0, context.BeforeText.len - 1);
+            if options.Json {
+                var raw: u8[>..] = [];
+                raw.append(context.BeforeText[..end]);
+                if options.Crlf { raw.push('\r'); }
+                raw.push(record_terminator(options));
+                emit_json_line(path, raw, number, context.BeforeOneOffset, true,
+                    options, expression, state, output);
+            } else {
+                separate_context_group(context, number, options, output);
+                print_context_line(path, show_filename, number, context.BeforeOneOffset,
+                    context.BeforeText[..end], options, expression, output);
+            }
+            context.LastPrinted = number;
+        }
+        return;
+    }
     var start = context.BeforeTextStart;
     var number_index = context.BeforeNumberStart;
     while start < context.BeforeText.len {

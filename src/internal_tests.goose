@@ -275,6 +275,29 @@ fn test_fixture_writer_contract() {
     record_file_test("reject_nul_path");
 }
 
+fn test_single_before_context_uses_constant_metadata_space() {
+    const ID = "single_before_context_uses_constant_metadata_space";
+    var context = ContextState { .. };
+    var options = SearchOptions { BeforeContext: 1, .. };
+    remember_context_line("previous line", 7, 42, options, context);
+    if context.BeforeNumbers.len != 0 || context.BeforeOffsets.len != 0 {
+        print(str("context optimization test failed: ", ID,
+            ": one-line context allocated per-line number/offset vectors\n"));
+        exit(1);
+    }
+    if context.BeforeText != "previous line\n" {
+        print(str("context optimization test failed: ", ID,
+            ": retained text differed\n"));
+        exit(1);
+    }
+    if context.BeforeOneNumber != 7 || context.BeforeOneOffset != 42 {
+        print(str("context optimization test failed: ", ID,
+            ": scalar line metadata differed\n"));
+        exit(1);
+    }
+    print(str("CONTEXTTEST ", ID, "\n"));
+}
+
 fn record_line_test(id: const u8[:]) {
     print(str("LINETEST ", id, "\n"));
 }
@@ -3373,6 +3396,7 @@ fn main() {
     test_process_large_bidirectional_stream_does_not_deadlock();
     test_process_free_stops_and_reaps_live_child();
     test_fixture_writer_contract();
+    test_single_before_context_uses_constant_metadata_space();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();
     test_glob_api_options();
