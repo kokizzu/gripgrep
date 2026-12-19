@@ -132,6 +132,25 @@ for codec in brotli lz4; do
         check_success_exact_output "$codec" "$task_tmp/$codec.stored-block" "$codec.stored-block" "$task_tmp/$codec.stored-block.expected"
         printf 'decoded\n' >> "$task_tmp/expected-marker"
         diff -u "$task_tmp/expected-marker" "$marker_dir/$codec.calls"
+
+        if GRIPGREP_TEST_BROTLI_OUTPUT_LIMIT="$expected_size" run_codec "$codec" -d -c -- "$fixture" > "$task_tmp/$codec.output-limit.stdout" 2> "$task_tmp/$codec.output-limit.stderr"; then
+            diff -u "$task_tmp/expected" "$task_tmp/$codec.output-limit.stdout"
+        else
+            fail "Brotli rejected output exactly at the configured test limit"
+        fi
+        if [[ -s "$task_tmp/$codec.output-limit.stderr" ]]; then
+            fail "Brotli wrote a diagnostic at the configured test limit"
+        fi
+        printf 'decoded\n' >> "$task_tmp/expected-marker"
+
+        below_limit=$((expected_size - 1))
+        head -c "$below_limit" "$task_tmp/expected" > "$task_tmp/$codec.output-limit.expected"
+        if GRIPGREP_TEST_BROTLI_OUTPUT_LIMIT="$below_limit" run_codec "$codec" -d -c -- "$fixture" > "$task_tmp/$codec.output-limit.stdout" 2> "$task_tmp/$codec.output-limit.stderr"; then
+            fail "Brotli accepted output exceeding the configured test limit"
+        fi
+        diff -u "$task_tmp/$codec.output-limit.expected" "$task_tmp/$codec.output-limit.stdout"
+        rg -F -q -- 'test decompressor:' "$task_tmp/$codec.output-limit.stderr"
+        diff -u "$task_tmp/expected-marker" "$marker_dir/$codec.calls"
     fi
 
     if run_codec "$codec" -d -- "$fixture" > "$task_tmp/$codec.args.stdout" 2> "$task_tmp/$codec.args.stderr"; then

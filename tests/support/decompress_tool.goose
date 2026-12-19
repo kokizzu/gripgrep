@@ -13,6 +13,23 @@ extern "brotlidec" {
 const BROTLI_INITIAL_OUTPUT = 64;
 const BROTLI_OUTPUT_LIMIT = 67108864;
 
+fn brotli_output_limit() -> i64 {
+    var raw: u8[>..] = [];
+    if !env("GRIPGREP_TEST_BROTLI_OUTPUT_LIMIT", raw) || raw.len == 0 {
+        return BROTLI_OUTPUT_LIMIT;
+    }
+    var value = 0;
+    for i in raw.len {
+        let digit = raw[i];
+        if digit < '0' || digit > '9' { return BROTLI_OUTPUT_LIMIT; }
+        if value > BROTLI_OUTPUT_LIMIT / 10 { return BROTLI_OUTPUT_LIMIT; }
+        value = value * 10 + (digit - '0');
+        if value > BROTLI_OUTPUT_LIMIT { return BROTLI_OUTPUT_LIMIT; }
+    }
+    if value <= 0 { return BROTLI_OUTPUT_LIMIT; }
+    return value;
+}
+
 fn fail(message: const u8[:]) {
     write_stderr(str("test decompressor: ", message, "\n"));
     flush_stdout();
@@ -42,7 +59,9 @@ fn write_brotli(input: const u8[:]) -> bool {
     if input.len == 0 { return false; }
     var output: u8[>..] = [];
     // Start small so the pinned fixture exercises output-buffer growth.
+    let output_limit = brotli_output_limit();
     var capacity = BROTLI_INITIAL_OUTPUT;
+    if capacity > output_limit { capacity = output_limit; }
     loop {
         output.resize(capacity, 0);
         var output_size = capacity as! u64;
@@ -53,9 +72,9 @@ fn write_brotli(input: const u8[:]) -> bool {
             write_stdout(output);
             return true;
         }
-        if output_size == capacity as! u64 && capacity < BROTLI_OUTPUT_LIMIT {
+        if output_size == capacity as! u64 && capacity < output_limit {
             capacity *= 2;
-            if capacity > BROTLI_OUTPUT_LIMIT { capacity = BROTLI_OUTPUT_LIMIT; }
+            if capacity > output_limit { capacity = output_limit; }
             continue;
         }
         output.resize(output_size as! i64, 0);
