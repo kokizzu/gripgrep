@@ -21,6 +21,70 @@ fn require_match(id: const u8[:], handle: i64, text: const u8[:], expected_start
     }
 }
 
+fn require_match_case(
+    id: const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
+    start_offset: i64, expected_status: i64, expected_start: i64, expected_end: i64,
+) {
+    var error_output: u8[1024] = [0; 1024];
+    let handle = pcre2::compile(pattern, flags, error_output);
+    if handle == 0 {
+        print(str("PCRE2 API probe failed: ", id, " did not compile\n"));
+        exit(1);
+    }
+    var output: i64[2] = [-1, -1];
+    let status = pcre2::find(handle, text, start_offset, output);
+    if status != expected_status || output[0] != expected_start || output[1] != expected_end {
+        print(str("PCRE2 API probe failed: ", id, " status=", status,
+            " offsets=", output[0], "..", output[1], "\n"));
+        pcre2::close(handle);
+        exit(1);
+    }
+    pcre2::close(handle);
+}
+
+fn require_capture_case(
+    id: const u8[:], pattern: const u8[:], flags: i64, text: const u8[:],
+    expected: const i64[:], expected_count: i64,
+) {
+    var error_output: u8[1024] = [0; 1024];
+    let handle = pcre2::compile(pattern, flags, error_output);
+    if handle == 0 {
+        print(str("PCRE2 API probe failed: ", id, " did not compile\n"));
+        exit(1);
+    }
+    var actual: i64[>..] = [];
+    let count = pcre2::captures(handle, text, actual);
+    if count != expected_count || actual.len != expected.len {
+        print(str("PCRE2 API probe failed: ", id, " capture count=", count,
+            " slots=", actual.len, "\n"));
+        pcre2::close(handle);
+        exit(1);
+    }
+    for index in expected.len {
+        if actual[index] != expected[index] {
+            print(str("PCRE2 API probe failed: ", id, " slot ", index,
+                " expected=", expected[index], " actual=", actual[index], "\n"));
+            pcre2::close(handle);
+            exit(1);
+        }
+    }
+    pcre2::close(handle);
+}
+
+fn require_compile_error_offset(id: const u8[:], pattern: const u8[:], expected_offset: const u8[:]) {
+    var error_output: u8[1024] = [0; 1024];
+    if pcre2::compile(pattern, 0, error_output) != 0 {
+        print(str("PCRE2 API probe failed: ", id, " unexpectedly compiled\n"));
+        exit(1);
+    }
+    for index in expected_offset.len {
+        if error_output[index] != expected_offset[index] {
+            print(str("PCRE2 API probe failed: ", id, " diagnostic offset prefix differed\n"));
+            exit(1);
+        }
+    }
+}
+
 fn main() {
     if pcre2::available() != 1 {
         print("PCRE2 FFI probe failed: helper did not report PCRE2 available\n");
@@ -92,5 +156,33 @@ fn main() {
         exit(1);
     }
     pcre2::close(captures);
-    print("PCRE2 Goose FFI probe passed.\n");
+
+    // Characterize the byte-oriented compile/match boundary before replacing
+    // the native adapter. Expected offsets are byte offsets, as in PCRE2.
+    require_match_case("start offset finds following match", "bar", 0, subject, 4, 1, 4, 7);
+    require_match_case("start offset skips earlier match", "foo", 0, subject, 1, 0, -1, -1);
+    require_match_case("empty pattern", "", 0, "abc", 0, 1, 0, 0);
+    require_match_case("empty pattern at start offset", "(?:)", 0, "abc", 2, 1, 2, 2);
+    require_match_case("greedy quantifier", "a+", 0, "zaaaa!", 0, 1, 1, 5);
+    require_match_case("lazy quantifier", "a+?", 0, "zaaaa!", 0, 1, 1, 2);
+    require_match_case("backreference", "(ab)\\1", 0, "zabab!", 0, 1, 1, 5);
+    require_match_case("positive lookahead", "foo(?=bar)", 0, "foobar", 0, 1, 0, 3);
+    require_match_case("lookbehind", "(?<=foo )bar", 0, subject, 0, 1, 4, 7);
+    require_match_case("caseless", "FOO", 1, "foo", 0, 1, 0, 3);
+    require_match_case("dot excludes newline", "a.*z", 0, "a\nz", 0, 0, -1, -1);
+    require_match_case("dotall crosses newline", "a.*z", 4, "a\nz", 0, 1, 0, 3);
+    require_match_case("multiline CRLF anchors", "^bar$", 34, "foo\r\nbar\r\nbaz", 0, 1, 5, 8);
+    require_match_case("Unicode word character offsets", "\\w+", 24, "πλ!", 0, 1, 0, 4);
+    require_match_case("Unicode case fold offsets", "é", 25, "É", 0, 1, 0, 2);
+    require_match_case("literal mode", "a.b", 64, "xa.bz", 0, 1, 1, 4);
+
+    var invalid_subject: u8[>..] = ['a', 0xff, 'b'];
+    require_match_case("byte subject at invalid UTF byte", ".", 0, invalid_subject, 1, 1, 1, 2);
+    var invalid_pattern: u8[>..] = [0xff];
+    require_match_case("byte pattern", invalid_pattern, 0, invalid_subject, 0, 1, 1, 2);
+    require_capture_case("unset optional group", "(a)?(b)", 0, "b", [0, 1, -1, -1, 0, 1], 3);
+    require_capture_case("nested capture offsets", "((ab)c)", 0, "zabc!", [1, 4, 1, 4, 1, 3], 3);
+    require_compile_error_offset("unclosed group diagnostic", "(", "PCRE2 compilation failed at offset 1:");
+
+    print("PCRE2 Goose API probe passed (21 semantic cases).\n");
 }
