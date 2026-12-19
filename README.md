@@ -19,11 +19,13 @@ make build
 make test
 ```
 
-To choose another binary path, use `make build OUT=/path/to/gg`. The build
+To choose another binary path, use `make build OUT=/path/to/gg`. The full build
 places optional PCRE2 helper executables beside the main binary; keep those
-three files together when moving an installation. The base binary still starts
-when PCRE2 is absent. PCRE2 options dispatch to a Goose helper when the system
-library is available, using `libpcre2-8.so.0` or the unversioned `.so` fallback.
+three files together when moving an installation. `make build-main` builds
+only the primary binary, which starts even when PCRE2 is absent. A single
+printable-ASCII literal selected with `-P` uses the Goose byte matcher
+directly; other PCRE2 patterns and modes still use the helper when
+`libpcre2-8.so.0` or the unversioned `.so` is available.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
@@ -36,10 +38,11 @@ backend requirement, not unconverted gripgrep code. Goose's embedded TinyCC
 programs that create threads, and gripgrep supports threaded searches.
 
 The process and Linux filesystem adapters are Goose code that call POSIX/Linux
-APIs through FFI. The PCRE2 adapter is also Goose code, while `libpcre2-8` stays
-an optional runtime dependency. The built-in Goose regex module follows Rust's
-`regex` syntax, which does not support look-around or backreferences. Removing
-PCRE2 without a compatible Goose engine would break `-P` and auto-hybrid
+APIs through FFI. The Goose byte matcher handles only simple ASCII literals;
+`libpcre2-8` remains an optional runtime dependency for the other PCRE2 behavior.
+The built-in Goose regex module follows Rust's `regex` syntax, which does not
+support look-around or backreferences. Removing `libpcre2-8` before a Goose
+engine covers those remaining PCRE2 forms would break `-P` and auto-hybrid
 search. Any replacement needs to pass the full pinned PCRE2 compatibility
 matrix and comparable performance checks. The upstream-test Brotli and LZ4
 adapters are pure Goose helpers for the pinned fixture corpus, not general
@@ -154,11 +157,13 @@ independently. Neither codec library is a `gg` runtime dependency.
   also lets `.` match newline, and `--no-multiline-dotall` restores the default.
   Dot-all only applies while multiline search is enabled. `--crlf` and
   `--no-crlf` control CRLF handling.
-- `-P` / `--pcre2` selects the PCRE2 engine when `libpcre2-8` is installed;
+- `-P` / `--pcre2` selects PCRE2-compatible matching; a single printable-ASCII
+  literal uses the Goose matcher, while other PCRE2 forms use `libpcre2-8` when
+  installed;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. `--no-pcre2` resets to the default engine,
   and a later `--engine` selection takes precedence. `--pcre2-version` prints
-  the runtime-loaded PCRE2 version and JIT availability. The PCRE2 adapter is
+  the runtime-loaded PCRE2 version and JIT availability. The native adapter is
   implemented in Goose; the external PCRE2 shared library remains optional.
 - `--debug` and `--trace` write per-path diagnostics to stderr; the last logging
   flag on the command line selects the mode.

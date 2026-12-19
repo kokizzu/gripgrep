@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$#" -ne 1 ]]; then
+    printf '%s\n' 'usage: test_pcre2_goose_cli.sh GG_BINARY' >&2
+    exit 2
+fi
+
+binary="$1"
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-goose-cli.XXXXXX")
+trap 'rm -rf -- "$TASK_TMP"' EXIT
+
+cp -- "$binary" "$TASK_TMP/gg"
+printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\n' > "$TASK_TMP/valid.txt"
+printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
+printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
+
+compare_with_ripgrep() {
+    local description="$1" pattern="$2" subject="$3"
+    shift 3
+    local expected actual
+    expected=$(rg -P --color never "$pattern" < "$TASK_TMP/$subject")
+    actual=$("$TASK_TMP/gg" "$@" < "$TASK_TMP/$subject")
+    if [[ "$actual" != "$expected" ]]; then
+        printf 'PCRE2 Goose CLI mismatch for %s\n' "$description" >&2
+        printf 'expected bytes: %s\n' "$(printf '%s' "$expected" | wc -c)" >&2
+        printf 'actual bytes:   %s\n' "$(printf '%s' "$actual" | wc -c)" >&2
+        exit 1
+    fi
+}
+
+compare_with_ripgrep 'short -P form on valid UTF-8 input' foo valid.txt -P foo
+compare_with_ripgrep '--engine=pcre2 -e form on valid UTF-8 input' foo valid.txt --engine=pcre2 -e foo
+compare_with_ripgrep 'separate --engine form on invalid UTF-8 input' foo invalid-utf8.txt --engine pcre2 foo
+compare_with_ripgrep 'long --regexp form' alpha-beta valid.txt --pcre2 --regexp alpha-beta
+compare_with_ripgrep '--regexp= form with punctuation literals' 'one:two;three, four' valid.txt --engine=pcre2 '--regexp=one:two;three, four'
+compare_with_ripgrep 'short -e form with path punctuation literals' 'path/to_file#tag=100%@host' valid.txt -P -e 'path/to_file#tag=100%@host'
+
+assert_uses_fallback() {
+    local description="$1"
+    shift
+    if "$TASK_TMP/gg" "$@" < "$TASK_TMP/valid.txt" > "$TASK_TMP/fallback.out" 2> "$TASK_TMP/fallback.err"; then
+        printf 'Expected unsupported PCRE2 form to require the helper: %s\n' "$description" >&2
+        exit 1
+    fi
+    if [[ -s "$TASK_TMP/fallback.out" ]]; then
+        printf 'Unsupported PCRE2 form produced output without its helper: %s\n' "$description" >&2
+        exit 1
+    fi
+    if ! rg -q 'could not execute the PCRE2 helper next to grip/gg|PCRE2 is not available in this build of grip/gg' "$TASK_TMP/fallback.err"; then
+        printf 'Unsupported PCRE2 form failed for an unexpected reason: %s\n' "$description" >&2
+        exit 1
+    fi
+}
+
+assert_uses_fallback 'regex metacharacters' -P 'f.o'
+assert_uses_fallback 'case-insensitive mode' -P -i foo
+assert_uses_fallback 'word-boundary mode' -P -w foo
+assert_uses_fallback 'line-regexp mode' -P -x foo
+assert_uses_fallback 'replacement mode' -P -r bar foo
+assert_uses_fallback 'multiline mode' -P -U foo
+assert_uses_fallback 'pattern files' -P -f "$TASK_TMP/patterns.txt"
+assert_uses_fallback 'multiple patterns' -P -e foo -e bar
+
+printf '%s\n' 'PCRE2 Goose CLI parity passed (6 literal cases; 8 unsupported forms retained helper fallback; no helper copied).'

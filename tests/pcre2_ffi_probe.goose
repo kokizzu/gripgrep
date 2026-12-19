@@ -1,4 +1,5 @@
 import std;
+import ffi;
 import .pcre2;
 import .pcre2_goose;
 
@@ -11,6 +12,17 @@ extern "libpcre2-8.so.0" {
     fn pcre2_probe_match_data(code: u64, context: u64) -> u64 = "pcre2_match_data_create_from_pattern_8";
     fn pcre2_probe_match(code: u64, subject: const u8&, length: u64, start_offset: u64, options: u32, data: u64, context: u64) -> i32 = "pcre2_match_8";
     fn pcre2_probe_match_data_free(data: u64) = "pcre2_match_data_free_8";
+}
+
+struct ProbeTimespec { Seconds: i64, Nanoseconds: i64 }
+extern "libc.so.6" {
+    fn pcre2_probe_clock_gettime(clock_id: i32, output: ProbeTimespec&) -> i32 = "clock_gettime";
+}
+
+fn probe_monotonic_ns() -> i64 {
+    var timestamp = ProbeTimespec { Seconds: 0, Nanoseconds: 0 };
+    if pcre2_probe_clock_gettime(1, timestamp) != 0 { return 0; }
+    return timestamp.Seconds * 1000000000 + timestamp.Nanoseconds;
 }
 
 fn require_match(id: const u8[:], handle: i64, text: const u8[:], expected_start: i64, expected_end: i64) {
@@ -120,6 +132,15 @@ fn require_literal_parity(
     pcre2::close(handle);
 }
 
+fn require_plain_literal_support(id: const u8[:], pattern: const u8[:], expected: bool) {
+    let actual = pcre2_goose::supports_plain_literal(pattern);
+    if actual != expected {
+        print(str("PCRE2 API probe failed: plain-literal classification for ", id,
+            " expected=", expected, " actual=", actual, "\n"));
+        exit(1);
+    }
+}
+
 fn require_compiled_literal_reuse() {
     var error_output: u8[1024] = [0; 1024];
     let reference = pcre2::compile("aa", 64, error_output);
@@ -146,6 +167,94 @@ fn require_compiled_literal_reuse() {
     }
     pcre2_goose::close(candidate);
     pcre2::close(reference);
+}
+
+fn time_native_literal_matcher(
+    handle: i64, text: const u8[:], expected_status: i64, expected_start: i64, expected_end: i64,
+) -> i64 {
+    var output: i64[2] = [-1, -1];
+    let started = probe_monotonic_ns();
+    for _ in 100000 {
+        let status = pcre2::find(handle, text, 0, output);
+        if status != expected_status || output[0] != expected_start || output[1] != expected_end {
+            print("PCRE2 API probe failed: native benchmark semantics differed\n");
+            exit(1);
+        }
+    }
+    return max(1, probe_monotonic_ns() - started);
+}
+
+fn time_goose_literal_matcher(
+    handle: i64, text: const u8[:], expected_status: i64, expected_start: i64, expected_end: i64,
+) -> i64 {
+    var output: i64[2] = [-1, -1];
+    let started = probe_monotonic_ns();
+    for _ in 100000 {
+        let status = pcre2_goose::find(handle, text, 0, output);
+        if status != expected_status || output[0] != expected_start || output[1] != expected_end {
+            print("PCRE2 API probe failed: Goose benchmark semantics differed\n");
+            exit(1);
+        }
+    }
+    return max(1, probe_monotonic_ns() - started);
+}
+
+fn report_literal_matcher_timing(
+    id:              const u8[:], pattern: const u8[:], text: const u8[:],
+    expected_status: i64, expected_start: i64, expected_end: i64,
+) {
+    var error_output: u8[1024] = [0; 1024];
+    let native = pcre2::compile(pattern, 26, error_output);
+    let goose = pcre2_goose::compile_literal(pattern, false);
+    if native == 0 || goose == 0 {
+        print(str("PCRE2 API probe failed: benchmark matcher setup for ", id, "\n"));
+        if native != 0 { pcre2::close(native); }
+        if goose != 0 { pcre2_goose::close(goose); }
+        exit(1);
+    }
+    var native_samples: i64[7] = [0; 7];
+    var goose_samples:  i64[7] = [0; 7];
+    for sample in 7 {
+        if sample % 2 == 0 {
+            native_samples[sample] = time_native_literal_matcher(
+                native, text, expected_status, expected_start, expected_end,
+            );
+            goose_samples[sample] = time_goose_literal_matcher(
+                goose, text, expected_status, expected_start, expected_end,
+            );
+        } else {
+            goose_samples[sample] = time_goose_literal_matcher(
+                goose, text, expected_status, expected_start, expected_end,
+            );
+            native_samples[sample] = time_native_literal_matcher(
+                native, text, expected_status, expected_start, expected_end,
+            );
+        }
+    }
+    for left in 7 {
+        for right in left + 1..7 {
+            if native_samples[right] < native_samples[left] {
+                let swap = native_samples[left];
+                native_samples[left] = native_samples[right];
+                native_samples[right] = swap;
+            }
+            if goose_samples[right] < goose_samples[left] {
+                let swap = goose_samples[left];
+                goose_samples[left] = goose_samples[right];
+                goose_samples[right] = swap;
+            }
+        }
+    }
+    let native_elapsed = native_samples[3];
+    let goose_elapsed = goose_samples[3];
+    let ratio_x100 = goose_elapsed * 100 / native_elapsed;
+    print(str("PCRE2 matcher timing (median of 7 x 100k, ", id, "): Goose=", goose_elapsed,
+        "ns native-PCRE2=", native_elapsed, "ns ratio=", ratio_x100 / 100, ".",
+        ratio_x100 % 100, "x\n"));
+    print(str("  ranges ns: Goose=", goose_samples[0], "-", goose_samples[6],
+        " native-PCRE2=", native_samples[0], "-", native_samples[6], "\n"));
+    pcre2::close(native);
+    pcre2_goose::close(goose);
 }
 
 fn require_literal_close_and_slot_limit() {
@@ -310,5 +419,44 @@ fn main() {
     require_compiled_literal_reuse();
     require_literal_close_and_slot_limit();
 
-    print("PCRE2 Goose API probe passed (39 semantic cases).\n");
+    // The CLI may bypass native PCRE2 only for literal-only ASCII patterns.
+    require_plain_literal_support("plain word", "foo", true);
+    require_plain_literal_support("hyphen", "alpha-beta", true);
+    require_plain_literal_support("punctuation and spaces", "one:two;three, four", true);
+    require_plain_literal_support("path and URL punctuation", "path/to_file#tag=100%@host", true);
+    require_plain_literal_support("leading dash", "-starts-with-dash", true);
+    require_plain_literal_support("ampersand", "a&b", true);
+    require_plain_literal_support("equals", "a=b", true);
+    require_plain_literal_support("apostrophe", "quoted's", true);
+    require_plain_literal_support("dot operator", ".", false);
+    require_plain_literal_support("start anchor", "^", false);
+    require_plain_literal_support("end anchor", "$", false);
+    require_plain_literal_support("star quantifier", "*", false);
+    require_plain_literal_support("plus quantifier", "+", false);
+    require_plain_literal_support("optional quantifier", "?", false);
+    require_plain_literal_support("open repetition", "{", false);
+    require_plain_literal_support("close repetition", "}", false);
+    require_plain_literal_support("open character class", "[", false);
+    require_plain_literal_support("close character class", "]", false);
+    require_plain_literal_support("open group", "(", false);
+    require_plain_literal_support("close group", ")", false);
+    require_plain_literal_support("alternation", "|", false);
+    require_plain_literal_support("escape", "\\", false);
+    require_plain_literal_support("empty pattern", "", false);
+    require_plain_literal_support("tab control byte", "\t", false);
+    require_plain_literal_support("newline control byte", "\n", false);
+    require_plain_literal_support("non-ASCII UTF-8", "é", false);
+    var invalid_pattern_byte: u8[1] = [0xff];
+    require_plain_literal_support("invalid UTF-8 byte", invalid_pattern_byte, false);
+    var max_literal: u8[>..] = [];
+    for _ in 1024 { max_literal.push('x'); }
+    require_plain_literal_support("maximum supported length", max_literal, true);
+    max_literal.push('x');
+    require_plain_literal_support("over maximum supported length", max_literal, false);
+
+    print("PCRE2 Goose API probe passed (68 semantic cases).\n");
+    report_literal_matcher_timing("no-match 55-byte line", "needle",
+        "row-000001 haystack is a short input without any target", 0, -1, -1);
+    report_literal_matcher_timing("late-match 42-byte line", "needle",
+        "row-000001 haystack with the target needle", 1, 36, 42);
 }

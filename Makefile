@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -7,6 +7,9 @@ help:
 	@printf '%s\n' 'gripgrep: Goose-based recursive search' '  make goose-version  Show the installed Goose compiler version' '  make goose-help     Show Goose compiler commands' '  make build          Build build/gg and optional PCRE2 helpers' '  make build-32       Build a 32-bit Linux build/gg-i686 for portability tests' '  make run ARGS="..." Run gg with arguments' '  make test           Run focused CLI regression tests' '  make test-32        Run focused CLI tests with the 32-bit build' '  make test-internals Run internal Goose unit tests ported from ripgrep' '  make clean-test-internal-scratch TASK_TMP=/tmp/... Remove a reviewed empty test scratch directory' '  make test-parallel-search  Check parallel search behavior and output' '  make format         Format Goose source' '  make format-check   Check Goose source formatting' '  make benchmark      Compare gg with rg and grep' '  make benchmark-compare Compare a baseline Goose build with the working tree' '  make install-upstream-rust-toolchain Install pinned Rust 1.96 for the upstream test suite' '  make upstream-test-matrix  Inventory every test built by pinned ripgrep' '  make refresh-upstream-test-matrix  Rebuild the matrix and reset run statuses' '  make check-upstream-test-matrix  Verify inventory completeness' '  make upstream-test-codecs Build real Brotli/LZ4 command adapters for upstream tests' '  make upstream-integration-test  Run all 387 upstream CLI cases against gg' '  make upstream-pcre2-integration-test Run all upstream integration cases with PCRE2 enabled' '  make upstream-integration-32-test  Run the 32-bit-only upstream CLI case' '  make upstream-pcre2-integration-32-test Run the 32-bit-only PCRE2 integration case' '  make upstream-workspace-test  Run all upstream workspace tests including ignored cases' '  make plan-clean-upstream-test-scratch  Preview exact disposable scratch' '  make clean-upstream-test-scratch  Remove reviewed upstream test scratch' '  make plan-source-prune PLAN=/tmp/...  Preview cloned Rust source removal' '  make apply-source-prune PLAN=/tmp/... Apply the reviewed removal plan' '  make clean          Remove the generated build/ directory'
 	@printf '%s\n' '  make test-pcre2-helper  Check optional Goose PCRE2 helper dispatch and both sonames'
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
+	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
+	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare Goose literal -P throughput with ripgrep'
+	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'
 	@printf '%s\n' '  make test-brotli-decoder  Run Goose Brotli decoder and Huffman tests'
@@ -68,6 +71,9 @@ goose:
 build:
 	@bash scripts/gripgrep.sh build "$(OUT)"
 
+build-main:
+	@bash scripts/gripgrep.sh build-main "$(OUT)"
+
 GOOSE_STACK_RESERVE_32 ?= 32M
 
 build-32:
@@ -95,6 +101,9 @@ test-pcre2-helper: build
 
 test-pcre2-api:
 	@bash scripts/test_pcre2_api.sh
+
+test-pcre2-goose-cli: build-main
+	@bash scripts/test_pcre2_goose_cli.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
 
 clean-test-internal-scratch:
 	@test -n "$(TASK_TMP)" || (printf '%s\n' 'Usage: make clean-test-internal-scratch TASK_TMP=/tmp/gripgrep-internal-test.*' >&2; exit 2)

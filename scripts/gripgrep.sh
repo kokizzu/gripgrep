@@ -46,6 +46,15 @@ artifacts_current() {
     return 0
 }
 
+main_artifact_current() {
+    local output="$1" source
+    [[ -x "$output" ]] || return 1
+    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh"; do
+        [[ "$source" -nt "$output" ]] && return 1
+    done
+    return 0
+}
+
 prepare_variant() {
     local task_tmp="$1" name="$2" helper="$3" target64="$4" soname="$5"
     local source namepart
@@ -114,6 +123,24 @@ build_binary() {
     build_artifacts "$1" true
 }
 
+build_main_binary() (
+    set -euo pipefail
+    local output="$1" compiler task_tmp source
+    if main_artifact_current "$output"; then
+        printf 'Main build output is current: %s\n' "$output"
+        exit 0
+    fi
+
+    compiler=$(find_goose)
+    mkdir -p "$(dirname "$output")"
+    task_tmp=$(mktemp -d "$(dirname "$output")/.main-build.XXXXXX")
+    trap 'rm -rf -- "$task_tmp"' EXIT
+    source=$(prepare_variant "$task_tmp" main false true versioned)
+    compile_variant "$compiler" "$source" "$task_tmp/gg" true 32M
+    mv -- "$task_tmp/gg" "$output"
+    printf 'Built main binary %s (without PCRE2 helpers)\n' "$output"
+)
+
 case "${1:-}" in
     version)
         compiler=$(find_goose)
@@ -134,6 +161,12 @@ case "${1:-}" in
         [[ "$output" = /* ]] || output="$ROOT/$output"
         build_binary "$output"
         printf 'Built %s\n' "$output"
+        ;;
+    build-main)
+        output="${2:-build/gg}"
+        [[ -n "$output" ]] || output=build/gg
+        [[ "$output" = /* ]] || output="$ROOT/$output"
+        build_main_binary "$output"
         ;;
     build-32)
         output="${2:-build/gg-i686}"

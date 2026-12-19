@@ -141,3 +141,31 @@ runs only for the default regex engine, and fixed-string mode returns before it;
 the similar fixed-search change indicates host/run variation. This result does
 not establish a code-specific slowdown. Keep the regex delta as a monitoring
 point for future benchmark runs.
+
+## PCRE2 plain-literal Goose route
+
+Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The new C-free
+CLI path accepts only a single printable-ASCII literal with no PCRE2 operators
+and no case, word, line, replacement, multiline, or CRLF mode. Its output was
+compared with ripgrep PCRE2 on the same 24-file, 600000-line, 11990520-byte
+corpus. Seven warm-cache samples alternated order; both tools used one thread.
+
+| Tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Goose `gg -P needle` | 48.133 | 47.281–51.065 | 237.6 |
+| ripgrep `rg --threads 1 -P needle` | 24.158 | 22.516–25.124 | 473.3 |
+
+Outputs matched byte-for-byte after sorting. Goose took 1.99x the ripgrep time
+on this end-to-end scan. Raw samples in nanoseconds (run order): Goose
+47449992 51064930 49043775 49495538 48132771 47280757 47776560; ripgrep
+24160368 22516463 24158478 25124133 24023325 23930101 24853586.
+
+A separate API-level comparison in `make test-pcre2-api` timed seven alternating
+samples of 100000 searches over short lines. The Goose matcher median was
+3.649 ms (3.554–4.550 ms) versus 9.104 ms (8.781–11.403 ms) for the native
+PCRE2 wrapper on a no-match line, and 2.911 ms (2.860–3.341 ms) versus 9.563
+ms (9.345–9.626 ms) when the match was near the end (0.40x and 0.30x the
+native-wrapper time). That microbenchmark isolates matcher calls and does not
+represent filesystem or CLI costs; it does not erase the end-to-end gap above.
+The native adapter remains the fallback for all unsupported patterns and
+options, so this checkpoint does not remove the PCRE2 C library requirement.

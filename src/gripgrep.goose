@@ -7,6 +7,7 @@ import ffi;
 import .encoding_tables;
 import .process;
 import .pcre2;
+import .pcre2_goose;
 
 // Query the process CWD directly; launchers do not always refresh PWD.
 extern fn getcwd(buffer: u8[4096]&, size: u64) = "getcwd";
@@ -4696,6 +4697,8 @@ root struct SearchOptions {
     MatcherLineTerminator:       i64 = -1,
     RegexEngine:                 i64 = REGEX_ENGINE_DEFAULT,
     Pcre2Handle:                 i64,
+    Pcre2GooseHandle:            i64,
+    Pcre2GoosePattern:           const u8[:],
     LoggingMode:                 i64 = LOGGING_MODE_NONE,
     NoPatterns:                  bool,
     FixedStrings:                bool,
@@ -9801,6 +9804,13 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
         return regex::nothing();
     }
     if options.RegexEngine == REGEX_ENGINE_PCRE2 {
+        if pcre2_goose_options_supported(options) {
+            options.Pcre2GooseHandle = pcre2_goose::compile_literal(pcre2_goose_pattern(options), false);
+            if options.Pcre2GooseHandle != 0 {
+                options.MultilineAnchors = false;
+                return regex::nothing();
+            }
+        }
         let pattern = pcre2_search_expression_pattern(options);
         options.Pcre2Handle = compile_pcre2_pattern(pattern, options, compile_error);
         if options.Pcre2Handle != 0 { options.MultilineAnchors = false; }
@@ -9826,6 +9836,12 @@ fn find_regex_match_at(
     options:      const SearchOptions&, expression: regex::Regex&, text: const u8[:],
     start_offset: i64,
 ) -> i64, i64 {
+    if options.Pcre2GooseHandle != 0 {
+        var output: i64[2] = [-1, -1];
+        let status = pcre2_goose::find(options.Pcre2GooseHandle, text, start_offset, output);
+        if status <= 0 { return -1, -1; }
+        return output[0], output[1];
+    }
     if options.Pcre2Handle != 0 {
         var output: i64[2] = [-1, -1];
         let status = gripgrep_pcre2_find(options.Pcre2Handle, text, start_offset, output);
@@ -9865,7 +9881,7 @@ fn find_marker_match(
 fn find_line_regex_match(
     text: const u8[:], offset: i64, options: const SearchOptions&, expression: regex::Regex&,
 ) -> i64, i64 {
-    if options.Pcre2Handle != 0 {
+    if options.Pcre2Handle != 0 || options.Pcre2GooseHandle != 0 {
         return find_regex_match_at(options, expression, text, offset);
     }
     if !options.StartAnchor && !options.EndAnchor {
@@ -11030,7 +11046,7 @@ fn collect_multiline_matches(
         return;
     }
     let body = regex_pattern_body(options.Pattern);
-    let line_anchored = options.Pcre2Handle == 0 && !options.MultilineAnchors
+    let line_anchored = options.Pcre2Handle == 0 && options.Pcre2GooseHandle == 0 && !options.MultilineAnchors
         && (regex_has_prefix_anchor(options.Pattern) || regex_has_suffix_anchor(options.Pattern));
     if line_anchored && find(body, "\\n") < 0 {
         for line_index in records.len {
@@ -16692,6 +16708,86 @@ fn dispatch_pcre2_helper(cli_argv: u8[:][>..]&) {
     exit(127);
 }
 
+fn pcre2_goose_options_supported(options: const SearchOptions&) -> bool {
+    return options.RegexEngine == REGEX_ENGINE_PCRE2
+        && !options.FixedStrings && (!options.PatternSet || options.Pcre2GoosePattern.len > 0) && !options.NoPatterns
+        && !options.IgnoreCase && !options.SmartCase && !options.WordRegexp && !options.LineRegexp
+        && !options.ReplacementSet && !options.Multiline && !options.MultilineDotall
+        && !options.Crlf && !options.NullData
+        && pcre2_goose::supports_plain_literal(pcre2_goose_pattern(options));
+}
+
+fn pcre2_goose_pattern(options: const SearchOptions&) -> const u8[:] {
+    if options.Pcre2GoosePattern.len > 0 { return options.Pcre2GoosePattern; }
+    return options.Pattern;
+}
+
+fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
+    var engine_selected = false;
+    var pattern_set = false;
+    var pattern: const u8[:] = argv[0];
+    var after_double_dash = false;
+    var index = 1;
+    while index < argv.len {
+        let argument = argv[index];
+        if !after_double_dash && argument == "--" {
+            after_double_dash = true;
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && (argument == "-P" || argument == "--pcre2") {
+            engine_selected = true;
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && argument == "--engine" {
+            if index + 1 >= argv.len { return false; }
+            engine_selected = argv[index + 1] == "pcre2";
+            if !engine_selected && argv[index + 1] != "default" && argv[index + 1] != "auto" { return false; }
+            index += 2;
+            continue;
+        }
+        if !after_double_dash && argument.len >= 9 && argument[..9] == "--engine=" {
+            let engine = argument[9..];
+            engine_selected = engine == "pcre2";
+            if !engine_selected && engine != "default" && engine != "auto" { return false; }
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && (argument == "--no-pcre2" || argument == "--auto-hybrid-regex"
+            || argument == "--no-auto-hybrid-regex") {
+            engine_selected = false;
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && (argument == "-e" || argument == "--regexp") {
+            if pattern_set || index + 1 >= argv.len { return false; }
+            pattern = argv[index + 1];
+            pattern_set = true;
+            index += 2;
+            continue;
+        }
+        if !after_double_dash && argument.len >= 9 && argument[..9] == "--regexp=" {
+            if pattern_set { return false; }
+            pattern = argument[9..];
+            pattern_set = true;
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && argument == "--no-config" {
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && argument.len > 0 && argument[0] == '-' { return false; }
+        if !pattern_set {
+            pattern = argument;
+            pattern_set = true;
+        }
+        index += 1;
+    }
+    return engine_selected && pattern_set && pcre2_goose::supports_plain_literal(pattern);
+}
+
 fn short_bundle_selects_pcre2(argument: const u8[:]) -> bool {
     if argument.len <= 2 || argument[0] != '-' || argument[1] == '-' { return false; }
     let first = argument[1];
@@ -16770,7 +16866,9 @@ fn main() {
     for argument_index in 1..cli_argv.len { argv.push(cli_argv[argument_index]); }
     // Hand explicit PCRE2 requests to the helper before parsing can consume
     // stdin used by -f- / --file=-.
-    if pcre2_engine_selected_before_parse(argv) { dispatch_pcre2_helper(cli_argv); }
+    if pcre2_engine_selected_before_parse(argv) && !pcre2_goose_cli_supported(argv) {
+        dispatch_pcre2_helper(cli_argv);
+    }
     var options = SearchOptions { .. };
     initialize_terminal_color_specs(options);
     add_default_file_types(options);
@@ -17574,6 +17672,10 @@ fn main() {
                 options.IgnoreCase && !options.NoUnicode, !options.NoUnicode, options.PatternStorage,
             );
             options.Pattern = options.PatternStorage;
+            if pattern_args.len == 1 && pattern_args[0].Kind == 0 {
+                let reference = pattern_refs[0];
+                options.Pcre2GoosePattern = pattern_data[reference.Start..reference.Start + reference.Length];
+            }
             if options.FixedStrings { options.FixedStrings = false; }
         }
     }
@@ -17662,7 +17764,9 @@ fn main() {
         }
     }
 
-    if options.RegexEngine == REGEX_ENGINE_PCRE2 { dispatch_pcre2_helper(cli_argv); }
+    if options.RegexEngine == REGEX_ENGINE_PCRE2 && !pcre2_goose_options_supported(options) {
+        dispatch_pcre2_helper(cli_argv);
+    }
 
     var compile_error: u8[>..] = [];
     let expression = compile_search_expression(options, compile_error);

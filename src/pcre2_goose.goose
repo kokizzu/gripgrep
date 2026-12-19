@@ -16,6 +16,23 @@ fn ascii_lower(value: u8) -> u8 {
     return value;
 }
 
+// Returns whether a PCRE2 pattern is an ASCII literal with no regex syntax.
+// This deliberately accepts a small subset so the CLI can avoid its native
+// PCRE2 adapter without changing behavior for less-trivial expressions.
+fn supports_plain_literal(pattern: const u8[:]) -> bool {
+    if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN { return false; }
+    for value in pattern {
+        if value < 0x20 || value > 0x7e { return false; }
+        if value == '.' || value == '^' || value == '$' || value == '*'
+            || value == '+' || value == '?' || value == '{' || value == '}'
+            || value == '[' || value == ']' || value == '(' || value == ')'
+            || value == '|' || value == '\\' {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Searches a byte subject for the first occurrence of a literal PCRE2 pattern.
 // The optional caseless mode uses PCRE2's default ASCII byte folding.
 fn find_literal(
