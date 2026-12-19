@@ -71,6 +71,18 @@ diff -u "$TASK_TMP/rg-context-no-match.out" "$TASK_TMP/gg-context-no-match.out"
     > "$TASK_TMP/gg-context-no-match-buffered.out"
 diff -u "$TASK_TMP/gg-context-no-match-buffered.out" "$TASK_TMP/gg-context-no-match.out"
 
+# Before-only context must retain the last complete record across multiple
+# reader chunks without relying on after-context to carry the search forward.
+context_before_args=(--no-heading --line-number --before-context=1 -F)
+rg "${context_before_args[@]}" -- needle "$context_no_match" \
+    > "$TASK_TMP/rg-context-before-only.out"
+"$binary" "${context_before_args[@]}" -- needle "$context_no_match" \
+    > "$TASK_TMP/gg-context-before-only.out"
+diff -u "$TASK_TMP/rg-context-before-only.out" "$TASK_TMP/gg-context-before-only.out"
+"$binary" --line-buffered "${context_before_args[@]}" -- needle "$context_no_match" \
+    > "$TASK_TMP/gg-context-before-only-buffered.out"
+diff -u "$TASK_TMP/gg-context-before-only-buffered.out" "$TASK_TMP/gg-context-before-only.out"
+
 # Without line numbers or context, ordinary search only needs to visit matched
 # records. Keep these characterizations for the sparse-match path and its
 # buffered fallback, including one record split across the 1 MiB read edge.
