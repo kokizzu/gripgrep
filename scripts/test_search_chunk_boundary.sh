@@ -102,7 +102,7 @@ for engine in fixed regex; do
 done
 
 null_fixture="$TASK_TMP/null-data.bin"
-printf 'before\0needle\0after\0' > "$null_fixture"
+printf 'before\0needle\0after\0tail' > "$null_fixture"
 for engine in fixed regex; do
     mode=()
     if [[ "$engine" == fixed ]]; then
@@ -113,6 +113,12 @@ for engine in fixed regex; do
     "$binary" --null-data --no-heading --line-number "${mode[@]}" -- needle "$null_fixture" \
         > "$TASK_TMP/gg-null.out"
     diff -u "$TASK_TMP/rg-null.out" "$TASK_TMP/gg-null.out"
+
+    rg --null-data --no-heading --line-number "${mode[@]}" -- tail "$null_fixture" \
+        > "$TASK_TMP/rg-null-final.out"
+    "$binary" --null-data --no-heading --line-number "${mode[@]}" -- tail "$null_fixture" \
+        > "$TASK_TMP/gg-null-final.out"
+    diff -u "$TASK_TMP/rg-null-final.out" "$TASK_TMP/gg-null-final.out"
 done
 
 no_final_newline="$TASK_TMP/no-final-newline.txt"

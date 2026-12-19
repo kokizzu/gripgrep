@@ -229,6 +229,15 @@ explicit-file, and `--one-file-system` parity cases, pass. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-traversal-compact-dense-20261220.md`,
 and `/home/kyz/.local/state/codex/benchmarks/gripgrep-traversal-compact-dense-repeat-20261220.md`.
 
+A single-byte `find` replacement for the generic record-terminator byte-set
+scan was rejected on 2026-12-20. On the 120 MiB zero-match corpus, its
+three-round medians versus `b3deb24` were 1.9% faster fixed, 3.0% faster regex,
+and 43.5% slower context; ignore walking was 4.4% slower. The large, repeated
+context regression outweighs the small scan changes, so the generic
+`find_any` path remains. Added parity coverage for the final unterminated
+NUL-data record. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-terminator-120mb-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
