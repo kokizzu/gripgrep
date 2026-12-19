@@ -6,10 +6,14 @@ BENCH_THREADS ?= 4
 BENCH_FILES ?= 24
 BENCH_ROWS_PER_FILE ?= 25000
 BENCH_BASELINE_REF ?= HEAD
+PROFILE_REPORT ?=
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare profile-search-syscalls clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare profile-search-syscalls profile-search-cpu clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
+
+profile-search-cpu:
+	@GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_cpu.sh
 
 benchmark:
 	@GRIPGREP_BENCH_BINARY="$(BENCH_BINARY)" GRIPGREP_BENCH_REPORT="$(BENCH_REPORT)" GRIPGREP_BENCH_SOURCE_COMMIT="$(BENCH_SOURCE_COMMIT)" GRIPGREP_BENCH_THREADS="$(BENCH_THREADS)" GRIPGREP_BENCH_FILES="$(BENCH_FILES)" GRIPGREP_BENCH_ROWS_PER_FILE="$(BENCH_ROWS_PER_FILE)" bash scripts/benchmark.sh

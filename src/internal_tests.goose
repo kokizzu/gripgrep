@@ -325,6 +325,24 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": selected when the tail skip is wider\n"));
         exit(1);
     }
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    prepare_fixed_search_tables(options);
+    if fixed_find("x needle? needle", 0, options) != 2
+        || fixed_find("x needle? needle", 3, options) != 10
+        || fixed_find("x needle? needle", 11, options) != -1 {
+        print(str("FIXEDTEST ", ID, ": two-byte prefilter returned the wrong match\n"));
+        exit(1);
+    }
+    var overlap_options = SearchOptions { .. };
+    overlap_options.FixedStrings = true;
+    overlap_options.Pattern = "aa";
+    prepare_fixed_search_tables(overlap_options);
+    if fixed_find("aaaaa", 0, overlap_options) != 0 || fixed_find("aaaaa", 1, overlap_options) != 1 {
+        print(str("FIXEDTEST ", ID, ": overlapping pair matches were skipped\n"));
+        exit(1);
+    }
     print(str("FIXEDTEST ", ID, "\n"));
 }
 
@@ -1587,6 +1605,25 @@ fn test_searcher_config_error_line_terminator() {
     options.MatcherLineTerminator = 'z';
     require_searcher_config_error(ID, options);
     print(str("SEARCHERCONFIGTEST ", ID, "\n"));
+}
+
+fn test_searcher_record_terminator_scan() {
+    const ID = "searcher::tests::record_terminator_scan";
+    var options = SearchOptions { .. };
+    if find_record_terminator("abc\ndef\n", 0, options) != 3
+        || find_record_terminator("abc\ndef\n", 4, options) != 3
+        || find_record_terminator("abc", 0, options) != -1
+        || find_record_terminator("abc", -1, options) != -1
+        || find_record_terminator("abc", 3, options) != -1 {
+        fail_searcher_binary_test(ID, "newline scan returned an incorrect offset");
+    }
+    options.NullData = true;
+    if find_record_terminator("abc\x00def\x00", 0, options) != 3
+        || find_record_terminator("abc\x00def\x00", 4, options) != 3
+        || find_record_terminator("abc", 0, options) != -1 {
+        fail_searcher_binary_test(ID, "NUL scan returned an incorrect offset");
+    }
+    print(str("SEARCHERGLUETEST ", ID, "\n"));
 }
 
 fn test_line_buffer_binary_none() {
@@ -3477,6 +3514,7 @@ fn main() {
     test_searcher_glue_big_error_multi_line();
     test_searcher_config_error_heap_limit();
     test_searcher_config_error_line_terminator();
+    test_searcher_record_terminator_scan();
     test_file_type_invalid_definitions_preserve_state();
     test_escape_api_cases();
     test_printer_escape_path();

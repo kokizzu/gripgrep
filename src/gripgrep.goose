@@ -4813,6 +4813,8 @@ root struct SearchOptions {
     SortReverse:                 bool,
     ImplicitPath:                bool,
     SkipTable:                   i64[>..],
+    FixedFirstByteSet:           ByteSet,
+    FixedSecondByteSet:          ByteSet,
     GlobText:                    u8[>..],
     GlobRules:                   GlobRule[>..],
     TypeDefinitions:             FileTypeDef[>..],
@@ -5220,17 +5222,37 @@ fn lower_ascii(byte: u8) -> u8 {
     return byte;
 }
 
-fn fixed_find_case_sensitive(text: const u8[:], from: i64, pattern: const u8[:]) -> i64 {
+fn prepare_fixed_search_tables(options: SearchOptions&) {
+    if !options.FixedStrings { return; }
+    for _ in 256 { options.SkipTable.push(options.Pattern.len); }
+    for pattern_index in options.Pattern.len {
+        if pattern_index + 1 >= options.Pattern.len { continue; }
+        let byte = if options.IgnoreCase { lower_ascii(options.Pattern[pattern_index]) } else { options.Pattern[pattern_index] };
+        options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
+    }
+    if options.Pattern.len >= 2 {
+        options.FixedFirstByteSet = byte_set(options.Pattern[..1]);
+        options.FixedSecondByteSet = byte_set(options.Pattern[1..2]);
+    }
+}
+
+fn fixed_find_case_sensitive(text: const u8[:], from: i64, pattern: const u8[:],
+    first_byte_set: const ByteSet&, second_byte_set: const ByteSet&) -> i64 {
     if pattern.len == 0 { return from; }
     if pattern.len > text.len - from { return -1; }
     let last_start = text.len - pattern.len;
-    let first_byte = pattern[..1];
+    if pattern.len < 2 {
+        let relative_candidate = find(text[from..last_start + 1], pattern[..1]);
+        if relative_candidate < 0 { return -1; }
+        return from + relative_candidate;
+    }
     var candidate_start = from;
     while candidate_start <= last_start {
-        let relative_candidate = find(text[candidate_start..last_start + 1], first_byte);
+        let relative_candidate = find_pair(text[candidate_start..last_start + 2],
+            first_byte_set, 1, second_byte_set);
         if relative_candidate < 0 { return -1; }
         let candidate = candidate_start + relative_candidate;
-        var index = 1;
+        var index = 2;
         while index < pattern.len && text[candidate + index] == pattern[index] { index += 1; }
         if index == pattern.len { return candidate; }
         candidate_start = candidate + 1;
@@ -5254,7 +5276,8 @@ fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i6
     let first_skip = options.SkipTable[pattern[0]];
     let tail_skip = options.SkipTable[pattern[pattern.len - 1]];
     if fixed_find_should_use_first_byte_scan(pattern, ignore_case, first_skip, tail_skip) {
-        return fixed_find_case_sensitive(text, from, pattern);
+        return fixed_find_case_sensitive(text, from, pattern,
+            options.FixedFirstByteSet, options.FixedSecondByteSet);
     }
 
     let last_start = text.len - pattern.len;
@@ -14104,14 +14127,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
         && (options.WordRegexp || options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0) {
         options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
     }
-    if options.FixedStrings {
-        for _ in 256 { options.SkipTable.push(options.Pattern.len); }
-        for pattern_index in options.Pattern.len {
-            if pattern_index + 1 >= options.Pattern.len { continue; }
-            let byte = if options.IgnoreCase { lower_ascii(options.Pattern[pattern_index]) } else { options.Pattern[pattern_index] };
-            options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
-        }
-    }
+    prepare_fixed_search_tables(options);
 }
 
 fn parallel_merge_result(state: SearchState&, result: ParallelResult) {
@@ -18155,15 +18171,8 @@ fn main() {
         report_error("regex can match a NUL byte; use --text (-a) to search binary data");
         exit(2);
     }
-    if options.FixedStrings {
-        // Build Horspool skips once per invocation, not once per input line.
-        for byte in 256 { options.SkipTable.push(options.Pattern.len); }
-        for pattern_index in options.Pattern.len {
-            if pattern_index + 1 >= options.Pattern.len { continue; }
-            let byte = if options.IgnoreCase { lower_ascii(options.Pattern[pattern_index]) } else { options.Pattern[pattern_index] };
-            options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
-        }
-    }
+    // Build Horspool skips and the two-byte SIMD prefilter once per invocation.
+    prepare_fixed_search_tables(options);
 
     var state = SearchState { .. };
     state.HadError = input_had_error;
