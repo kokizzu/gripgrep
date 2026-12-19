@@ -84,4 +84,35 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/rg-no-final-newline.out" "$TASK_TMP/gg-no-final-newline.out"
 done
 
+line_local_guard="$TASK_TMP/regex-line-local-guard.txt"
+printf 'a\nb\naXb\na-b\na\nx\nz\n' > "$line_local_guard"
+for pattern in 'a\s+b' 'a[^x]b' '(?s)a.b' '(?s)a.*z|x' '^b' 'b$'; do
+    if rg --no-heading --line-number -- "$pattern" "$line_local_guard" \
+        > "$TASK_TMP/rg-regex-guard.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" --no-heading --line-number -- "$pattern" "$line_local_guard" \
+        > "$TASK_TMP/gg-regex-guard.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if [[ "$rg_status" -ne "$gg_status" ]]; then
+        printf 'regex candidate status mismatch for %s: rg=%s gg=%s\n' \
+            "$pattern" "$rg_status" "$gg_status" >&2
+        exit 1
+    fi
+    diff -u "$TASK_TMP/rg-regex-guard.out" "$TASK_TMP/gg-regex-guard.out"
+done
+
+crlf_fixture="$TASK_TMP/regex-crlf-candidates.txt"
+printf 'a\r\nx\r\n' > "$crlf_fixture"
+rg --crlf --no-heading --line-number -- 'a\s|x' "$crlf_fixture" \
+    > "$TASK_TMP/rg-regex-crlf.out"
+"$binary" --crlf --no-heading --line-number -- 'a\s|x' "$crlf_fixture" \
+    > "$TASK_TMP/gg-regex-crlf.out"
+diff -u "$TASK_TMP/rg-regex-crlf.out" "$TASK_TMP/gg-regex-crlf.out"
+
 printf '%s\n' 'Search chunk-boundary parity passed (fixed and regex, including context and plain output).'

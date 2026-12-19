@@ -1,7 +1,7 @@
 # grip/gg search benchmark
 
-Measured: 2026-12-19 18:25 +08
-Source commit: 240173f plus uncommitted Goose source changes
+Measured: 2026-12-19 19:52 +08
+Source commit: d582211 plus uncommitted Goose source changes
 Goose compiler: goose v2026.5 (runtime e5a0f153665a)
 Reference tools: ripgrep 16.0.0 (rev 669cb4c755); grep (GNU grep) 3.11
 Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
@@ -29,57 +29,57 @@ suite.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
-| Fixed string: grip/gg -j1 | 20.648 | 19.034–21.611 | 553.8 |
-| Fixed string: grip/gg -j4 | 14.694 | 14.158–16.261 | 778.2 |
-| Fixed string: grip/gg default (-j4) | 15.354 | 13.793–16.822 | 744.8 |
-| Fixed string: rg | 7.382 | 6.458–7.915 | 1549.1 |
-| Fixed string: GNU grep | 3.058 | 2.814–3.967 | 3738.9 |
-| Regex: grip/gg -j1 | 40.646 | 35.399–43.782 | 281.3 |
-| Regex: grip/gg -j4 | 20.709 | 19.494–21.025 | 552.2 |
-| Regex: grip/gg default (-j4) | 20.531 | 18.948–22.173 | 557.0 |
-| Regex: rg | 7.484 | 6.781–8.144 | 1527.9 |
-| Regex: GNU grep | 3.250 | 2.742–3.430 | 3518.4 |
-| Context (-C 1): grip/gg -j1 | 29.531 | 28.668–31.120 | 387.2 |
-| Context (-C 1): grip/gg -j4 request, fallback to -j1 | 28.641 | 25.726–29.527 | 399.2 |
-| Context (-C 1): rg | 7.318 | 6.867–7.665 | 1562.7 |
-| Context (-C 1): GNU grep | 3.113 | 2.976–3.810 | 3673.0 |
+| Fixed string: grip/gg -j1 | 19.892 | 19.709–23.684 | 574.9 |
+| Fixed string: grip/gg -j4 | 14.638 | 14.353–15.577 | 781.2 |
+| Fixed string: grip/gg default (-j4) | 15.666 | 14.893–18.590 | 729.9 |
+| Fixed string: rg | 7.211 | 6.695–8.277 | 1585.9 |
+| Fixed string: GNU grep | 3.551 | 2.884–3.969 | 3220.5 |
+| Regex: grip/gg -j1 | 12.867 | 12.212–13.993 | 888.7 |
+| Regex: grip/gg -j4 | 13.852 | 13.487–15.962 | 825.5 |
+| Regex: grip/gg default (-j4) | 14.479 | 14.204–15.900 | 789.7 |
+| Regex: rg | 8.053 | 7.107–8.968 | 1420.0 |
+| Regex: GNU grep | 3.524 | 3.214–3.805 | 3244.6 |
+| Context (-C 1): grip/gg -j1 | 27.560 | 27.194–28.385 | 414.9 |
+| Context (-C 1): grip/gg -j4 request, fallback to -j1 | 28.467 | 27.150–29.352 | 401.7 |
+| Context (-C 1): rg | 7.530 | 6.954–8.249 | 1518.5 |
+| Context (-C 1): GNU grep | 3.749 | 3.151–3.858 | 3049.8 |
 
-The `-j1` / `-j4` median-time ratio was 1.41x for fixed
-search and 1.96x for regex search; values above 1 indicate a lower
-`-j4` median. At `-j4`, fixed search took 1.99x the
-rg median and 4.80x the GNU grep median. Regex search took
-2.77x the rg median and 6.37x the GNU grep median.
-The automatic `-j4` median was 1.04x
+The `-j1` / `-j4` median-time ratio was 1.36x for fixed
+search and 0.93x for regex search; values above 1 indicate a lower
+`-j4` median. At `-j4`, fixed search took 2.03x the
+rg median and 4.12x the GNU grep median. Regex search took
+1.72x the rg median and 3.93x the GNU grep median.
+The automatic `-j4` median was 1.07x
 the `-j4` median for fixed search and
-0.99x for regex search, so the automatic count
+1.05x for regex search, so the automatic count
 did not select the fastest setting on this 24-file workload.
 These figures show the measured scaling on this workload and host; they do not
 predict speedup for other file sizes, storage, or CPU counts. In context mode,
-the `-j4` request used the sequential fallback and took 3.91x
-the rg median and 9.20x the GNU grep median.
+the `-j4` request used the sequential fallback and took 3.78x
+the rg median and 7.59x the GNU grep median.
 
 Raw samples in nanoseconds (run order):
 
-- grip/gg -j1: 19033938 20648002 21259939 21505726 19579483 21611468 20366404
-- grip/gg -j4: 14797292 14592147 14693880 15164293 16261263 14596707 14157725
-- grip/gg default: 13792865 15208254 15353628 16822468 15940634 15523782 14825283
-- rg: 7107014 6525108 6458405 7897465 7914745 7386201 7381641
-- grep: 3967078 2814326 3058413 3401453 3017573 2998451 3184167
+- grip/gg -j1: 19891791 20146928 22160303 19708847 19873921 19774228 23684004
+- grip/gg -j4: 14551776 14722621 14440543 14638438 14353451 15171533 15576964
+- grip/gg default: 16636232 15665946 15025009 15388839 14893135 18590185 17025284
+- rg: 6694702 7210517 8034158 6823075 7036201 8277436 8119981
+- grep: 3340900 3969028 3797683 2985682 3550706 3706540 2884239
 
 Raw regex samples in nanoseconds (run order):
 
-- grip/gg -j1: 41888990 40646326 39682640 37252544 35398963 40768079 43782312
-- grip/gg -j4: 20440616 20722444 19494291 20394065 20708504 21006712 21024953
-- grip/gg default: 18948316 19407518 20530879 22150423 21553347 19879201 22173333
-- rg: 7607657 6823926 7484374 6836826 8143581 6781094 8141582
-- grep: 2912100 3250068 3349531 3430324 3027732 3275589 2741994
+- grip/gg -j1: 13020805 13042205 13992991 12212142 12867190 12631323 12415448
+- grip/gg -j4: 14541506 13486617 13852367 13789835 13621310 15961954 14975358
+- grip/gg default: 15899933 14928156 14203897 14479364 14419662 15242015 14353291
+- rg: 8213043 7379931 8052959 8285805 7426092 8967564 7107403
+- grep: 3282520 3524376 3296450 3804634 3598928 3642149 3214328
 
 Raw `-C 1` context samples in nanoseconds (run order):
 
-- grip/gg -j1: 29607626 28668041 29567135 31119827 29194214 29530534 29015390
-- grip/gg -j4 request (sequential fallback): 25725960 25784802 28641499 27675393 29527444 29269026 28682401
-- rg: 6867467 7052552 7664869 7317730 7598997 7346830 6878077
-- grep: 2994462 3327810 3045823 3113245 2975501 3809583 3251048
+- grip/gg -j1: 27429027 28384553 27573630 27193620 27543209 28112245 27559960
+- grip/gg -j4 request (sequential fallback): 28857175 28310130 27880579 27149798 29351828 28466834 29001059
+- rg: 7530385 8248865 7230547 6953939 8122101 7628688 7422381
+- grep: 3749442 3418803 3772443 3631659 3750192 3858255 3150695
 
 This report measures fixed-string, regex, and one-line-context plain-text
 search, not every ripgrep feature. See README.md for the current compatibility
@@ -87,16 +87,16 @@ differences.
 
 ## Comparison with earlier Goose build
 
-Baseline source commit: `240173f`; current source: `240173f plus uncommitted Goose source changes`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
+Baseline source commit: `d582211`; current source: `d582211 plus uncommitted Goose source changes`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
 
 | Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change | Baseline context (ms) | Current context (ms) | Context change |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 43.123 | 19.761 | -54.2% | 52.832 | 40.043 | -24.2% | 57.867 | 29.525 | -49.0% |
-| 2 | 44.047 | 19.552 | -55.6% | 51.739 | 40.130 | -22.4% | 58.299 | 28.639 | -50.9% |
-| 3 | 42.863 | 20.648 | -51.8% | 55.454 | 40.646 | -26.7% | 61.182 | 29.531 | -51.7% |
-| Median of rounds | 43.123 | 19.761 | -54.2% | 52.832 | 40.130 | -24.0% | 58.299 | 29.525 | -49.4% |
+| 1 | 19.456 | 20.016 | +2.9% | 38.299 | 13.174 | -65.6% | 27.028 | 28.760 | +6.4% |
+| 2 | 21.615 | 19.859 | -8.1% | 42.299 | 13.251 | -68.7% | 29.954 | 27.568 | -8.0% |
+| 3 | 19.603 | 19.892 | +1.5% | 37.810 | 12.867 | -66.0% | 27.926 | 27.560 | -1.3% |
+| Median of rounds | 19.603 | 19.892 | +1.5% | 38.299 | 13.174 | -65.6% | 27.926 | 27.568 | -1.3% |
 
-Across the three-round medians, current-vs-baseline changes were -54.2% fixed, -24.0% regex, and -49.4% context; positive values are slower and remain optimization targets. Ignore walking changed +2.6%.
+Across the three-round medians, current-vs-baseline changes were +1.5% fixed, -65.6% regex, and -1.3% context; positive values are slower and remain optimization targets. Ignore walking changed +0.1%.
 
 The comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text. It does not measure encoded input, capped-file throughput for `--max-bytes`, or binary-input performance.
 
@@ -106,11 +106,11 @@ The generated Git repository has 5000 ignored `.tmp` files and 5000 visible `.tx
 
 | Tool | Median (ms) | Range (ms) |
 | --- | ---: | ---: |
-| Goose baseline `240173f` | 67.265 | 60.957–72.288 |
-| Goose working tree | 69.016 | 61.049–72.025 |
-| ripgrep | 19.935 | 17.466–20.654 |
+| Goose baseline `d582211` | 65.124 | 59.526–66.779 |
+| Goose working tree | 65.165 | 61.819–66.351 |
+| ripgrep | 19.154 | 18.657–19.583 |
 
-The Goose working-tree change versus baseline was +2.6%. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.
+The Goose working-tree change versus baseline was +0.1%. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.
 
 ## Earlier performance follow-ups
 

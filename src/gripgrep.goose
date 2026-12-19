@@ -4703,6 +4703,7 @@ root struct SearchOptions {
     LoggingMode:                 i64 = LOGGING_MODE_NONE,
     NoPatterns:                  bool,
     FixedStrings:                bool,
+    RegexChunkCandidateScan:     bool,
     IgnoreCase:                  bool,
     NoUnicode:                   bool,
     SmartCase:                   bool,
@@ -12356,12 +12357,150 @@ fn plain_search_line_match_start(
     return match_start;
 }
 
+fn regex_pattern_has_chunk_position_anchor(pattern: const u8[:]) -> bool {
+    let body = regex_pattern_body(pattern);
+    var index = 0;
+    var in_class = false;
+    while index < body.len {
+        if body[index] == '\\' {
+            if !in_class && index + 1 < body.len {
+                let escaped = body[index + 1];
+                if escaped == 'A' || escaped == 'z' || escaped == 'Z' || escaped == 'G' {
+                    return true;
+                }
+            }
+            index += max(regex_escape_length(body, index), 1);
+        } else if in_class {
+            if body[index] == ']' { in_class = false; }
+            index += 1;
+        } else if body[index] == '[' {
+            in_class = true;
+            index += 1;
+        } else {
+            index += utf8_sequence_length(body, index);
+        }
+    }
+    return false;
+}
+
+fn regex_chunk_candidate_scan(options: const SearchOptions&) -> bool {
+    if options.FixedStrings { return false; }
+    return simple_search_fast_path(options, false)
+        && !options.PatternSet && !options.NullData
+        && !options.Multiline && options.RegexEngine == REGEX_ENGINE_DEFAULT
+        && !regex_pattern_has_line_anchors(options.Pattern)
+        && !regex_pattern_has_chunk_position_anchor(options.Pattern);
+}
+
+fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
+    options.RegexChunkCandidateScan = regex_chunk_candidate_scan(options);
+}
+
+fn next_regex_chunk_candidate(
+    expression: regex::Regex&, chunk: const u8[:], start: i64,
+) -> i64, i64 {
+    if start < 0 || start >= chunk.len { return -1, -1; }
+    let relative_start, relative_end = regex::find(expression, chunk[start..]);
+    if relative_start < 0 { return -1, -1; }
+    return start + relative_start, start + relative_end;
+}
+
+fn process_regex_candidate_chunk(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&,
+    output:       u8[>..]&,
+) {
+    var start = 0;
+    var regex_candidate = -1;
+    var regex_candidate_end = -1;
+    if line.len == 0 {
+        regex_candidate, regex_candidate_end = next_regex_chunk_candidate(expression, chunk, 0);
+    }
+    while start < chunk.len {
+        let relative_newline = find_record_terminator(chunk, start, options);
+        if relative_newline < 0 {
+            line.append(chunk[start..]);
+            break;
+        }
+        let newline = start + relative_newline;
+        if line.len > 0 {
+            line.append(chunk[start..newline + 1]);
+            let match_start = plain_search_line_match_start(line, options, expression);
+            if match_start >= 0 {
+                process_plain_search_line(path, show_filename, line, next_line, next_offset,
+                    options, expression, match_start, file_matches, state, output);
+            }
+            regex_candidate, regex_candidate_end = next_regex_chunk_candidate(
+                expression, chunk, newline + 1,
+            );
+            next_offset += line.len;
+        } else {
+            let raw_line = chunk[start..newline + 1];
+            var match_start = -1;
+            if regex_candidate >= start && regex_candidate <= newline {
+                let content_end = if options.Crlf && raw_line.len >= 2
+                    && raw_line[raw_line.len - 2] == '\r' { newline - 1 } else { newline };
+                if regex_candidate_end <= content_end {
+                    match_start = regex_candidate - start;
+                } else {
+                    match_start = plain_search_line_match_start(raw_line, options, expression);
+                }
+                regex_candidate, regex_candidate_end = next_regex_chunk_candidate(
+                    expression, chunk, newline + 1,
+                );
+            }
+            if match_start >= 0 {
+                process_plain_search_line(path, show_filename, raw_line, next_line, next_offset,
+                    options, expression, match_start, file_matches, state, output);
+            }
+            next_offset += raw_line.len;
+        }
+        line = [];
+        next_line += 1;
+        if context.Stopped { return; }
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) {
+            context.Stopped = true;
+            return;
+        }
+        start = newline + 1;
+    }
+}
+
+fn process_chunk_regex_candidates(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+) {
+    if options.MaxCount == 0 {
+        context.Stopped = true;
+        return;
+    }
+    if options.HeapLimitBytes >= 0
+        && searcher_chunk_exceeds_heap_limit(line, chunk, options) {
+        report_error(str("searcher line exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
+        state.HadError = true;
+        context.Stopped = true;
+        return;
+    }
+    process_regex_candidate_chunk(path, show_filename, chunk, line, next_line, next_offset,
+        options, expression, file_matches, state, context, output);
+}
+
 fn process_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
     line:         u8[>..]&, next_line: i64&, next_offset: i64&,
     options:      const SearchOptions&, expression: regex::Regex&,
     file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
+    if options.RegexChunkCandidateScan {
+        process_chunk_regex_candidates(path, show_filename, chunk, line, next_line, next_offset,
+            options, expression, file_matches, state, context, output);
+        return;
+    }
     if options.MaxCount == 0 {
         context.Stopped = true;
         return;
@@ -13978,6 +14117,7 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
     var compile_error: u8[>..] = [];
     let expression = compile_search_expression(options, compile_error);
     if compile_error.len > 0 { report_error(compile_error); }
+    else { prepare_regex_chunk_candidate_scan(options); }
 
     loop {
         let job = qget<ParallelJob>();
@@ -17980,6 +18120,7 @@ fn main() {
         dispatch_pcre2_helper(cli_argv);
     }
     if compile_error.len > 0 { report_error(compile_error); exit(2); }
+    prepare_regex_chunk_candidate_scan(options);
     if options.EncodingMode >= ENCODING_SJIS && !initialize_encoding_tables() {
         report_error("failed to initialize the built-in encoding tables");
         exit(2);

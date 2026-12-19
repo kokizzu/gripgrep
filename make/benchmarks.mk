@@ -17,7 +17,7 @@ benchmark:
 benchmark-pcre2-goose-cli: build-main
 	@bash scripts/benchmark_pcre2_goose_cli.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
 
-benchmark-compare: build
+benchmark-compare: build-main
 	@BENCH_CURRENT_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" bash scripts/benchmark-compare.sh
 
 clean:
