@@ -56,6 +56,21 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-buffered.out" "$TASK_TMP/gg-fast.out"
 done
 
+# An unmatched middle chunk should still refresh the before-context window so
+# a later match emits the final preceding line and its after-context line.
+context_no_match="$TASK_TMP/context-no-match-late.txt"
+awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123" }' > "$context_no_match"
+awk 'BEGIN { for (i = 0; i < 131071; i++) print "miss123"; print "lastmis" }' \
+    >> "$context_no_match"
+printf 'needle-hit\ntail\n' >> "$context_no_match"
+context_args=(--no-heading --line-number --before-context=1 --after-context=1 --max-columns 40 -F)
+rg "${context_args[@]}" -- needle "$context_no_match" > "$TASK_TMP/rg-context-no-match.out"
+"$binary" "${context_args[@]}" -- needle "$context_no_match" > "$TASK_TMP/gg-context-no-match.out"
+diff -u "$TASK_TMP/rg-context-no-match.out" "$TASK_TMP/gg-context-no-match.out"
+"$binary" --line-buffered "${context_args[@]}" -- needle "$context_no_match" \
+    > "$TASK_TMP/gg-context-no-match-buffered.out"
+diff -u "$TASK_TMP/gg-context-no-match-buffered.out" "$TASK_TMP/gg-context-no-match.out"
+
 # Without line numbers or context, ordinary search only needs to visit matched
 # records. Keep these characterizations for the sparse-match path and its
 # buffered fallback, including one record split across the 1 MiB read edge.

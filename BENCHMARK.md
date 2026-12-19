@@ -201,6 +201,19 @@ the similar fixed-search change indicates host/run variation. This result does
 not establish a code-specific slowdown. Keep the regex delta as a monitoring
 point for future benchmark runs.
 
+A 2026-12-20 persistent-descriptor reader trial replaced repeated stdio range
+opens with `pread64` after the first 1 MiB. Paired three-round 192-file runs
+showed mixed changes: sparse fixed +0.4%, regex -0.9%, and context +1.8%; dense
+fixed -2.1%, regex -0.3%, and context -0.4%. On the 120 MiB no-match corpus,
+the first run measured fixed -1.4%, regex -0.2%, context -3.7%, and ignore
+walking +1.1%. A repeat after the 32-bit ABI and descriptor-cleanup fixes
+measured fixed +3.1%, regex -1.1%, context -0.5%, and ignore walking -2.9%.
+The fixed-search result reversed and the search-mode deltas were small, so the
+reader implementation was removed rather than treated as a throughput gain.
+Both 32-bit issues were caught by the test suite. Full paired reports remain
+under `/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-tie-*` and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-reader-postabi-120mb-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
