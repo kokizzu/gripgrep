@@ -42,6 +42,14 @@ record-searcher-binary-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_SEARCHER_BINARY_REPORT))" bash scripts/test-internals.sh
 	@python3 scripts/upstream_test_matrix.py record-searcher-binary-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_SEARCHER_BINARY_REPORT)"
 
+UPSTREAM_SEARCHER_ERROR_REPORT ?= build/upstream_searcher_error_internal_results.log
+record-searcher-error-internal-tests:
+	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_SEARCHER_ERROR_REPORT))" bash scripts/test-internals.sh
+	@$(MAKE) --no-print-directory record-searcher-error-internal-test-results
+
+record-searcher-error-internal-test-results:
+	@python3 scripts/upstream_test_matrix.py record-searcher-error-internal-tests --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --report "$(UPSTREAM_SEARCHER_ERROR_REPORT)"
+
 UPSTREAM_FILE_TYPE_API_REPORT ?= build/upstream_file_type_api_results.log
 record-file-type-api-tests:
 	@INTERNAL_TEST_REPORT="$(abspath $(UPSTREAM_FILE_TYPE_API_REPORT))" bash scripts/test-internals.sh

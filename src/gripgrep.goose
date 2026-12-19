@@ -4680,9 +4680,13 @@ struct TerminalColorSpec {
 }
 
 root struct SearchOptions {
-    Pattern:                     const u8[:],
-    PatternStorage:              u8[>..],
-    PatternSet:                  bool,
+    Pattern:        const u8[:],
+    PatternStorage: u8[>..],
+    PatternSet:     bool,
+    // These settings model private ripgrep SearcherBuilder options for parity tests.
+    // They are intentionally not exposed as command-line flags.
+    HeapLimitBytes:              i64 = -1,
+    MatcherLineTerminator:       i64 = -1,
     RegexEngine:                 i64 = REGEX_ENGINE_DEFAULT,
     Pcre2Handle:                 i64,
     LoggingMode:                 i64 = LOGGING_MODE_NONE,
@@ -11663,6 +11667,45 @@ fn record_terminator(options: const SearchOptions&) -> u8 {
     return if options.NullData { 0 } else { '\n' };
 }
 
+fn validate_searcher_config(options: const SearchOptions&, state: SearchState&) -> bool {
+    if options.HeapLimitBytes == 0 {
+        report_error("searcher heap limit must be greater than zero");
+        state.HadError = true;
+        return false;
+    }
+    if options.MatcherLineTerminator >= 0
+        && options.MatcherLineTerminator != record_terminator(options) {
+        report_error("matcher and searcher line terminators do not match");
+        state.HadError = true;
+        return false;
+    }
+    return true;
+}
+
+fn searcher_heap_limit_reached(current_bytes: i64, incoming_bytes: i64, limit: i64) -> bool {
+    if limit < 0 { return false; }
+    if current_bytes >= limit { return true; }
+    return incoming_bytes >= limit - current_bytes;
+}
+
+fn searcher_chunk_exceeds_heap_limit(
+    pending_line: const u8[:], chunk: const u8[:], options: const SearchOptions&,
+) -> bool {
+    var line_bytes = pending_line.len;
+    var start = 0;
+    while start < chunk.len {
+        let relative_terminator = find_record_terminator(chunk, start, options);
+        if relative_terminator < 0 {
+            return searcher_heap_limit_reached(line_bytes, chunk.len - start, options.HeapLimitBytes);
+        }
+        let end = start + relative_terminator + 1;
+        if searcher_heap_limit_reached(line_bytes, end - start, options.HeapLimitBytes) { return true; }
+        line_bytes = 0;
+        start = end;
+    }
+    return false;
+}
+
 fn find_record_terminator(text: const u8[:], offset: i64, options: const SearchOptions&) -> i64 {
     let delimiter = if options.NullData { "\x00" } else { "\n" };
     return find(text[offset..], delimiter);
@@ -12125,6 +12168,13 @@ fn process_chunk(
     file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
     if options.MaxCount == 0 {
+        context.Stopped = true;
+        return;
+    }
+    if options.HeapLimitBytes >= 0
+        && searcher_chunk_exceeds_heap_limit(line, chunk, options) {
+        report_error(str("searcher line exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
+        state.HadError = true;
         context.Stopped = true;
         return;
     }
@@ -12998,6 +13048,7 @@ fn search_file(
     path:       const u8[:], show_filename: bool, implicit: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    if !validate_searcher_config(options, state) { return; }
     state.SearchedAny = true;
     state.MatchCount = 0;
     if options.Json {
@@ -13105,6 +13156,12 @@ fn search_file(
                 let relative_nul = find_any(chunk, BINARY_BYTE_SET);
                 if relative_nul >= 0 {
                     if options.Json {
+                        if searcher_heap_limit_reached(data.len, relative_nul, options.HeapLimitBytes) {
+                            gripgrep_decompress_close(reader_handle);
+                            report_error(str("multiline search exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
+                            state.HadError = true;
+                            return;
+                        }
                         data.append(chunk[..relative_nul]);
                         state.JsonFileBytesSearched = data.len;
                         state.JsonBinaryOffset = data.len;
@@ -13124,6 +13181,12 @@ fn search_file(
                     return;
                 }
             }
+            if searcher_heap_limit_reached(data.len, chunk.len, options.HeapLimitBytes) {
+                gripgrep_decompress_close(reader_handle);
+                report_error(str("multiline search exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
+                state.HadError = true;
+                return;
+            }
             data.append(chunk);
             if options.Json { state.JsonFileBytesSearched = data.len; }
         }
@@ -13131,6 +13194,12 @@ fn search_file(
         if !finish_text_decoder(encoding_kind, decoder, final_chunk) {
             gripgrep_decompress_close(reader_handle);
             report_error(str("cannot finish decoding ", path));
+            state.HadError = true;
+            return;
+        }
+        if searcher_heap_limit_reached(data.len, final_chunk.len, options.HeapLimitBytes) {
+            gripgrep_decompress_close(reader_handle);
+            report_error(str("multiline search exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
             state.HadError = true;
             return;
         }
@@ -13260,6 +13329,7 @@ fn search_stdin(
     path:       const u8[:], show_filename: bool, options: const SearchOptions&,
     expression: regex::Regex&, state: SearchState&, output: u8[>..]&,
 ) {
+    if !validate_searcher_config(options, state) { return; }
     state.SearchedAny = true;
     state.MatchCount = 0;
     if options.Stats && !options.Json { state.StatsSearches += 1; }

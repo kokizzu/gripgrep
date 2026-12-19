@@ -47,9 +47,9 @@ COVERAGE_DESCRIPTIONS = {
     "regex-matcher-internals": "Goose internal tests port all five pinned grep_regex matcher-internal groups with 32 assertions: candidate-line confirmation, non-matching byte sets for Unicode and byte-mode dots/literals/anchors, and line-terminator stripping and diagnostics. The candidate-line test is ignored upstream but is exercised here. Cases compare against the pinned Rust test expectations; public matching behavior is also covered by regex-matching CLI and PCRE2 suites.",
     "line-buffer-internals": "Goose internal tests port all 11 pinned grep_searcher LineBufferReader cases with a byte-accurate reader model: zero and small capacities, eager growth, bounded-allocation errors and continuation, custom-byte quit offsets, NUL-to-line-terminator conversion, and byte replacement including adjacent matches. This private reader configuration is not exposed by the gg CLI; its user-facing binary behavior remains covered separately by searcher-binary-tests.",
     "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
-    "searcher-glue-internals": "Internal-only: the big-line error tests configure SearcherBuilder's private heap limit and assert errors for line and multiline searches; Goose exposes no equivalent heap-limit option or configured searcher API.",
+    "searcher-glue-internals": "Goose internal tests call the production file-search path with a private heap limit and verify errors for oversized single-line and multiline input. This compatibility setting is not a CLI flag; ordinary search behavior remains covered by the CLI matrix.",
     "searcher-binary-tests": "Goose internal tests call production file search in JSON mode on NUL-at-start, match-before-NUL, large files crossing the 64 KiB detection boundary, and the pinned LineBufferReader no-detection/NUL-quit fixtures; they check binary offsets, bytes searched, and matches. JSON may report a match on the partial line before NUL; this matches ripgrep's JSON behavior, while its lower-level Searcher KitchenSink test does not emit incomplete lines. Goose has no alternate private slice-reader adapter.",
-    "searcher-config-internals": "Internal-only: the heap-limit and matcher/searcher line-terminator mismatch cases configure private Rust searcher and matcher APIs into invalid combinations that the Goose CLI cannot construct. User-facing search and encoding behavior remains covered through CLI tests.",
+    "searcher-config-internals": "Goose internal tests call the production file-search path with a zero heap limit and a matcher/searcher line-terminator mismatch, verifying both invalid configurations fail before file access. These settings are private compatibility controls, not CLI flags.",
     "pcre2-wrapper": "Goose internal tests port the pinned PCRE2 matcher cases through the production compile and match path: candidate matching, smart case, CRLF line termination, and whole-word matching. The Goose adapter owns PCRE2 code and match-data lifetimes through its explicit compile, match, and free operations.",
     "json-output": "Goose CLI behavior: JSON event schema and escaping; see every tests/json.rs::* row.",
     "json-printer-internals": "Goose internal tests port JSONBuilder::always_begin_end through the production JSON path finalizer: when enabled, an unmatched file emits exactly one begin event and one end event; the CLI default remains unchanged.",
@@ -71,8 +71,7 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel_builder",
 }
 INTERNAL_ONLY_COVERAGE = {
-    "searcher-glue-internals",
-    "searcher-config-internals", "cli-flag-metadata-internals",
+    "cli-flag-metadata-internals",
 }
 CLI_FLAG_METADATA_INTERNAL_TESTS = {
     "flags::defs::tests::available_shorts",
@@ -1282,6 +1281,60 @@ def update_searcher_binary_test_results(
     return len(target_rows)
 
 
+def update_searcher_error_internal_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    expected_report = [
+        ("SEARCHERGLUETEST", "searcher::glue::tests::big_error_one_line"),
+        ("SEARCHERGLUETEST", "searcher::glue::tests::big_error_multi_line"),
+        ("SEARCHERCONFIGTEST", "searcher::tests::config_error_heap_limit"),
+        ("SEARCHERCONFIGTEST", "searcher::tests::config_error_line_terminator"),
+    ]
+    observed: list[tuple[str, str]] = []
+    for line in report.read_text(encoding="utf-8").splitlines():
+        if line.startswith(("SEARCHERGLUETEST", "SEARCHERCONFIGTEST")):
+            fields = line.split(maxsplit=1)
+            observed.append((fields[0], fields[1].strip() if len(fields) == 2 else ""))
+    if observed != expected_report:
+        raise ValueError(
+            "expected all four searcher glue/config Goose tests once and in runner order, "
+            f"observed {observed}"
+        )
+
+    crate_prefix = "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]::"
+    expected_rows = {crate_prefix + identifier for _, identifier in expected_report}
+    target_rows = [
+        row_id(line)
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        and row_id(line) in expected_rows
+        and unit_doc_coverage_key(row_id(line)) in {
+            "searcher-glue-internals", "searcher-config-internals"
+        }
+    ]
+    if len(target_rows) != len(expected_rows) or set(target_rows) != expected_rows:
+        raise ValueError(
+            "expected the four pinned searcher glue/config matrix rows exactly once, "
+            f"found {target_rows}"
+        )
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) not in expected_rows:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = f" Coverage: {unit_doc_coverage_key(row_id(line))} "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return len(expected_rows)
+
+
 def update_file_type_api_test_results(
     output: Path, report: Path, *, expected_count: int = 1
 ) -> int:
@@ -2213,7 +2266,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-regex-matcher-tests", "record-line-buffer-internal-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-searcher-error-internal-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-regex-matcher-tests", "record-line-buffer-internal-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -2276,6 +2329,11 @@ def main() -> int:
             raise ValueError("searcher binary results can only be recorded for the pinned ripgrep revision")
         ported = update_searcher_binary_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose searcher binary tests: {ported} ported and passing.")
+    elif args.mode == "record-searcher-error-internal-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("searcher error results can only be recorded for the pinned ripgrep revision")
+        ported = update_searcher_error_internal_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose searcher glue/config tests: {ported} ported and passing.")
     elif args.mode == "record-file-type-api-tests":
         if args.ref != DEFAULT_REF:
             raise ValueError("file type API results can only be recorded for the pinned ripgrep revision")

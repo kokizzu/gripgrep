@@ -30,6 +30,7 @@ from scripts.upstream_test_matrix import (
     update_printer_api_test_results,
     update_regex_literal_test_results,
     update_cli_flag_test_results,
+    update_searcher_error_internal_test_results,
     update_integration_results,
     update_narrow_test_result,
     update_pcre2_integration_results,
@@ -637,6 +638,105 @@ class SearcherBinaryTestResultTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not report 8 upstream IDs"):
                 update_searcher_binary_test_results(matrix, report)
             self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+
+class SearcherErrorInternalTestResultsTests(unittest.TestCase):
+    crate_prefix = "unittests src/lib.rs [grep_searcher-50d0e799f360a88f]"
+    report = (
+        ("SEARCHERGLUETEST", "searcher::glue::tests::big_error_one_line"),
+        ("SEARCHERGLUETEST", "searcher::glue::tests::big_error_multi_line"),
+        ("SEARCHERCONFIGTEST", "searcher::tests::config_error_heap_limit"),
+        ("SEARCHERCONFIGTEST", "searcher::tests::config_error_line_terminator"),
+    )
+
+    def make_matrix(self, path: Path) -> None:
+        test_ids = [identifier for _, identifier in self.report]
+        path.write_text(
+            make_matrix(DEFAULT_REF, [], set(), [(self.crate_prefix, name) for name in test_ids]),
+            encoding="utf-8",
+        )
+
+    def test_all_four_searcher_errors_map_to_their_specific_coverage(self) -> None:
+        for prefix, identifier in self.report:
+            with self.subTest(identifier=identifier):
+                expected = (
+                    "searcher-glue-internals"
+                    if prefix == "SEARCHERGLUETEST"
+                    else "searcher-config-internals"
+                )
+                self.assertEqual(
+                    unit_doc_coverage_key(self.crate_prefix + "::" + identifier), expected
+                )
+
+    def test_recorder_marks_all_four_searcher_errors_ported_and_passing(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-searcher-error-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "searcher-errors.log"
+            self.make_matrix(matrix)
+            report.write_text(
+                "".join(f"{prefix} {identifier}\n" for prefix, identifier in self.report),
+                encoding="utf-8",
+            )
+            self.assertEqual(update_searcher_error_internal_test_results(matrix, report), 4)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertEqual(
+                contents.count("| Rust unit/doc | ported | pass | pass | Coverage: searcher-glue-internals |"),
+                2,
+            )
+            self.assertEqual(
+                contents.count("| Rust unit/doc | ported | pass | pass | Coverage: searcher-config-internals |"),
+                2,
+            )
+
+    def test_recorder_rejects_missing_duplicate_extra_or_reordered_results(self) -> None:
+        reports = (
+            self.report[:-1],
+            (*self.report, self.report[0]),
+            (*self.report, ("SEARCHERGLUETEST", "searcher::glue::tests::unexpected")),
+            (self.report[1], self.report[0], *self.report[2:]),
+        )
+        for rows in reports:
+            with self.subTest(rows=rows):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-searcher-error-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "searcher-errors.log"
+                    self.make_matrix(matrix)
+                    before = matrix.read_text(encoding="utf-8")
+                    report.write_text(
+                        "".join(f"{prefix} {identifier}\n" for prefix, identifier in rows),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ValueError):
+                        update_searcher_error_internal_test_results(matrix, report)
+                    self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+    def test_recorder_rejects_missing_or_duplicate_matrix_rows(self) -> None:
+        for duplicate in (False, True):
+            with self.subTest(duplicate=duplicate):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-searcher-error-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "searcher-errors.log"
+                    self.make_matrix(matrix)
+                    lines = matrix.read_text(encoding="utf-8").splitlines()
+                    target = next(line for line in lines if self.report[0][1] in line)
+                    if duplicate:
+                        lines.append(target)
+                    else:
+                        lines.remove(target)
+                    matrix.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                    report.write_text(
+                        "".join(f"{prefix} {identifier}\n" for prefix, identifier in self.report),
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ValueError):
+                        update_searcher_error_internal_test_results(matrix, report)
+
+    def test_searcher_error_coverage_no_longer_claims_internal_only(self) -> None:
+        self.assertNotIn("searcher-glue-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
+        self.assertNotIn("searcher-config-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
 
 
 class FileTypeApiTestResultTests(unittest.TestCase):

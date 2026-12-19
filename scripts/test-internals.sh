@@ -42,6 +42,7 @@ mkdir -p \
     "$TASK_TMP/fixtures/cache/multi-old" \
     "$TASK_TMP/fixtures/cache/multi-child-old" \
     "$TASK_TMP/fixtures/searcher-binary" \
+    "$TASK_TMP/fixtures/searcher-glue" \
     "$TASK_TMP/fixtures/walk/empty" \
     "$TASK_TMP/fixtures/walk/no-read" \
     "$TASK_TMP/fixtures/walk/real-dir"
@@ -79,7 +80,7 @@ sed -i 's/^const PCRE2_HELPER = false;$/const PCRE2_HELPER = true;/' "$TASK_TMP/
 make -C "$ROOT" goose ARGS="build $TASK_TMP/goose-src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
 if ! (cd "$TASK_TMP" && "$TASK_TMP/gg-internal-tests") > "$output"; then
-    rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
+    rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
     exit 1
 fi
 line_step_output="$TASK_TMP/line-step-invalid-position"
@@ -98,4 +99,4 @@ if [[ -n "$report_path" ]]; then
     mkdir -p "$(dirname "$report_path")"
     cp "$output" "$report_path"
 fi
-rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'
+rg -v '^(FILETEST|GLOBTEST|IGNORETEST|IGNOREDIFF|LINETEST|MATCHERTEST|PCRE2TEST|SEARCHBINARYTEST|SEARCHERGLUETEST|SEARCHERCONFIGTEST|PRINTERPATHTEST|JSONTEST|FLAGTEST|REGEXLITERALTEST|REGEXMATCHERTEST|LINEBUFFERTEST) ' "$output" | rg -v '^$'

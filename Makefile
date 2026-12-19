@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results
+.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -34,6 +34,8 @@ help:
 	@printf '%s\n' '  make record-matcher-api-tests  Run and record Goose matcher, capture, replacement, and empty-line API tests in the upstream matrix'
 	@printf '%s\n' '  make record-pcre2-wrapper-tests  Run and record Goose PCRE2 matcher cases in the upstream matrix'
 	@printf '%s\n' '  make record-searcher-binary-tests  Run and record Goose binary offset cases in the upstream matrix'
+	@printf '%s\n' '  make record-searcher-error-internal-tests  Run and record Goose searcher glue/config error cases'
+	@printf '%s\n' '  make record-searcher-error-internal-test-results  Apply a captured searcher error report to the upstream matrix'
 	@printf '%s\n' '  make record-file-type-api-tests  Run and record invalid file type definition rollback in the upstream matrix'
 	@printf '%s\n' '  make record-escape-api-tests  Run and record byte escape/unescape cases in the upstream matrix'
 	@printf '%s\n' '  make record-printer-path-tests  Run and record terminal path escaping in the upstream matrix'

@@ -1247,6 +1247,71 @@ fn test_searcher_glue_binary4() {
     require_searcher_binary_result(ID, contents, 262149, 262149, 2);
 }
 
+fn require_searcher_heap_error(id: const u8[:], multiline: bool, heap_limit: i64) {
+    const PATH = "fixtures/searcher-glue/big-input";
+    var contents: u8[>..] = [];
+    contents.append("a\n");
+    for _ in 4 * (65536 + 7) { contents.append("zzz\n"); }
+    contents.append("a\n");
+    if gripgrep_test_write_file(PATH, contents) == 0 {
+        fail_searcher_binary_test(id, "could not create the bounded-search fixture");
+    }
+    var options = SearchOptions { .. };
+    options.Pattern = "a";
+    options.Multiline = multiline;
+    options.HeapLimitBytes = heap_limit;
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_searcher_binary_test(id, compile_error); }
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    search_file(PATH, false, false, options, expression, state, output);
+    if !state.HadError { fail_searcher_binary_test(id, "bounded search did not report an allocation error"); }
+}
+
+fn test_searcher_glue_big_error_one_line() {
+    const ID = "searcher::glue::tests::big_error_one_line";
+    require_searcher_heap_error(ID, false, 3);
+    print(str("SEARCHERGLUETEST ", ID, "\n"));
+}
+
+fn test_searcher_glue_big_error_multi_line() {
+    const ID = "searcher::glue::tests::big_error_multi_line";
+    const HAYSTACK_LEN = 2 + (4 * (65536 + 7) * 4) + 2;
+    require_searcher_heap_error(ID, true, HAYSTACK_LEN);
+    print(str("SEARCHERGLUETEST ", ID, "\n"));
+}
+
+fn require_searcher_config_error(id: const u8[:], options: SearchOptions&) {
+    options.Pattern = "";
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_searcher_binary_test(id, compile_error); }
+    var state = SearchState { .. };
+    var output: u8[>..] = [];
+    search_file("fixtures/searcher-glue/config-error-does-not-open", false, false,
+        options, expression, state, output);
+    if !state.HadError || state.SearchedAny {
+        fail_searcher_binary_test(id, "invalid search configuration was not rejected before file access");
+    }
+}
+
+fn test_searcher_config_error_heap_limit() {
+    const ID = "searcher::tests::config_error_heap_limit";
+    var options = SearchOptions { .. };
+    options.HeapLimitBytes = 0;
+    require_searcher_config_error(ID, options);
+    print(str("SEARCHERCONFIGTEST ", ID, "\n"));
+}
+
+fn test_searcher_config_error_line_terminator() {
+    const ID = "searcher::tests::config_error_line_terminator";
+    var options = SearchOptions { .. };
+    options.MatcherLineTerminator = 'z';
+    require_searcher_config_error(ID, options);
+    print(str("SEARCHERCONFIGTEST ", ID, "\n"));
+}
+
 fn test_line_buffer_binary_none() {
     const ID = "line_buffer::tests::buffer_binary_none";
     require_line_buffer_binary_search_result(ID, "homer\nli\x00sa\nmaggie\n", true, -1, 19, 1);
@@ -3018,6 +3083,10 @@ fn main() {
     test_searcher_glue_binary2();
     test_searcher_glue_binary3();
     test_searcher_glue_binary4();
+    test_searcher_glue_big_error_one_line();
+    test_searcher_glue_big_error_multi_line();
+    test_searcher_config_error_heap_limit();
+    test_searcher_config_error_line_terminator();
     test_file_type_invalid_definitions_preserve_state();
     test_escape_api_cases();
     test_printer_escape_path();
