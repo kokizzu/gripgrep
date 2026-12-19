@@ -47,7 +47,7 @@ help:
 	@printf '%s\n' '  make record-line-buffer-internal-tests  Run and record the 11 Goose line-buffer parity cases'
 	@printf '%s\n' '  make record-line-buffer-internal-test-results  Apply a captured line-buffer report to the upstream matrix'
 	@printf '%s\n' '  make record-json-printer-tests  Run and record JSON begin/end printer behavior in the upstream matrix'
-	@printf '%s\n' '  make record-cli-flag-tests  Run and record completion option-name invariants in the upstream matrix'
+	@printf '%s\n' '  make record-cli-flag-tests  Run and record Goose CLI option metadata and completion invariants in the upstream matrix'
 
 goose-version:
 	@bash scripts/gripgrep.sh version

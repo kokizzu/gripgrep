@@ -37,7 +37,7 @@ COVERAGE_DESCRIPTIONS = {
     "file-types": "Goose CLI behavior: exact `--type-list` parity for all 231 pinned default names and sorted patterns, custom definitions, included types, alias matching, and include/exclude precedence; see tests/misc.rs::*type* and tests/feature.rs::*type* rows plus the pinned matching cases in scripts/test.sh. The four ignore::types documentation examples are exercised with --type rust, --type-not c, custom foo/bar definitions, and include:foo,cpp.",
     "file-type-api-tests": "Goose internal tests call the production `add_file_type_definition` helper with a partially valid include and malformed definitions, then verify that rejected definitions leave every existing type unchanged. This ports the rollback guarantee of `TypesBuilder::add_def` without requiring a CLI process to continue after an invalid option.",
     "ignore-cache": "Internal-only: Rust incremental matcher tests inspect private CachedDir state and retain stale compiled ignore snapshots after files change. The CLI exposes neither the IncrementalIgnore object nor cache lifetime controls, so those assertions cannot be reproduced through its normal interface; current filtering decisions remain covered by ignore-walking CLI cases.",
-    "cli-options": "Goose CLI behavior: option parsing and precedence, short/long help mode and last-flag precedence, heading selection/reset, hidden-file switch aliases and ordering, case-insensitive glob argument forms, case-insensitive search and reset ordering, repeated explicit ignore-file precedence, aggregate `--no-ignore`/`--ignore`, `--no-ignore-files`/`--ignore-files`, `--no-ignore-global`/`--ignore-global`, `--no-ignore-messages`/`--ignore-messages`, `--no-ignore-parent`/`--ignore-parent`, `--no-ignore-vcs`/`--ignore-vcs`, and `--no-ignore-dot`/`--ignore-dot` reset orderings, Unicode switch aliases and reset ordering, NUL-terminated filename switch aliases, only-matching short/long forms, passthru/passthrough aliases and context precedence, path-separator byte escapes/reset/invalid widths, line/NUL-delimited input-list forms and ordering, invert-match aliases/reset, zero-count inclusion and reset, JSON mode/reset and output-mode precedence, line-number aliases/reset, whole-line matching, maximum-column argument forms/zero reset and preview toggling, max-depth aliases/order, max-filesize byte and K/M/G suffix parsing/precedence, mmap mode selection/order, multiline aliases/reset, multiline dot-all dependency/reset, fixed-string enable/reset ordering, symlink-follow enable/reset ordering, path/modified/accessed/created sort values, reverse sorting, `--sort-files`/`--no-sort-files` and option precedence, smart-case ordering, man/completion generation mode selection and precedence, debug/trace logging modes and ordering, DFA size-limit validation, field separators including escaped arbitrary bytes, pattern-file forms and repeated sources, `--files`/`--files-with-matches`/`--files-without-match`, automatic/line/block output buffering, binary auto/search/text mode, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, type aliases and attached short forms, type add/clear/list parsing and precedence, statistics enable/disable, stop-on-nonmatch and multiline precedence, binary text reset ordering, zero thread-count default, debug/trace precedence, version short/long aliases and precedence, filename aliases and precedence, unrestricted levels and their limit, word/line regexp precedence, PCRE2 engine aliases/reset order and automatic fallback, runtime PCRE2 version/JIT reporting; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; remaining Rust flag-registry checks for unused-short inventory, documented choices, and switch/value metadata are internal-only because Goose has no equivalent registry; see `cli-flag-metadata-internals`, tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
+    "cli-options": "Goose CLI behavior: option parsing and precedence, short/long help mode and last-flag precedence, heading selection/reset, hidden-file switch aliases and ordering, case-insensitive glob argument forms, case-insensitive search and reset ordering, repeated explicit ignore-file precedence, aggregate `--no-ignore`/`--ignore`, `--no-ignore-files`/`--ignore-files`, `--no-ignore-global`/`--ignore-global`, `--no-ignore-messages`/`--ignore-messages`, `--no-ignore-parent`/`--ignore-parent`, `--no-ignore-vcs`/`--ignore-vcs`, and `--no-ignore-dot`/`--ignore-dot` reset orderings, Unicode switch aliases and reset ordering, NUL-terminated filename switch aliases, only-matching short/long forms, passthru/passthrough aliases and context precedence, path-separator byte escapes/reset/invalid widths, line/NUL-delimited input-list forms and ordering, invert-match aliases/reset, zero-count inclusion and reset, JSON mode/reset and output-mode precedence, line-number aliases/reset, whole-line matching, maximum-column argument forms/zero reset and preview toggling, max-depth aliases/order, max-filesize byte and K/M/G suffix parsing/precedence, mmap mode selection/order, multiline aliases/reset, multiline dot-all dependency/reset, fixed-string enable/reset ordering, symlink-follow enable/reset ordering, path/modified/accessed/created sort values, reverse sorting, `--sort-files`/`--no-sort-files` and option precedence, smart-case ordering, man/completion generation mode selection and precedence, debug/trace logging modes and ordering, DFA size-limit validation, field separators including escaped arbitrary bytes, pattern-file forms and repeated sources, `--files`/`--files-with-matches`/`--files-without-match`, automatic/line/block output buffering, binary auto/search/text mode, CRLF/NUL delimiter precedence, `-A`/`-B` aliases and repeated values, passthru interaction and platform-`usize` context bounds, byte-offset toggling, case-sensitive overrides, type aliases and attached short forms, type add/clear/list parsing and precedence, statistics enable/disable, stop-on-nonmatch and multiline precedence, binary text reset ordering, zero thread-count default, debug/trace precedence, version short/long aliases and precedence, filename aliases and precedence, unrestricted levels and their limit, word/line regexp precedence, PCRE2 engine aliases/reset order and automatic fallback, runtime PCRE2 version/JIT reporting; config-file comments/whitespace and invalid UTF-8 argument preservation through RIPGREP_CONFIG_PATH, invalid UTF-8 pattern diagnostics for -e, positional patterns, the `--one-file-system`/`--no-one-file-system` switch and order, and help-visible options; Goose flag metadata invariants are checked against the generated option catalog by `cli-option-metadata-tests`, tests/feature.rs::* and tests/regression.rs::*flag* rows plus the pattern fixtures in scripts/test.sh.",
     "escape-api-tests": "Goose internal tests port all 11 pinned grep_cli escape unit cases and five doc examples through the production byte escape and CLI separator decode helpers. They check empty values, backslashes, NUL/LF/CR/TAB, unknown and incomplete escapes, invalid UTF-8 bytes, and the documented round trips.",
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --pre/--search-zip precedence, last-match precedence for overlapping --pre-glob rules with distinct commands, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "statistics": "Goose CLI behavior: human-readable counters, `--stats` summary aggregation across matching and non-matching files, and quiet searches that continue collecting statistics; see stats rows in the Rust matrix and parity checks in scripts/test.sh.",
@@ -59,7 +59,7 @@ COVERAGE_DESCRIPTIONS = {
     "hyperlink-output": "Goose CLI behavior: OSC 8 formatting and aliases, path canonicalization and URI encoding, hostname and WSL interpolation, line/column variables, hyperlink-format validation, and --hostname-bin fallback; covered by focused black-box cases in scripts/test.sh.",
     "printer-output": "Goose CLI behavior: line, inverted selection, context, filename, color, trim, and printer summaries, including multiline and JSON inversion; see tests/binary.rs::*, tests/feature.rs::*, tests/misc.rs::* output rows, and scripts/test.sh. The `UserColorSpec` doc's blue path foreground and RGB match background are checked through the `--colors` CLI. `standard::tests::path_terminator` is compared through `--null`; Goose does not expose ripgrep's library-only arbitrary-byte terminator setting, recorded as an expected difference. `per_match_multi_line2` is compared through `-U --line-number --column` on its non-overlapping matches. Four upstream multiple-search printer cases compose successive CLI invocations to compare the emitted sequence; Rust Standard sink reuse and its independent search-separator setting are not exposed as Goose CLI APIs.",
     "line-search": "Goose CLI behavior: line boundaries, stdin, context, and multiline scanning; see tests/input.rs::*, tests/multiline.rs::*, tests/max_bytes.rs::*, tests/binary.rs::*, and scripts/test.sh's upstream-lines iteration/preceding cases plus upstream-searcher-glue basic, empty-line, invert, line-number, multiline-overlap, context, passthru, big-buffer, lossy invalid-UTF-8 output, regression-2260, regression-3593 (including the two-chunk FIFO case and its 9-byte Searcher count), and UTF-8 BOM sniffing cases. On the same fixture, local ripgrep 16.0.0 reports all 15 bytes searched while Goose reports the unit test's 9-byte count; printed match and context lines are identical.",
-    "cli-flag-metadata-internals": "Internal-only: the remaining Rust checks print the registry's unused-short inventory or inspect Flag::doc_choices and Flag::doc_variable metadata. Goose has no matching Rust flag registry or structured choice/argument metadata; its generated completion option spellings are covered by cli-completion-option-tests.",
+    "cli-option-metadata-tests": "Goose internal tests validate its generated option catalog: unused short-option inventory, ASCII documented choices, argument names for every value option, no choices on switches, and exact catalog coverage of generated long-option spellings.",
     "cli-completion-option-tests": "Goose internal tests validate the actual option-word list used by Bash, Zsh, and PowerShell completion: long names are ASCII alphanumeric/hyphen, short names are one ASCII alphanumeric/dot, and neither spelling is duplicated.",
     "preprocessor": "Goose CLI behavior: --pre child-process input; see tests/misc.rs::*pre* and tests/regression.rs::*pre* rows.",
     "diagnostics": "Goose CLI behavior: option and search error messages/exit status; path control bytes are replaced with U+FFFD. The upstream escape-path assertion is covered by tests/test.sh; newline-containing paths remain unsupported by Goose's traversal queue.",
@@ -70,10 +70,8 @@ IGNORE_INTERNAL_EXPECTED_DIFFERENCES = {
     "walk::panic_in_parallel",
     "walk::panic_in_parallel_builder",
 }
-INTERNAL_ONLY_COVERAGE = {
-    "cli-flag-metadata-internals",
-}
-CLI_FLAG_METADATA_INTERNAL_TESTS = {
+INTERNAL_ONLY_COVERAGE: set[str] = set()
+CLI_FLAG_METADATA_TESTS = {
     "flags::defs::tests::available_shorts",
     "flags::defs::tests::choices_ascii_alphanumeric",
     "flags::defs::tests::longs_all_ascii_alphanumeric",
@@ -306,8 +304,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
             return "diagnostics"
         if name in CLI_COMPLETION_FLAG_TESTS:
             return "cli-completion-option-tests"
-        if name in CLI_FLAG_METADATA_INTERNAL_TESTS:
-            return "cli-flag-metadata-internals"
+        if name in CLI_FLAG_METADATA_TESTS:
+            return "cli-option-metadata-tests"
         if name in ("flags::defs::test_hostname_bin", "flags::defs::test_hyperlink_format"):
             return "hyperlink-output"
         return "cli-options"
@@ -1795,7 +1793,10 @@ def update_cli_flag_test_results(output: Path, report: Path) -> int:
     if f"Source commit: `{DEFAULT_REF}`" not in text:
         raise ValueError("matrix does not use the pinned ripgrep revision")
 
-    expected_names = {name.rsplit("::", 1)[-1] for name in CLI_COMPLETION_FLAG_TESTS}
+    expected_names = {
+        name.rsplit("::", 1)[-1]
+        for name in CLI_COMPLETION_FLAG_TESTS | CLI_FLAG_METADATA_TESTS
+    }
     observed = [
         line.removeprefix("FLAGTEST ").strip()
         for line in report.read_text(encoding="utf-8").splitlines()
@@ -1812,18 +1813,19 @@ def update_cli_flag_test_results(output: Path, report: Path) -> int:
 
     expected_rows = {
         f"unittests crates/core/main.rs [rg-adec4f15ac163288]::{name}"
-        for name in CLI_COMPLETION_FLAG_TESTS
+        for name in CLI_COMPLETION_FLAG_TESTS | CLI_FLAG_METADATA_TESTS
     }
     target_rows = {
         row_id(line)
         for line in text.splitlines()
         if "| Rust unit/doc |" in line
         and row_id(line) is not None
-        and unit_doc_coverage_key(row_id(line)) == "cli-completion-option-tests"
+        and unit_doc_coverage_key(row_id(line))
+        in ("cli-completion-option-tests", "cli-option-metadata-tests")
     }
     if target_rows != expected_rows:
         raise ValueError(
-            f"CLI completion flag matrix rows differ from the pinned set: "
+            f"CLI flag metadata matrix rows differ from the pinned set: "
             f"{sorted(target_rows ^ expected_rows)}"
         )
 
@@ -1836,7 +1838,7 @@ def update_cli_flag_test_results(output: Path, report: Path) -> int:
         parts[3] = " ported "
         parts[4] = " pass "
         parts[5] = " pass "
-        parts[6] = " Coverage: cli-completion-option-tests "
+        parts[6] = f" Coverage: {unit_doc_coverage_key(row_id(line))} "
         changed.append("|".join(parts))
     output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
     return len(target_rows)

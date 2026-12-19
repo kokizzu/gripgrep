@@ -1072,6 +1072,70 @@ fn cli_option_word_at(position: i64) -> const u8[:], i64 {
     return GENERATED_OPTION_WORDS[position..end], end + 1;
 }
 
+fn cli_metadata_word_at(words: const u8[:], position: i64) -> const u8[:], i64 {
+    var end = position;
+    while end < words.len && words[end] != ' ' { end += 1; }
+    return words[position..end], end + 1;
+}
+
+fn cli_metadata_entry_at(entries: const u8[:], position: i64) -> const u8[:], const u8[:], i64 {
+    let token, next = cli_metadata_word_at(entries, position);
+    let separator = find(token, "=");
+    if separator < 0 { return token, "", next; }
+    return token[..separator], token[separator + 1..], next;
+}
+
+fn cli_metadata_contains(words: const u8[:], target: const u8[:]) -> bool {
+    var position = 0;
+    while position < words.len {
+        let word, next = cli_metadata_word_at(words, position);
+        if word == target { return true; }
+        position = next;
+    }
+    return false;
+}
+
+fn cli_metadata_has_key(entries: const u8[:], target: const u8[:]) -> bool {
+    var position = 0;
+    while position < entries.len {
+        let key, value, next = cli_metadata_entry_at(entries, position);
+        if key == target { return true; }
+        position = next;
+    }
+    return false;
+}
+
+fn cli_metadata_entry_count(entries: const u8[:], target: const u8[:]) -> i64 {
+    var count = 0;
+    var position = 0;
+    while position < entries.len {
+        let key, value, next = cli_metadata_entry_at(entries, position);
+        if key == target { count += 1; }
+        position = next;
+    }
+    return count;
+}
+
+fn cli_completion_has_word(target: const u8[:]) -> bool {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word == target { return true; }
+        position = next;
+    }
+    return false;
+}
+
+fn cli_generated_short_is_used(byte: u8) -> bool {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let word, next = cli_option_word_at(position);
+        if word.len == 2 && word[0] == '-' && word[1] != '-' && word[1] == byte { return true; }
+        position = next;
+    }
+    return false;
+}
+
 fn cli_option_byte_is_alphanumeric(byte: u8) -> bool {
     return (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') || (byte >= '0' && byte <= '9');
 }
@@ -1156,6 +1220,120 @@ fn test_generated_short_option_names_unique() {
         position = next;
     }
     print("FLAGTEST shorts_no_duplicates\n");
+}
+
+fn test_cli_flag_available_shorts() {
+    var unused: u8[>..] = [];
+    for value in 128 {
+        let byte = value as! u8;
+        if cli_option_byte_is_alphanumeric(byte) || byte == '.' {
+            if !cli_generated_short_is_used(byte) { unused.push(byte); }
+        }
+    }
+    print(str("unused short option characters: ", unused, "\n"));
+    print("FLAGTEST available_shorts\n");
+}
+
+fn test_cli_flag_choices_ascii_alphanumeric() {
+    var position = 0;
+    while position < GENERATED_OPTION_CHOICE_METADATA.len {
+        let option, choices, next = cli_metadata_entry_at(GENERATED_OPTION_CHOICE_METADATA, position);
+        if choices.len == 0 || !cli_metadata_has_key(GENERATED_VALUE_OPTION_METADATA, option) {
+            fail_cli_flag_test("choices_ascii_alphanumeric", "choices must belong to a value option and cannot be empty");
+        }
+        var choice_start = 0;
+        while choice_start < choices.len {
+            let separator = find(choices[choice_start..], ",");
+            let choice_end = if separator < 0 { choices.len } else { choice_start + separator };
+            let choice = choices[choice_start..choice_end];
+            if choice.len == 0 {
+                fail_cli_flag_test("choices_ascii_alphanumeric", "documented choice is empty");
+            }
+            for index in choice.len {
+                let byte = choice[index];
+                if !cli_option_byte_is_alphanumeric(byte) && byte != '-' && byte != '+' && byte != ':' {
+                    fail_cli_flag_test("choices_ascii_alphanumeric", "documented choice contains a disallowed byte");
+                }
+            }
+            if separator < 0 { break; }
+            choice_start = choice_end + 1;
+        }
+        position = next;
+    }
+    print("FLAGTEST choices_ascii_alphanumeric\n");
+}
+
+fn test_cli_flag_non_switches_have_variable_names() {
+    var position = 0;
+    while position < GENERATED_VALUE_OPTION_METADATA.len {
+        let option, variable, next = cli_metadata_entry_at(GENERATED_VALUE_OPTION_METADATA, position);
+        if option.len < 3 || option[..2] != "--" || variable.len == 0 {
+            fail_cli_flag_test("non_switches_have_variable_names", "value option is missing its name or variable label");
+        }
+        position = next;
+    }
+    print("FLAGTEST non_switches_have_variable_names\n");
+}
+
+fn test_cli_flag_switches_have_no_choices() {
+    var position = 0;
+    while position < GENERATED_SWITCH_OPTION_WORDS.len {
+        let option, next = cli_metadata_word_at(GENERATED_SWITCH_OPTION_WORDS, position);
+        if cli_metadata_has_key(GENERATED_OPTION_CHOICE_METADATA, option) {
+            fail_cli_flag_test("switches_have_no_choices", "switch option declares value choices");
+        }
+        position = next;
+    }
+    print("FLAGTEST switches_have_no_choices\n");
+}
+
+fn test_cli_flag_metadata_matches_completion_options() {
+    var position = 0;
+    while position < GENERATED_OPTION_WORDS.len {
+        let option, next = cli_option_word_at(position);
+        if option.len >= 2 && option[..2] == "--" {
+            let switches = if cli_metadata_contains(GENERATED_SWITCH_OPTION_WORDS, option) { 1 } else { 0 };
+            let values = cli_metadata_entry_count(GENERATED_VALUE_OPTION_METADATA, option);
+            if switches + values != 1 {
+                fail_cli_flag_test("metadata_matches_completion_options", "generated long option must have exactly one switch/value classification");
+            }
+        }
+        position = next;
+    }
+
+    position = 0;
+    while position < GENERATED_SWITCH_OPTION_WORDS.len {
+        let option, next = cli_metadata_word_at(GENERATED_SWITCH_OPTION_WORDS, position);
+        if !cli_completion_has_word(option) {
+            fail_cli_flag_test("metadata_matches_completion_options", "switch metadata names an option absent from generated completions");
+        }
+        var previous_position = 0;
+        while previous_position < position {
+            let previous, previous_next = cli_metadata_word_at(GENERATED_SWITCH_OPTION_WORDS, previous_position);
+            if previous == option {
+                fail_cli_flag_test("metadata_matches_completion_options", "switch metadata repeats an option");
+            }
+            previous_position = previous_next;
+        }
+        position = next;
+    }
+
+    position = 0;
+    while position < GENERATED_VALUE_OPTION_METADATA.len {
+        let option, variable, next = cli_metadata_entry_at(GENERATED_VALUE_OPTION_METADATA, position);
+        if !cli_completion_has_word(option) {
+            fail_cli_flag_test("metadata_matches_completion_options", "value metadata names an option absent from generated completions");
+        }
+        var previous_position = 0;
+        while previous_position < position {
+            let previous, previous_variable, previous_next = cli_metadata_entry_at(GENERATED_VALUE_OPTION_METADATA, previous_position);
+            if previous == option {
+                fail_cli_flag_test("metadata_matches_completion_options", "value metadata repeats an option");
+            }
+            previous_position = previous_next;
+        }
+        position = next;
+    }
 }
 
 fn require_searcher_binary_result(
@@ -3100,6 +3278,11 @@ fn main() {
     test_generated_long_option_names_unique();
     test_generated_short_option_names_ascii();
     test_generated_short_option_names_unique();
+    test_cli_flag_available_shorts();
+    test_cli_flag_choices_ascii_alphanumeric();
+    test_cli_flag_non_switches_have_variable_names();
+    test_cli_flag_switches_have_no_choices();
+    test_cli_flag_metadata_matches_completion_options();
     test_line_buffer_binary_none();
     test_line_buffer_binary_quit1();
     test_line_buffer_binary_quit2();

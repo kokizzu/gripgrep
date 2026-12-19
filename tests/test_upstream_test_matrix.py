@@ -143,7 +143,7 @@ class ExpectedDifferenceIntegrationResultTests(unittest.TestCase):
         self.assertIn("no configurable regex-size limit", generated)
 
 
-class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
+class CliFlagMetadataCoverageTests(unittest.TestCase):
     target = "unittests crates/core/main.rs [rg-adec4f15ac163288]"
     ported_names = (
         "longs_all_ascii_alphanumeric",
@@ -151,23 +151,23 @@ class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
         "shorts_all_ascii_alphanumeric",
         "shorts_no_duplicates",
     )
-    internal_names = (
+    metadata_names = (
         "available_shorts",
         "choices_ascii_alphanumeric",
         "non_switches_have_variable_names",
         "switches_have_no_choices",
     )
 
-    def test_flag_tests_map_to_available_goose_or_rust_only_metadata(self) -> None:
+    def test_flag_tests_map_to_goose_completion_or_metadata_checks(self) -> None:
         for name in self.ported_names:
             with self.subTest(name=name):
                 identifier = f"{self.target}::flags::defs::tests::{name}"
                 self.assertEqual(unit_doc_coverage_key(identifier), "cli-completion-option-tests")
-        for name in self.internal_names:
+        for name in self.metadata_names:
             with self.subTest(name=name):
                 identifier = f"{self.target}::flags::defs::tests::{name}"
                 self.assertEqual(
-                    unit_doc_coverage_key(identifier), "cli-flag-metadata-internals"
+                    unit_doc_coverage_key(identifier), "cli-option-metadata-tests"
                 )
 
     def test_matrix_generation_classifies_each_flag_metadata_group(self) -> None:
@@ -175,26 +175,26 @@ class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
             "fixture",
             [],
             set(),
-            [(self.target, f"flags::defs::tests::{name}") for name in self.ported_names + self.internal_names],
-        )
-        self.assertIn(
-            "| Rust unit/doc | internal-only | not-run | not-applicable | Coverage: cli-flag-metadata-internals |",
-            generated,
+            [(self.target, f"flags::defs::tests::{name}") for name in self.ported_names + self.metadata_names],
         )
         self.assertIn(
             "| Rust unit/doc | pending | not-run | not-applicable | Coverage: cli-completion-option-tests |",
             generated,
         )
+        self.assertIn(
+            "| Rust unit/doc | pending | not-run | not-applicable | Coverage: cli-option-metadata-tests |",
+            generated,
+        )
 
-    def test_workspace_results_preserve_internal_only_classification(self) -> None:
+    def test_reference_results_leave_metadata_cases_pending_until_goose_passes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)
             matrix = root / "matrix.md"
-            identifier = f"{self.target}::flags::defs::tests::{self.internal_names[0]}"
+            identifier = f"{self.target}::flags::defs::tests::{self.metadata_names[0]}"
             matrix.write_text(
                 "| Upstream test ID | Kind | Port status | Reference result | GG result | Notes |\n"
                 "| --- | --- | --- | --- | --- | --- |\n"
-                f"| {chr(96)}{identifier}{chr(96)} | Rust unit/doc | internal-only | not-run | not-applicable | Coverage: cli-flag-metadata-internals |\n",
+                f"| {chr(96)}{identifier}{chr(96)} | Rust unit/doc | pending | not-run | not-run | Coverage: cli-option-metadata-tests |\n",
                 encoding="utf-8",
             )
             output = (
@@ -203,30 +203,47 @@ class CliFlagMetadataInternalCoverageTests(unittest.TestCase):
             )
             update_unit_doc_results(matrix, output, root / "test.log")
             self.assertIn(
-                "| Rust unit/doc | internal-only | pass | not-applicable |",
+                "| Rust unit/doc | pending | pass | not-run | Coverage: cli-option-metadata-tests |",
                 matrix.read_text(encoding="utf-8"),
             )
 
-    def test_completion_option_results_require_and_record_all_ported_ids(self) -> None:
+    def test_cli_flag_results_require_and_record_all_eight_upstream_ids(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)
             matrix = root / "matrix.md"
-            identifiers = [f"{self.target}::flags::defs::tests::{name}" for name in self.ported_names]
+            all_names = self.ported_names + self.metadata_names
+            identifiers = [f"{self.target}::flags::defs::tests::{name}" for name in all_names]
             matrix.write_text(
                 make_matrix(DEFAULT_REF, [], set(), [(self.target, name) for name in (
                     f"flags::defs::tests::{name}" for name in self.ported_names
-                )]),
+                )] + [(self.target, f"flags::defs::tests::{name}") for name in self.metadata_names]),
                 encoding="utf-8",
             )
             report = root / "flags.log"
-            report.write_text("".join(f"FLAGTEST {name}\n" for name in self.ported_names), encoding="utf-8")
-            self.assertEqual(update_cli_flag_test_results(matrix, report), len(self.ported_names))
+            report.write_text("".join(f"FLAGTEST {name}\n" for name in all_names), encoding="utf-8")
+            self.assertEqual(update_cli_flag_test_results(matrix, report), len(all_names))
             contents = matrix.read_text(encoding="utf-8")
             for identifier in identifiers:
+                name = identifier.rsplit("::", 1)[-1]
+                coverage = "cli-option-metadata-tests" if name in self.metadata_names else "cli-completion-option-tests"
                 self.assertIn(
-                    f"| `{identifier}` | Rust unit/doc | ported | pass | pass | Coverage: cli-completion-option-tests |",
+                    f"| `{identifier}` | Rust unit/doc | ported | pass | pass | Coverage: {coverage} |",
                     contents,
                 )
+
+    def test_cli_flag_results_reject_missing_metadata_test(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            all_names = self.ported_names + self.metadata_names
+            matrix.write_text(
+                make_matrix(DEFAULT_REF, [], set(), [(self.target, f"flags::defs::tests::{name}") for name in all_names]),
+                encoding="utf-8",
+            )
+            report = root / "flags.log"
+            report.write_text("".join(f"FLAGTEST {name}\n" for name in all_names[:-1]), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "did not report upstream IDs"):
+                update_cli_flag_test_results(matrix, report)
 
 
 class Pcre2IntegrationResultTests(unittest.TestCase):
