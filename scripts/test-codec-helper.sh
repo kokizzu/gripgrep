@@ -61,7 +61,38 @@ check_failure() {
     rg -F -q -- 'test decompressor:' "$task_tmp/$label.stderr"
 }
 
+check_failure_exact_output() {
+    local codec="$1"
+    local input="$2"
+    local label="$3"
+    local expected_output="$4"
+    if run_codec "$codec" -d -c -- "$input" > "$task_tmp/$label.stdout" 2> "$task_tmp/$label.stderr"; then
+        fail "$codec accepted $label input"
+    fi
+    if [[ ! -s "$task_tmp/$label.stderr" ]]; then
+        fail "$codec emitted no diagnostic for $label input"
+    fi
+    diff -u "$expected_output" "$task_tmp/$label.stdout"
+    rg -F -q -- 'test decompressor:' "$task_tmp/$label.stderr"
+}
+
+check_success_exact_output() {
+    local codec="$1"
+    local input="$2"
+    local label="$3"
+    local expected_output="$4"
+    if ! run_codec "$codec" -d -c -- "$input" > "$task_tmp/$label.stdout" 2> "$task_tmp/$label.stderr"; then
+        cat "$task_tmp/$label.stderr" >&2
+        fail "$codec rejected $label input"
+    fi
+    if [[ -s "$task_tmp/$label.stderr" ]]; then
+        fail "$codec wrote a diagnostic for $label input"
+    fi
+    diff -u "$expected_output" "$task_tmp/$label.stdout"
+}
+
 for codec in brotli lz4; do
+    printf 'decoded\n' > "$task_tmp/expected-marker"
     case "$codec" in
         brotli) extension=br ;;
         lz4) extension=lz4 ;;
@@ -85,6 +116,24 @@ for codec in brotli lz4; do
     fi
     diff -u "$task_tmp/expected-marker" "$marker_dir/$codec.calls"
 
+    if [[ "$codec" == "brotli" ]]; then
+        printf '\x06\x00' > "$task_tmp/$codec.empty-stream"
+        : > "$task_tmp/$codec.empty-output"
+        check_success_exact_output "$codec" "$task_tmp/$codec.empty-stream" "$codec.empty-stream" "$task_tmp/$codec.empty-output"
+        printf 'decoded\n' >> "$task_tmp/expected-marker"
+        diff -u "$task_tmp/expected-marker" "$marker_dir/$codec.calls"
+
+        printf '\x06\x01' > "$task_tmp/$codec.trailing-data"
+        check_success_exact_output "$codec" "$task_tmp/$codec.trailing-data" "$codec.trailing-data" "$task_tmp/$codec.empty-output"
+        printf 'decoded\n' >> "$task_tmp/expected-marker"
+
+        printf '\x50\x00\x10stored\x03' > "$task_tmp/$codec.stored-block"
+        printf 'stored' > "$task_tmp/$codec.stored-block.expected"
+        check_success_exact_output "$codec" "$task_tmp/$codec.stored-block" "$codec.stored-block" "$task_tmp/$codec.stored-block.expected"
+        printf 'decoded\n' >> "$task_tmp/expected-marker"
+        diff -u "$task_tmp/expected-marker" "$marker_dir/$codec.calls"
+    fi
+
     if run_codec "$codec" -d -- "$fixture" > "$task_tmp/$codec.args.stdout" 2> "$task_tmp/$codec.args.stderr"; then
         fail "$codec accepted malformed command-line arguments"
     fi
@@ -100,6 +149,23 @@ for codec in brotli lz4; do
 
     head -c -1 "$fixture" > "$task_tmp/$codec.truncated"
     check_failure "$codec" "$task_tmp/$codec.truncated" "$codec.truncated"
+
+    if [[ "$codec" == "brotli" ]]; then
+        fixture_size="$(wc -c < "$fixture")"
+        for ((prefix_size = 0; prefix_size < fixture_size; prefix_size++)); do
+            prefix_input="$task_tmp/$codec.truncated-prefix-$prefix_size"
+            head -c "$prefix_size" "$fixture" > "$prefix_input"
+            check_failure "$codec" "$prefix_input" "$codec.prefix-$prefix_size"
+        done
+
+        printf '\x00' > "$task_tmp/$codec.malformed-window-zero"
+        check_failure "$codec" "$task_tmp/$codec.malformed-window-zero" "$codec.window-zero"
+        printf '\xff' > "$task_tmp/$codec.malformed-reserved-header"
+        check_failure "$codec" "$task_tmp/$codec.malformed-reserved-header" "$codec.reserved-header"
+        printf '\x21\x03\x20\x00\x08h' > "$task_tmp/$codec.malformed-short-block"
+        printf 'h' > "$task_tmp/$codec.short-block.expected"
+        check_failure_exact_output "$codec" "$task_tmp/$codec.malformed-short-block" "$codec.short-block" "$task_tmp/$codec.short-block.expected"
+    fi
 
     printf 'not a valid compressed stream\n' > "$task_tmp/$codec.invalid"
     check_failure "$codec" "$task_tmp/$codec.invalid" "$codec.invalid"
