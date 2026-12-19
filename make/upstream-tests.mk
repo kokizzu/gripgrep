@@ -19,11 +19,14 @@ refresh-upstream-test-matrix: install-upstream-rust-toolchain
 check-upstream-test-matrix: install-upstream-rust-toolchain
 	@python3 scripts/upstream_test_matrix.py check --ref "$(UPSTREAM_TEST_REF)" --output "$(UPSTREAM_TEST_MATRIX)" --scratch "$(UPSTREAM_TEST_SCRATCH)"
 
-upstream-test-codecs: check-upstream-test-matrix
+upstream-test-codecs: check-upstream-test-matrix test-lz4-frame
 	@bash scripts/upstream-test-codecs.sh "$(UPSTREAM_TEST_CODEC_BIN)"
 
 test-codec-helper: upstream-test-codecs
 	@bash scripts/test-codec-helper.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))"
+
+test-lz4-frame:
+	@bash scripts/test-lz4-frame.sh
 
 upstream-integration-test: build install-upstream-rust-toolchain upstream-test-codecs
 	@bash scripts/run-upstream-integration.sh "$(abspath $(UPSTREAM_TEST_CODEC_BIN))" "$(UPSTREAM_TEST_REF)" "$(UPSTREAM_TEST_MATRIX)" "$(UPSTREAM_TEST_SCRATCH)" "$(UPSTREAM_TEST_BINARY)" "$(UPSTREAM_TEST_ROLE)"

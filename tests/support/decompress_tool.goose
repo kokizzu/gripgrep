@@ -1,5 +1,5 @@
-import ffi;
 import os;
+import .lz4_frame;
 
 extern "brotlidec" {
     fn BrotliDecoderDecompress(
@@ -10,23 +10,6 @@ extern "brotlidec" {
     ) -> i32;
 }
 
-extern "lz4" {
-    fn LZ4F_isError(code: u64) -> u32;
-    fn LZ4F_getErrorName(code: u64) -> u64;
-    fn LZ4F_createDecompressionContext(context: u64&, version: u32) -> u64;
-    fn LZ4F_freeDecompressionContext(context: u64) -> u64;
-    fn LZ4F_decompress(
-        context:          u64,
-        destination:      u8&,
-        destination_size: u64&,
-        source:           const u8&,
-        source_size:      u64&,
-        options:          u64,
-    ) -> u64;
-}
-
-const LZ4F_VERSION = 100;
-const IO_CHUNK_SIZE = 32768;
 const BROTLI_INITIAL_OUTPUT = 64;
 const BROTLI_OUTPUT_LIMIT = 67108864;
 
@@ -81,61 +64,11 @@ fn write_brotli(input: const u8[:]) -> bool {
     }
 }
 
-fn lz4_error_name(code: u64) -> u8[>..] {
-    var message: u8[>..] = [];
-    ffi::cstr(LZ4F_getErrorName(code), message);
-    return message;
-}
-
 fn write_lz4(input: const u8[:]) -> bool {
-    var context: u64 = 0;
-    let initialized = LZ4F_createDecompressionContext(context, LZ4F_VERSION);
-    if LZ4F_isError(initialized) != 0 {
-        fail(lz4_error_name(initialized));
-    }
-    if input.len == 0 {
-        LZ4F_freeDecompressionContext(context);
-        return false;
-    }
-
-    var empty_source: u8[1]             = [0];
-    var destination:  u8[IO_CHUNK_SIZE] = [0; IO_CHUNK_SIZE];
-    var consumed:     i64               = 0;
-    loop {
-        var source_size:      u64 = 0;
-        var destination_size: u64 = IO_CHUNK_SIZE;
-        var hint:             u64 = 0;
-        if consumed < input.len {
-            source_size = (input.len - consumed) as! u64;
-            hint = LZ4F_decompress(
-                context, destination[0], destination_size,
-                input[consumed], source_size, 0);
-        } else {
-            hint = LZ4F_decompress(
-                context, destination[0], destination_size,
-                empty_source[0], source_size, 0);
-        }
-        consumed += source_size as! i64;
-        if destination_size > 0 {
-            write_stdout(destination[..(destination_size as! i64)]);
-        }
-        if LZ4F_isError(hint) != 0 {
-            LZ4F_freeDecompressionContext(context);
-            fail(lz4_error_name(hint));
-        }
-        if hint == 0 {
-            LZ4F_freeDecompressionContext(context);
-            return true;
-        }
-        if consumed == input.len && destination_size == 0 {
-            LZ4F_freeDecompressionContext(context);
-            return false;
-        }
-        if source_size == 0 && destination_size == 0 {
-            LZ4F_freeDecompressionContext(context);
-            return false;
-        }
-    }
+    var output: u8[>..] = [];
+    let success = lz4_frame::decode_frame(input, output);
+    if output.len > 0 { write_stdout(output); }
+    return success;
 }
 
 fn main() {

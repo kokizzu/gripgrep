@@ -41,8 +41,10 @@ an optional runtime dependency. The built-in Goose regex module follows Rust's
 `regex` syntax, which does not support look-around or backreferences. Removing
 PCRE2 without a compatible Goose engine would break `-P` and auto-hybrid
 search. Any replacement needs to pass the full pinned PCRE2 compatibility
-matrix and comparable performance checks. Brotli and LZ4 C libraries are used
-only by upstream test adapters, not by the `gg` runtime.
+matrix and comparable performance checks. The upstream-test Brotli adapter
+still uses its C decoder. The LZ4 frame/block adapter is now pure Goose and no
+longer links `liblz4`; `make test-lz4-frame` checks its decoder independently.
+Neither codec library is a `gg` runtime dependency.
 
 ## Supported search options
 

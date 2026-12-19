@@ -32,6 +32,12 @@ if [[ "$expected_size" -le 64 ]]; then
 fi
 printf 'decoded\n' > "$task_tmp/expected-marker"
 
+readelf -d "$codec_bin/lz4" > "$task_tmp/lz4.dynamic"
+if rg -F -q 'liblz4' "$task_tmp/lz4.dynamic"; then
+    fail 'pure Goose LZ4 adapter still links liblz4'
+fi
+printf '%s\n' 'PASS LZ4 adapter has no liblz4 dynamic dependency'
+
 run_codec() {
     local codec="$1"
     shift

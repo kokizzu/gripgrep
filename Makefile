@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-32 test test-32 test-pcre2-api test-pcre2-helper test-codec-helper test-lz4-frame test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -8,6 +8,7 @@ help:
 	@printf '%s\n' '  make test-pcre2-helper  Check optional Goose PCRE2 helper dispatch and both sonames'
 	@printf '%s\n' '  make test-pcre2-api  Check Goose PCRE2 compile, match, and capture FFI'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
+	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'
 	@printf '%s\n' '  make test-encoding-parity  Differential-test all encoding labels and stream boundaries against pinned ripgrep'
 	@printf '%s\n' '  make test-encoding-exhaustive  Compare exhaustive byte-domain decoder corpora with pinned ripgrep'
 	@printf '%s\n' '  make test-encoding-exhaustive-baseline  Report current host-decoder differences without failing'
@@ -105,9 +106,15 @@ test-upstream-matrix:
 
 format:
 	@bash scripts/gripgrep.sh goose format src/gripgrep.goose
+	@bash scripts/gripgrep.sh goose format tests/support/decompress_tool.goose
+	@bash scripts/gripgrep.sh goose format tests/support/lz4_frame.goose
+	@bash scripts/gripgrep.sh goose format tests/support/lz4_frame_tests.goose
 
 format-check:
 	@bash scripts/gripgrep.sh goose format --check src/gripgrep.goose
+	@bash scripts/gripgrep.sh goose format --check tests/support/decompress_tool.goose
+	@bash scripts/gripgrep.sh goose format --check tests/support/lz4_frame.goose
+	@bash scripts/gripgrep.sh goose format --check tests/support/lz4_frame_tests.goose
 
 
 include make/encoding.mk
