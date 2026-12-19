@@ -238,6 +238,22 @@ context regression outweighs the small scan changes, so the generic
 NUL-data record. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-terminator-120mb-20261220.md`.
 
+The 2026-12-20 CPU profile target now accepts file count, rows per file, and
+match intervals so profiling can run beyond the earlier 12 MiB fixture. On a
+warm 120 MiB corpus, 20 instrumented scans per mode were profiled with both
+sparse matches and no matches. The no-match fixed and regex profiles collected
+only 15–16 timer samples each, too few to rank individual functions. The
+no-match context profile attributed 29.5% of its sampled time to `gs_scan_any`
+and 15.0% to `gs_memcpy`, with 120,004,320 and 120,028,680 calls respectively
+across 20 runs. The sparse context profile sampled time in `print_context_line`
+(50.2%), `gs_scan_any` (20.4%), and `gs_memcpy` (12.1%). These gprof results are
+instrumented, coarse, and specific to this generated corpus; use them to select
+scan and context candidates, then decide with uninstrumented paired benchmarks.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-profile-120mb-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-profile-120mb-no-match-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free

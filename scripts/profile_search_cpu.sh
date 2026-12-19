@@ -6,6 +6,10 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-cpu-profile.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 REPORT=${GRIPGREP_PROFILE_REPORT:-/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-$(date +%Y%m%d-%H%M%S).md}
 if [[ "$REPORT" != /* ]]; then REPORT="$ROOT/$REPORT"; fi
+PROFILE_FILES=${GRIPGREP_PROFILE_FILES:-24}
+PROFILE_ROWS_PER_FILE=${GRIPGREP_PROFILE_ROWS_PER_FILE:-25000}
+PROFILE_NEEDLE_EVERY=${GRIPGREP_PROFILE_NEEDLE_EVERY:-101}
+PROFILE_TARGET_EVERY=${GRIPGREP_PROFILE_TARGET_EVERY:-251}
 FIXTURE="$TASK_TMP/corpus"
 BIN="$ROOT/build/gg-gprof"
 GOOSE_CC_PROFILED="$ROOT/build/gcc-with-gprof"
@@ -14,6 +18,18 @@ PROFILE_SOURCE="$PROFILE_SOURCE_DIR/gripgrep.goose"
 
 [[ -x /usr/bin/gcc ]] || { printf 'gcc is required for gprof profiling\n' >&2; exit 2; }
 [[ -x /usr/bin/gprof ]] || { printf 'gprof is required for CPU profiling\n' >&2; exit 2; }
+for value in "$PROFILE_FILES" "$PROFILE_ROWS_PER_FILE"; do
+    [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
+        printf 'invalid gprof corpus size: %s\n' "$value" >&2
+        exit 2
+    }
+done
+for value in "$PROFILE_NEEDLE_EVERY" "$PROFILE_TARGET_EVERY"; do
+    [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
+        printf 'invalid gprof match interval: %s\n' "$value" >&2
+        exit 2
+    }
+done
 mkdir -p "$FIXTURE" "$(dirname "$REPORT")" "$ROOT/build"
 mkdir -p "$PROFILE_SOURCE_DIR"
 if [[ ! -x "$GOOSE_CC_PROFILED" ]]; then
@@ -66,11 +82,21 @@ if ! cmp -s "$TASK_TMP/gripgrep-profile.goose" "$PROFILE_SOURCE"; then
     mv -- "$TASK_TMP/gripgrep-profile.goose" "$PROFILE_SOURCE"
 fi
 
-for ((file_number = 1; file_number <= 24; file_number++)); do
+for ((file_number = 1; file_number <= PROFILE_FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
-    awk 'BEGIN { for (i = 1; i <= 25000; i++) printf "row-%06d %s\n", i, (i % 101 == 0 ? "needle" : (i % 251 == 0 ? "target-42" : "haystack")) }' \
+    awk -v rows="$PROFILE_ROWS_PER_FILE" -v needle_every="$PROFILE_NEEDLE_EVERY" \
+        -v target_every="$PROFILE_TARGET_EVERY" 'BEGIN {
+            for (i = 1; i <= rows; i++) {
+                value = "haystack"
+                if (needle_every > 0 && i % needle_every == 0) value = "needle"
+                else if (target_every > 0 && i % target_every == 0) value = "target-42"
+                printf "row-%06d %s\n", i, value
+            }
+        }' \
         > "$FIXTURE/$filename"
 done
+CORPUS_BYTES=$(wc -c "$FIXTURE"/file-*.txt | awk 'END { print $1 }')
+CORPUS_LINES=$((PROFILE_FILES * PROFILE_ROWS_PER_FILE))
 
 build_seconds=0
 rebuild=false
@@ -97,7 +123,10 @@ fi
     printf '# grip/gg CPU profile\n\n'
     printf 'Measured: %s\n' "$(date '+%Y-%m-%d %H:%M %z')"
     printf 'Source: %s\n' "$SOURCE_COMMIT"
-    printf 'Corpus: 24 files, 600000 lines, 11990520 bytes; warm cache.\n'
+    printf 'Corpus: %s files, %s lines, %s bytes; warm cache.\n' \
+        "$PROFILE_FILES" "$CORPUS_LINES" "$CORPUS_BYTES"
+    printf 'Match intervals: needle every %s lines, target every %s lines (0 disables each).\n' \
+        "$PROFILE_NEEDLE_EVERY" "$PROFILE_TARGET_EVERY"
     printf 'Build: GCC gprof instrumentation; build took %s seconds.\n' "$build_seconds"
     printf 'Profiled each mode 20 times with one search thread and explicit file paths; instrumentation changes elapsed time.\n'
 } > "$REPORT"
