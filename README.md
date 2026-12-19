@@ -27,6 +27,23 @@ library is available, using `libpcre2-8.so.0` or the unversioned `.so` fallback.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
+## Native dependency boundary
+
+The repository tracks no C or C++ source. With the current Goose v2026.5
+compiler, `goose build` emits C and needs a host C compiler; this is a compiler
+backend requirement, not unconverted gripgrep code. Goose's embedded TinyCC
+`run` path is not a substitute for the standalone build: v2026.5 cannot run
+programs that create threads, and gripgrep supports threaded searches.
+
+The process and Linux filesystem adapters are Goose code that call POSIX/Linux
+APIs through FFI. The PCRE2 adapter is also Goose code, while `libpcre2-8` stays
+an optional runtime dependency. The built-in Goose regex module follows Rust's
+`regex` syntax, which does not support look-around or backreferences. Removing
+PCRE2 without a compatible Goose engine would break `-P` and auto-hybrid
+search. Any replacement needs to pass the full pinned PCRE2 compatibility
+matrix and comparable performance checks. Brotli and LZ4 C libraries are used
+only by upstream test adapters, not by the `gg` runtime.
+
 ## Supported search options
 
 - Regular-expression search, or literal matching with `-F` / `--fixed-strings`;
