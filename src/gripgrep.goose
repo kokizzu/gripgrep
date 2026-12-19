@@ -12539,12 +12539,98 @@ fn process_chunk_regex_candidates(
         options, expression, file_matches, state, context, output);
 }
 
+fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
+    if !simple_search_fast_path(options, false)
+        || options.LineNumber || options.Column || options.ByteOffset || options.Vimgrep
+        || options.NullData || options.Crlf || options.PatternSet
+        || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
+        return false;
+    }
+    if options.FixedStrings {
+        return options.Pattern.len > 0 && find(options.Pattern, "\n") < 0;
+    }
+    return options.RegexChunkCandidateScan;
+}
+
+fn process_sparse_candidate_chunk(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+) {
+    var start = 0;
+    if line.len > 0 {
+        let relative_terminator = find_record_terminator(chunk, 0, options);
+        if relative_terminator < 0 {
+            line.append(chunk);
+            return;
+        }
+        let terminator = relative_terminator;
+        line.append(chunk[..terminator + 1]);
+        let match_start = plain_search_line_match_start(line, options, expression);
+        if match_start >= 0 {
+            process_plain_search_line(path, show_filename, line, next_line, next_offset,
+                options, expression, match_start, file_matches, state, output);
+        }
+        line = [];
+        start = terminator + 1;
+    }
+
+    var tail_start = start;
+    var tail_scan = chunk.len;
+    while tail_scan > start {
+        tail_scan -= 1;
+        if chunk[tail_scan] == record_terminator(options) {
+            tail_start = tail_scan + 1;
+            break;
+        }
+    }
+
+    var search_from = start;
+    while search_from < tail_start {
+        var candidate = -1;
+        var candidate_end = -1;
+        if options.FixedStrings {
+            candidate = fixed_find(chunk, search_from, options);
+            if candidate >= 0 { candidate_end = candidate + options.Pattern.len; }
+        } else {
+            candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, search_from);
+        }
+        if candidate < 0 || candidate >= tail_start { break; }
+
+        let relative_terminator = find_record_terminator(chunk, candidate, options);
+        if relative_terminator < 0 { break; }
+        let terminator = candidate + relative_terminator;
+        if !options.FixedStrings && (candidate_end <= candidate || candidate_end > terminator) {
+            process_regex_candidate_chunk(path, show_filename, chunk[search_from..], line,
+                next_line, next_offset, options, expression, file_matches, state, context, output);
+            return;
+        }
+
+        var line_start = candidate;
+        while line_start > start && chunk[line_start - 1] != record_terminator(options) {
+            line_start -= 1;
+        }
+        process_plain_search_line(path, show_filename, chunk[line_start..terminator + 1],
+            next_line, next_offset, options, expression, candidate - line_start,
+            file_matches, state, output);
+        search_from = terminator + 1;
+    }
+
+    if tail_start < chunk.len { line.append(chunk[tail_start..]); }
+}
+
 fn process_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
     line:         u8[>..]&, next_line: i64&, next_offset: i64&,
     options:      const SearchOptions&, expression: regex::Regex&,
     file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
 ) {
+    if sparse_candidate_scan_enabled(options) {
+        process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
+            next_offset, options, expression, file_matches, state, context, output);
+        return;
+    }
     if options.RegexChunkCandidateScan {
         process_chunk_regex_candidates(path, show_filename, chunk, line, next_line, next_offset,
             options, expression, file_matches, state, context, output);
