@@ -5238,13 +5238,22 @@ fn fixed_find_case_sensitive(text: const u8[:], from: i64, pattern: const u8[:])
     return -1;
 }
 
+fn fixed_find_should_use_first_byte_scan(
+    pattern: const u8[:], ignore_case: bool, first_skip: i64, tail_skip: i64,
+) -> bool {
+    if ignore_case { return false; }
+    return tail_skip <= 1 || (pattern.len >= 4 && first_skip > tail_skip);
+}
+
 fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i64 {
     let pattern = options.Pattern;
     let ignore_case = options.IgnoreCase;
     if from < 0 || from > text.len { return -1; }
     if pattern.len == 0 { return from; }
     if pattern.len > text.len - from { return -1; }
-    if !ignore_case && options.SkipTable[pattern[pattern.len - 1]] <= 1 {
+    let first_skip = options.SkipTable[pattern[0]];
+    let tail_skip = options.SkipTable[pattern[pattern.len - 1]];
+    if fixed_find_should_use_first_byte_scan(pattern, ignore_case, first_skip, tail_skip) {
         return fixed_find_case_sensitive(text, from, pattern);
     }
 

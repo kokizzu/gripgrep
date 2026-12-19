@@ -298,6 +298,27 @@ fn test_single_before_context_uses_constant_metadata_space() {
     print(str("CONTEXTTEST ", ID, "\n"));
 }
 
+fn test_fixed_first_byte_scan_heuristic() {
+    const ID = "fixed_first_byte_scan_heuristic";
+    if !fixed_find_should_use_first_byte_scan("needle", false, 5, 3) {
+        print(str("FIXEDTEST ", ID, ": did not select the wider first-byte skip\n"));
+        exit(1);
+    }
+    if fixed_find_should_use_first_byte_scan("needle", true, 5, 3) {
+        print(str("FIXEDTEST ", ID, ": selected a case-sensitive path for ignore-case\n"));
+        exit(1);
+    }
+    if !fixed_find_should_use_first_byte_scan("abc", false, 2, 1) {
+        print(str("FIXEDTEST ", ID, ": lost the one-byte-tail fallback\n"));
+        exit(1);
+    }
+    if fixed_find_should_use_first_byte_scan("needle", false, 2, 4) {
+        print(str("FIXEDTEST ", ID, ": selected when the tail skip is wider\n"));
+        exit(1);
+    }
+    print(str("FIXEDTEST ", ID, "\n"));
+}
+
 fn record_line_test(id: const u8[:]) {
     print(str("LINETEST ", id, "\n"));
 }
@@ -3397,6 +3418,7 @@ fn main() {
     test_process_free_stops_and_reaps_live_child();
     test_fixture_writer_contract();
     test_single_before_context_uses_constant_metadata_space();
+    test_fixed_first_byte_scan_heuristic();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();
     test_glob_api_options();
