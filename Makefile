@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -21,6 +21,7 @@ help:
 	@printf '%s\n' '  make check-encoding-tables  Verify generated Goose decoder tables against pinned ripgrep'
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make test-directory-enumeration  Check byte-safe directory traversal parity'
+	@printf '%s\n' '  make test-search-chunk-boundary  Check fixed and regex matching across input chunks'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
 	@printf '%s\n' '  make unicode-script-properties  Import Unicode 16 Script and Script_Extensions ranges and aliases'
 	@printf '%s\n' '  make check-unicode-script-properties Verify imported Unicode 16 Script and Script_Extensions data'
@@ -95,6 +96,9 @@ test-internals:
 # Application regression tests
 test-directory-enumeration: build
 	@GRIPGREP_TEST_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" bash scripts/test-directory-enumeration.sh
+
+test-search-chunk-boundary: build-main
+	@bash scripts/test_search_chunk_boundary.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
 
 test-pcre2-helper: build
 	@bash scripts/test_pcre2_helper.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
