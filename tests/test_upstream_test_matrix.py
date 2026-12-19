@@ -1430,6 +1430,13 @@ class RegexLiteralInternalTestResultsTests(unittest.TestCase):
         )
         self.assertEqual(unit_doc_coverage_key(identifier), "regex-matching")
 
+    def test_regex_nul_ban_maps_to_its_goose_internal_test(self) -> None:
+        identifier = (
+            "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]::"
+            "ban::tests::various"
+        )
+        self.assertEqual(unit_doc_coverage_key(identifier), "regex-ban-tests")
+
     def test_preserves_verified_goose_port_status(self) -> None:
         with tempfile.TemporaryDirectory(prefix="gripgrep-matrix-test-") as temporary:
             root = Path(temporary)
@@ -1537,6 +1544,72 @@ class RegexMatcherInternalTestResultsTests(unittest.TestCase):
         self.assertNotIn("regex-matcher-internals", matrix_module.INTERNAL_ONLY_COVERAGE)
         self.assertIn("32 assertions", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
         self.assertNotIn("Internal-only:", matrix_module.COVERAGE_DESCRIPTIONS["regex-matcher-internals"])
+
+
+class RegexBanInternalTestResultsTests(unittest.TestCase):
+    crate_prefix = "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
+    upstream_id = f"{crate_prefix}::ban::tests::various"
+
+    def make_matrix(self, path: Path) -> None:
+        path.write_text(
+            make_matrix(DEFAULT_REF, [], set(), [(self.crate_prefix, "ban::tests::various")]),
+            encoding="utf-8",
+        )
+
+    def test_matrix_generation_maps_and_waits_for_the_pinned_case(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-ban-matrix-") as temporary:
+            matrix = Path(temporary) / "matrix.md"
+            self.make_matrix(matrix)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertIn("| Rust unit/doc | pending | not-run | not-applicable | Coverage: regex-ban-tests |", contents)
+
+    def test_recorder_marks_all_pinned_ban_assertions_ported(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-ban-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-ban.log"
+            self.make_matrix(matrix)
+            report.write_text("REGEXBANTEST various 18\n", encoding="utf-8")
+            self.assertEqual(matrix_module.update_regex_ban_test_results(matrix, report), 1)
+            contents = matrix.read_text(encoding="utf-8")
+            self.assertIn("| Rust unit/doc | ported | pass | pass | Coverage: regex-ban-tests |", contents)
+
+    def test_recorder_rejects_missing_duplicate_extra_and_wrong_assertion_count(self) -> None:
+        reports = (
+            "",
+            "REGEXBANTEST various 17\n",
+            "REGEXBANTEST various 18\nREGEXBANTEST various 18\n",
+            "REGEXBANTEST various 18\nREGEXBANTEST unexpected 1\n",
+        )
+        for report_text in reports:
+            with self.subTest(report=report_text):
+                with tempfile.TemporaryDirectory(prefix="gripgrep-regex-ban-matrix-") as temporary:
+                    root = Path(temporary)
+                    matrix = root / "matrix.md"
+                    report = root / "regex-ban.log"
+                    self.make_matrix(matrix)
+                    before = matrix.read_text(encoding="utf-8")
+                    report.write_text(report_text, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        matrix_module.update_regex_ban_test_results(matrix, report)
+                    self.assertEqual(matrix.read_text(encoding="utf-8"), before)
+
+    def test_recorder_rejects_a_matrix_missing_the_pinned_row(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="gripgrep-regex-ban-matrix-") as temporary:
+            root = Path(temporary)
+            matrix = root / "matrix.md"
+            report = root / "regex-ban.log"
+            self.make_matrix(matrix)
+            matrix.write_text(
+                "\n".join(
+                    line for line in matrix.read_text(encoding="utf-8").splitlines()
+                    if self.upstream_id not in line
+                ) + "\n",
+                encoding="utf-8",
+            )
+            report.write_text("REGEXBANTEST various 18\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                matrix_module.update_regex_ban_test_results(matrix, report)
 
 
 class LineBufferInternalTestResultsTests(unittest.TestCase):

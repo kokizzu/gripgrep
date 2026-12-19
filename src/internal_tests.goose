@@ -3174,6 +3174,44 @@ fn test_regex_inner_literal_cases() {
     print(str("upstream regex literal assertions passed: ", case_count, " across ", group_count, " tests\n"));
 }
 
+fn fail_regex_ban_test(pattern: const u8[:]) {
+    print(str("internal regex NUL-ban test failed: ", pattern, "\n"));
+    exit(1);
+}
+
+fn require_regex_ban(pattern: const u8[:], expected: bool) {
+    if regex_pattern_contains_nul_escape(pattern) != expected {
+        fail_regex_ban_test(pattern);
+    }
+}
+
+fn record_regex_ban_test(id: const u8[:], assertions: i64) {
+    print(str("REGEXBANTEST ", id, " ", assertions, "\n"));
+}
+
+fn test_regex_ban_various() {
+    const ID = "various";
+    require_regex_ban("\\x00", true);
+    require_regex_ban("a\\x00", true);
+    require_regex_ban("\\x00b", true);
+    require_regex_ban("a\\x00b", true);
+    require_regex_ban("\\x00|ab", true);
+    require_regex_ban("ab|\\x00", true);
+    require_regex_ban("\\x00?", true);
+    require_regex_ban("(\\x00)", true);
+    require_regex_ban("[\\x00]", true);
+    require_regex_ban("[^[^\\x00]]", true);
+    require_regex_ban("[^\\x00]", false);
+    require_regex_ban("[\\x00a]", false);
+    require_regex_ban("\\0", true);
+    require_regex_ban("\\u0000", true);
+    require_regex_ban("\\u{0}", true);
+    require_regex_ban("[\\x00-\\x00]", true);
+    require_regex_ban("[\\x00-\\x01]", false);
+    require_regex_ban("\\\\x00", false);
+    record_regex_ban_test(ID, 18);
+}
+
 fn fail_regex_matcher_internal_test(id: const u8[:], pattern: const u8[:], actual: const u8[:], expected: const u8[:]) {
     print(str("internal regex matcher test failed: ", id, ": pattern=", pattern, " actual=", actual, " expected=", expected, "\n"));
     exit(1);
@@ -3299,6 +3337,7 @@ fn main() {
     test_matcher_match_doc();
     test_regex_inner_literal_cases();
     test_regex_matcher_internal_cases();
+    test_regex_ban_various();
     test_pcre2_candidate_lines();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();

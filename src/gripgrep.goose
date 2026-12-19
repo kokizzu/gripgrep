@@ -9551,8 +9551,10 @@ fn regex_pattern_contains_nul_escape(pattern: const u8[:]) -> bool {
         }
         if pattern[index] == '[' {
             let set_end = unicode_class_pattern_end(pattern, index);
-            if set_end >= 0 && unicode_class_requires_set_parse(pattern, index, set_end) {
+            if set_end >= 0 {
                 if regex_class_set_contains_only_nul(pattern, index, set_end) { return true; }
+            }
+            if set_end >= 0 && unicode_class_requires_set_parse(pattern, index, set_end) {
                 index = set_end + 1;
                 continue;
             }

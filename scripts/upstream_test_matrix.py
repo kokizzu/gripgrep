@@ -42,9 +42,10 @@ COVERAGE_DESCRIPTIONS = {
     "compressed-input": "Goose CLI behavior: archive/decompression selection; tests/test.sh verifies gzip, tar.gz, .Z, --pre/--search-zip precedence, last-match precedence for overlapping --pre-glob rules with distinct commands, --no-search-zip ordering, unassociated suffixes, and suffixes containing but not ending in .gz; upstream integration also covers compressed files.",
     "statistics": "Goose CLI behavior: human-readable counters, `--stats` summary aggregation across matching and non-matching files, and quiet searches that continue collecting statistics; see stats rows in the Rust matrix and parity checks in scripts/test.sh.",
     "replacement": "Goose CLI behavior: capture interpolation and replacement; see tests/feature.rs::f129_replace, tests/json.rs::replacement, tests/regression.rs::*replace* rows, and the upstream interpolation cases in scripts/test.sh.",
-    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher, AstAnalysis::various, and ban::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, NUL-ban semantics, explicit Unicode-property/nested-class differences, and the matcher::tests::line_terminator_error CLI diagnostic parity case).",
+    "regex-matching": "Goose CLI behavior: regular-expression matching, captures, Unicode, multiline patterns, PCRE2 look-around and replacement, and automatic engine fallback; all 387 pinned optional PCRE2 integration variants are run, including the 32-bit-only case. See tests/misc.rs::literal/case_insensitive, tests/multiline.rs::*, tests/regression.rs::*regex* or *look* rows, and scripts/test.sh's Rust matcher and AstAnalysis::various cases (word boundaries, smart case, line/CRLF/NUL terminators, fixed-width/braced Unicode escapes, explicit Unicode-property/nested-class differences, and the matcher::tests::line_terminator_error CLI diagnostic parity case). NUL-pattern CLI diagnostics and `--text` behavior are also covered there; the exact matcher ban assertions are recorded under `regex-ban-tests`.",
     "regex-literal-internals": "Goose internal tests port all 14 pinned grep_regex::literal::InnerLiterals groups through a Goose matcher helper and compare all 163 exact mandatory-literal cases, including alternation, classes, flags, Unicode, look assertions, repetition, impossible branches, and extraction heuristics. This validates the private prefilter representation; public regex behavior is separately covered by regex-matching and performance by the comparative benchmark.",
     "regex-matcher-internals": "Goose internal tests port all five pinned grep_regex matcher-internal groups with 32 assertions: candidate-line confirmation, non-matching byte sets for Unicode and byte-mode dots/literals/anchors, and line-terminator stripping and diagnostics. The candidate-line test is ignored upstream but is exercised here. Cases compare against the pinned Rust test expectations; public matching behavior is also covered by regex-matching CLI and PCRE2 suites.",
+    "regex-ban-tests": "Goose internal tests exercise the production NUL-pattern ban predicate against all 12 assertions from pinned `grep_regex::ban::tests::various`, plus six escape and character-range boundary cases. The existing CLI suite verifies the rejection status and diagnostic, `--text` override, and the non-banned complement and mixed-class behavior.",
     "line-buffer-internals": "Goose internal tests port all 11 pinned grep_searcher LineBufferReader cases with a byte-accurate reader model: zero and small capacities, eager growth, bounded-allocation errors and continuation, custom-byte quit offsets, NUL-to-line-terminator conversion, and byte replacement including adjacent matches. This private reader configuration is not exposed by the gg CLI; its user-facing binary behavior remains covered separately by searcher-binary-tests.",
     "line-helper-tests": "Goose internal tests port the pinned lines::count, locate, and LineStep cases against byte slices, including empty lines, terminator boundaries, forward and backward repositioning, and rejection of offsets past the configured end.",
     "searcher-glue-internals": "Goose internal tests call the production file-search path with a private heap limit and verify errors for oversized single-line and multiline input. This compatibility setting is not a CLI flag; ordinary search behavior remains covered by the CLI matrix.",
@@ -249,6 +250,8 @@ def unit_doc_coverage_key(identifier: str) -> str:
     if "[grep_matcher-" in target:
         return "replacement"
     if "[grep_regex-" in target:
+        if name == "ban::tests::various":
+            return "regex-ban-tests"
         if name.startswith("literal::tests::"):
             return "regex-literal-internals"
         if name == "matcher::tests::line_terminator_error":
@@ -1691,6 +1694,55 @@ def update_regex_matcher_test_results(output: Path, report: Path) -> int:
     return len(expected_rows)
 
 
+def update_regex_ban_test_results(output: Path, report: Path) -> int:
+    text = output.read_text(encoding="utf-8")
+    if f"Source commit: `{DEFAULT_REF}`" not in text:
+        raise ValueError("matrix does not use the pinned ripgrep revision")
+
+    expected_report = ["various 18"]
+    observed = [
+        line.removeprefix("REGEXBANTEST ").strip()
+        for line in report.read_text(encoding="utf-8").splitlines()
+        if line.startswith("REGEXBANTEST ")
+    ]
+    if observed != expected_report:
+        raise ValueError(
+            "expected the 18-assertion NUL-ban Goose test exactly once, "
+            f"observed {observed}"
+        )
+
+    expected_row = (
+        "unittests src/lib.rs [grep_regex-dae2b277d179d6a7]"
+        "::ban::tests::various"
+    )
+    target_rows = [
+        identifier
+        for line in text.splitlines()
+        if "| Rust unit/doc |" in line
+        if (identifier := row_id(line)) is not None
+        and unit_doc_coverage_key(identifier) == "regex-ban-tests"
+    ]
+    if target_rows != [expected_row]:
+        raise ValueError(
+            "expected the pinned NUL-ban matrix row exactly once, "
+            f"found {target_rows}"
+        )
+
+    changed: list[str] = []
+    for line in text.splitlines():
+        if row_id(line) != expected_row:
+            changed.append(line)
+            continue
+        parts = line.split("|")
+        parts[3] = " ported "
+        parts[4] = " pass "
+        parts[5] = " pass "
+        parts[6] = " Coverage: regex-ban-tests "
+        changed.append("|".join(parts))
+    output.write_text(refresh_coverage_section("\n".join(changed) + "\n"), encoding="utf-8")
+    return 1
+
+
 def update_line_buffer_internal_test_results(output: Path, report: Path) -> int:
     text = output.read_text(encoding="utf-8")
     if f"Source commit: `{DEFAULT_REF}`" not in text:
@@ -2272,7 +2324,7 @@ def clean(scratch: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-searcher-error-internal-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-regex-matcher-tests", "record-line-buffer-internal-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
+    parser.add_argument("mode", choices=("create", "refresh", "check", "integration", "integration-pcre2", "integration-32", "integration-pcre2-32", "workspace-test", "record-glob-port-cases", "record-glob-internal-tests", "record-ignore-internal-tests", "record-line-helper-internal-tests", "record-matcher-api-tests", "record-pcre2-wrapper-tests", "record-searcher-binary-tests", "record-searcher-error-internal-tests", "record-file-type-api-tests", "record-escape-api-tests", "record-printer-path-tests", "record-printer-number-tests", "record-printer-api-tests", "record-regex-literal-tests", "record-regex-matcher-tests", "record-regex-ban-tests", "record-line-buffer-internal-tests", "record-json-printer-tests", "record-cli-flag-tests", "install-toolchain", "plan-clean", "clean"))
     parser.add_argument("--ref", default=DEFAULT_REF)
     parser.add_argument("--rust-version", default=UPSTREAM_RUST)
     parser.add_argument("--output", default="UPSTREAM_TEST_MATRIX.md")
@@ -2375,6 +2427,11 @@ def main() -> int:
             raise ValueError("regex matcher results can only be recorded for the pinned ripgrep revision")
         ported = update_regex_matcher_test_results(output, Path(args.report).expanduser())
         print(f"Recorded Goose regex matcher tests: {ported} ported and passing.")
+    elif args.mode == "record-regex-ban-tests":
+        if args.ref != DEFAULT_REF:
+            raise ValueError("regex ban results can only be recorded for the pinned ripgrep revision")
+        ported = update_regex_ban_test_results(output, Path(args.report).expanduser())
+        print(f"Recorded Goose regex NUL-ban tests: {ported} ported and passing.")
     elif args.mode == "record-line-buffer-internal-tests":
         if args.ref != DEFAULT_REF:
             raise ValueError("line-buffer results can only be recorded for the pinned ripgrep revision")
