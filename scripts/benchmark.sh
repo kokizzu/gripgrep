@@ -14,6 +14,7 @@ NEEDLE_EVERY=${GRIPGREP_BENCH_NEEDLE_EVERY:-101}
 TARGET_EVERY=${GRIPGREP_BENCH_TARGET_EVERY:-251}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
+EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
         printf 'invalid benchmark corpus size: %s\n' "$value" >&2
@@ -22,6 +23,10 @@ for value in "$FILES" "$ROWS_PER_FILE"; do
 done
 [[ "$THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid benchmark thread count: %s\n' "$THREADS" >&2
+    exit 2
+}
+[[ "$EXPECTED_CONTEXT_THREADS" == auto || "$EXPECTED_CONTEXT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid expected context thread count: %s\n' "$EXPECTED_CONTEXT_THREADS" >&2
     exit 2
 }
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY"; do
@@ -103,7 +108,18 @@ regex_match_lines=$(wc -l < "$TASK_TMP/gg_single.regex.out")
 "$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE" > "$TASK_TMP/gg.context_single.out"
 "$BIN" --threads "$THREADS" --debug -n -C 1 -F "$PATTERN" "$FIXTURE" \
     > "$TASK_TMP/gg.context.out" 2> "$TASK_TMP/context-threads.debug"
-rg -Fq 'using 1 thread(s)' "$TASK_TMP/context-threads.debug"
+CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' "$TASK_TMP/context-threads.debug" | head -n 1)
+[[ "$CONTEXT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'could not determine context worker count from:\n' >&2
+    cat "$TASK_TMP/context-threads.debug" >&2
+    exit 1
+}
+if [[ "$EXPECTED_CONTEXT_THREADS" != auto && "$CONTEXT_THREADS" != "$EXPECTED_CONTEXT_THREADS" ]]; then
+    printf 'context search used %s threads; expected %s. Debug output:\n' \
+        "$CONTEXT_THREADS" "$EXPECTED_CONTEXT_THREADS" >&2
+    cat "$TASK_TMP/context-threads.debug" >&2
+    exit 1
+fi
 rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE" > "$TASK_TMP/rg.context.out"
 grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE" \
     > "$TASK_TMP/grep.context.out"
@@ -305,8 +321,8 @@ and target-42 every $TARGET_EVERY lines, with 0 disabling that token. Context
 mode used \`-C 1\` with the fixed pattern.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); ripgrep and GNU grep used their defaults. Context mode
-requested both Goose thread counts, and debug output confirmed that context
-search fell back to one thread.
+requested both Goose thread counts, and debug output confirmed that its
+multi-file search used $CONTEXT_THREADS threads.
 The corpus has $FILES files, each with $ROWS_PER_FILE lines
 ($((FILES * ROWS_PER_FILE)) lines total), and $fixture_bytes bytes on disk.
 Fixed search matched $match_lines lines; regex search matched $regex_match_lines
@@ -332,7 +348,7 @@ suite.
 | Regex: rg | $rg_regex_ms | $rg_regex_range | $rg_regex_mibs |
 | Regex: GNU grep | $grep_regex_ms | $grep_regex_range | $grep_regex_mibs |
 | Context (-C 1): grip/gg -j1 | $gg_context_single_ms | $gg_context_single_range | $gg_context_single_mibs |
-| Context (-C 1): grip/gg -j$THREADS request, fallback to -j1 | $gg_context_parallel_ms | $gg_context_parallel_range | $gg_context_parallel_mibs |
+| Context (-C 1): grip/gg -j$THREADS (uses -j$CONTEXT_THREADS) | $gg_context_parallel_ms | $gg_context_parallel_range | $gg_context_parallel_mibs |
 | Context (-C 1): rg | $rg_context_ms | $rg_context_range | $rg_context_mibs |
 | Context (-C 1): GNU grep | $grep_context_ms | $grep_context_range | $grep_context_mibs |
 
@@ -347,7 +363,7 @@ $gg_regex_default_vs_parallel for regex search, so the automatic count
 did not select the fastest setting on this ${FILES}-file workload.
 These figures show the measured scaling on this workload and host; they do not
 predict speedup for other file sizes, storage, or CPU counts. In context mode,
-the \`-j$THREADS\` request used the sequential fallback and took $gg_context_vs_rg
+the \`-j$THREADS\` request used $CONTEXT_THREADS thread(s) and took $gg_context_vs_rg
 the rg median and $gg_context_vs_grep the GNU grep median.
 
 Raw samples in nanoseconds (run order):
@@ -369,7 +385,7 @@ Raw regex samples in nanoseconds (run order):
 Raw \`-C 1\` context samples in nanoseconds (run order):
 
 - grip/gg -j1: $(samples "$TASK_TMP/gg_context_single.times")
-- grip/gg -j$THREADS request (sequential fallback): $(samples "$TASK_TMP/gg_context_parallel.times")
+- grip/gg -j$THREADS (uses -j$CONTEXT_THREADS): $(samples "$TASK_TMP/gg_context_parallel.times")
 - rg: $(samples "$TASK_TMP/rg_context.times")
 - grep: $(samples "$TASK_TMP/grep_context.times")
 
@@ -386,10 +402,10 @@ fi
 printf 'Fixed, regex, and context output verified across all tools (%s, %s, and %s lines).\n' \
     "$match_lines" "$regex_match_lines" "$context_output_lines"
 printf 'Benchmark report written to %s\n' "$REPORT"
-printf 'Threads: default %s, requested parallel %s; context request falls back to 1.\n' "$DEFAULT_THREADS" "$THREADS"
+printf 'Threads: default %s, requested parallel %s; context search uses %s threads.\n' "$DEFAULT_THREADS" "$THREADS" "$CONTEXT_THREADS"
 printf 'Fixed medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
     "$gg_single_ms" "$THREADS" "$gg_parallel_ms" "$gg_default_ms" "$rg_ms" "$grep_ms"
 printf 'Regex medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
     "$gg_single_regex_ms" "$THREADS" "$gg_parallel_regex_ms" "$gg_default_regex_ms" "$rg_regex_ms" "$grep_regex_ms"
-printf 'Context medians: grip/gg -j1 %s ms, -j%s fallback %s ms, rg %s ms, grep %s ms\n' \
+printf 'Context medians: grip/gg -j1 %s ms, -j%s %s ms, rg %s ms, grep %s ms\n' \
     "$gg_context_single_ms" "$THREADS" "$gg_context_parallel_ms" "$rg_context_ms" "$grep_context_ms"

@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 BENCH_THREADS=${BENCH_THREADS:-4}
+BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
 BENCH_NEEDLE_EVERY=${BENCH_NEEDLE_EVERY:-101}
@@ -107,8 +108,11 @@ ignore_delta_pct=$(awk -v baseline="$baseline_ignore_median" -v current="$curren
 run_benchmark() {
     local label="$1" binary="$2" source="$3" report="$4"
     local log="$TASK_TMP/$label.log"
+    local context_threads="$BENCH_CONTEXT_THREADS"
+    if [[ "$label" == *baseline ]]; then context_threads=auto; fi
     if ! make -C "$ROOT" benchmark BENCH_BINARY="$binary" BENCH_REPORT="$report" \
         BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
+        BENCH_CONTEXT_THREADS="$context_threads" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
         > "$log" 2>&1; then
@@ -141,12 +145,12 @@ for round in 1 2 3; do
         run_benchmark "round-$round-baseline" "$TASK_TMP/gg-baseline" "$BASELINE_LABEL" "$baseline_report"
     fi
 
-    baseline_fixed[$round]=$(report_value "$baseline_report" 'Fixed string: grip/gg' 3)
-    current_fixed[$round]=$(report_value "$current_report" 'Fixed string: grip/gg' 3)
-    baseline_regex[$round]=$(report_value "$baseline_report" 'Regex: grip/gg' 3)
-    current_regex[$round]=$(report_value "$current_report" 'Regex: grip/gg' 3)
-    baseline_context[$round]=$(report_value "$baseline_report" 'Context (-C 1): grip/gg' 3)
-    current_context[$round]=$(report_value "$current_report" 'Context (-C 1): grip/gg' 3)
+    baseline_fixed[$round]=$(report_value "$baseline_report" "Fixed string: grip/gg -j$BENCH_THREADS" 3)
+    current_fixed[$round]=$(report_value "$current_report" "Fixed string: grip/gg -j$BENCH_THREADS" 3)
+    baseline_regex[$round]=$(report_value "$baseline_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
+    current_regex[$round]=$(report_value "$current_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
+    baseline_context[$round]=$(report_value "$baseline_report" "Context (-C 1): grip/gg -j$BENCH_THREADS" 3)
+    current_context[$round]=$(report_value "$current_report" "Context (-C 1): grip/gg -j$BENCH_THREADS" 3)
     for value in "${baseline_fixed[$round]}" "${current_fixed[$round]}" \
         "${baseline_regex[$round]}" "${current_regex[$round]}" \
         "${baseline_context[$round]}" "${current_context[$round]}"; do

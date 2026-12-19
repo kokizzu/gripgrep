@@ -26,6 +26,11 @@ fi
 mkdir -p "$TASK_TMP/fixture"
 printf 'hit alpha\nmiss alpha\n' > "$TASK_TMP/fixture/alpha.txt"
 printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
+mkdir -p "$TASK_TMP/context-fixture"
+printf 'before-a\nhit first\nafter-a\ngap-a\ngap-b\nhit second\nafter-b\n' \
+    > "$TASK_TMP/context-fixture/alpha.txt"
+printf 'before-b\nmiss-b\nhit third\nafter-c\n' \
+    > "$TASK_TMP/context-fixture/beta.txt"
 
 (
     cd "$TASK_TMP/fixture"
@@ -46,6 +51,22 @@ printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
     RIPGREP_THREADS=2 "$BIN" --threads 2 --json hit . > "$TASK_TMP/json"
     RIPGREP_THREADS=2 "$BIN" --threads 2 --stats -n hit . > "$TASK_TMP/stats"
     RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -C 1 hit . > "$TASK_TMP/context-expected"
+)
+
+(
+    cd "$TASK_TMP/context-fixture"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -B 1 -A 1 hit . \
+        > "$TASK_TMP/context-options-expected"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --debug --no-heading -n -B 1 -A 1 hit . \
+        > "$TASK_TMP/context-options-actual" 2> "$TASK_TMP/context-options-debug"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -B 1 -A 1 --context-separator=GROUP hit . \
+        > "$TASK_TMP/context-separator-expected"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --no-heading -n -B 1 -A 1 --context-separator=GROUP hit . \
+        > "$TASK_TMP/context-separator-actual"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -B 1 -A 1 --no-context-separator hit . \
+        > "$TASK_TMP/context-no-separator-expected"
+    RIPGREP_THREADS=2 "$BIN" --threads 2 --no-heading -n -B 1 -A 1 --no-context-separator hit . \
+        > "$TASK_TMP/context-no-separator-actual"
 )
 
 printf './alpha.txt:1:hit alpha\n./beta.txt:2:hit beta\n' > "$TASK_TMP/expected"
@@ -76,8 +97,20 @@ LC_ALL=C sort "$TASK_TMP/sorted-actual" > "$TASK_TMP/sorted-actual.sorted"
 diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/sorted-actual.sorted"
 rg -Fq 'using 1 thread(s)' "$TASK_TMP/sorted-debug"
 
-diff -u "$TASK_TMP/context-expected" "$TASK_TMP/context-actual"
-rg -Fq 'using 1 thread(s)' "$TASK_TMP/context-debug"
+LC_ALL=C sort "$TASK_TMP/context-expected" > "$TASK_TMP/context-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/context-actual" > "$TASK_TMP/context-actual.sorted"
+diff -u "$TASK_TMP/context-expected.sorted" "$TASK_TMP/context-actual.sorted"
+if ! rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/context-debug"; then
+    printf 'context search did not use the expected worker count %s; got:\n' "$EXPECTED_WORKER_COUNT" >&2
+    cat "$TASK_TMP/context-debug" >&2
+    exit 1
+fi
+for mode in options separator no-separator; do
+    LC_ALL=C sort "$TASK_TMP/context-$mode-expected" > "$TASK_TMP/context-$mode-expected.sorted"
+    LC_ALL=C sort "$TASK_TMP/context-$mode-actual" > "$TASK_TMP/context-$mode-actual.sorted"
+    diff -u "$TASK_TMP/context-$mode-expected.sorted" "$TASK_TMP/context-$mode-actual.sorted"
+done
+rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/context-options-debug"
 
 jq -es '[.[] | select(.type == "match")] | length == 2' "$TASK_TMP/json"
 jq -e 'select(.type == "summary") | .data.stats.matches == 2 and .data.stats.searches == 2 and .data.stats.searches_with_match == 2' "$TASK_TMP/json"

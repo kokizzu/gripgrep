@@ -4838,6 +4838,7 @@ struct ParallelResult {
     AnyMatch:               bool,
     HadError:               bool,
     SearchedAny:            bool,
+    ContextOutput:          bool,
     PlainStatsBytesPrinted: i64,
     StatsSearches:          i64,
     StatsSearchesWithMatch: i64,
@@ -4851,6 +4852,10 @@ struct ParallelResult {
     JsonMatchedLines:       i64,
     JsonMatches:            i64,
     JsonElapsedNs:          i64,
+}
+
+struct ParallelContextOutputState {
+    PreviousOutput: bool,
 }
 
 struct ParallelSearchConfig {
@@ -4892,6 +4897,11 @@ struct ParallelSearchConfig {
     Null:                        bool,
     NullData:                    bool,
     Crlf:                        bool,
+    BeforeContext:               i64,
+    AfterContext:                i64,
+    ContextSeparator:            u8[4096],
+    ContextSeparatorLength:      i64,
+    ContextSeparatorEnabled:     bool,
     Multiline:                   bool,
     MultilineDotall:             bool,
     MultilineAnchors:            bool,
@@ -14068,7 +14078,7 @@ fn process_file_path(
 
 fn parallel_search_supported(options: const SearchOptions&) -> bool {
     return options.RegexEngine == REGEX_ENGINE_DEFAULT && options.Pcre2Handle == 0
-        && !options.SortPaths && !options.Quiet && !options.Heading && !options.PerMatch && !context_enabled(options)
+        && !options.SortPaths && !options.Quiet && !options.Heading && !options.PerMatch
         && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
         && options.Preprocessor.len == 0 && !options.SearchZip && !options.Mmap
         && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet && !options.ColorEnabled
@@ -14079,7 +14089,8 @@ fn parallel_search_supported(options: const SearchOptions&) -> bool {
 fn copy_parallel_search_config(
     options: const SearchOptions&, config: ParallelSearchConfig&,
 ) -> bool {
-    if options.Pattern.len > config.Pattern.len || options.BoundaryMarker.len > config.BoundaryMarker.len {
+    if options.Pattern.len > config.Pattern.len || options.BoundaryMarker.len > config.BoundaryMarker.len
+        || options.ContextSeparator.len > config.ContextSeparator.len {
         return false;
     }
     config.PatternLength = options.Pattern.len;
@@ -14120,6 +14131,11 @@ fn copy_parallel_search_config(
     config.Null = options.Null;
     config.NullData = options.NullData;
     config.Crlf = options.Crlf;
+    config.BeforeContext = options.BeforeContext;
+    config.AfterContext = options.AfterContext;
+    config.ContextSeparatorLength = options.ContextSeparator.len;
+    for index in options.ContextSeparator.len { config.ContextSeparator[index] = options.ContextSeparator[index]; }
+    config.ContextSeparatorEnabled = options.ContextSeparatorEnabled;
     config.Multiline = options.Multiline;
     config.MultilineDotall = options.MultilineDotall;
     config.MultilineAnchors = options.MultilineAnchors;
@@ -14186,6 +14202,10 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.Null = config.Null;
     options.NullData = config.NullData;
     options.Crlf = config.Crlf;
+    options.BeforeContext = config.BeforeContext;
+    options.AfterContext = config.AfterContext;
+    options.ContextSeparator.append(config.ContextSeparator[..config.ContextSeparatorLength]);
+    options.ContextSeparatorEnabled = config.ContextSeparatorEnabled;
     options.Multiline = config.Multiline;
     options.MultilineDotall = config.MultilineDotall;
     options.MultilineAnchors = config.MultilineAnchors;
@@ -14220,6 +14240,7 @@ fn parallel_merge_result(state: SearchState&, result: ParallelResult) {
     state.AnyMatch = state.AnyMatch || result.AnyMatch;
     state.HadError = state.HadError || result.HadError;
     state.SearchedAny = state.SearchedAny || result.SearchedAny;
+    state.PreviousContextOutput = state.PreviousContextOutput || result.ContextOutput;
     plain_stats_bytes_printed += result.PlainStatsBytesPrinted;
     state.StatsSearches += result.StatsSearches;
     state.StatsSearchesWithMatch += result.StatsSearchesWithMatch;
@@ -14258,12 +14279,31 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
         var state = SearchState { .. };
         var output: u8[>..] = [];
         var stats_bytes_printed = 0;
+        var output_bytes_printed = 0;
         if compile_error.len == 0 {
             process_file_path(path, job.ShowFilename, job.Implicit, options, expression, state, output);
             if output.len > 0 {
-                write_stdout(output);
-                flush_stdout();
-                if plain_stats_enabled { stats_bytes_printed = output.len; }
+                output_bytes_printed = output.len;
+                if context_enabled(options) {
+                    var context_output_state = qget<ParallelContextOutputState>();
+                    if context_output_state.PreviousOutput && state.PreviousContextOutput && !options.Heading {
+                        var merged_output: u8[>..] = [];
+                        append_context_separator(options, merged_output);
+                        merged_output.append(output);
+                        output_bytes_printed = merged_output.len;
+                        write_stdout(merged_output);
+                    } else {
+                        write_stdout(output);
+                    }
+                    flush_stdout();
+                    context_output_state.PreviousOutput = context_output_state.PreviousOutput
+                        || state.PreviousContextOutput;
+                    while !qput(context_output_state) { sleep_ms(1); }
+                } else {
+                    write_stdout(output);
+                    flush_stdout();
+                }
+                if plain_stats_enabled { stats_bytes_printed = output_bytes_printed; }
             }
         } else {
             state.HadError = true;
@@ -14272,6 +14312,7 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
             AnyMatch:               state.AnyMatch,
             HadError:               state.HadError,
             SearchedAny:            state.SearchedAny,
+            ContextOutput:          state.PreviousContextOutput,
             PlainStatsBytesPrinted: stats_bytes_printed,
             StatsSearches:          state.StatsSearches,
             StatsSearchesWithMatch: state.StatsSearchesWithMatch,
@@ -18466,6 +18507,10 @@ fn main() {
                         } else {
                             qlimit<ParallelJob>(64);
                             qlimit<ParallelResult>(64);
+                            if context_enabled(options) {
+                                qlimit<ParallelContextOutputState>(1);
+                                qput(ParallelContextOutputState { .. });
+                            }
                             parallel_worker_mode = true;
                             parallel_add_worker(parallel_workers, parallel_config);
                             parallel_add_worker(parallel_workers, parallel_config);
