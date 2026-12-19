@@ -10,6 +10,8 @@ BIN="${BENCH_BINARY:-$TASK_TMP/gg}"
 REPORT="${GRIPGREP_BENCH_REPORT:-$ROOT/BENCHMARK.md}"
 FILES=${GRIPGREP_BENCH_FILES:-24}
 ROWS_PER_FILE=${GRIPGREP_BENCH_ROWS_PER_FILE:-25000}
+NEEDLE_EVERY=${GRIPGREP_BENCH_NEEDLE_EVERY:-101}
+TARGET_EVERY=${GRIPGREP_BENCH_TARGET_EVERY:-251}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
 for value in "$FILES" "$ROWS_PER_FILE"; do
@@ -22,6 +24,12 @@ done
     printf 'invalid benchmark thread count: %s\n' "$THREADS" >&2
     exit 2
 }
+for value in "$NEEDLE_EVERY" "$TARGET_EVERY"; do
+    [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
+        printf 'invalid benchmark match interval: %s\n' "$value" >&2
+        exit 2
+    }
+done
 PATTERN=needle
 REGEX='needle|target-[0-9]{2}'
 
@@ -35,7 +43,14 @@ fi
 mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
-    awk -v rows="$ROWS_PER_FILE" 'BEGIN { for (i = 1; i <= rows; i++) printf "row-%06d %s\n", i, (i % 101 == 0 ? "needle" : (i % 251 == 0 ? "target-42" : "haystack")) }' > "$FIXTURE/$filename"
+    awk -v rows="$ROWS_PER_FILE" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" 'BEGIN {
+        for (i = 1; i <= rows; i++) {
+            value = "haystack"
+            if (needle_every > 0 && i % needle_every == 0) value = "needle"
+            else if (target_every > 0 && i % target_every == 0) value = "target-42"
+            printf "row-%06d %s\n", i, value
+        }
+    }' > "$FIXTURE/$filename"
 done
 
 env -u RIPGREP_THREADS "$BIN" --debug -F "$PATTERN" "$FIXTURE" \
@@ -285,7 +300,9 @@ Host: $kernel; $logical_cpus logical CPUs
 
 All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
-needle; the regex was $REGEX. Context mode used \`-C 1\` with the fixed pattern.
+needle; the regex was $REGEX. The generator emits needle every $NEEDLE_EVERY lines
+and target-42 every $TARGET_EVERY lines, with 0 disabling that token. Context
+mode used \`-C 1\` with the fixed pattern.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); ripgrep and GNU grep used their defaults. Context mode
 requested both Goose thread counts, and debug output confirmed that context

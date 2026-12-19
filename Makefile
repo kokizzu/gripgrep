@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-benchmark-density benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -9,7 +9,7 @@ help:
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare Goose literal -P throughput with ripgrep'
-	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125  Compare worker counts and corpus shapes'
+	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251  Compare worker counts, corpus shapes, and match rates'
 	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
@@ -25,6 +25,7 @@ help:
 	@printf '%s\n' '  make test-upstream-matrix  Test upstream matrix result tracking'
 	@printf '%s\n' '  make test-directory-enumeration  Check byte-safe directory traversal parity'
 	@printf '%s\n' '  make test-search-chunk-boundary  Check fixed and regex matching across input chunks'
+	@printf '%s\n' '  make test-benchmark-density  Verify benchmark corpus match-rate settings'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
 	@printf '%s\n' '  make unicode-script-properties  Import Unicode 16 Script and Script_Extensions ranges and aliases'
 	@printf '%s\n' '  make check-unicode-script-properties Verify imported Unicode 16 Script and Script_Extensions data'

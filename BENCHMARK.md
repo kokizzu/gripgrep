@@ -10,7 +10,10 @@ Host: Linux 7.2.15-76070215-generic x86_64 GNU/Linux; 32 logical CPUs
 
 All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
-needle; the regex was needle|target-[0-9]{2}. Context mode used `-C 1` with the fixed pattern.
+needle; the regex was needle|target-[0-9]{2}. The generator emits needle every
+101 lines and target-42 every 251 lines by default; set `BENCH_NEEDLE_EVERY` and
+`BENCH_TARGET_EVERY` to vary match density, with 0 disabling a token. Context
+mode used `-C 1` with the fixed pattern.
 Goose was measured with `-j1`, `-j4`, and its default thread count
 (4); ripgrep and GNU grep used their defaults. Context mode
 requested both Goose thread counts, and debug output confirmed that context
@@ -111,6 +114,23 @@ The generated Git repository has 5000 ignored `.tmp` files and 5000 visible `.tx
 | ripgrep | 19.797 | 18.133–20.539 |
 
 The Goose working-tree change versus baseline was +0.3%. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.
+
+## Match-density comparison
+
+Paired three-round comparisons against `3f0bb8a` used the same 192-file,
+600,000-line corpus and seven warm-cache samples per tool and round. Outputs
+were byte-identical across gg, ripgrep, and GNU grep. The sparse default hits
+0.96% of lines for fixed search and 1.34% for regex; intervals 2/0 produce
+50%-density fixed and regex hits.
+
+| Match density | Fixed hits | Regex hits | Fixed baseline → current (change) | Regex baseline → current (change) | Context baseline → current (change) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sparse (101/251) | 5,760 | 8,064 | 17.443 → 12.806 ms (-26.6%) | 16.451 → 13.310 ms (-19.1%) | 22.878 → 22.210 ms (-2.9%) |
+| Dense (2/0) | 299,904 | 299,904 | 40.774 → 38.072 ms (-6.6%) | 42.819 → 40.857 ms (-4.6%) | 71.854 → 71.532 ms (-0.4%) |
+
+The sparse candidate path remains faster in the dense workload, with smaller
+gains. Context is unchanged within measurement noise in both cases and remains
+the largest search-path gap.
 
 ## Earlier performance follow-ups
 
