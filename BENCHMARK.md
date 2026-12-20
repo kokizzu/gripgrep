@@ -729,3 +729,18 @@ tools on these workloads. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-multiline-context-no-match-equal4-20261220.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-multiline-context-final-match-equal4-20261221.md`.
+
+## Simple plain-output printer specialization (rejected)
+
+A test-first fast path tried to bypass the general row formatter when output
+had no line metadata, color, path escaping, custom separators, or column limit.
+Internal coverage checked default and implicit path formatting; the benchmark
+verified fixed, regex, and context output byte-for-byte against the baseline,
+ripgrep, and GNU grep.
+
+Three pinned four-worker rounds used the 24-file × 25,000-row dense corpus.
+Against `4baad1b`, median-of-round fixed search regressed from 13.918 to
+14.969 ms (+7.6%), regex from 15.742 to 17.677 ms (+12.3%), and context as a
+control from 32.656 to 37.322 ms (+14.3%). Ignore traversal also moved 6.8%
+slower. The specialization was removed because it regressed the targeted
+search modes. Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-output-fastpath-dense-equal4-20261221.md`.
