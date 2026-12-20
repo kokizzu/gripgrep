@@ -868,22 +868,29 @@ versions and their C dependency were removed. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-branch-120mb-equal4-20261221.md`.
 
-## Count-only scanner-path diagnostic (in progress)
+## Count-only fast path
 
 `make benchmark BENCH_COUNT_ONLY=1` checks per-file fixed and regex count
 totals against full line output, verifies normalized output across grip/gg,
 ripgrep, and GNU grep, and records seven-sample timings. GNU grep's zero-count
 rows are omitted for parity when files have no matches. The source-pinned
 120 MiB comparison pinned all processes to CPUs 24–31, with grip/gg and ripgrep
-both at four threads. Median-of-rounds count-only results for grip/gg were
-86.740 ms fixed and 99.378 ms regex; full line output took 21.679 and 22.827 ms
-respectively, so count mode was 4.00× and 4.35× slower. In the last current
-round, ripgrep took 12.665 / 14.830 ms and GNU grep 2.999 / 2.950 ms for
-count-only fixed / regex. Count-only is a separate summary path rather than a
-pure output-suppression control. Source inspection found that `Count` disables
-`simple_search_fast_path`, which also prevents the optimized chunk-candidate
-scans. The next experiment is to add a restricted count path and check the
-existing count edge cases, chunk-boundary parity, and full benchmark suite.
-The three-round same-source control changed count medians by +0.5% fixed and
--0.4% regex. Report:
-`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-only-120mb-equal4-20261221.md`.
+both at four threads. The original implementation measured 86.740 ms fixed
+and 99.378 ms regex in count-only mode, versus 21.679 and 22.827 ms for full
+line output. Count mode used the generic per-line matcher because `Count`
+disabled `simple_search_fast_path`, preventing the optimized chunk-candidate
+scans. A restricted count fast path now uses that scanner when context,
+count-matches, pattern-set, and max-count options do not require the generic
+path. It returns after updating each file's match total and preserves
+implicit-binary suppression.
+
+Against source commit `df05cc6`, three paired 120 MiB rounds reduced `-j4`
+count-only medians from 85.162 to 19.620 ms for fixed search (-77.0%) and from
+98.425 to 20.811 ms for regex (-78.9%). Ordinary fixed, regex, and context
+medians changed by -0.4%, -0.1%, and +0.4%, within the observed run variation.
+Output/count parity passed across grip/gg, ripgrep, and GNU grep. Regression
+coverage includes fixed and regex count output across the 1 MiB reader boundary
+and implicit-binary count suppression. `make test`, `make test-32`,
+`make test-search-chunk-boundary`, `make test-benchmark-density`, and
+`make format-check` passed. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fast-path-120mb-equal4-20261221.md`.

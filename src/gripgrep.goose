@@ -12317,7 +12317,9 @@ fn process_line(
 
 fn simple_search_fast_path(options: const SearchOptions&, with_context: bool) -> bool {
     return !options.NoPatterns && !options.InvertMatch && !options.Passthru
-        && !options.StopOnNonmatch && !options.Quiet && !options.Count
+        && !options.StopOnNonmatch && !options.Quiet
+        && (!options.Count || (!with_context && !options.CountMatches
+            && !options.PatternSet && options.MaxCount < 0))
         && !options.Files && !options.FilesWithMatches && !options.FilesWithoutMatch
         && !options.Json && !options.Stats && !options.OnlyMatching && !options.Vimgrep
         && !options.PerMatch && !options.ReplacementSet && !options.ColorEnabled
@@ -12376,6 +12378,7 @@ fn process_plain_search_line(
 ) {
     if match_start < 0 { return; }
     file_matches += 1;
+    if options.Count { return; }
     state.AnyMatch = true;
     print_plain_search_line(path, show_filename, line_number, absolute_offset, raw_line,
         false, match_start + 1, options, output);

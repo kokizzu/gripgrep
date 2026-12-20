@@ -54,7 +54,36 @@ for engine in fixed regex; do
     rg "${fast_common[@]}" "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/rg-fast.out"
     diff -u "$TASK_TMP/rg-fast.out" "$TASK_TMP/gg-fast.out"
     diff -u "$TASK_TMP/gg-buffered.out" "$TASK_TMP/gg-fast.out"
+
+    # Count-only must preserve the same per-file total when a candidate or
+    # matching record straddles the reader boundary, with both buffered and
+    # line-buffered search paths.
+    rg --no-heading --count "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/rg-count.out"
+    "$binary" --no-heading --count "${mode[@]}" -- needle "$fixture" \
+        > "$TASK_TMP/gg-count.out"
+    "$binary" --line-buffered --no-heading --count "${mode[@]}" -- needle "$fixture" \
+        > "$TASK_TMP/gg-count-buffered.out"
+    diff -u "$TASK_TMP/rg-count.out" "$TASK_TMP/gg-count.out"
+    diff -u "$TASK_TMP/gg-count-buffered.out" "$TASK_TMP/gg-count.out"
 done
+
+# Implicit binary files must keep their count suppressed when binary detection
+# encounters a NUL after an earlier match in the same reader stream.
+binary_count_dir="$TASK_TMP/implicit-binary-count"
+mkdir -p "$binary_count_dir"
+printf 'needle before\n' > "$binary_count_dir/hay"
+printf '%72000s' '' >> "$binary_count_dir/hay"
+printf '\0binary trailer\n' >> "$binary_count_dir/hay"
+set +e
+(cd "$binary_count_dir" && "$binary" --no-mmap -c needle -g hay) \
+    > "$TASK_TMP/gg-implicit-binary-count.out"
+binary_count_status=$?
+set -e
+[[ "$binary_count_status" -eq 1 && ! -s "$TASK_TMP/gg-implicit-binary-count.out" ]] || {
+    printf 'implicit binary count should be suppressed (exit 1, no output), got exit %s\n' \
+        "$binary_count_status" >&2
+    exit 1
+}
 
 # Keep byte limits around the first search chunk and explicit UTF-16 BOM
 # handling observable.
