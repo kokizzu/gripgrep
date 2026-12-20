@@ -663,6 +663,24 @@ the last round. This does not establish a broad gain, so the `-O3` candidate
 was removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gcc-o3-120mb-equal4-20261221.md`.
 
+## Native GCC target flags (inconclusive)
+
+The same `5bd90d0` Goose source was built with the default GCC target flags and
+with `-march=native -mtune=native`, then compared in three paired rounds of
+seven warm-cache samples on the 120 MiB no-match and sparse corpora. Four
+search workers were used and fixed, regex, and context output parity passed.
+
+On no-match input, median-of-round medians changed fixed search by -3.1%,
+regex by +5.3%, and context by -1.1%. On sparse input, the changes were +5.5%,
++3.4%, and +11.7%, respectively; the first sparse round was much slower for
+the native build, while later rounds moved in mixed directions. Ignore walking
+changed -9.7% on no-match and +0.7% on sparse input. These large round swings
+and mixed search results do not establish a reliable broad gain, so the
+project's default build flags remain unchanged. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-native-nomatch-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-native-sparse-120mb-equal4-20261221.md`.
+
 ## Plain display path fast path
 
 When path control escaping and a custom path separator are both disabled, the
