@@ -744,3 +744,18 @@ Against `4baad1b`, median-of-round fixed search regressed from 13.918 to
 control from 32.656 to 37.322 ms (+14.3%). Ignore traversal also moved 6.8%
 slower. The specialization was removed because it regressed the targeted
 search modes. Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-output-fastpath-dense-equal4-20261221.md`.
+
+### Cached eligibility follow-up (no reliable gain)
+
+A second test-first version computed output-path eligibility once per
+invocation and used one cached boolean in the row printer. Internal tests,
+benchmark-density checks, chunk-boundary checks, and byte-for-byte output
+comparisons passed. In three four-worker rounds, fixed and regex medians moved
+4.6% and 4.0% faster, but the context control moved 4.4% faster and ignore
+walking 1.4% slower. Three one-worker rounds moved fixed 8.0% and regex 5.5%
+faster, while context also moved 8.9% faster and ignore walking 6.9% faster.
+Because the unrelated controls moved by similar amounts, the measurements do
+not establish an output-printer gain. The cached variant was removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cached-plain-output-fastpath-dense-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cached-plain-output-fastpath-dense-equal1-20261221.md`.
