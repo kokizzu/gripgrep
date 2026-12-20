@@ -5,6 +5,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 BENCH_THREADS=${BENCH_THREADS:-4}
 BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
+BENCH_CONTEXT_LINE_NUMBERS=${BENCH_CONTEXT_LINE_NUMBERS:-1}
 BENCH_RIPGREP_THREADS=${BENCH_RIPGREP_THREADS:-}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
@@ -121,6 +122,7 @@ run_benchmark() {
     if ! make -C "$ROOT" benchmark BENCH_BINARY="$binary" BENCH_REPORT="$report" \
         BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
         BENCH_CONTEXT_THREADS="$context_threads" \
+        BENCH_CONTEXT_LINE_NUMBERS="$BENCH_CONTEXT_LINE_NUMBERS" \
         BENCH_RIPGREP_THREADS="$BENCH_RIPGREP_THREADS" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
@@ -213,7 +215,8 @@ context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$curr
         }'
     printf '\nAcross the three-round medians, current-vs-baseline changes were %s fixed, %s regex, and %s context; positive values are slower and remain optimization targets. Ignore walking changed %s.\n' \
         "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
-    printf '\nThe comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text. '
+    printf '\nThe comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text; context line numbers were %s. ' \
+        "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)"
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'
 } >> "$REPORT"
