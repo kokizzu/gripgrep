@@ -312,6 +312,20 @@ so the source trial was removed. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-line-number-candidates-no-match-120mb-20261220.md`.
 
+A Goose `-O1` versus `-O2` build comparison used identical source commit
+`2086f27`, 192 sparse files / 600,000 rows, four workers for Goose and
+ripgrep, and three paired rounds of seven warm-cache samples. Fixed, regex,
+context, and ignore-walk outputs matched. Median-of-round changes for `-O1`
+were -2.4% fixed, +2.9% regex, -0.8% context, and -1.7% ignore walking;
+individual rounds varied in direction, so these small mixed changes do not
+justify changing the `-O2` default. The benchmark target now checks that the
+baseline and working-tree `src/` trees are identical before comparing compiler
+levels. An earlier equal-one-worker no-match run was noisy under concurrent
+CPU load and is not used to claim a gain. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-vs-o2-sparse-192files-equal4-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-vs-o2-120mb-equal1-20261220.md`.
+
 ## Thread-count sweep
 
 Seven-sample comparisons show no single worker count wins across these corpus

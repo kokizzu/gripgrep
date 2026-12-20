@@ -11,6 +11,7 @@ help:
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare Goose literal -P throughput with ripgrep'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
 	@printf '%s\n' '  make benchmark-compare-pinned BENCH_CPUS=0-7  Compare baseline and working tree with all benchmark processes pinned to the same CPUs'
+	@printf '%s\n' '  make benchmark-inline-level-pinned BENCH_INLINE_LEVEL=1 BENCH_CPUS=0-7 BENCH_REPORT=/absolute/report.md  Compare a supplied Goose inlining level with the default build'
 	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'

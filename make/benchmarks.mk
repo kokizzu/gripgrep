@@ -12,13 +12,14 @@ BENCH_NEEDLE_EVERY ?= 101
 BENCH_TARGET_EVERY ?= 251
 BENCH_NEAR_PREFIX_EVERY ?= 0
 BENCH_BASELINE_REF ?= HEAD
+BENCH_INLINE_LEVEL ?= 1
 PROFILE_REPORT ?=
 PROFILE_FILES ?= 24
 PROFILE_ROWS_PER_FILE ?= 25000
 PROFILE_NEEDLE_EVERY ?= 101
 PROFILE_TARGET_EVERY ?= 251
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned profile-search-syscalls profile-search-cpu test-benchmark-density clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -39,6 +40,15 @@ benchmark-compare: build-main
 
 benchmark-compare-pinned:
 	@taskset --cpu-list "$(BENCH_CPUS)" $(MAKE) --no-print-directory benchmark-compare
+
+benchmark-inline-level-pinned:
+	@BENCH_INLINE_LEVEL="$(BENCH_INLINE_LEVEL)" BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" \
+		BENCH_REPORT="$(BENCH_REPORT)" BENCH_THREADS="$(BENCH_THREADS)" \
+		BENCH_CONTEXT_THREADS="$(BENCH_CONTEXT_THREADS)" BENCH_RIPGREP_THREADS="$(BENCH_RIPGREP_THREADS)" \
+		BENCH_FILES="$(BENCH_FILES)" BENCH_ROWS_PER_FILE="$(BENCH_ROWS_PER_FILE)" \
+		BENCH_NEEDLE_EVERY="$(BENCH_NEEDLE_EVERY)" BENCH_TARGET_EVERY="$(BENCH_TARGET_EVERY)" \
+		BENCH_NEAR_PREFIX_EVERY="$(BENCH_NEAR_PREFIX_EVERY)" \
+		taskset --cpu-list "$(BENCH_CPUS)" bash scripts/benchmark_inline_level.sh
 
 test-benchmark-density: build-main
 	@bash scripts/test_benchmark_density.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
