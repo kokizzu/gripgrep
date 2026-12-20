@@ -18,6 +18,11 @@ Goose was measured with `-j1`, `-j4`, and its default thread count
 (4); ripgrep and GNU grep used their defaults. Context mode
 requested both Goose thread counts, and debug output confirmed that its
 multi-file search used 4 threads.
+These are default-command comparisons, so ripgrep may use a different worker
+count from each Goose row. For per-thread throughput comparisons, set
+`BENCH_RIPGREP_THREADS` to the same count as the Goose `-j` value; the default
+rows remain useful for comparing each tool's out-of-box behavior. The results
+below have not yet been rerun with matched ripgrep thread counts.
 The corpus has 192 files, each with 3125 lines
 (600000 lines total), and 11990487 bytes on disk.
 Fixed search matched 5940 lines; regex search matched 8307
