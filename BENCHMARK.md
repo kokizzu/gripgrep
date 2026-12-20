@@ -894,3 +894,24 @@ and implicit-binary count suppression. `make test`, `make test-32`,
 `make test-search-chunk-boundary`, `make test-benchmark-density`, and
 `make format-check` passed. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fast-path-120mb-equal4-20261221.md`.
+
+## Nonadjacent fixed scan pair (rejected)
+
+A test-first fixed-search candidate changed the pair scanner from the first two
+literal bytes to the first and last bytes at a gap of `pattern.len - 1`, then
+verified the bytes between them. The focused chunk-boundary suite, internal
+suite, formatting check, and output parity against the baseline, ripgrep, and
+GNU grep passed on the 120 MiB sparse and dense corpora.
+
+Against `da89376`, three pinned sparse rounds changed the median of round
+medians from 20.668 to 22.000 ms for fixed search (+6.4%), from 22.179 to
+22.988 ms for regex (+3.6%), and from 30.801 to 31.834 ms for context (+3.4%).
+The regex and ignore-walk controls also moved slower, so the sparse result is
+noisy. On the dense corpus, fixed changed from 26.512 to 26.586 ms (+0.3%),
+while regex and context changed -2.2% and -2.9%; the controls provide no
+evidence that the fixed scanner improved. The candidate was removed. The
+false first/last-byte pair parity fixture remains in the chunk-boundary suite.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-last-pair-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-last-pair-dense-120mb-equal4-20261221.md`.

@@ -67,6 +67,22 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-count-buffered.out" "$TASK_TMP/gg-count.out"
 done
 
+# Fixed pair scanning must verify the whole literal when its first and last
+# bytes match at the right gap but the bytes between them differ.
+pair_gap_fixture="$TASK_TMP/fixed-pair-gap.txt"
+printf '%s\n' \
+    'n----e' \
+    'line text has nearby n and e bytes' \
+    'n----e needle n....e' \
+    'needle needle' \
+    'n----e' > "$pair_gap_fixture"
+rg --no-heading -F -- needle "$pair_gap_fixture" > "$TASK_TMP/rg-pair-gap.out"
+"$binary" --no-heading -F -- needle "$pair_gap_fixture" > "$TASK_TMP/gg-pair-gap.out"
+"$binary" --line-buffered --no-heading -F -- needle "$pair_gap_fixture" \
+    > "$TASK_TMP/gg-pair-gap-buffered.out"
+diff -u "$TASK_TMP/rg-pair-gap.out" "$TASK_TMP/gg-pair-gap.out"
+diff -u "$TASK_TMP/gg-pair-gap-buffered.out" "$TASK_TMP/gg-pair-gap.out"
+
 # Implicit binary files must keep their count suppressed when binary detection
 # encounters a NUL after an earlier match in the same reader stream.
 binary_count_dir="$TASK_TMP/implicit-binary-count"
