@@ -601,3 +601,18 @@ Control reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-no-mmap-worker-control-24files-20261220.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-no-mmap-worker-control-run2-24files-20261220.md`.
+
+## Generic Goose substring fixed-search trial (rejected)
+
+The case-sensitive fixed matcher was briefly routed through Goose's generic
+whole-substring `find` operation instead of the existing SIMD-backed
+two-byte candidate scan. A focused internal test covered start offsets,
+embedded NUL bytes, empty patterns, and invalid offsets; the full internal
+suite passed and output parity held for fixed, regex, and context searches.
+
+Three paired one-worker rounds against `132e248` used the same 24-file,
+600,000-row sparse corpus. The median of round medians regressed fixed search
+from 9.175 to 15.323 ms (+66.9%) and line-numbered context from 14.251 to
+20.812 ms (+46.0%). Regex changed from 10.207 to 10.412 ms (+2.0%) as a
+control. The generic path was removed; the SIMD-backed candidate scan remains.
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-find-sparse-24files-20261220.md`.
