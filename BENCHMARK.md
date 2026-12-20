@@ -254,6 +254,18 @@ Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-profile-120mb-no-match-20261220.md`.
 
+A line-number-aware sparse-candidate trial added a bulk newline counter so
+fixed and regex searches could skip per-record dispatch when finding sparse
+hits. The chunk-boundary parity suite and internal tests passed. Against
+`55bfd4b`, three paired rounds on a 192-file sparse corpus measured fixed
+1.6% slower and regex 1.2% slower; on a 24-file, 120 MiB zero-match corpus,
+fixed was 1.5% faster and regex 1.2% faster. Context showed no repeatable
+improvement. The small no-match changes did not offset sparse-hit regressions,
+so the source trial was removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-line-number-candidates-192files-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-line-number-candidates-no-match-120mb-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
