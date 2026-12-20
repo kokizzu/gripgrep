@@ -6,6 +6,7 @@ BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 BENCH_THREADS=${BENCH_THREADS:-4}
 BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
 BENCH_CONTEXT_LINE_NUMBERS=${BENCH_CONTEXT_LINE_NUMBERS:-1}
+BENCH_CONTEXT_LINES=${BENCH_CONTEXT_LINES:-1}
 BENCH_RIPGREP_THREADS=${BENCH_RIPGREP_THREADS:-}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
@@ -124,6 +125,7 @@ run_benchmark() {
         BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
         BENCH_CONTEXT_THREADS="$context_threads" \
         BENCH_CONTEXT_LINE_NUMBERS="$BENCH_CONTEXT_LINE_NUMBERS" \
+        BENCH_CONTEXT_LINES="$BENCH_CONTEXT_LINES" \
         BENCH_RIPGREP_THREADS="$BENCH_RIPGREP_THREADS" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
@@ -163,8 +165,8 @@ for round in 1 2 3; do
     current_fixed[$round]=$(report_value "$current_report" "Fixed string: grip/gg -j$BENCH_THREADS" 3)
     baseline_regex[$round]=$(report_value "$baseline_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
     current_regex[$round]=$(report_value "$current_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
-    baseline_context[$round]=$(report_value "$baseline_report" "Context (-C 1): grip/gg -j$BENCH_THREADS" 3)
-    current_context[$round]=$(report_value "$current_report" "Context (-C 1): grip/gg -j$BENCH_THREADS" 3)
+    baseline_context[$round]=$(report_value "$baseline_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
+    current_context[$round]=$(report_value "$current_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
     for value in "${baseline_fixed[$round]}" "${current_fixed[$round]}" \
         "${baseline_regex[$round]}" "${current_regex[$round]}" \
         "${baseline_context[$round]}" "${current_context[$round]}"; do
@@ -217,7 +219,8 @@ context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$curr
         }'
     printf '\nAcross the three-round medians, current-vs-baseline changes were %s fixed, %s regex, and %s context; positive values are slower and remain optimization targets. Ignore walking changed %s.\n' \
         "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
-    printf '\nThe comparison uses fixed-string, regex, and `-C 1` context modes on generated plain text; context line numbers were %s. ' \
+    printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context line numbers were %s. ' \
+        "$BENCH_CONTEXT_LINES" \
         "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)"
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'

@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BIN=${1:-"$ROOT/build/gg"}
+bash -n "$ROOT/scripts/benchmark.sh" "$ROOT/scripts/benchmark-compare.sh" \
+    "$ROOT/scripts/benchmark-native-compiler.sh" "$ROOT/scripts/benchmark_inline_level.sh" "$0"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
@@ -12,13 +14,15 @@ run_case() {
     local near_prefix_every="${8:-0}" ripgrep_threads="${9:-}"
     local context_line_numbers="${10:-1}"
     local mmap="${11:-0}"
+    local context_lines="${12:-1}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
         BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
-        BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_MMAP="$mmap" \
+        BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
+        BENCH_MMAP="$mmap" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -31,7 +35,7 @@ run_case() {
     fi
     local expected_line_number_text=enabled
     if [[ "$context_line_numbers" == 0 ]]; then expected_line_number_text=disabled; fi
-    if ! rg -F -q "Context mode used \`-C 1\` with the fixed pattern; line numbers were $expected_line_number_text." "$report"; then
+    if ! rg -F -q "Context mode used \`-C $context_lines\` with the fixed pattern; line numbers were $expected_line_number_text." "$report"; then
         printf 'benchmark %s did not report context line-number mode %s:\n' \
             "$label" "$expected_line_number_text" >&2
         rg -n 'Context mode used' "$report" >&2 || true
@@ -67,6 +71,7 @@ run_case no-matches 0 0 0 0 2 202
 run_case prefix-collisions 0 0 0 0 2 202 1
 run_case equal-ripgrep-threads 3 7 20 26 2 30 0 1
 run_case metadata-free-context 101 251 4 5 2 202 0 1 0
+run_case multi-line-context 101 251 4 5 2 202 0 "" 1 0 5
 run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
@@ -90,6 +95,13 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid context line-number setting: yes' "$TASK_TMP/invalid-context-mode.log"
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-context-lines.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_CONTEXT_LINES=0 \
+    > "$TASK_TMP/invalid-context-lines.log" 2>&1; then
+    printf 'benchmark accepted a zero context line count\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid context line count: 0' "$TASK_TMP/invalid-context-lines.log"
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-mmap.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_MMAP=yes \
     > "$TASK_TMP/invalid-mmap.log" 2>&1; then
@@ -97,4 +109,4 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid mmap benchmark setting: yes' "$TASK_TMP/invalid-mmap.log"
-printf 'Benchmark density, context metadata, and mmap settings passed (sparse, dense, every-line, no matches, false-prefix collisions, context line-number modes, mmap worker parity).\n'
+printf 'Benchmark density, context metadata, and mmap settings passed (sparse, dense, every-line, no matches, false-prefix collisions, single- and multi-line context, context line-number modes, mmap worker parity).\n'

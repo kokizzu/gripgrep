@@ -18,6 +18,7 @@ THREADS=${GRIPGREP_BENCH_THREADS:-4}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
 RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
+CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
@@ -41,6 +42,10 @@ done
     printf 'invalid context line-number setting: %s\n' "$CONTEXT_LINE_NUMBERS" >&2
     exit 2
 }
+[[ "$CONTEXT_LINES" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid context line count: %s\n' "$CONTEXT_LINES" >&2
+    exit 2
+}
 [[ "$MMAP" =~ ^[01]$ ]] || {
     printf 'invalid mmap benchmark setting: %s\n' "$MMAP" >&2
     exit 2
@@ -54,12 +59,12 @@ done
 PATTERN=needle
 REGEX='needle|target-[0-9]{2}'
 context_line_number_text=disabled
-CONTEXT_ARGS=(-C 1)
-GREP_CONTEXT_ARGS=(-r -H -C 1 --group-separator=-- -F)
+CONTEXT_ARGS=(-C "$CONTEXT_LINES")
+GREP_CONTEXT_ARGS=(-r -H -C "$CONTEXT_LINES" --group-separator=-- -F)
 if [[ "$CONTEXT_LINE_NUMBERS" == 1 ]]; then
     context_line_number_text=enabled
-    CONTEXT_ARGS=(-n -C 1)
-    GREP_CONTEXT_ARGS=(-r -H -n -C 1 --group-separator=-- -F)
+    CONTEXT_ARGS=(-n -C "$CONTEXT_LINES")
+    GREP_CONTEXT_ARGS=(-r -H -n -C "$CONTEXT_LINES" --group-separator=-- -F)
 fi
 GG_COMMAND=("$BIN")
 RG_COMMAND=(rg)
@@ -435,12 +440,12 @@ Host: $kernel; $logical_cpus logical CPUs
 ## Method
 
 All three tools searched the same generated text corpus with fixed-string,
-regular-expression, and one-line-context matching. The fixed pattern was
+regular-expression, and \`-C $CONTEXT_LINES\` context matching. The fixed pattern was
 needle; the regex was $REGEX. The generator uses a global row index across files,
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
 false-prefix \`nxxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
-Context mode used \`-C 1\` with the fixed pattern; line numbers were $context_line_number_text.
+Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode
@@ -470,10 +475,10 @@ suite.
 | Regex: grip/gg default (-j$DEFAULT_THREADS) | $gg_default_regex_ms | $gg_default_regex_range | $gg_default_regex_mibs |
 | Regex: rg | $rg_regex_ms | $rg_regex_range | $rg_regex_mibs |
 | Regex: GNU grep | $grep_regex_ms | $grep_regex_range | $grep_regex_mibs |
-| Context (-C 1): grip/gg -j1 | $gg_context_single_ms | $gg_context_single_range | $gg_context_single_mibs |
-| Context (-C 1): grip/gg -j$THREADS (uses -j$CONTEXT_THREADS) | $gg_context_parallel_ms | $gg_context_parallel_range | $gg_context_parallel_mibs |
-| Context (-C 1): rg | $rg_context_ms | $rg_context_range | $rg_context_mibs |
-| Context (-C 1): GNU grep | $grep_context_ms | $grep_context_range | $grep_context_mibs |
+| Context (-C $CONTEXT_LINES): grip/gg -j1 | $gg_context_single_ms | $gg_context_single_range | $gg_context_single_mibs |
+| Context (-C $CONTEXT_LINES): grip/gg -j$THREADS (uses -j$CONTEXT_THREADS) | $gg_context_parallel_ms | $gg_context_parallel_range | $gg_context_parallel_mibs |
+| Context (-C $CONTEXT_LINES): rg | $rg_context_ms | $rg_context_range | $rg_context_mibs |
+| Context (-C $CONTEXT_LINES): GNU grep | $grep_context_ms | $grep_context_range | $grep_context_mibs |
 
 The \`-j1\` / \`-j$THREADS\` median-time ratio was $gg_fixed_speedup for fixed
 search and $gg_regex_speedup for regex search; values above 1 indicate a lower
@@ -505,14 +510,14 @@ Raw regex samples in nanoseconds (run order):
 - rg: $(samples "$TASK_TMP/rg_regex.times")
 - grep: $(samples "$TASK_TMP/grep_regex.times")
 
-Raw \`-C 1\` context samples in nanoseconds (run order):
+Raw \`-C $CONTEXT_LINES\` context samples in nanoseconds (run order):
 
 - grip/gg -j1: $(samples "$TASK_TMP/gg_context_single.times")
 - grip/gg -j$THREADS (uses -j$CONTEXT_THREADS): $(samples "$TASK_TMP/gg_context_parallel.times")
 - rg: $(samples "$TASK_TMP/rg_context.times")
 - grep: $(samples "$TASK_TMP/grep_context.times")
 
-This report measures fixed-string, regex, and one-line-context plain-text
+This report measures fixed-string, regex, and context plain-text
 search, not every ripgrep feature. See README.md for the current compatibility
 differences.
 EOF
