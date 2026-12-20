@@ -671,3 +671,21 @@ which do not print paths. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-dense-equal1-20261220.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-dense-equal4-20261220.md`.
+
+## One-line before-context plain-printer trial (rejected)
+
+For one-line before-context output, a temporary fast path routed buffered
+records through the existing plain printer when the current options met its
+simple-search conditions. Internal parity coverage includes line numbers and
+byte offsets, implicit `./` removal, custom path separators, trimming, and
+max-column omission. The test passed both before and during the trial.
+
+Three paired four-worker rounds used 24 files × 25,000 rows with a dense
+`-C 1` workload. Fixed, regex, and context output matched byte-for-byte across
+the baseline, candidate, ripgrep, and GNU grep. Median-of-round context time
+changed from 20.417 to 20.051 ms (-1.8%); individual rounds moved -0.7%,
+-5.8%, and +0.4%. Fixed and regex controls changed -1.2% each, within the
+same run variation. The small context movement is not distinguishable from
+noise, so the production branch was removed and the characterization test was
+kept. The dense context case remains slower than ripgrep and GNU grep. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-dense-equal4-20261220.md`.

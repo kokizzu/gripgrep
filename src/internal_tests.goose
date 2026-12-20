@@ -307,6 +307,31 @@ fn test_single_before_context_uses_constant_metadata_space() {
             ": direct before-context formatting differed\n"));
         exit(1);
     }
+
+    var path_options = SearchOptions {
+        LineNumber: true,
+        Trim: true,
+        BeforeContext: 1,
+        MaxColumns: 14,
+        PathSeparator: '\\',
+        PathSeparatorSet: true,
+        ImplicitPath: true,
+        ..
+    };
+    var path_context = ContextState { .. };
+    remember_context_line("  previous long line", 7, 42, path_options, path_context);
+    var path_output: u8[>..] = [];
+    emit_before_context("./src/sample.txt", true, path_options,
+        expression, state, path_context, path_output);
+    var path_direct: u8[>..] = [];
+    print_plain_search_line("./src/sample.txt", true, 7, 42,
+        "  previous long line", true, 0, path_options, path_direct);
+    if path_output != "src\\sample.txt-7-[Omitted long context line]\n"
+        || path_output != path_direct {
+        print(str("context optimization test failed: ", ID,
+            ": trimmed, shortened before-context formatting differed\n"));
+        exit(1);
+    }
     print(str("CONTEXTTEST ", ID, "\n"));
 }
 
