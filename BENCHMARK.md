@@ -802,3 +802,17 @@ so the cached strategy was removed. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-dispatch-cache-dense-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-dispatch-cache-dense-equal1-20261221.md`.
+
+## SIMD context byte counter (rejected)
+
+A test-first Goose `simd fn` byte counter replaced the wordwise line counter
+for bulk context skips. Internal parity checked every target byte value and
+aligned, unaligned, and trailing slices; `make test-internals`, format checks,
+and fixed/regex chunk-boundary tests passed. Three paired four-worker
+comparisons used a 120 MiB, 6-million-line no-match corpus and verified output
+parity. The median of round medians regressed context from 28.465 to 35.834 ms
+(+25.9%). Fixed changed 22.208 to 22.503 ms (+1.3%) and regex 23.131 to 24.175
+ms (+4.5%); the unrelated ignore-walk control improved 1.1%. The counter was
+removed because its context regression was clear and the controls did not
+support an attributable gain. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-byte-count-nomatch-120mb-equal4-20261221.md`.
