@@ -816,3 +816,20 @@ ms (+4.5%); the unrelated ignore-walk control improved 1.1%. The counter was
 removed because its context regression was clear and the controls did not
 support an attributable gain. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-byte-count-nomatch-120mb-equal4-20261221.md`.
+
+## Binary-detection benchmark control
+
+The benchmark harness accepts `BENCH_TEXT=1` to disable binary detection for
+grip/gg and ripgrep (`--text`) and force GNU grep to treat the same generated
+corpus as text (`--binary-files=text`). On the source-pinned 120 MiB no-match
+corpus, the same prebuilt `gg` measured 21.268 / 22.258 / 27.577 ms with
+default binary handling and 20.385 / 20.802 / 26.207 ms in text mode for fixed,
+regex, and context. The ripgrep controls also moved from 13.390 / 14.788 / 14.630
+to 13.048 / 14.082 / 13.479 ms. Text mode therefore narrows the fixed and
+regex ratios only slightly (1.59x to 1.56x and 1.51x to 1.48x) and widens the
+context ratio (1.89x to 1.94x). The run-to-run controls moved enough that these
+small changes do not establish binary detection as the main throughput gap.
+Output parity passed in both runs. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-default-control-nomatch-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-textmode-nomatch-120mb-equal4-20261221.md`.

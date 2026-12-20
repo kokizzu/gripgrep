@@ -15,6 +15,7 @@ run_case() {
     local context_line_numbers="${10:-1}"
     local mmap="${11:-0}"
     local context_lines="${12:-1}"
+    local text_mode="${13:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
@@ -22,7 +23,7 @@ run_case() {
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
         BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
-        BENCH_MMAP="$mmap" \
+        BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -61,6 +62,14 @@ run_case() {
         rg -n 'mmap option' "$report" >&2 || true
         return 1
     fi
+    local expected_binary_mode='enabled (default)'
+    if [[ "$text_mode" == 1 ]]; then expected_binary_mode='disabled (text mode)'; fi
+    if ! rg -F -q "Binary handling mode: $expected_binary_mode." "$report"; then
+        printf 'benchmark %s did not report binary handling mode %s:\n' \
+            "$label" "$expected_binary_mode" >&2
+        rg -n 'Binary handling mode' "$report" >&2 || true
+        return 1
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -73,6 +82,7 @@ run_case equal-ripgrep-threads 3 7 20 26 2 30 0 1
 run_case metadata-free-context 101 251 4 5 2 202 0 1 0
 run_case multi-line-context 101 251 4 5 2 202 0 "" 1 0 5
 run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
+run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
@@ -109,4 +119,11 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid mmap benchmark setting: yes' "$TASK_TMP/invalid-mmap.log"
-printf 'Benchmark density, context metadata, and mmap settings passed (sparse, dense, every-line, no matches, false-prefix collisions, single- and multi-line context, context line-number modes, mmap worker parity).\n'
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-text.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_TEXT=yes \
+    > "$TASK_TMP/invalid-text.log" 2>&1; then
+    printf 'benchmark accepted an invalid text-mode setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid benchmark text-mode setting: yes' "$TASK_TMP/invalid-text.log"
+printf 'Benchmark density, context metadata, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions, single- and multi-line context, context line-number modes, mmap worker parity, text-mode output parity).\n'

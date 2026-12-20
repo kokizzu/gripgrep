@@ -20,6 +20,7 @@ RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
+TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
         printf 'invalid benchmark corpus size: %s\n' "$value" >&2
@@ -50,6 +51,10 @@ done
     printf 'invalid mmap benchmark setting: %s\n' "$MMAP" >&2
     exit 2
 }
+[[ "$TEXT_MODE" =~ ^[01]$ ]] || {
+    printf 'invalid benchmark text-mode setting: %s\n' "$TEXT_MODE" >&2
+    exit 2
+}
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
         printf 'invalid benchmark match interval: %s\n' "$value" >&2
@@ -68,9 +73,17 @@ if [[ "$CONTEXT_LINE_NUMBERS" == 1 ]]; then
 fi
 GG_COMMAND=("$BIN")
 RG_COMMAND=(rg)
+GREP_COMMAND=(grep)
 if [[ "$MMAP" == 1 ]]; then
     GG_COMMAND+=(--mmap)
     RG_COMMAND+=(--mmap)
+fi
+binary_handling_description='enabled (default)'
+if [[ "$TEXT_MODE" == 1 ]]; then
+    GG_COMMAND+=(--text)
+    RG_COMMAND+=(--text)
+    GREP_COMMAND+=(--binary-files=text)
+    binary_handling_description='disabled (text mode)'
 fi
 if [[ -n "$RIPGREP_THREADS" ]]; then RG_COMMAND+=(--threads "$RIPGREP_THREADS"); fi
 
@@ -165,7 +178,7 @@ run_search_to_file 'fixed gg default' "$TASK_TMP/gg_default.out" \
 gg_default_status=$SEARCH_STATUS
 run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
 rg_fixed_status=$SEARCH_STATUS
-run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" grep -rF -- "$PATTERN" "$FIXTURE"
+run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE"
 grep_fixed_status=$SEARCH_STATUS
 LC_ALL=C sort "$TASK_TMP/gg_single.out" > "$TASK_TMP/gg_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.out" > "$TASK_TMP/gg_parallel.sorted"
@@ -193,7 +206,7 @@ run_search_to_file 'regex gg default' "$TASK_TMP/gg_default.regex.out" \
 gg_default_regex_status=$SEARCH_STATUS
 run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
 rg_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" grep -rE -- "$REGEX" "$FIXTURE"
+run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
 grep_regex_status=$SEARCH_STATUS
 LC_ALL=C sort "$TASK_TMP/gg_single.regex.out" > "$TASK_TMP/gg_single.regex.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.regex.out" > "$TASK_TMP/gg_parallel.regex.sorted"
@@ -267,7 +280,7 @@ measure_fixed() {
         gg_parallel) measure gg_parallel "${GG_COMMAND[@]}" --threads "$THREADS" -F "$PATTERN" "$FIXTURE" ;;
         gg_default) measure gg_default env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -F "$PATTERN" "$FIXTURE" ;;
         rg) measure rg "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE" ;;
-        grep) measure grep grep -rF -- "$PATTERN" "$FIXTURE" ;;
+        grep) measure grep "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE" ;;
     esac
 }
 
@@ -277,7 +290,7 @@ measure_regex() {
         gg_parallel) measure gg_parallel_regex "${GG_COMMAND[@]}" --threads "$THREADS" "$REGEX" "$FIXTURE" ;;
         gg_default) measure gg_default_regex env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "$REGEX" "$FIXTURE" ;;
         rg) measure rg_regex "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE" ;;
-        grep) measure grep_regex grep -rE -- "$REGEX" "$FIXTURE" ;;
+        grep) measure grep_regex "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE" ;;
     esac
 }
 
@@ -286,7 +299,7 @@ measure_context() {
         gg_single) measure gg_context_single "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
         gg_parallel) measure gg_context_parallel "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
         rg) measure rg_context "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE" ;;
-        grep) measure grep_context grep "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE" ;;
+        grep) measure grep_context "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE" ;;
     esac
 }
 
@@ -295,16 +308,16 @@ run_search_discard 'fixed gg single-thread warmup' "${GG_COMMAND[@]}" --threads 
 run_search_discard 'fixed gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
-run_search_discard 'fixed grep warmup' grep -rF -- "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed grep warmup' "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE"
 run_search_discard 'regex gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 "$REGEX" "$FIXTURE"
 run_search_discard 'regex gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" "$REGEX" "$FIXTURE"
 run_search_discard 'regex gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "$REGEX" "$FIXTURE"
 run_search_discard 'regex ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
-run_search_discard 'regex grep warmup' grep -rE -- "$REGEX" "$FIXTURE"
+run_search_discard 'regex grep warmup' "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
 run_search_discard 'context gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'context gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'context ripgrep warmup' "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE"
-run_search_discard 'context grep warmup' grep "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
+run_search_discard 'context grep warmup' "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
 context_order=(gg_single gg_parallel rg grep)
@@ -447,6 +460,7 @@ false-prefix \`nxxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match tok
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
 Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
+Binary handling mode: $binary_handling_description.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode
 requested both Goose thread counts, and debug output confirmed that its
