@@ -63,6 +63,9 @@ awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123" }' > "$context_no_matc
 awk 'BEGIN { for (i = 0; i < 131071; i++) print "miss123"; print "lastmis" }' \
     >> "$context_no_match"
 printf 'needle-hit\ntail\n' >> "$context_no_match"
+printf 'gap-one\n' >> "$context_no_match"
+awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123" }' >> "$context_no_match"
+printf 'needle-second\ntail-second\n' >> "$context_no_match"
 context_args=(--no-heading --line-number --before-context=1 --after-context=1 --max-columns 40 -F)
 rg "${context_args[@]}" -- needle "$context_no_match" > "$TASK_TMP/rg-context-no-match.out"
 "$binary" "${context_args[@]}" -- needle "$context_no_match" > "$TASK_TMP/gg-context-no-match.out"
@@ -82,6 +85,28 @@ diff -u "$TASK_TMP/rg-context-before-only.out" "$TASK_TMP/gg-context-before-only
 "$binary" --line-buffered "${context_before_args[@]}" -- needle "$context_no_match" \
     > "$TASK_TMP/gg-context-before-only-buffered.out"
 diff -u "$TASK_TMP/gg-context-before-only-buffered.out" "$TASK_TMP/gg-context-before-only.out"
+
+# The simple context path has no line metadata to disqualify candidate scanning.
+# Exercise a late hit after several chunks for both matchers, and compare its
+# buffered output with ripgrep and the line-buffered per-record fallback.
+for engine in fixed regex; do
+    mode=()
+    pattern=needle
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    else
+        pattern='needle|target-[0-9]{2}'
+    fi
+    context_sparse_args=(--no-heading -C 1)
+    rg "${context_sparse_args[@]}" "${mode[@]}" -- "$pattern" "$context_no_match" \
+        > "$TASK_TMP/rg-context-sparse-$engine.out"
+    "$binary" "${context_sparse_args[@]}" "${mode[@]}" -- "$pattern" "$context_no_match" \
+        > "$TASK_TMP/gg-context-sparse-$engine.out"
+    "$binary" --line-buffered "${context_sparse_args[@]}" "${mode[@]}" \
+        -- "$pattern" "$context_no_match" > "$TASK_TMP/gg-context-sparse-buffered-$engine.out"
+    diff -u "$TASK_TMP/rg-context-sparse-$engine.out" "$TASK_TMP/gg-context-sparse-$engine.out"
+    diff -u "$TASK_TMP/gg-context-sparse-buffered-$engine.out" "$TASK_TMP/gg-context-sparse-$engine.out"
+done
 
 # Without line numbers or context, ordinary search only needs to visit matched
 # records. Keep these characterizations for the sparse-match path and its

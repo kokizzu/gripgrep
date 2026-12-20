@@ -286,6 +286,30 @@ change is justified. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-4-no-match-120mb-20261220.md`.
 
+## Chunk-level context candidate scan
+
+The plain fixed-string and eligible default-regex context path now finds match
+candidates across each reader chunk and keeps the existing record-by-record
+context printer for matching and nearby records. With at most one line of
+before-context and no pending after-context, a chunk with no candidates only
+counts its complete records and retains the last complete record for a later
+match. Empty-match or cross-record regex candidates fall back to the
+per-record matcher. Other modes keep the existing path.
+
+Three paired rounds against `a54cc23` used a 24-file, 6,000,000-line
+no-match corpus (125,000,001 bytes). All outputs matched byte-for-byte and
+contained zero lines. The `-j4 -C 1` context medians changed from 44.482 to
+31.590 ms (-29.0%), 41.923 to 29.589 ms (-29.4%), and 43.822 to 28.557 ms
+(-34.8%); the median of round medians improved 32.5%. Fixed and regex changed
+-2.5% each, within run-to-run noise. A separate sparse 12 MiB context run
+verified 23,759 output lines and measured -1.7% by median of round medians;
+its individual round changes varied, so treat that case as neutral. The sparse
+report's older filename includes `120mb`, but its corpus was 11,990,487 bytes.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-no-match-120mb-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-sparse-120mb-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free

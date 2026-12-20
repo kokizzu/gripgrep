@@ -12630,6 +12630,134 @@ fn process_sparse_candidate_chunk(
     if tail_start < chunk.len { line.append(chunk[tail_start..]); }
 }
 
+fn sparse_context_candidate_scan_enabled(options: const SearchOptions&) -> bool {
+    if !simple_search_fast_path(options, true)
+        || options.NullData || options.Crlf || options.PatternSet
+        || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
+        return false;
+    }
+    if options.FixedStrings {
+        return options.Pattern.len > 0 && find(options.Pattern, "\n") < 0;
+    }
+    return options.RegexEngine == REGEX_ENGINE_DEFAULT && !options.Multiline
+        && !regex_pattern_has_line_anchors(options.Pattern)
+        && !regex_pattern_has_chunk_position_anchor(options.Pattern);
+}
+
+fn skip_sparse_context_unmatched_tail(
+    chunk:       const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
+    next_offset: i64&, options: const SearchOptions&, context: ContextState&,
+) {
+    var scan = start;
+    var line_count:      i64 = 0;
+    var last_line_start: i64 = -1;
+    while scan < chunk.len {
+        let relative_terminator = find_record_terminator(chunk, scan, options);
+        if relative_terminator < 0 { break; }
+        last_line_start = scan;
+        scan += relative_terminator + 1;
+        line_count += 1;
+    }
+    if line_count > 0 && options.BeforeContext == 1 {
+        context.BeforeText = chunk[last_line_start..scan - 1];
+        context.BeforeOneNumber = saturating_context_add(next_line, line_count - 1);
+        context.BeforeOneOffset = next_offset + last_line_start - start;
+        context.BeforeTextStart = 0;
+        context.BeforeNumberStart = 0;
+    }
+    next_line = saturating_context_add(next_line, line_count);
+    next_offset += scan - start;
+    if scan < chunk.len { line.append(chunk[scan..]); }
+}
+
+fn process_sparse_context_candidate_chunk(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+) {
+    var start = 0;
+    if line.len > 0 {
+        let relative_terminator = find_record_terminator(chunk, 0, options);
+        if relative_terminator < 0 {
+            line.append(chunk);
+            return;
+        }
+        let terminator = relative_terminator;
+        line.append(chunk[..terminator + 1]);
+        let match_start = plain_search_line_match_start(line, options, expression);
+        process_plain_context_line(path, show_filename, line, next_line, next_offset,
+            options, expression, match_start, file_matches, state, context, output);
+        next_offset += line.len;
+        next_line += 1;
+        line = [];
+        start = terminator + 1;
+    }
+
+    var candidate = -1;
+    var candidate_end = -1;
+    if start < chunk.len {
+        if options.FixedStrings {
+            candidate = fixed_find(chunk, start, options);
+        } else {
+            candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, start);
+        }
+    }
+    var candidates_enabled = true;
+    while start < chunk.len {
+        if candidates_enabled && candidate < 0 && options.BeforeContext <= 1
+            && next_line > context.AfterUntil {
+            skip_sparse_context_unmatched_tail(chunk, start, line, next_line,
+                next_offset, options, context);
+            return;
+        }
+        let relative_terminator = find_record_terminator(chunk, start, options);
+        if relative_terminator < 0 {
+            line.append(chunk[start..]);
+            break;
+        }
+        let terminator = start + relative_terminator;
+        let raw_line = chunk[start..terminator + 1];
+        var match_start = -1;
+        var candidate_matched_line = false;
+        if candidates_enabled && candidate >= start && candidate <= terminator {
+            if options.FixedStrings {
+                match_start = candidate - start;
+                candidate_matched_line = true;
+            } else if candidate_end <= candidate || candidate_end > terminator {
+                // A chunk-level match that is empty or crosses a record boundary
+                // is not a line match. Fall back for this and later records.
+                candidates_enabled = false;
+                match_start = plain_search_line_match_start(raw_line, options, expression);
+            } else {
+                match_start = candidate - start;
+                candidate_matched_line = true;
+            }
+        } else if !candidates_enabled {
+            match_start = plain_search_line_match_start(raw_line, options, expression);
+        }
+        process_plain_context_line(path, show_filename, raw_line, next_line, next_offset,
+            options, expression, match_start, file_matches, state, context, output);
+        if candidate_matched_line {
+            if options.FixedStrings {
+                candidate = fixed_find(chunk, terminator + 1, options);
+            } else {
+                candidate, candidate_end = next_regex_chunk_candidate(
+                    expression, chunk, terminator + 1);
+            }
+        }
+        next_offset += raw_line.len;
+        next_line += 1;
+        if context.Stopped { return; }
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) {
+            context.Stopped = true;
+            return;
+        }
+        start = terminator + 1;
+    }
+}
+
 fn process_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
     line:         u8[>..]&, next_line: i64&, next_offset: i64&,
@@ -12638,6 +12766,11 @@ fn process_chunk(
 ) {
     if sparse_candidate_scan_enabled(options) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
+            next_offset, options, expression, file_matches, state, context, output);
+        return;
+    }
+    if sparse_context_candidate_scan_enabled(options) {
+        process_sparse_context_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context, output);
         return;
     }
