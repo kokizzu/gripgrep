@@ -4817,6 +4817,8 @@ root struct SearchOptions {
     SkipTable:                   i64[>..],
     FixedFirstByteSet:           ByteSet,
     FixedSecondByteSet:          ByteSet,
+    FixedPairFirstIndex:         i64,
+    FixedPairSecondIndex:        i64,
     GlobText:                    u8[>..],
     GlobRules:                   GlobRule[>..],
     TypeDefinitions:             FileTypeDef[>..],
@@ -5235,6 +5237,68 @@ fn lower_ascii(byte: u8) -> u8 {
     return byte;
 }
 
+// Byte frequency ranks adapted from BurntSushi/memchr 2.8.3's default_rank.rs.
+// The crate's MIT notice is already included in this project's LICENSE-MIT.
+let FIXED_BYTE_FREQUENCY_RANK: const u8[256] = [
+    55, 52, 51, 50, 49, 48, 47, 46, 45, 103, 242, 66, 67, 229, 44, 43,
+    42, 41, 40, 39, 38, 37, 36, 35, 34, 33, 56, 32, 31, 30, 29, 28,
+    255, 148, 164, 149, 136, 160, 155, 173, 221, 222, 134, 122, 232, 202, 215, 224,
+    208, 220, 204, 187, 183, 179, 177, 168, 178, 200, 226, 195, 154, 184, 174, 126,
+    120, 191, 157, 194, 170, 189, 162, 161, 150, 193, 142, 137, 171, 176, 185, 167,
+    186, 112, 175, 192, 188, 156, 140, 143, 123, 133, 128, 147, 138, 146, 114, 223,
+    151, 249, 216, 238, 236, 253, 227, 218, 230, 247, 135, 180, 241, 233, 246, 244,
+    231, 139, 245, 243, 251, 235, 201, 196, 240, 214, 152, 182, 205, 181, 127, 27,
+    212, 211, 210, 213, 228, 197, 169, 159, 131, 172, 105, 80, 98, 96, 97, 81,
+    207, 145, 116, 115, 144, 130, 153, 121, 107, 132, 109, 110, 124, 111, 82, 108,
+    118, 141, 113, 129, 119, 125, 165, 117, 92, 106, 83, 72, 99, 93, 65, 79,
+    166, 237, 163, 199, 190, 225, 209, 203, 198, 217, 219, 206, 234, 248, 158, 239,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+];
+
+fn prepare_fixed_pair(options: SearchOptions&) {
+    let length = if options.Pattern.len < 255 { options.Pattern.len } else { 255 };
+    if length < 2 { return; }
+    var first_byte = options.Pattern[0];
+    var second_byte = options.Pattern[1];
+    var first_index = 0;
+    var second_index = 1;
+    if FIXED_BYTE_FREQUENCY_RANK[second_byte] < FIXED_BYTE_FREQUENCY_RANK[first_byte] {
+        let swap_byte = first_byte;
+        first_byte = second_byte;
+        second_byte = swap_byte;
+        let swap_index = first_index;
+        first_index = second_index;
+        second_index = swap_index;
+    }
+    for index in 2..length {
+        let byte = options.Pattern[index];
+        if FIXED_BYTE_FREQUENCY_RANK[byte] < FIXED_BYTE_FREQUENCY_RANK[first_byte] {
+            second_byte = first_byte;
+            second_index = first_index;
+            first_byte = byte;
+            first_index = index;
+        } else if byte != first_byte
+            && FIXED_BYTE_FREQUENCY_RANK[byte] < FIXED_BYTE_FREQUENCY_RANK[second_byte] {
+            second_byte = byte;
+            second_index = index;
+        }
+    }
+    if first_index < second_index {
+        options.FixedPairFirstIndex = first_index;
+        options.FixedPairSecondIndex = second_index;
+        options.FixedFirstByteSet = byte_set(options.Pattern[first_index..first_index + 1]);
+        options.FixedSecondByteSet = byte_set(options.Pattern[second_index..second_index + 1]);
+    } else {
+        options.FixedPairFirstIndex = second_index;
+        options.FixedPairSecondIndex = first_index;
+        options.FixedFirstByteSet = byte_set(options.Pattern[second_index..second_index + 1]);
+        options.FixedSecondByteSet = byte_set(options.Pattern[first_index..first_index + 1]);
+    }
+}
+
 fn prepare_fixed_search_tables(options: SearchOptions&) {
     if !options.FixedStrings { return; }
     for _ in 256 { options.SkipTable.push(options.Pattern.len); }
@@ -5244,13 +5308,13 @@ fn prepare_fixed_search_tables(options: SearchOptions&) {
         options.SkipTable[byte] = options.Pattern.len - pattern_index - 1;
     }
     if options.Pattern.len >= 2 {
-        options.FixedFirstByteSet = byte_set(options.Pattern[..1]);
-        options.FixedSecondByteSet = byte_set(options.Pattern[1..2]);
+        prepare_fixed_pair(options);
     }
 }
 
 fn fixed_find_case_sensitive(text: const u8[:], from: i64, pattern: const u8[:],
-    first_byte_set: const ByteSet&, second_byte_set: const ByteSet&) -> i64 {
+    first_byte_set: const ByteSet&, second_byte_set: const ByteSet&,
+    first_index: i64, second_index: i64) -> i64 {
     if pattern.len == 0 { return from; }
     if pattern.len > text.len - from { return -1; }
     let last_start = text.len - pattern.len;
@@ -5261,12 +5325,18 @@ fn fixed_find_case_sensitive(text: const u8[:], from: i64, pattern: const u8[:],
     }
     var candidate_start = from;
     while candidate_start <= last_start {
-        let relative_candidate = find_pair(text[candidate_start..last_start + 2],
-            first_byte_set, 1, second_byte_set);
+        let pair_search_start = candidate_start + first_index;
+        let pair_search_end = last_start + second_index + 1;
+        let relative_candidate = find_pair(text[pair_search_start..pair_search_end],
+            first_byte_set, second_index - first_index, second_byte_set);
         if relative_candidate < 0 { return -1; }
         let candidate = candidate_start + relative_candidate;
-        var index = 2;
-        while index < pattern.len && text[candidate + index] == pattern[index] { index += 1; }
+        var index = 0;
+        while index < pattern.len {
+            if index != first_index && index != second_index
+                && text[candidate + index] != pattern[index] { break; }
+            index += 1;
+        }
         if index == pattern.len { return candidate; }
         candidate_start = candidate + 1;
     }
@@ -5290,7 +5360,8 @@ fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i6
     let tail_skip = options.SkipTable[pattern[pattern.len - 1]];
     if fixed_find_should_use_first_byte_scan(pattern, ignore_case, first_skip, tail_skip) {
         return fixed_find_case_sensitive(text, from, pattern,
-            options.FixedFirstByteSet, options.FixedSecondByteSet);
+            options.FixedFirstByteSet, options.FixedSecondByteSet,
+            options.FixedPairFirstIndex, options.FixedPairSecondIndex);
     }
 
     let last_start = text.len - pattern.len;

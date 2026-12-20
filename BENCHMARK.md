@@ -582,6 +582,30 @@ still trail ripgrep and GNU grep on this corpus. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-offset-192files-run2-20261220.md`.
 
+## False-prefix-resistant rare pair (targeted gain)
+
+The fixed scanner now adapts ripgrep's `memchr` 2.8.3 byte-frequency ranking
+to choose two low-frequency byte positions, preferring distinct byte values,
+and preserve their actual offsets in the first 255 pattern bytes. This also
+handles nonadjacent selected bytes.
+The internal regression verifies `needle` selects the `d`/`l` pair, duplicate
+bytes, a five-byte gap, and a false `ne` candidate (`nexxxxxx`) before a real
+match. The benchmark's false-prefix token now reproduces that `ne` collision.
+
+On 24 files × 250,000 rows (125 MB on disk) with every row set to `nexxxxxx`,
+three alternating rounds of seven warm-cache samples verified identical empty
+outputs across baseline, working tree, ripgrep, and GNU grep. Against `c7acc5f`,
+median-of-round medians improved fixed search from 27.018 to 21.210 ms
+(-21.5%) and `-C 1` context from 35.226 to 28.199 ms (-19.9%). Regex was an
+unaffected control (-0.8%). On the normal sparse 124.9 MB corpus, fixed, regex,
+and context changed -0.8%, -0.8%, and -0.5%, within run noise; grip/gg still
+took 1.72×, 1.70×, and 2.10× ripgrep's median in those modes. This is a
+targeted improvement for false-prefix-heavy fixed searches, not a broad fix
+for the remaining throughput gap. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-pair-collisions-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-pair-sparse-120mb-equal4-20261221.md`.
+
 ## `--mmap` worker support and reader experiment
 
 `--mmap` was excluded from the multi-file worker path. The flag and its search

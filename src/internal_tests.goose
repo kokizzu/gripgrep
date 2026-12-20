@@ -478,10 +478,18 @@ fn test_fixed_first_byte_scan_heuristic() {
     options.FixedStrings = true;
     options.Pattern = "needle";
     prepare_fixed_search_tables(options);
+    if options.FixedPairFirstIndex != 3 || options.FixedPairSecondIndex != 4 {
+        print(str("FIXEDTEST ", ID, ": did not choose the rare d/l pair\n"));
+        exit(1);
+    }
     if fixed_find("x needle? needle", 0, options) != 2
         || fixed_find("x needle? needle", 3, options) != 10
         || fixed_find("x needle? needle", 11, options) != -1 {
         print(str("FIXEDTEST ", ID, ": two-byte prefilter returned the wrong match\n"));
+        exit(1);
+    }
+    if fixed_find("nexxxxxx\nneedle", 0, options) != 9 {
+        print(str("FIXEDTEST ", ID, ": false pair before the real match skipped its candidate\n"));
         exit(1);
     }
     var overlap_options = SearchOptions { .. };
@@ -490,6 +498,27 @@ fn test_fixed_first_byte_scan_heuristic() {
     prepare_fixed_search_tables(overlap_options);
     if fixed_find("aaaaa", 0, overlap_options) != 0 || fixed_find("aaaaa", 1, overlap_options) != 1 {
         print(str("FIXEDTEST ", ID, ": overlapping pair matches were skipped\n"));
+        exit(1);
+    }
+    var repeated_options = SearchOptions { .. };
+    repeated_options.FixedStrings = true;
+    repeated_options.Pattern = "aab";
+    prepare_fixed_search_tables(repeated_options);
+    if repeated_options.FixedPairFirstIndex != 0 || repeated_options.FixedPairSecondIndex != 2
+        || fixed_find("xaab aab", 0, repeated_options) != 1
+        || fixed_find("xaab aab", 2, repeated_options) != 5 {
+        print(str("FIXEDTEST ", ID, ": rare pair selection mishandled duplicate needle bytes\n"));
+        exit(1);
+    }
+    var distant_options = SearchOptions { .. };
+    distant_options.FixedStrings = true;
+    distant_options.Pattern = "aaaaazaaa";
+    prepare_fixed_search_tables(distant_options);
+    if distant_options.FixedPairFirstIndex != 0 || distant_options.FixedPairSecondIndex != 5
+        || fixed_find_case_sensitive("xaaaaazaaa", 0, distant_options.Pattern,
+            distant_options.FixedFirstByteSet, distant_options.FixedSecondByteSet,
+            distant_options.FixedPairFirstIndex, distant_options.FixedPairSecondIndex) != 1 {
+        print(str("FIXEDTEST ", ID, ": rare pair offsets were not ordered or aligned\n"));
         exit(1);
     }
     print(str("FIXEDTEST ", ID, "\n"));

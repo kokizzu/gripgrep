@@ -150,12 +150,12 @@ for ((file_number = 1; file_number <= FILES; file_number++)); do
             value = "haystack"
             if (needle_every > 0 && row % needle_every == 0) value = "needle"
             else if (target_every > 0 && row % target_every == 0) value = "target-42"
-            else if (near_prefix_every > 0 && row % near_prefix_every == 0) value = "nxxxxxx"
+            else if (near_prefix_every > 0 && row % near_prefix_every == 0) value = "nexxxxxx"
             printf "row-%06d %s\n", row, value
         }
     }' > "$FIXTURE/$filename"
 done
-FALSE_PREFIX_ROWS=$(awk 'index($0, " nxxxxxx") { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
+FALSE_PREFIX_ROWS=$(awk 'index($0, " nexxxxxx") { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
 
 run_search_discard 'default thread discovery' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug -F "$PATTERN" "$FIXTURE" \
     2> "$TASK_TMP/default-threads.debug"
@@ -611,7 +611,7 @@ All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and \`-C $CONTEXT_LINES\` context matching. The fixed pattern was
 needle; the regex was $REGEX. The generator uses a global row index across files,
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
-false-prefix \`nxxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
+false-prefix \`nexxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
 Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
