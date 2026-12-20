@@ -279,6 +279,24 @@ was busy, but fixed and context regressed in every paired round, so the
 single-byte candidate was removed and the two-byte scan retained. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-fixed-scan-equal1-sparse-192files-20261220.md`.
 
+An opt-in native-target GCC build was measured on the Ryzen 9 5950X with the
+same source (`5a58142`) and one worker in both builds. Three paired rounds on
+the 192-file, 600,000-row sparse corpus passed byte-for-byte output checks for
+fixed, regex, and context modes. The median of round medians changed as
+follows:
+
+| Mode | Default GCC (ms) | Native GCC (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed string | 13.137 | 12.452 | -5.2% |
+| Regex | 13.445 | 12.296 | -8.5% |
+| Context (`-C 1`) | 26.939 | 25.816 | -4.2% |
+| Ignore walk | 57.439 | 55.980 | -2.5% |
+
+The native build still trailed both `rg` and GNU `grep` on this corpus. The
+host-specific `make build-native` target is opt-in and writes `build/gg-native`;
+the portable build flags remain the default. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-native-gcc-march-native-equal1-sparse-192files-20261220.md`.
+
 A scalar summary of record terminators in the unmatched context tail was also
 tested with an adaptive case-sensitive fixed prefilter. On 24 files × 250,000
 rows with no matches, the first pinned equal-one-worker comparison showed

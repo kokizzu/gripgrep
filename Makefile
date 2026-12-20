@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: build build-main build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-benchmark-density benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-native build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-benchmark-density benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -8,10 +8,12 @@ help:
 	@printf '%s\n' '  make test-pcre2-helper  Check optional Goose PCRE2 helper dispatch and both sonames'
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
+	@printf '%s\n' '  make build-native   Build build/gg-native with host-specific GCC optimization flags'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare Goose literal -P throughput with ripgrep'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINE_NUMBERS=0  Compare -C 1 throughput without line-number output'
 	@printf '%s\n' '  make benchmark-compare-pinned BENCH_CPUS=0-7  Compare baseline and working tree with all benchmark processes pinned to the same CPUs'
+	@printf '%s\n' '  make benchmark-compare-native-pinned BENCH_CPUS=0-7  Compare a native-target GCC build with the default GCC build'
 	@printf '%s\n' '  make benchmark-inline-level-pinned BENCH_INLINE_LEVEL=1 BENCH_CPUS=0-7 BENCH_REPORT=/absolute/report.md  Compare a supplied Goose inlining level with the default build'
 	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
@@ -81,6 +83,9 @@ build:
 
 build-main:
 	@bash scripts/gripgrep.sh build-main "$(OUT)"
+
+build-native:
+	@bash scripts/build-native.sh "$(OUT)"
 
 GOOSE_STACK_RESERVE_32 ?= 32M
 

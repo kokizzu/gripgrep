@@ -31,6 +31,11 @@ is available.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
+For a host-specific primary binary, `make build-native` writes
+`build/gg-native` with GCC `-march=native -mtune=native`. It can use CPU
+instructions unavailable on another machine, so keep it on the build host;
+the regular `make build` target remains portable.
+
 ## Native dependency boundary
 
 The repository tracks no C or C++ source. With the current Goose v2026.5
