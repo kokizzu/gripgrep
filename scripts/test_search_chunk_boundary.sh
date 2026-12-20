@@ -56,6 +56,72 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-buffered.out" "$TASK_TMP/gg-fast.out"
 done
 
+# Keep byte limits around the first search chunk and explicit UTF-16 BOM
+# handling observable.
+for max_bytes in 1048578 1048579; do
+    if rg --no-heading --line-number --max-bytes="$max_bytes" -F -- needle "$fixture" \
+        > "$TASK_TMP/rg-chunk-limit.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" --no-heading --line-number --max-bytes="$max_bytes" -F -- needle "$fixture" \
+        > "$TASK_TMP/gg-chunk-limit.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq "$rg_status" ]] || {
+        printf 'chunk max-bytes=%s status mismatch: rg=%s gg=%s\n' \
+            "$max_bytes" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    diff -u "$TASK_TMP/rg-chunk-limit.out" "$TASK_TMP/gg-chunk-limit.out"
+done
+
+utf16_bom="$TASK_TMP/chunk-utf16le-bom.txt"
+printf '\xff\xfen\0e\0e\0d\0l\0e\0\n\0' > "$utf16_bom"
+for max_bytes in 13 14; do
+    if rg --no-heading --encoding utf-16le --max-bytes="$max_bytes" -F -- needle "$utf16_bom" \
+        > "$TASK_TMP/rg-chunk-utf16.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" --no-heading --encoding utf-16le --max-bytes="$max_bytes" -F -- needle "$utf16_bom" \
+        > "$TASK_TMP/gg-chunk-utf16.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq "$rg_status" ]] || {
+        printf 'chunk UTF-16 max-bytes=%s status mismatch: rg=%s gg=%s\n' \
+            "$max_bytes" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    diff -u "$TASK_TMP/rg-chunk-utf16.out" "$TASK_TMP/gg-chunk-utf16.out"
+done
+
+# A BOM-bearing UTF-16 stream crosses the first raw chunk boundary immediately
+# after the first code unit of the match. The next read must start at the raw
+# byte count, not at that count plus the BOM length.
+utf16_boundary="$TASK_TMP/chunk-utf16le-boundary.txt"
+printf '\xff\xfe' > "$utf16_boundary"
+awk 'BEGIN { for (i = 0; i < 524286; i++) printf "a%c", 0 }' >> "$utf16_boundary"
+printf 'n\0e\0e\0d\0l\0e\0\n\0' >> "$utf16_boundary"
+rg --encoding utf-16le --count -F -- needle "$utf16_boundary" \
+    > "$TASK_TMP/rg-chunk-utf16-boundary.out"
+"$binary" --encoding utf-16le --count -F -- needle "$utf16_boundary" \
+    > "$TASK_TMP/gg-chunk-utf16-boundary.out"
+printf '1\n' > "$TASK_TMP/expected-chunk-utf16-boundary.out"
+diff -u "$TASK_TMP/expected-chunk-utf16-boundary.out" "$TASK_TMP/rg-chunk-utf16-boundary.out"
+diff -u "$TASK_TMP/expected-chunk-utf16-boundary.out" "$TASK_TMP/gg-chunk-utf16-boundary.out"
+
+# mmap's binary probe and the normal search chunk must agree on the first data.
+rg --mmap --no-heading --line-number -F -- needle "$fixture" > "$TASK_TMP/rg-mmap.out"
+"$binary" --mmap --no-heading --line-number -F -- needle "$fixture" > "$TASK_TMP/gg-mmap.out"
+diff -u "$TASK_TMP/rg-mmap.out" "$TASK_TMP/gg-mmap.out"
+
 # An unmatched middle chunk should still refresh the before-context window so
 # a later match emits the final preceding line and its after-context line.
 context_no_match="$TASK_TMP/context-no-match-late.txt"

@@ -152,6 +152,17 @@ time by about one-third on this workload; it remains roughly 2x ripgrep and
 
 ## Earlier performance follow-ups
 
+An initial-read reuse candidate cached the first ordinary-file chunk for both
+encoding detection and search and reused one dynamic buffer for later chunks.
+It passed the focused chunk, byte-limit, UTF-16 BOM, and mmap parity checks, but
+did not improve throughput broadly. Against `8ff30c6`, three paired rounds on
+192 sparse files (600,000 lines) measured fixed search -9.0%, regex +1.0%, and
+`-C 1` context +2.2%. On 24 files / 120 MiB with no matches, the changes were
+fixed +2.1%, regex +2.1%, and context +9.7%. The source change was rejected;
+the focused correctness cases remain in `scripts/test_search_chunk_boundary.sh`.
+Reports: `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-sparse-192files-20261220.md`
+and `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-nomatch-120mb-20261220.md`.
+
 For `-C 1`, the before-context path previously updated dynamic line-number and
 byte-offset vectors on every input row. Storing that one line's metadata in
 scalars reduced the paired context median from 28.415 ms to 25.967 ms (-8.6%)
