@@ -12646,10 +12646,83 @@ fn sparse_context_candidate_scan_enabled(options: const SearchOptions&) -> bool 
         && !regex_pattern_has_chunk_position_anchor(options.Pattern);
 }
 
+fn sparse_context_counters_may_saturate(options: const SearchOptions&) -> bool {
+    return options.BeforeContext == 1 && !options.LineNumber && !options.Column && !options.ByteOffset;
+}
+
+fn skip_sparse_context_prefix_to_candidate(
+    chunk:     const u8[:], start: i64, candidate_line_start: i64,
+    next_line: i64&, next_offset: i64&, options: const SearchOptions&, context: ContextState&,
+) -> bool {
+    if candidate_line_start <= start { return false; }
+    var count_offset = start;
+    var skipped_lines = 0;
+    while count_offset < candidate_line_start && skipped_lines < 3 {
+        let relative_terminator = find_record_terminator(chunk, count_offset, options);
+        if relative_terminator < 0 { break; }
+        let terminator = count_offset + relative_terminator;
+        if terminator >= candidate_line_start { break; }
+        skipped_lines += 1;
+        count_offset = terminator + 1;
+    }
+    if skipped_lines == 0 { return false; }
+
+    var before_line_start = candidate_line_start - 1;
+    while before_line_start > start
+        && chunk[before_line_start - 1] != record_terminator(options) {
+        before_line_start -= 1;
+    }
+    context.BeforeText = chunk[before_line_start..candidate_line_start - 1];
+    context.BeforeOneNumber = saturating_context_add(next_line, skipped_lines) - 1;
+    context.BeforeOneOffset = next_offset + before_line_start - start;
+    context.BeforeTextStart = 0;
+    context.BeforeNumberStart = 0;
+    next_line = saturating_context_add(next_line, skipped_lines);
+    next_offset += candidate_line_start - start;
+    return true;
+}
+
 fn skip_sparse_context_unmatched_tail(
     chunk:       const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
     next_offset: i64&, options: const SearchOptions&, context: ContextState&,
 ) {
+    if sparse_context_counters_may_saturate(options) {
+        var terminator = chunk.len;
+        while terminator > start {
+            terminator -= 1;
+            if chunk[terminator] == record_terminator(options) { break; }
+        }
+        if terminator < start || chunk[terminator] != record_terminator(options) {
+            line.append(chunk[start..]);
+            return;
+        }
+        var last_line_start = terminator;
+        while last_line_start > start
+            && chunk[last_line_start - 1] != record_terminator(options) {
+            last_line_start -= 1;
+        }
+        var count_offset = start;
+        var line_count = 0;
+        while count_offset <= terminator && line_count < 3 {
+            let relative_terminator = find_record_terminator(chunk, count_offset, options);
+            if relative_terminator < 0 { break; }
+            let complete_terminator = count_offset + relative_terminator;
+            if complete_terminator > terminator { break; }
+            line_count += 1;
+            count_offset = complete_terminator + 1;
+        }
+        if line_count > 0 {
+            context.BeforeText = chunk[last_line_start..terminator];
+            context.BeforeOneNumber = saturating_context_add(next_line, line_count) - 1;
+            context.BeforeOneOffset = next_offset + last_line_start - start;
+            context.BeforeTextStart = 0;
+            context.BeforeNumberStart = 0;
+            next_line = saturating_context_add(next_line, line_count);
+            next_offset += terminator + 1 - start;
+        }
+        if terminator + 1 < chunk.len { line.append(chunk[terminator + 1..]); }
+        return;
+    }
     var scan = start;
     var line_count:      i64 = 0;
     var last_line_start: i64 = -1;
@@ -12712,6 +12785,28 @@ fn process_sparse_context_candidate_chunk(
             skip_sparse_context_unmatched_tail(chunk, start, line, next_line,
                 next_offset, options, context);
             return;
+        }
+        if candidates_enabled && candidate >= start
+            && sparse_context_counters_may_saturate(options)
+            && next_line > context.AfterUntil {
+            var candidate_line_start = candidate;
+            while candidate_line_start > start
+                && chunk[candidate_line_start - 1] != record_terminator(options) {
+                candidate_line_start -= 1;
+            }
+            if candidate_line_start > start {
+                let relative_candidate_terminator = find_record_terminator(chunk, candidate, options);
+                if relative_candidate_terminator >= 0 {
+                    let candidate_terminator = candidate + relative_candidate_terminator;
+                    if !options.FixedStrings
+                        && (candidate_end <= candidate || candidate_end > candidate_terminator) {
+                        candidates_enabled = false;
+                    } else if skip_sparse_context_prefix_to_candidate(chunk, start,
+                        candidate_line_start, next_line, next_offset, options, context) {
+                        start = candidate_line_start;
+                    }
+                }
+            }
         }
         let relative_terminator = find_record_terminator(chunk, start, options);
         if relative_terminator < 0 {

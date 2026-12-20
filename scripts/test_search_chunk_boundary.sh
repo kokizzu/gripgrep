@@ -174,6 +174,30 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-context-sparse-buffered-$engine.out" "$TASK_TMP/gg-context-sparse-$engine.out"
 done
 
+# Context candidate scanning can jump over unmatched rows. Keep adjacency,
+# one-row overlap, and a real context-group gap covered without line metadata.
+context_gap="$TASK_TMP/context-gap.txt"
+printf 'lead\nneedle-one\nafter-one\nneedle-adjacent\nafter-adjacent\ngap-one\nneedle-one-gap\none-gap-after\nskip-one\nskip-two\nskip-three\nneedle-many-gap\ntail\n' \
+    > "$context_gap"
+for engine in fixed regex; do
+    mode=()
+    pattern=needle
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    else
+        pattern='needle|target-[0-9]{2}'
+    fi
+    context_gap_args=(--no-heading -C 1)
+    rg "${context_gap_args[@]}" "${mode[@]}" -- "$pattern" "$context_gap" \
+        > "$TASK_TMP/rg-context-gap-$engine.out"
+    "$binary" "${context_gap_args[@]}" "${mode[@]}" -- "$pattern" "$context_gap" \
+        > "$TASK_TMP/gg-context-gap-$engine.out"
+    "$binary" --line-buffered "${context_gap_args[@]}" "${mode[@]}" \
+        -- "$pattern" "$context_gap" > "$TASK_TMP/gg-context-gap-buffered-$engine.out"
+    diff -u "$TASK_TMP/rg-context-gap-$engine.out" "$TASK_TMP/gg-context-gap-$engine.out"
+    diff -u "$TASK_TMP/gg-context-gap-buffered-$engine.out" "$TASK_TMP/gg-context-gap-$engine.out"
+done
+
 # Without line numbers or context, ordinary search only needs to visit matched
 # records. Keep these characterizations for the sparse-match path and its
 # buffered fallback, including one record split across the 1 MiB read edge.

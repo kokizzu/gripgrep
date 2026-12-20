@@ -371,6 +371,29 @@ Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-sparse-120mb-20261220.md`.
 
+A follow-up limits line-counter work when one before-context line is needed and
+line numbers, columns, and byte offsets are not requested. It caps skipped-line
+counters after the context window has ended and retains the last preceding
+record; metadata-printing modes keep exact counters. Three paired, equal-one-
+worker rounds against `b15ef99` passed byte-for-byte output checks:
+
+- On 24 files / 6,000,000 rows / 125,000,001 bytes with no matches, metadata-free
+  `-C 1` context improved from 59.280 ms to 35.959 ms (-39.3%). Both outputs
+  were empty. Fixed and regex controls moved +1.7% and +4.3% in this run.
+- On 192 files / 600,000 rows / 11,990,487 bytes with sparse matches, metadata-
+  free context output (23,756 lines) improved from 23.667 ms to 12.557 ms
+  (-46.9%). Fixed and regex controls moved -5.0% and -1.9%.
+- With line numbers enabled on the sparse corpus, context changed from 25.717
+  ms to 25.023 ms (-2.7%); the exact-counter path remains active.
+
+The uninstrumented results support the metadata-free context optimization. The
+fixed and regex controls varied between corpora and are not attributed to it.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-skip-no-match-120mb-metadatafree-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-skip-sparse-192files-metadatafree-20261220.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-skip-sparse-192files-line-numbers-20261220.md`.
+
 ## Automatic workers for small-file searches
 
 For automatic non-context searches without `--max-filesize`, grip/gg now stays
