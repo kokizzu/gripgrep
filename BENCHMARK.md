@@ -517,3 +517,32 @@ and 11 CLI output comparisons pass; 12 unsupported CLI forms still verify the
 native-helper fallback. These escapes are decoded once when compiling the
 pattern, so the recorded search-loop benchmark above still measures the same
 Goose byte matcher.
+
+## Linux directory-entry metadata reuse
+
+The Linux walker now keeps the `d_type` byte returned by `getdents64` beside
+each raw filename. For known non-symlink entry types, it skips the previous
+per-child symlink, directory, and existence `statx` checks. `DT_UNKNOWN`
+retains the previous metadata fallback, and followed symlinks resolve their target
+and preserve dangling-link errors. The public filename list remains sorted by
+raw bytes.
+
+Against `f18a9e8`, the paired traversal comparison used 5,000 ignored `.tmp`
+files and 5,000 visible `.txt` files under `data/deep`. The baseline, candidate,
+and ripgrep file lists matched byte-for-byte and contained all 5,000 visible
+paths. One warm-up preceded seven alternating warm-cache samples.
+
+| Tool | Median (ms) | Range (ms) |
+| --- | ---: | ---: |
+| Goose baseline `f18a9e8` | 56.099 | 50.386–63.062 |
+| grip/gg with entry types | 17.762 | 15.064–18.959 |
+| ripgrep | 22.391 | 17.959–23.461 |
+
+The candidate reduced traversal time by 68.3% against the Goose baseline and
+measured 20.7% lower wall time than ripgrep on this generated local tree. This
+result applies to this traversal workload; it does not imply a general search
+throughput gain. In the same run, fixed, regex, and line-numbered context
+controls still trailed ripgrep and GNU grep on the sparse search corpus; their
+paired candidate-vs-baseline changes were small and are not attributed to the
+directory metadata change. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-type-walk-20261220.md`.

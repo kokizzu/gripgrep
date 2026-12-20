@@ -22,12 +22,17 @@ run_isolated_gg() {
 }
 
 dirent_tree="$TASK_TMP/dirent-byte-order"
-mkdir -p "$dirent_tree/nested"
+mkdir -p "$dirent_tree/nested" "$dirent_tree/target-dir"
 dirent_names=(omega alpha 'under_score' $'line\nbreak' $'tab\tname' 'backslash\\name' $'\xffbyte')
 for name in "${dirent_names[@]}"; do
     : > "$dirent_tree/$name"
 done
 : > "$dirent_tree/nested/child"
+: > "$dirent_tree/target-file"
+: > "$dirent_tree/target-dir/child.txt"
+ln -s target-file "$dirent_tree/file-link"
+ln -s target-dir "$dirent_tree/directory-link"
+ln -s missing-target "$dirent_tree/dangling-link"
 
 run_isolated_rg --sort path --null --files "$dirent_tree" > "$TASK_TMP/rg"
 run_isolated_gg --sort path --null --files "$dirent_tree" > "$TASK_TMP/gg"
@@ -36,6 +41,26 @@ if ! cmp -s "$TASK_TMP/rg" "$TASK_TMP/gg"; then
     while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/rg"
     printf '%s\n' 'gg directory entries:' >&2
     while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/gg"
+    exit 1
+fi
+
+rg_follow_status=0
+run_isolated_rg --follow --sort path --null --files "$dirent_tree" \
+    > "$TASK_TMP/rg-follow" 2> "$TASK_TMP/rg-follow.err" || rg_follow_status=$?
+gg_follow_status=0
+run_isolated_gg --follow --sort path --null --files "$dirent_tree" \
+    > "$TASK_TMP/gg-follow" 2> "$TASK_TMP/gg-follow.err" || gg_follow_status=$?
+if [[ "$rg_follow_status" -ne 2 || "$gg_follow_status" -ne "$rg_follow_status" ]]; then
+    printf 'followed symlink exit statuses differed (rg=%s, gg=%s; expected both 2)\n' \
+        "$rg_follow_status" "$gg_follow_status" >&2
+    cat "$TASK_TMP/rg-follow.err" "$TASK_TMP/gg-follow.err" >&2
+    exit 1
+fi
+if ! cmp -s "$TASK_TMP/rg-follow" "$TASK_TMP/gg-follow"; then
+    printf '%s\n' 'rg followed directory entries:' >&2
+    while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/rg-follow"
+    printf '%s\n' 'gg followed directory entries:' >&2
+    while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/gg-follow"
     exit 1
 fi
 

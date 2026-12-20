@@ -349,6 +349,31 @@ fn test_fixed_first_byte_scan_heuristic() {
     print(str("FIXEDTEST ", ID, "\n"));
 }
 
+fn test_linux_dirent_type_classification() {
+    const ID = "walk::linux_dirent_type_classification";
+    let unknown = decode_linux_dirent_type(LINUX_DIRENT_TYPE_UNKNOWN);
+    let regular = decode_linux_dirent_type(8);
+    let directory = decode_linux_dirent_type(LINUX_DIRENT_TYPE_DIRECTORY);
+    let symlink = decode_linux_dirent_type(LINUX_DIRENT_TYPE_SYMLINK);
+    let fifo = decode_linux_dirent_type(1);
+    if unknown.Known || unknown.IsDirectory || unknown.IsSymlink {
+        fail_ignore_test(ID, "unknown entry type was treated as known");
+    }
+    if !regular.Known || regular.IsDirectory || regular.IsSymlink {
+        fail_ignore_test(ID, "regular file type was misclassified");
+    }
+    if !directory.Known || !directory.IsDirectory || directory.IsSymlink {
+        fail_ignore_test(ID, "directory type was misclassified");
+    }
+    if !symlink.Known || symlink.IsDirectory || !symlink.IsSymlink {
+        fail_ignore_test(ID, "symlink type was misclassified");
+    }
+    if !fifo.Known || fifo.IsDirectory || fifo.IsSymlink {
+        fail_ignore_test(ID, "FIFO type was misclassified");
+    }
+    record_ignore_test(ID);
+}
+
 fn record_line_test(id: const u8[:]) {
     print(str("LINETEST ", id, "\n"));
 }
@@ -3500,6 +3525,7 @@ fn main() {
     test_fixture_writer_contract();
     test_single_before_context_uses_constant_metadata_space();
     test_fixed_first_byte_scan_heuristic();
+    test_linux_dirent_type_classification();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();
     test_glob_api_options();

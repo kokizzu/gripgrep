@@ -14680,6 +14680,25 @@ fn log_thread_count(options: const SearchOptions&, count: i64) {
 struct DirectoryNameSpan {
     Start:  i64,
     Length: i64,
+    Kind:   u8,
+}
+
+const LINUX_DIRENT_TYPE_UNKNOWN:   u8 = 0;
+const LINUX_DIRENT_TYPE_DIRECTORY: u8 = 4;
+const LINUX_DIRENT_TYPE_SYMLINK:   u8 = 10;
+
+struct LinuxDirentType {
+    Known:       bool,
+    IsDirectory: bool,
+    IsSymlink:   bool,
+}
+
+fn decode_linux_dirent_type(kind: u8) -> LinuxDirentType {
+    return LinuxDirentType {
+        Known:       kind != LINUX_DIRENT_TYPE_UNKNOWN,
+        IsDirectory: kind == LINUX_DIRENT_TYPE_DIRECTORY,
+        IsSymlink:   kind == LINUX_DIRENT_TYPE_SYMLINK,
+    };
 }
 
 fn directory_name_less(left: DirectoryNameSpan, right: DirectoryNameSpan, names: const u8[:]) -> bool {
@@ -14829,6 +14848,13 @@ fn goose_symlink_loop_ancestor(
 }
 
 fn goose_list_dir(path: const u8[:], output: u8[>..]&) -> i32 {
+    var entry_kinds: u8[>..] = [];
+    return goose_list_dir_with_kinds(path, output, entry_kinds);
+}
+
+fn goose_list_dir_with_kinds(
+    path: const u8[:], output: u8[>..]&, entry_kinds: u8[>..]&,
+) -> i32 {
     if path.len <= 0 || path.len >= 4096 { return 0; }
     var native_path: u8[4096] = [0; 4096];
     for index in path.len {
@@ -14876,7 +14902,9 @@ fn goose_list_dir(path: const u8[:], output: u8[>..]&) -> i32 {
             }
             let name = directory_buffer[name_start..name_start + name_length];
             if name != "." && name != ".." {
-                entries.push(DirectoryNameSpan { Start: name_data.len, Length: name.len });
+                entries.push(DirectoryNameSpan {
+                    Start: name_data.len, Length: name.len, Kind: directory_buffer[offset + 18],
+                });
                 name_data.append(name);
             }
             offset += record_length;
@@ -14890,6 +14918,7 @@ fn goose_list_dir(path: const u8[:], output: u8[>..]&) -> i32 {
     for entry in entries {
         output.append(name_data[entry.Start..entry.Start + entry.Length]);
         output.push(0);
+        entry_kinds.push(entry.Kind);
     }
     return 1;
 }
@@ -18717,24 +18746,42 @@ fn main() {
             let depth_match = ignore_depth_match(depth, 0, search_max_depth, true, false, false);
             if !depth_match.ShouldDescend { continue; }
             if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
-            var names: u8[>..] = [];
-            if goose_list_dir(path, names) == 0 {
+            var names:       u8[>..] = [];
+            var entry_kinds: u8[>..] = [];
+            if goose_list_dir_with_kinds(path, names, entry_kinds) == 0 {
                 report_io_error(str("cannot list ", path));
                 state.HadError = true;
                 continue;
             }
             var child_pending: u8[>..] = [];
             var name_start = 0;
-            for name_end in names.len {
-                if names[name_end] != 0 { continue; }
+            var entry_index = 0;
+            while name_start < names.len {
+                let name_end_offset = find(names[name_start..], "\0");
+                if name_end_offset < 0 { report_error("internal directory entry list is invalid"); exit(2); }
+                let name_end = name_start + name_end_offset;
                 let name = names[name_start..name_end];
                 name_start = name_end + 1;
+                if entry_index >= entry_kinds.len {
+                    report_error("internal directory entry types are incomplete");
+                    exit(2);
+                }
+                let entry_type = decode_linux_dirent_type(entry_kinds[entry_index]);
+                entry_index += 1;
                 if name.len == 0 { continue; }
                 let child = append_child_path(path, name);
-                let child_is_symlink = path_is_symlink(child);
+                let child_is_symlink = if entry_type.Known { entry_type.IsSymlink } else { path_is_symlink(child) };
                 if child_is_symlink && !options.FollowSymlinks { continue; }
-                let child_is_directory = is_dir(child);
-                let child_exists = child_is_directory || file_exists(child);
+                let child_is_directory = if entry_type.Known && !entry_type.IsSymlink {
+                    entry_type.IsDirectory
+                } else {
+                    is_dir(child)
+                };
+                let child_exists = if entry_type.Known && !entry_type.IsSymlink {
+                    true
+                } else {
+                    child_is_directory || file_exists(child)
+                };
                 let child_allowed = path_is_allowed(child, child_is_directory, options, state);
                 if child_is_directory && child_allowed && options.OneFileSystem && root_device_valid {
                     let device, ok = path_device(child);
@@ -18774,6 +18821,10 @@ fn main() {
                     child_pending.append(child);
                     child_pending.push(0);
                 }
+            }
+            if entry_index != entry_kinds.len {
+                report_error("internal directory entry types have extra values");
+                exit(2);
             }
             if child_pending.len > 0 {
                 var next_pending: u8[>..] = [];
