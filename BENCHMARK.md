@@ -287,6 +287,18 @@ slower in each round, so the experiment was removed and the existing
 SIMD-backed `find_pair` path retained. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-wordwise-pair-sparse-equal1-20261220.md`.
 
+A fixed-search candidate routed case-sensitive substring lookups through
+glibc `memmem`. The Goose boundary and embedded-NUL tests, internal suite, and
+fixed/regex/context byte-output checks passed. On the 120 MiB, 24-file corpus,
+three alternating paired rounds regressed fixed search by 13.4% at the median
+of round medians (21.198 to 24.038 ms) and context by 14.0% (31.933 to
+36.414 ms). Regex changed +1.5% with round deltas from -5.5% to +7.3%; ignore
+walking changed +0.1%. Fixed and context were slower in all three rounds, so
+the libc path was removed and the existing Goose `find_pair` matcher retained.
+The host was busy with Firefox, browser workers, and ClickHouse during the run.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-memmem-fast-fixed-120mb-equal4-20261221.md`.
+
 An opt-in native-target GCC build was measured on the Ryzen 9 5950X with the
 same source (`5a58142`) and one worker in both builds. Three paired rounds on
 the 192-file, 600,000-row sparse corpus passed byte-for-byte output checks for
