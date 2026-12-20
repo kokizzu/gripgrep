@@ -279,6 +279,14 @@ was busy, but fixed and context regressed in every paired round, so the
 single-byte candidate was removed and the two-byte scan retained. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-fixed-scan-equal1-sparse-192files-20261220.md`.
 
+A word-wise two-byte candidate scan was also tested against `512f010` on the
+same 192-file sparse corpus. Exhaustive pair/start-offset checks and output
+parity passed, but three paired rounds regressed fixed search by 27.3% and
+context by 19.3%; regex changed +3.3% as a control. Fixed and context were
+slower in each round, so the experiment was removed and the existing
+SIMD-backed `find_pair` path retained. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-wordwise-pair-sparse-equal1-20261220.md`.
+
 An opt-in native-target GCC build was measured on the Ryzen 9 5950X with the
 same source (`5a58142`) and one worker in both builds. Three paired rounds on
 the 192-file, 600,000-row sparse corpus passed byte-for-byte output checks for
