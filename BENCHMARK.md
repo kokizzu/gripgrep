@@ -782,3 +782,23 @@ removed. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-newline-scan-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-newline-scan-dense-equal4-20261221.md`.
+
+## Cached fixed-search strategy selection (rejected)
+
+A test-first candidate cached whether fixed search should use the pair scan
+when the pattern skip table was prepared, rather than re-reading two skip
+entries and reevaluating the strategy for each search. The internal suite,
+chunk-boundary parity, and formatting checks passed; dense output matched the
+baseline, ripgrep, and GNU grep byte-for-byte in both paired comparisons.
+
+Three pinned four-worker rounds on the dense 24-file corpus moved fixed-search
+median of round medians from 13.015 to 13.905 ms (+6.8%), regex from 15.233 to
+17.152 ms (+12.6%), and line-numbered `-C 1` context from 22.174 to 23.646 ms
+(+6.6%); ignore walking moved 8.1% slower. A one-worker repeat showed fixed
+12.603 to 13.502 ms (+7.1%), regex 17.161 to 18.495 ms (+7.8%), context 34.115
+to 36.702 ms (+7.6%), and ignore walking 4.0% slower. Fixed search's median
+regressed at both worker counts, while unrelated controls also moved slower,
+so the cached strategy was removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-dispatch-cache-dense-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-dispatch-cache-dense-equal1-20261221.md`.
