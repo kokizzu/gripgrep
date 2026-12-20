@@ -12157,6 +12157,7 @@ fn emit_before_context(
     }
     var start = context.BeforeTextStart;
     var number_index = context.BeforeNumberStart;
+    let plain_context_output = simple_search_fast_path(options, true);
     while start < context.BeforeText.len {
         let newline = find(context.BeforeText[start..], if options.NullData { "\x00" } else { "\n" });
         if newline < 0 { break; }
@@ -12171,8 +12172,14 @@ fn emit_before_context(
                 emit_json_line(path, raw, number, context.BeforeOffsets[number_index], true, options, expression, state, output);
             } else {
                 separate_context_group(context, number, options, output);
-                print_context_line(path, show_filename, number, context.BeforeOffsets[number_index],
-                    context.BeforeText[start..end], options, expression, output);
+                if plain_context_output {
+                    print_plain_search_line(path, show_filename, number,
+                        context.BeforeOffsets[number_index], context.BeforeText[start..end],
+                        true, 0, options, output);
+                } else {
+                    print_context_line(path, show_filename, number, context.BeforeOffsets[number_index],
+                        context.BeforeText[start..end], options, expression, output);
+                }
             }
             context.LastPrinted = number;
         }

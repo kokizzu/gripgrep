@@ -332,6 +332,50 @@ fn test_single_before_context_uses_constant_metadata_space() {
             ": trimmed, shortened before-context formatting differed\n"));
         exit(1);
     }
+
+    var multi_options = SearchOptions {
+        LineNumber: true,
+        ByteOffset: true,
+        Trim: true,
+        BeforeContext: 5,
+        AfterContext: 5,
+        MaxColumns: 20,
+        PathSeparator: '\\',
+        PathSeparatorSet: true,
+        ImplicitPath: true,
+        ..
+    };
+    var multi_context = ContextState { .. };
+    remember_context_line("  alpha", 10, 100, multi_options, multi_context);
+    remember_context_line("  beta", 11, 120, multi_options, multi_context);
+    remember_context_line("  gamma", 12, 140, multi_options, multi_context);
+    remember_context_line("  delta", 13, 160, multi_options, multi_context);
+    remember_context_line("  epsilon", 14, 180, multi_options, multi_context);
+    if multi_context.BeforeNumbers.len != 5 || multi_context.BeforeOffsets.len != 5 {
+        print(str("context optimization test failed: ", ID,
+            ": five-line context metadata count differed\n"));
+        exit(1);
+    }
+    var multi_state = SearchState { .. };
+    var multi_output: u8[>..] = [];
+    emit_before_context("./src/sample.txt", true, multi_options,
+        expression, multi_state, multi_context, multi_output);
+    var multi_direct: u8[>..] = [];
+    print_plain_search_line("./src/sample.txt", true, 10, 100, "  alpha", true, 0,
+        multi_options, multi_direct);
+    print_plain_search_line("./src/sample.txt", true, 11, 120, "  beta", true, 0,
+        multi_options, multi_direct);
+    print_plain_search_line("./src/sample.txt", true, 12, 140, "  gamma", true, 0,
+        multi_options, multi_direct);
+    print_plain_search_line("./src/sample.txt", true, 13, 160, "  delta", true, 0,
+        multi_options, multi_direct);
+    print_plain_search_line("./src/sample.txt", true, 14, 180, "  epsilon", true, 0,
+        multi_options, multi_direct);
+    if multi_output != multi_direct || multi_context.LastPrinted != 14 {
+        print(str("context optimization test failed: ", ID,
+            ": five-line buffered output or final line number differed\n"));
+        exit(1);
+    }
     print(str("CONTEXTTEST ", ID, "\n"));
 }
 

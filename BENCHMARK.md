@@ -689,3 +689,22 @@ same run variation. The small context movement is not distinguishable from
 noise, so the production branch was removed and the characterization test was
 kept. The dense context case remains slower than ripgrep and GNU grep. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-dense-equal4-20261220.md`.
+
+## Multi-line before-context plain-printer fast path
+
+For buffered before-context with more than one line, simple plain-text options
+now use the existing plain printer after the context-group separator check.
+The TDD characterization covers five buffered lines with line numbers, byte
+offsets, trimming, an implicit path prefix, a custom path separator, and
+max-column handling. `make test-internals` passed before and after the change,
+and the paired benchmark verified byte-identical fixed, regex, and context
+output against the baseline, ripgrep, and GNU grep.
+
+Three paired four-worker rounds used 24 files × 25,000 rows, `-C 5`, and one
+match every 11 rows so both before- and after-context lines were printed. The
+output contained 599,955 context lines. Median-of-rounds context time improved
+from 37.499 to 34.798 ms (-7.2%), with round changes of -1.0%, -7.7%, and
+-10.0%. Fixed search changed -3.2% and regex +1.0% as controls, so those small
+movements are not attributed to the printer change. Context remains slower
+than ripgrep and much slower than GNU grep on this output-heavy workload.
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-c5-spaced-equal4-20261220.md`.
