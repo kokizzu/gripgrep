@@ -267,6 +267,22 @@ context regression outweighs the small scan changes, so the generic
 NUL-data record. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-terminator-120mb-20261220.md`.
 
+A scalar summary of record terminators in the unmatched context tail was also
+tested with an adaptive case-sensitive fixed prefilter. On 24 files × 250,000
+rows with no matches, the first pinned equal-one-worker comparison showed
+context baseline/current times of 99.137/156.708, 67.463/152.693, and
+63.463/177.564 ms across three rounds. The scalar summary was removed and the
+existing SIMD-backed record-terminator loop restored. Focused internal and
+chunk-boundary tests pass. A rerun with the adaptive prefilter still present
+had paired fixed/regex/context changes of +3.9%/+11.6%/+8.5%,
+-26.3%/-30.8%/-26.6%, and +13.2%/+12.3%/+13.2%; ignore walking changed
+-10.1%. An `llama-server` used about 11 CPUs during this run, and the controls
+moved with the search modes, so no gain is attributed to the remaining fixed
+prefilter. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-summary-nomatch-120mb-equal1-20261220-run1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-summary-removed-nomatch-120mb-equal1-20261220-run1.md`.
+
 The 2026-12-20 CPU profile target now accepts file count, rows per file, and
 match intervals so profiling can run beyond the earlier 12 MiB fixture. On a
 warm 120 MiB corpus, 20 instrumented scans per mode were profiled with both
