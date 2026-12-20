@@ -424,6 +424,29 @@ Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-skip-sparse-192files-line-numbers-20261220.md`.
 
+## Word-wise line-number context counting
+
+The line-numbered one-before-context path now counts record terminators in
+eight-byte words when it skips unmatched prefixes and tails. The equality mask
+is exact for every byte value; a focused internal test compares it with the
+scalar counter across byte values, slice lengths, and alignments. Existing
+multi-chunk context cases still verify numbered output against ripgrep and the
+line-buffered path.
+
+Three paired equal-one-worker rounds against `01237f9` used the same 192-file,
+600,000-row sparse corpus with line numbers enabled for context. Fixed, regex,
+and context output matched the baseline, ripgrep, and GNU grep byte-for-byte.
+The median of round medians changed fixed search from 11.868 to 11.514 ms
+(-3.0%), regex from 12.346 to 11.806 ms (-4.4%), and line-numbered context
+from 24.572 to 16.643 ms (-32.3%). Ignore walking changed -3.6%. Only the
+context improvement is attributed to this change; fixed, regex, and ignore
+walking are controls and may reflect host variation. The host was also running
+a browser test from another project, so small deltas are inconclusive.
+
+`make test-internals`, `make test-search-chunk-boundary`, `make format-check`,
+and `git diff --check` passed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-wordwise-192files-equal1-20261220.md`.
+
 ## Automatic workers for small-file searches
 
 For automatic non-context searches without `--max-filesize`, grip/gg now stays

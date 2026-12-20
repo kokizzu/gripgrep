@@ -3192,6 +3192,38 @@ fn test_line_count() {
     record_line_test(ID);
 }
 
+fn test_wordwise_byte_count() {
+    const ID = "lines::wordwise_byte_count";
+    var sample: u8[>..] = [];
+    for _ in 2 {
+        for byte in 0..256 { sample.push(byte as! u8); }
+    }
+    for target_value in 0..256 {
+        let target = target_value as! u8;
+        if count_byte_wordwise(sample, target) != line_count(sample, target) {
+            fail_line_test(ID, "word-at-a-time count differed for a byte value");
+        }
+        for start in 0..16 {
+            for length in 0..25 {
+                let end = start + length;
+                let slice = sample[start..end];
+                if count_byte_wordwise(slice, target) != line_count(slice, target) {
+                    fail_line_test(ID, "aligned slice count differed from scalar reference");
+                }
+            }
+        }
+        for start in sample.len - 16..sample.len + 1 {
+            for end in start..sample.len + 1 {
+                let slice = sample[start..end];
+                if count_byte_wordwise(slice, target) != line_count(slice, target) {
+                    fail_line_test(ID, "trailing slice count differed from scalar reference");
+                }
+            }
+        }
+    }
+    record_line_test(ID);
+}
+
 fn check_line_locate(id: const u8[:], text: const u8[:], start: i64, end: i64, expected_start: i64, expected_end: i64) {
     let actual_start, actual_end = line_locate(text, '\n', start, end);
     require_line_range(id, actual_start, actual_end, expected_start, expected_end);
@@ -3486,6 +3518,7 @@ fn main() {
     test_ignore_walker_semantics();
     test_ignore_root_precondition();
     test_line_count();
+    test_wordwise_byte_count();
     test_line_locate();
     test_line_locate_weird();
     test_line_iter_empty();
