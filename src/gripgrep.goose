@@ -4520,6 +4520,8 @@ let UNICODE_SCRIPT_EXTENSIONS_RANGES: i64[3054] = [
 let UNICODE_ASCII_PROPERTY_RANGES: i64[2] = [0, 0x7f];
 let UNICODE_ANY_PROPERTY_RANGES:   i64[2] = [0, 0x10ffff];
 let CHUNK_BYTES = 1048576;
+let AUTO_PARALLEL_FILE_BYTES:  u64 = 1048576;
+let AUTO_PARALLEL_TOTAL_BYTES: u64 = 16777216;
 let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let RECORD_TERMINATOR_BYTE_SET = byte_set("\n");
@@ -18261,6 +18263,7 @@ fn main() {
             options.ThreadCount = count;
         }
     }
+    let automatic_thread_count = options.ThreadCount == 0;
 
     if options.UnrestrictedLevel >= 1 {
         options.NoIgnoreVCS = true;
@@ -18451,7 +18454,11 @@ fn main() {
     var parallel_requested = options.ThreadCount > 1 && parallel_search_supported(options)
         && copy_parallel_search_config(options, parallel_config);
     if !parallel_requested { options.ThreadCount = 1; }
-    var parallel_workers: i64[>..] = [];
+    let adapt_small_file_threads = automatic_thread_count && !context_enabled(options)
+        && !options.MaxFilesizeSet && parallel_requested;
+    var auto_parallel_enabled = !adapt_small_file_threads;
+    var auto_parallel_total_bytes: u64      = 0;
+    var parallel_workers:          i64[>..] = [];
     var parallel_started = false;
     var parallel_first_job = ParallelJob { .. };
     var parallel_has_first_job = false;
@@ -18616,8 +18623,23 @@ fn main() {
         } else if implicit || file_exists(path) {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed && file_type_allowed(path, false, options) {
+                var path_parallel_requested = parallel_requested;
+                if path_parallel_requested && adapt_small_file_threads && !auto_parallel_enabled {
+                    let size, ok = file_size(path);
+                    if !ok || size >= AUTO_PARALLEL_FILE_BYTES {
+                        auto_parallel_enabled = true;
+                    } else {
+                        let remaining_bytes = AUTO_PARALLEL_TOTAL_BYTES - auto_parallel_total_bytes;
+                        if size >= remaining_bytes {
+                            auto_parallel_enabled = true;
+                        } else {
+                            auto_parallel_total_bytes += size;
+                        }
+                    }
+                    path_parallel_requested = auto_parallel_enabled;
+                }
                 if options.SortPaths { push_sorted_path(sorted_paths, sorted_path_data, path, show_filename, implicit, options.SortKind, sorted_path_order); }
-                else if parallel_requested {
+                else if path_parallel_requested {
                     let job, valid_job = make_parallel_job(path, show_filename, implicit);
                     if !valid_job {
                         if parallel_started {

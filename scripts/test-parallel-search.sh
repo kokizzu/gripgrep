@@ -16,12 +16,14 @@ EXPECTED_WORKER_COUNT=2
 if [[ "${GRIPGREP_TEST_BITS:-64}" == 32 ]]; then
     EXPECTED_WORKER_COUNT=1
 fi
-EXPECTED_DEFAULT_WORKER_COUNT=$(getconf _NPROCESSORS_ONLN)
-if (( EXPECTED_DEFAULT_WORKER_COUNT > 4 )); then
-    EXPECTED_DEFAULT_WORKER_COUNT=4
+EXPECTED_DEFAULT_WORKER_COUNT=1
+EXPECTED_LARGE_DEFAULT_WORKER_COUNT=$(getconf _NPROCESSORS_ONLN)
+if (( EXPECTED_LARGE_DEFAULT_WORKER_COUNT > 4 )); then
+    EXPECTED_LARGE_DEFAULT_WORKER_COUNT=4
 fi
 if [[ "${GRIPGREP_TEST_BITS:-64}" == 32 ]]; then
     EXPECTED_DEFAULT_WORKER_COUNT=1
+    EXPECTED_LARGE_DEFAULT_WORKER_COUNT=1
 fi
 mkdir -p "$TASK_TMP/fixture"
 printf 'hit alpha\nmiss alpha\n' > "$TASK_TMP/fixture/alpha.txt"
@@ -34,6 +36,16 @@ printf 'before-b\nmiss-b\nhit third\nafter-c\n' \
 mkdir -p "$TASK_TMP/queue-fixture"
 for ((index = 1; index <= 96; index++)); do
     printf 'hit file-%03d\nmiss\n' "$index" > "$TASK_TMP/queue-fixture/file-$index.txt"
+done
+mkdir -p "$TASK_TMP/large-auto-fixture"
+for ((index = 1; index <= 4; index++)); do
+    awk 'BEGIN { print "hit auto"; for (i = 1; i <= 140000; i++) print "miss auto" }' \
+        > "$TASK_TMP/large-auto-fixture/file-$index.txt"
+done
+mkdir -p "$TASK_TMP/aggregate-auto-fixture"
+for ((index = 1; index <= 20; index++)); do
+    awk 'BEGIN { print "hit auto"; for (i = 1; i <= 100000; i++) print "miss auto" }' \
+        > "$TASK_TMP/aggregate-auto-fixture/file-$index.txt"
 done
 
 (
@@ -84,6 +96,36 @@ diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/default-actual.sorted"
 if ! rg -Fq "using $EXPECTED_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/default-debug"; then
     printf 'expected default worker count %s, got:\n' "$EXPECTED_DEFAULT_WORKER_COUNT" >&2
     cat "$TASK_TMP/default-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/large-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/large-auto-actual" 2> "$TASK_TMP/large-auto-debug"
+    rg --no-heading -n hit . > "$TASK_TMP/large-auto-expected"
+)
+LC_ALL=C sort "$TASK_TMP/large-auto-expected" > "$TASK_TMP/large-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/large-auto-actual" > "$TASK_TMP/large-auto-actual.sorted"
+diff -u "$TASK_TMP/large-auto-expected.sorted" "$TASK_TMP/large-auto-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/large-auto-debug"; then
+    printf 'expected large-input default worker count %s, got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    cat "$TASK_TMP/large-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/aggregate-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/aggregate-auto-actual" 2> "$TASK_TMP/aggregate-auto-debug"
+    rg --no-heading -n hit . > "$TASK_TMP/aggregate-auto-expected"
+)
+LC_ALL=C sort "$TASK_TMP/aggregate-auto-expected" > "$TASK_TMP/aggregate-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/aggregate-auto-actual" > "$TASK_TMP/aggregate-auto-actual.sorted"
+diff -u "$TASK_TMP/aggregate-auto-expected.sorted" "$TASK_TMP/aggregate-auto-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/aggregate-auto-debug"; then
+    printf 'expected aggregate-input default worker count %s, got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    cat "$TASK_TMP/aggregate-auto-debug" >&2
     exit 1
 fi
 LC_ALL=C sort "$TASK_TMP/implicit-expected" > "$TASK_TMP/implicit-expected.sorted"

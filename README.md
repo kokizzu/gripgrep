@@ -108,12 +108,16 @@ independently. Neither codec library is a `gg` runtime dependency.
   final summary event.
 - Parallel file search with `-j` / `--threads` and `RIPGREP_THREADS`; an explicit
   CLI value takes precedence over the environment, and `0` selects an automatic
-  worker count based on available CPUs (capped at 12). Supported plain file
-  searches distribute files across workers. Modes that need ordered or shared
-  output fall back to one thread, including path sorting, quiet and heading
-  output, context, file enumeration, hyperlinks, replacement, preprocessors,
+  worker count capped at 4. Automatic non-context searches without
+  `--max-filesize` stay sequential
+  while each eligible file is smaller than 1 MiB and their combined size is
+  below 16 MiB; a larger file or total activates parallel search. Context
+  searches retain the normal automatic worker count. Stdin and a single
+  explicitly named file run on one thread. Modes that need other ordered or
+  shared output fall back to one thread, including path sorting, quiet and
+  heading output, file enumeration, hyperlinks, replacement, preprocessors,
   compressed input, mmap, PCRE2, custom field separators, and line-buffered
-  output. Stdin and a single explicitly named file also run on one thread.
+  output.
   The current 32-bit Linux Goose runtime aborts when it creates workers, so
   32-bit builds always use the sequential path.
 - OSC 8 hyperlinks with `--hyperlink-format`, built-in aliases, custom

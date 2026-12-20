@@ -279,8 +279,9 @@ at `-j2`, and 25.283/27.678 ms at default `-j4`. Context was 118.138 ms at
 The 32-logical-CPU host was busy during these runs (`llama-server` used about
 10 CPUs, and several other processes were active); sample ranges widened. The
 results are directional: small-file fixed/regex work favors one worker, while
-larger no-match and context searches benefit from more. No global default
-change is justified. Reports:
+larger no-match and context searches benefit from more. At this point no global
+default change was justified; the later adaptive-default result is recorded
+below. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-2-sparse-192files-20261220.md`,
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-2-no-match-120mb-20261220.md`,
 and
@@ -309,6 +310,33 @@ Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-no-match-120mb-20261220.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-sparse-120mb-20261220.md`.
+
+## Automatic workers for small-file searches
+
+For automatic non-context searches without `--max-filesize`, grip/gg now stays
+sequential while each eligible file is smaller than 1 MiB and their combined
+size is below 16 MiB.
+It starts the existing worker pool as soon as a file reaches 1 MiB or the
+combined size reaches 16 MiB. Explicit thread counts and context searches keep
+their previous behavior. This avoids worker overhead on the sparse small-file
+case while preserving parallel search for large inputs.
+
+Three paired rounds against `3bc6aae` used 192 files, 600,000 lines, and
+11,990,487 bytes, with exact fixed/regex/context output parity. Automatic mode
+changed from four to one worker. The fixed-string default median improved from
+14.136 to 13.115 ms (-7.2%); regex improved from 15.161 to 13.488 ms (-11.0%).
+Explicit `-j4` medians changed -0.4% fixed and +1.8% regex, within the measured
+spread; context changed -0.5%.
+
+On 24 files and 125,000,001 no-match bytes, automatic mode still selected four
+workers. The explicit `-j4` paired medians changed +0.8% fixed, +0.7% regex,
+and +0.6% context. Automatic no-match medians were noisier (+3.9% fixed and
++1.0% regex), while the unrelated ignore-walk control changed -7.0%; treat the
+automatic no-match delta as inconclusive, not a confirmed regression. Repeat
+that comparison after the host is quieter. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-autothreads-sparse-192files-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-autothreads-no-match-120mb-20261220.md`.
 
 ## PCRE2 plain-literal Goose route
 
