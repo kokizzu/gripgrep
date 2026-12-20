@@ -642,3 +642,32 @@ Ignore walking changed by -7.9%, but this did not improve search modes. The
 candidate remained slower than ripgrep and GNU grep across all three search
 modes and was rejected. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-native-o3-equal1-20261220.md`.
+
+## Plain display path fast path
+
+When path control escaping and a custom path separator are both disabled, the
+printer now appends the original path slice directly instead of copying its
+bytes one by one. Tests cover the ordinary path, removal of the implicit `./`
+prefix, custom separators, and escaped control bytes. `make test-internals`,
+`make format-check`, and the full `make test` CLI suite pass.
+
+Three paired one-worker rounds on 24 files × 25,000 rows preserved output
+against the baseline, ripgrep, and GNU grep. Median-of-round changes were:
+
+| Workload | Fixed | Regex | Line-numbered context |
+| --- | ---: | ---: | ---: |
+| Sparse (needle every 101 rows) | 9.941 → 9.557 ms (-3.9%) | 10.609 → 9.778 ms (-7.8%) | 15.956 → 13.655 ms (-14.4%) |
+| Dense (needle every 5, target every 13) | 19.205 → 14.213 ms (-26.0%) | 25.438 → 18.334 ms (-27.9%) | 52.760 → 40.316 ms (-23.5%) |
+| Dense, four workers | 14.522 → 13.448 ms (-7.4%) | 17.158 → 15.395 ms (-10.3%) | 25.377 → 21.648 ms (-14.7%) |
+
+Two additional sparse four-worker comparisons were mixed and near measurement
+noise: fixed ranged from 0.1% to 1.3% faster, regex from 1.1% to 2.7% slower,
+and context from 0.4% faster to 1.2% slower. The repeatable gains are in
+single-worker and dense-output cases. No gain is claimed for no-match searches,
+which do not print paths. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-equal1-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-equal4-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-equal4-run2-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-dense-equal1-20261220.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-display-fastpath-dense-equal4-20261220.md`.

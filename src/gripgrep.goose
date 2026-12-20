@@ -10522,6 +10522,10 @@ fn append_display_path(output: u8[>..]&, path: const u8[:], options: const Searc
 fn append_display_path_bytes(
     output: u8[>..]&, path: const u8[:], start: i64, options: const SearchOptions&, escape_controls: bool,
 ) {
+    if !escape_controls && !options.PathSeparatorSet {
+        output.append(path[start..]);
+        return;
+    }
     var index = start;
     if !escape_controls {
         while index < path.len {

@@ -1155,6 +1155,20 @@ fn test_printer_escape_path() {
     require_printer_path_escape(ID, "a\tb\nc\r\nd", "a�b�c��d");
     require_printer_path_escape(ID, "a\x1b[2Kb\x7fc", "a�[2Kb�c");
 
+    var plain_path: u8[>..] = [];
+    var plain_options = SearchOptions { .. };
+    append_display_path_bytes(plain_path, "./src/gripgrep.goose", 2, plain_options, false);
+    if plain_path != "src/gripgrep.goose" {
+        fail_printer_path_test(ID, "plain display path changed while removing the implicit ./ prefix");
+    }
+    var separated_path: u8[>..] = [];
+    plain_options.PathSeparatorSet = true;
+    plain_options.PathSeparator = '\\';
+    append_display_path_bytes(separated_path, "src/gripgrep.goose", 0, plain_options, false);
+    if separated_path != "src\\gripgrep.goose" {
+        fail_printer_path_test(ID, "explicit display path separator was not preserved");
+    }
+
     var unicode_c1: u8[>..] = [];
     unicode_c1.append("a");
     unicode_c1.push(0xc2);
