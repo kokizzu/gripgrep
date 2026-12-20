@@ -175,7 +175,7 @@ diff -u "$TASK_TMP/gg-context-no-match-buffered.out" "$TASK_TMP/gg-context-no-ma
 
 # Before-only context must retain the last complete record across multiple
 # reader chunks without relying on after-context to carry the search forward.
-context_before_args=(--no-heading --line-number --before-context=1 -F)
+context_before_args=(--no-heading --line-number --byte-offset --before-context=5 -F)
 rg "${context_before_args[@]}" -- needle "$context_no_match" \
     > "$TASK_TMP/rg-context-before-only.out"
 "$binary" "${context_before_args[@]}" -- needle "$context_no_match" \
@@ -196,7 +196,7 @@ for engine in fixed regex; do
     else
         pattern='needle|target-[0-9]{2}'
     fi
-    context_sparse_args=(--no-heading -C 1)
+    context_sparse_args=(--no-heading -C 5)
     rg "${context_sparse_args[@]}" "${mode[@]}" -- "$pattern" "$context_no_match" \
         > "$TASK_TMP/rg-context-sparse-$engine.out"
     "$binary" "${context_sparse_args[@]}" "${mode[@]}" -- "$pattern" "$context_no_match" \

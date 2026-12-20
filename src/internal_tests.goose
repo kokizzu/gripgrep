@@ -379,6 +379,83 @@ fn test_single_before_context_uses_constant_metadata_space() {
     print(str("CONTEXTTEST ", ID, "\n"));
 }
 
+fn test_sparse_context_tail_skip_preserves_multi_before_context() {
+    const ID = "sparse_context_tail_skip_preserves_multi_before_context";
+    var options = SearchOptions {
+        Pattern: "hit",
+        FixedStrings: true,
+        LineNumber: true,
+        ByteOffset: true,
+        BeforeContext: 5,
+        AfterContext: 5,
+        ..
+    };
+    var expression = regex::nothing();
+    var state = SearchState { .. };
+    var context = ContextState { .. };
+    var line: u8[>..] = [];
+    var next_line: i64 = 1;
+    var next_offset: i64 = 0;
+    let no_match_chunk = "first\nsecond\nthird\nfourth\nfifth\nsixth\n";
+    skip_sparse_context_unmatched_tail(no_match_chunk, 0, line, next_line,
+        next_offset, options, context);
+    if next_line != 7 || next_offset != 38
+        || context.BeforeNumbers.len - context.BeforeNumberStart != 5
+        || context.BeforeOffsets.len - context.BeforeNumberStart != 5 {
+        print(str("context optimization test failed: ", ID,
+            ": unmatched chunk did not retain the final five records and counters\n"));
+        exit(1);
+    }
+    var output: u8[>..] = [];
+    emit_before_context("sample.txt", true, options,
+        expression, state, context, output);
+    var direct: u8[>..] = [];
+    print_plain_search_line("sample.txt", true, 2, 6, "second", true, 0, options, direct);
+    print_plain_search_line("sample.txt", true, 3, 13, "third", true, 0, options, direct);
+    print_plain_search_line("sample.txt", true, 4, 19, "fourth", true, 0, options, direct);
+    print_plain_search_line("sample.txt", true, 5, 26, "fifth", true, 0, options, direct);
+    print_plain_search_line("sample.txt", true, 6, 32, "sixth", true, 0, options, direct);
+    if output != direct {
+        print(str("context optimization test failed: ", ID,
+            ": tail-skipped before-context output differed\n"));
+        exit(1);
+    }
+
+    var partial_context = ContextState { .. };
+    var partial_line: u8[>..] = [];
+    var partial_next_line: i64 = 1;
+    var partial_next_offset: i64 = 0;
+    skip_sparse_context_unmatched_tail("a\nb\n", 0, partial_line,
+        partial_next_line, partial_next_offset, options, partial_context);
+    skip_sparse_context_unmatched_tail("c\nd\n", 0, partial_line,
+        partial_next_line, partial_next_offset, options, partial_context);
+    skip_sparse_context_unmatched_tail("e\nf\n", 0, partial_line,
+        partial_next_line, partial_next_offset, options, partial_context);
+    if partial_next_line != 7 || partial_next_offset != 12
+        || partial_context.BeforeNumbers.len - partial_context.BeforeNumberStart != 5
+        || partial_context.BeforeOffsets.len - partial_context.BeforeNumberStart != 5 {
+        print(str("context optimization test failed: ", ID,
+            ": short chunks did not preserve the rolling five-line window\n"));
+        exit(1);
+    }
+    var partial_output: u8[>..] = [];
+    var partial_state = SearchState { .. };
+    emit_before_context("sample.txt", true, options,
+        expression, partial_state, partial_context, partial_output);
+    var partial_direct: u8[>..] = [];
+    print_plain_search_line("sample.txt", true, 2, 2, "b", true, 0, options, partial_direct);
+    print_plain_search_line("sample.txt", true, 3, 4, "c", true, 0, options, partial_direct);
+    print_plain_search_line("sample.txt", true, 4, 6, "d", true, 0, options, partial_direct);
+    print_plain_search_line("sample.txt", true, 5, 8, "e", true, 0, options, partial_direct);
+    print_plain_search_line("sample.txt", true, 6, 10, "f", true, 0, options, partial_direct);
+    if partial_output != partial_direct {
+        print(str("context optimization test failed: ", ID,
+            ": short-chunk before-context output differed\n"));
+        exit(1);
+    }
+    print(str("CONTEXTTEST ", ID, "\n"));
+}
+
 fn test_fixed_first_byte_scan_heuristic() {
     const ID = "fixed_first_byte_scan_heuristic";
     if !fixed_find_should_use_first_byte_scan("needle", false, 5, 3) {
@@ -3607,6 +3684,7 @@ fn main() {
     test_process_free_stops_and_reaps_live_child();
     test_fixture_writer_contract();
     test_single_before_context_uses_constant_metadata_space();
+    test_sparse_context_tail_skip_preserves_multi_before_context();
     test_fixed_first_byte_scan_heuristic();
     test_linux_dirent_type_classification();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);

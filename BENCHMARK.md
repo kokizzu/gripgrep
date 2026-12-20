@@ -708,3 +708,24 @@ from 37.499 to 34.798 ms (-7.2%), with round changes of -1.0%, -7.7%, and
 movements are not attributed to the printer change. Context remains slower
 than ripgrep and much slower than GNU grep on this output-heavy workload.
 Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-c5-spaced-equal4-20261220.md`.
+
+## Multi-line before-context unmatched-chunk skip
+
+When the sparse context scanner finds no candidate in a complete input chunk,
+the multi-line before-context path now counts record terminators in bulk and
+keeps only the final requested context records and their metadata. Short chunks
+still use the rolling per-record window. Chunk-boundary acceptance coverage
+compares fixed and regex context output, line numbers, byte offsets, and
+before-only context with both ripgrep and grip/gg's line-buffered path.
+
+Two paired four-worker C5 comparisons used 24 files × 25,000 rows. With no
+matches, context output remained empty and its median changed from 18.305 to
+12.789 ms (-30.1%). With one match on the final row, the six output lines
+matched the baseline, ripgrep, and GNU grep byte-for-byte; median context time
+changed from 22.083 to 12.632 ms (-42.8%). Fixed and regex control timings in
+the final-match run also moved faster, so those changes are not attributed to
+this context-only optimization. The context mode still trails both reference
+tools on these workloads. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-multiline-context-no-match-equal4-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-multiline-context-final-match-equal4-20261221.md`.

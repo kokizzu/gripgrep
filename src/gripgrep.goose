@@ -12734,6 +12734,66 @@ fn skip_sparse_context_unmatched_tail(
     chunk:       const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
     next_offset: i64&, options: const SearchOptions&, context: ContextState&,
 ) {
+    if options.BeforeContext > 1 {
+        let terminator = record_terminator(options);
+        var complete_end = chunk.len;
+        while complete_end > start && chunk[complete_end - 1] != terminator {
+            complete_end -= 1;
+        }
+        if complete_end <= start {
+            line.append(chunk[start..]);
+            return;
+        }
+        let line_count = count_byte_wordwise(chunk[start..complete_end], terminator);
+        if line_count >= options.BeforeContext {
+            var retained_start = complete_end;
+            var cursor = complete_end;
+            var retained_lines = 0;
+            while retained_lines < options.BeforeContext && cursor > start {
+                cursor -= 1;
+                while cursor > start && chunk[cursor - 1] != terminator { cursor -= 1; }
+                retained_start = cursor;
+                retained_lines += 1;
+            }
+            var retained_text: u8[>..] = [];
+            retained_text.append(chunk[retained_start..complete_end]);
+            context.BeforeText = copy(retained_text);
+            context.BeforeTextStart = 0;
+            context.BeforeNumbers = [];
+            context.BeforeOffsets = [];
+            context.BeforeNumberStart = 0;
+            var metadata_offset = retained_start;
+            var retained_number = saturating_context_add(
+                next_line, line_count - retained_lines,
+            );
+            while metadata_offset < complete_end {
+                let relative_terminator = find_record_terminator(chunk, metadata_offset, options);
+                if relative_terminator < 0 { break; }
+                context.BeforeNumbers.push(retained_number);
+                context.BeforeOffsets.push(next_offset + metadata_offset - start);
+                retained_number = saturating_context_add(retained_number, 1);
+                metadata_offset += relative_terminator + 1;
+            }
+        } else {
+            var record_start = start;
+            var record_number = next_line;
+            var record_offset = next_offset;
+            while record_start < complete_end {
+                let relative_terminator = find_record_terminator(chunk, record_start, options);
+                if relative_terminator < 0 { break; }
+                let record_end = record_start + relative_terminator;
+                remember_context_line(chunk[record_start..record_end], record_number,
+                    record_offset, options, context);
+                record_start = record_end + 1;
+                record_offset += relative_terminator + 1;
+                record_number = saturating_context_add(record_number, 1);
+            }
+        }
+        next_line = saturating_context_add(next_line, line_count);
+        next_offset += complete_end - start;
+        if complete_end < chunk.len { line.append(chunk[complete_end..]); }
+        return;
+    }
     if options.BeforeContext <= 1
         && (options.LineNumber || options.Column || options.ByteOffset) {
         var terminator = chunk.len;
@@ -12859,8 +12919,7 @@ fn process_sparse_context_candidate_chunk(
     }
     var candidates_enabled = true;
     while start < chunk.len {
-        if candidates_enabled && candidate < 0 && options.BeforeContext <= 1
-            && next_line > context.AfterUntil {
+        if candidates_enabled && candidate < 0 && next_line > context.AfterUntil {
             skip_sparse_context_unmatched_tail(chunk, start, line, next_line,
                 next_offset, options, context);
             return;
