@@ -4913,6 +4913,7 @@ struct ParallelSearchConfig {
     Trim:                        bool,
     MaxColumnsPreview:           bool,
     Text:                        bool,
+    Mmap:                        bool,
     EncodingMode:                i64,
     StartAnchor:                 bool,
     EndAnchor:                   bool,
@@ -14377,7 +14378,7 @@ fn parallel_search_supported(options: const SearchOptions&) -> bool {
     return options.RegexEngine == REGEX_ENGINE_DEFAULT && options.Pcre2Handle == 0
         && !options.SortPaths && !options.Quiet && !options.Heading && !options.PerMatch
         && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
-        && options.Preprocessor.len == 0 && !options.SearchZip && !options.Mmap
+        && options.Preprocessor.len == 0 && !options.SearchZip
         && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet && !options.ColorEnabled
         && !stdout_line_buffered && options.Pattern.len <= 65536
         && options.BoundaryMarker.len <= 16;
@@ -14442,6 +14443,7 @@ fn copy_parallel_search_config(
     config.Trim = options.Trim;
     config.MaxColumnsPreview = options.MaxColumnsPreview;
     config.Text = options.Text;
+    config.Mmap = options.Mmap;
     config.EncodingMode = options.EncodingMode;
     config.StartAnchor = options.StartAnchor;
     config.EndAnchor = options.EndAnchor;
@@ -14512,6 +14514,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.Trim = config.Trim;
     options.MaxColumnsPreview = config.MaxColumnsPreview;
     options.Text = config.Text;
+    options.Mmap = config.Mmap;
     options.EncodingMode = config.EncodingMode;
     options.StartAnchor = config.StartAnchor;
     options.EndAnchor = config.EndAnchor;

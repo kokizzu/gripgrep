@@ -122,6 +122,39 @@ rg --mmap --no-heading --line-number -F -- needle "$fixture" > "$TASK_TMP/rg-mma
 "$binary" --mmap --no-heading --line-number -F -- needle "$fixture" > "$TASK_TMP/gg-mmap.out"
 diff -u "$TASK_TMP/rg-mmap.out" "$TASK_TMP/gg-mmap.out"
 
+# Multi-file mmap mode must preserve binary suppression and --text output while
+# using the worker path that now carries the mmap option into each file search.
+mmap_fixture="$TASK_TMP/mmap-parallel"
+mkdir -p "$mmap_fixture"
+printf 'first needle\n' > "$mmap_fixture/01.txt"
+printf 'second needle\n' > "$mmap_fixture/02.txt"
+printf 'binary needle\0trailer\n' > "$mmap_fixture/03.bin"
+printf 'fourth needle\n' > "$mmap_fixture/04.txt"
+for text_args in no-text text; do
+    mode=()
+    if [[ "$text_args" == text ]]; then mode=(-a); fi
+    if rg --mmap --threads 4 --no-heading --line-number "${mode[@]}" -F -- needle "$mmap_fixture" \
+        > "$TASK_TMP/rg-mmap-parallel.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" --mmap --threads 4 --no-heading --line-number "${mode[@]}" -F -- needle "$mmap_fixture" \
+        > "$TASK_TMP/gg-mmap-parallel.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq "$rg_status" ]] || {
+        printf 'multi-file mmap %s status mismatch: rg=%s gg=%s\n' \
+            "$text_args" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    LC_ALL=C sort "$TASK_TMP/rg-mmap-parallel.out" > "$TASK_TMP/rg-mmap-parallel.sorted"
+    LC_ALL=C sort "$TASK_TMP/gg-mmap-parallel.out" > "$TASK_TMP/gg-mmap-parallel.sorted"
+    diff -u "$TASK_TMP/rg-mmap-parallel.sorted" "$TASK_TMP/gg-mmap-parallel.sorted"
+done
+
 # An unmatched middle chunk should still refresh the before-context window so
 # a later match emits the final preceding line and its after-context line.
 context_no_match="$TASK_TMP/context-no-match-late.txt"

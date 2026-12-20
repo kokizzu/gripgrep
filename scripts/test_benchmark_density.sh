@@ -11,13 +11,14 @@ run_case() {
     local regex_expected="${5:-$fixed_expected}" files="${6:-2}" rows="${7:-202}"
     local near_prefix_every="${8:-0}" ripgrep_threads="${9:-}"
     local context_line_numbers="${10:-1}"
+    local mmap="${11:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
         BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
-        BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" \
+        BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_MMAP="$mmap" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -51,6 +52,11 @@ run_case() {
         rg -n 'ripgrep used --threads' "$report" >&2 || true
         return 1
     fi
+    if [[ "$mmap" == 1 ]] && ! rg -F -q 'The `--mmap` option was enabled for grip/gg and ripgrep.' "$report"; then
+        printf 'benchmark %s did not report mmap mode:\n' "$label" >&2
+        rg -n 'mmap option' "$report" >&2 || true
+        return 1
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -61,6 +67,7 @@ run_case no-matches 0 0 0 0 2 202
 run_case prefix-collisions 0 0 0 0 2 202 1
 run_case equal-ripgrep-threads 3 7 20 26 2 30 0 1
 run_case metadata-free-context 101 251 4 5 2 202 0 1 0
+run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
@@ -83,4 +90,11 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid context line-number setting: yes' "$TASK_TMP/invalid-context-mode.log"
-printf 'Benchmark density and context metadata settings passed (sparse, dense, every-line, no matches, false-prefix collisions, context line-number modes).\n'
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-mmap.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_MMAP=yes \
+    > "$TASK_TMP/invalid-mmap.log" 2>&1; then
+    printf 'benchmark accepted an invalid mmap setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid mmap benchmark setting: yes' "$TASK_TMP/invalid-mmap.log"
+printf 'Benchmark density, context metadata, and mmap settings passed (sparse, dense, every-line, no matches, false-prefix collisions, context line-number modes, mmap worker parity).\n'

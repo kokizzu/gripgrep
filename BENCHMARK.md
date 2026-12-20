@@ -569,3 +569,35 @@ still trail ripgrep and GNU grep on this corpus. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-offset-192files-20261220.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-offset-192files-run2-20261220.md`.
+
+## `--mmap` worker support and reader experiment
+
+`--mmap` was excluded from the multi-file worker path. The flag and its search
+settings now reach each worker, so explicit mmap-mode searches can use the
+requested workers. Against `03ace0e`, three paired rounds on the same 24-file,
+600,000-line corpus improved `--mmap -j4` fixed, regex, and `-C 1` context
+medians by 48.0%, 55.4%, and 52.2%. Sorted output matched byte-for-byte across
+grip/gg, ripgrep, and GNU grep, and the context run used four workers.
+
+This remains an opt-in worker improvement: the 24-file `--mmap` medians
+(20.206 / 22.244 / 20.491 ms) still trail the default non-mmap `-j4` medians
+(12.034 / 13.294 / 13.328 ms) for fixed, regex, and context respectively.
+
+A separate real `mmap`/`munmap` reader candidate passed output parity and the
+32-bit chunk-boundary check, but did not improve on the non-mmap path. Its
+three-round `--mmap` medians were 20.046 / 22.759 / 21.373 ms, approximately
+67% / 71% / 60% slower than the default non-mmap medians above. The syscall
+reader was removed; only the measured worker support remains. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-workers-24files-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-24files-20261220.md`,
+and `/home/kyz/.local/state/codex/benchmarks/gripgrep-default-24files-20261220.md`.
+
+The two no-mmap paired controls changed fixed/regex/context by +4.2%/+2.5%/
+-1.0% in the first run and -6.5%/-6.5%/-3.1% in the repeat, so they did not
+show a stable default-path effect. Multi-file parallel output can arrive in a
+different file order; result parity checks sort the records. Use `--sort path`
+when deterministic path order is needed; that option disables file workers.
+Control reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-no-mmap-worker-control-24files-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-no-mmap-worker-control-run2-24files-20261220.md`.

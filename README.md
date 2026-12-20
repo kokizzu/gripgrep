@@ -121,8 +121,10 @@ independently. Neither codec library is a `gg` runtime dependency.
   explicitly named file run on one thread. Modes that need other ordered or
   shared output fall back to one thread, including path sorting, quiet and
   heading output, file enumeration, hyperlinks, replacement, preprocessors,
-  compressed input, mmap, PCRE2, custom field separators, and line-buffered
-  output.
+  compressed input, PCRE2, custom field separators, and line-buffered output.
+  Explicit `--mmap` searches remain eligible for file workers, so multi-file
+  results may arrive in worker completion order; use `--sort path` for stable
+  path order, which falls back to one thread.
   The current 32-bit Linux Goose runtime aborts when it creates workers, so
   32-bit builds always use the sequential path.
 - OSC 8 hyperlinks with `--hyperlink-format`, built-in aliases, custom
