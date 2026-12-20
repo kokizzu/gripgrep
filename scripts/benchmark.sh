@@ -16,6 +16,7 @@ NEAR_PREFIX_EVERY=${GRIPGREP_BENCH_NEAR_PREFIX_EVERY:-0}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
+RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
         printf 'invalid benchmark corpus size: %s\n' "$value" >&2
@@ -30,6 +31,10 @@ done
     printf 'invalid expected context thread count: %s\n' "$EXPECTED_CONTEXT_THREADS" >&2
     exit 2
 }
+[[ -z "$RIPGREP_THREADS" || "$RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid ripgrep benchmark thread count: %s\n' "$RIPGREP_THREADS" >&2
+    exit 2
+}
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
         printf 'invalid benchmark match interval: %s\n' "$value" >&2
@@ -38,6 +43,8 @@ for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
 done
 PATTERN=needle
 REGEX='needle|target-[0-9]{2}'
+RG_COMMAND=(rg)
+if [[ -n "$RIPGREP_THREADS" ]]; then RG_COMMAND+=(--threads "$RIPGREP_THREADS"); fi
 
 rg --version > /dev/null
 grep --version > /dev/null
@@ -128,7 +135,7 @@ gg_parallel_status=$SEARCH_STATUS
 run_search_to_file 'fixed gg default' "$TASK_TMP/gg_default.out" \
     env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE"
 gg_default_status=$SEARCH_STATUS
-run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" rg --no-heading -F -- "$PATTERN" "$FIXTURE"
+run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
 rg_fixed_status=$SEARCH_STATUS
 run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" grep -rF -- "$PATTERN" "$FIXTURE"
 grep_fixed_status=$SEARCH_STATUS
@@ -156,7 +163,7 @@ gg_parallel_regex_status=$SEARCH_STATUS
 run_search_to_file 'regex gg default' "$TASK_TMP/gg_default.regex.out" \
     env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE"
 gg_default_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" rg --no-heading -- "$REGEX" "$FIXTURE"
+run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
 rg_regex_status=$SEARCH_STATUS
 run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" grep -rE -- "$REGEX" "$FIXTURE"
 grep_regex_status=$SEARCH_STATUS
@@ -195,7 +202,7 @@ if [[ "$EXPECTED_CONTEXT_THREADS" != auto && "$CONTEXT_THREADS" != "$EXPECTED_CO
     exit 1
 fi
 run_search_to_file 'context ripgrep' "$TASK_TMP/rg.context.out" \
-    rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
+    "${RG_COMMAND[@]}" --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
 rg_context_status=$SEARCH_STATUS
 run_search_to_file 'context grep' "$TASK_TMP/grep.context.out" \
     grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE"
@@ -231,7 +238,7 @@ measure_fixed() {
         gg_single) measure gg_single "$BIN" --threads 1 -F "$PATTERN" "$FIXTURE" ;;
         gg_parallel) measure gg_parallel "$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE" ;;
         gg_default) measure gg_default env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE" ;;
-        rg) measure rg rg --no-heading -F -- "$PATTERN" "$FIXTURE" ;;
+        rg) measure rg "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE" ;;
         grep) measure grep grep -rF -- "$PATTERN" "$FIXTURE" ;;
     esac
 }
@@ -241,7 +248,7 @@ measure_regex() {
         gg_single) measure gg_single_regex "$BIN" --threads 1 "$REGEX" "$FIXTURE" ;;
         gg_parallel) measure gg_parallel_regex "$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE" ;;
         gg_default) measure gg_default_regex env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE" ;;
-        rg) measure rg_regex rg --no-heading -- "$REGEX" "$FIXTURE" ;;
+        rg) measure rg_regex "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE" ;;
         grep) measure grep_regex grep -rE -- "$REGEX" "$FIXTURE" ;;
     esac
 }
@@ -250,7 +257,7 @@ measure_context() {
     case "$1" in
         gg_single) measure gg_context_single "$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE" ;;
         gg_parallel) measure gg_context_parallel "$BIN" --threads "$THREADS" -n -C 1 -F "$PATTERN" "$FIXTURE" ;;
-        rg) measure rg_context rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE" ;;
+        rg) measure rg_context "${RG_COMMAND[@]}" --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE" ;;
         grep) measure grep_context grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE" ;;
     esac
 }
@@ -259,16 +266,16 @@ measure_context() {
 run_search_discard 'fixed gg single-thread warmup' "$BIN" --threads 1 -F "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed gg parallel warmup' "$BIN" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed gg default warmup' env -u RIPGREP_THREADS "$BIN" -F "$PATTERN" "$FIXTURE"
-run_search_discard 'fixed ripgrep warmup' rg --no-heading -F -- "$PATTERN" "$FIXTURE"
+run_search_discard 'fixed ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed grep warmup' grep -rF -- "$PATTERN" "$FIXTURE"
 run_search_discard 'regex gg single-thread warmup' "$BIN" --threads 1 "$REGEX" "$FIXTURE"
 run_search_discard 'regex gg parallel warmup' "$BIN" --threads "$THREADS" "$REGEX" "$FIXTURE"
 run_search_discard 'regex gg default warmup' env -u RIPGREP_THREADS "$BIN" "$REGEX" "$FIXTURE"
-run_search_discard 'regex ripgrep warmup' rg --no-heading -- "$REGEX" "$FIXTURE"
+run_search_discard 'regex ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
 run_search_discard 'regex grep warmup' grep -rE -- "$REGEX" "$FIXTURE"
 run_search_discard 'context gg single-thread warmup' "$BIN" --threads 1 -n -C 1 -F "$PATTERN" "$FIXTURE"
 run_search_discard 'context gg parallel warmup' "$BIN" --threads "$THREADS" -n -C 1 -F "$PATTERN" "$FIXTURE"
-run_search_discard 'context ripgrep warmup' rg --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
+run_search_discard 'context ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -n -C 1 -F -- "$PATTERN" "$FIXTURE"
 run_search_discard 'context grep warmup' grep -r -H -n -C 1 --group-separator=-- -F -- "$PATTERN" "$FIXTURE"
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
@@ -371,6 +378,10 @@ rg_version=$(rg --version | sed -n '1p')
 grep_version=$(grep --version | sed -n '1p')
 kernel=$(uname -srmo)
 logical_cpus=$(getconf _NPROCESSORS_ONLN)
+RIPGREP_THREAD_DESCRIPTION='ripgrep and GNU grep used their defaults'
+if [[ -n "$RIPGREP_THREADS" ]]; then
+    RIPGREP_THREAD_DESCRIPTION="ripgrep used --threads $RIPGREP_THREADS; GNU grep used its default"
+fi
 if [[ -n "${GRIPGREP_BENCH_SOURCE_COMMIT:-}" ]]; then
     source_commit="$GRIPGREP_BENCH_SOURCE_COMMIT"
 elif [[ -n "$BENCH_BINARY" ]]; then
@@ -402,11 +413,11 @@ All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
 needle; the regex was $REGEX. The generator uses a global row index across files,
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
-false-prefix `nxxxxxx` every $NEAR_PREFIX_EVERY lines, unless a true match token
+false-prefix \`nxxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines). Context
 mode used \`-C 1\` with the fixed pattern.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
-($DEFAULT_THREADS); ripgrep and GNU grep used their defaults. Context mode
+($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode
 requested both Goose thread counts, and debug output confirmed that its
 multi-file search used $CONTEXT_THREADS threads.
 The corpus has $FILES files, each with $ROWS_PER_FILE lines
@@ -489,6 +500,7 @@ printf 'Fixed, regex, and context output verified across all tools (%s, %s, and 
     "$match_lines" "$regex_match_lines" "$context_output_lines"
 printf 'Benchmark report written to %s\n' "$REPORT"
 printf 'Threads: default %s, requested parallel %s; context search uses %s threads.\n' "$DEFAULT_THREADS" "$THREADS" "$CONTEXT_THREADS"
+printf 'Reference threading: %s.\n' "$RIPGREP_THREAD_DESCRIPTION"
 printf 'Fixed medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
     "$gg_single_ms" "$THREADS" "$gg_parallel_ms" "$gg_default_ms" "$rg_ms" "$grep_ms"
 printf 'Regex medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \

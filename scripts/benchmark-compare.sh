@@ -5,11 +5,18 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 BENCH_THREADS=${BENCH_THREADS:-4}
 BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
+BENCH_RIPGREP_THREADS=${BENCH_RIPGREP_THREADS:-}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
 BENCH_NEEDLE_EVERY=${BENCH_NEEDLE_EVERY:-101}
 BENCH_TARGET_EVERY=${BENCH_TARGET_EVERY:-251}
 BENCH_NEAR_PREFIX_EVERY=${BENCH_NEAR_PREFIX_EVERY:-0}
+[[ -z "$BENCH_RIPGREP_THREADS" || "$BENCH_RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid ripgrep benchmark thread count: %s\n' "$BENCH_RIPGREP_THREADS" >&2
+    exit 2
+}
+RG_COMMAND=(rg)
+if [[ -n "$BENCH_RIPGREP_THREADS" ]]; then RG_COMMAND+=(--threads "$BENCH_RIPGREP_THREADS"); fi
 REPORT=${BENCH_REPORT:-"$ROOT/BENCHMARK.md"}
 if [[ "$REPORT" != /* ]]; then REPORT="$ROOT/$REPORT"; fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-bench-compare.XXXXXX")
@@ -51,7 +58,7 @@ list_ignore_files() {
 }
 list_ignore_files baseline "$TASK_TMP/gg-baseline" --files --sort path data
 list_ignore_files current "$CURRENT_BINARY" --files --sort path data
-list_ignore_files rg rg --files --sort path data
+list_ignore_files rg "${RG_COMMAND[@]}" --files --sort path data
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/current.files"
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/rg.files"
 ignore_listed_files=$(wc -l < "$TASK_TMP/current.files")
@@ -70,23 +77,23 @@ measure_ignore_walk() {
 }
 measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
 measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
-measure_ignore_walk rg rg --files --sort path data
+measure_ignore_walk rg "${RG_COMMAND[@]}" --files --sort path data
 for round in 1 2 3 4 5 6 7; do
     case $((round % 3)) in
         1)
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
-            measure_ignore_walk rg rg --files --sort path data
+            measure_ignore_walk rg "${RG_COMMAND[@]}" --files --sort path data
             measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             ;;
         2)
-            measure_ignore_walk rg rg --files --sort path data
+            measure_ignore_walk rg "${RG_COMMAND[@]}" --files --sort path data
             measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
             ;;
         0)
             measure_ignore_walk current "$CURRENT_BINARY" --files --sort path data
             measure_ignore_walk baseline "$TASK_TMP/gg-baseline" --files --sort path data
-            measure_ignore_walk rg rg --files --sort path data
+            measure_ignore_walk rg "${RG_COMMAND[@]}" --files --sort path data
             ;;
     esac
 done
@@ -114,6 +121,7 @@ run_benchmark() {
     if ! make -C "$ROOT" benchmark BENCH_BINARY="$binary" BENCH_REPORT="$report" \
         BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
         BENCH_CONTEXT_THREADS="$context_threads" \
+        BENCH_RIPGREP_THREADS="$BENCH_RIPGREP_THREADS" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
         BENCH_NEAR_PREFIX_EVERY="$BENCH_NEAR_PREFIX_EVERY" \

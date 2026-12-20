@@ -9,13 +9,13 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 run_case() {
     local label="$1" needle_every="$2" target_every="$3" fixed_expected="$4"
     local regex_expected="${5:-$fixed_expected}" files="${6:-2}" rows="${7:-202}"
-    local near_prefix_every="${8:-0}"
+    local near_prefix_every="${8:-0}" ripgrep_threads="${9:-}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
-        BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" \
+        BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -35,6 +35,12 @@ run_case() {
             return 1
         fi
     fi
+    if [[ -n "$ripgrep_threads" ]] && ! rg -F -q "ripgrep used --threads $ripgrep_threads" "$report"; then
+        printf 'benchmark %s did not report ripgrep thread count %s:\n' \
+            "$label" "$ripgrep_threads" >&2
+        rg -n 'ripgrep used --threads' "$report" >&2 || true
+        return 1
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -43,6 +49,7 @@ run_case every-line 1 0 404
 run_case split-boundary 101 0 3 3 2 200
 run_case no-matches 0 0 0 0 2 202
 run_case prefix-collisions 0 0 0 0 2 202 1
+run_case equal-ripgrep-threads 3 7 20 26 2 30 0 1
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
@@ -51,4 +58,11 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid benchmark match interval: -1' "$TASK_TMP/invalid.log"
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-threads.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_RIPGREP_THREADS=0 \
+    > "$TASK_TMP/invalid-threads.log" 2>&1; then
+    printf 'benchmark accepted a zero ripgrep thread count\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid ripgrep benchmark thread count: 0' "$TASK_TMP/invalid-threads.log"
 printf 'Benchmark density settings passed (sparse, dense, every-line, no matches, false-prefix collisions).\n'
