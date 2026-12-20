@@ -546,3 +546,26 @@ controls still trailed ripgrep and GNU grep on the sparse search corpus; their
 paired candidate-vs-baseline changes were small and are not attributed to the
 directory metadata change. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-type-walk-20261220.md`.
+
+## Rarest-pair fixed-search candidate (rejected)
+
+The fixed scanner was changed experimentally to choose an adjacent byte pair
+from anywhere in the literal pattern using estimated text-byte frequencies,
+then verify candidate matches around that pair. Internal tests covered pair
+selection, overlaps, and a false internal-pair candidate before a real match.
+`make test-internals`, `make test-search-chunk-boundary`, `make format-check`,
+and output comparisons against the baseline, ripgrep, and GNU grep passed.
+
+Two paired comparisons against `3744348` used the same 24-file, 600,000-row
+sparse corpus, one warm-up and seven samples per tool in each of three rounds.
+All fixed, regex, and context outputs matched byte-for-byte. The first run's
+median of round medians changed fixed search by -2.2%, regex by -2.6% as an
+unaffected control, and line-numbered context by +0.1%. The repeat changed
+fixed search by +2.7%, regex by -3.2%, and context by -3.4%. Ignore walking
+changed +0.1% and -1.3%, respectively. The fixed-search result reversed on the
+repeat, and unrelated controls moved with run conditions; the candidate was
+removed instead of accepting an unrepeatable change. Fixed, regex, and context
+still trail ripgrep and GNU grep on this corpus. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-offset-192files-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-offset-192files-run2-20261220.md`.
