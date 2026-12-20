@@ -267,6 +267,18 @@ context regression outweighs the small scan changes, so the generic
 NUL-data record. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-terminator-120mb-20261220.md`.
 
+A separate fixed-matcher trial replaced the SIMD-backed two-byte candidate
+scan with a single-byte `find` plus scalar suffix comparison when the pattern
+had a unique first byte and a favorable skip-table heuristic. The new internal
+parity cases passed, as did the fixed/regex/context CLI output comparisons.
+However, three paired one-worker rounds on 192 sparse files measured fixed
+search +44.3%, +99.9%, and +47.2% slower (median of round medians +55.5%) and
+context +8.0%, +46.4%, and +27.0% slower (+32.4%). Regex was the control at
+-1.9% by its median of round medians; ignore walking changed +4.7%. The host
+was busy, but fixed and context regressed in every paired round, so the
+single-byte candidate was removed and the two-byte scan retained. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-byte-fixed-scan-equal1-sparse-192files-20261220.md`.
+
 A scalar summary of record terminators in the unmatched context tail was also
 tested with an adaptive case-sensitive fixed prefilter. On 24 files × 250,000
 rows with no matches, the first pinned equal-one-worker comparison showed
