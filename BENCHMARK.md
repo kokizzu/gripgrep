@@ -759,3 +759,26 @@ not establish an output-printer gain. The cached variant was removed. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cached-plain-output-fastpath-dense-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cached-plain-output-fastpath-dense-equal1-20261221.md`.
+
+## Sparse context-free newline scan specialization (rejected)
+
+A context-free sparse candidate scanner can only run with LF records: its
+eligibility excludes NUL data and CRLF mode. A test-first candidate replaced
+the general record-terminator byte-set search with a single-byte newline
+search in that branch. It passed the internal suite, fixed/regex chunk-boundary
+parity, and formatting checks after correcting a relative-offset mistake found
+by the first CLI parity run. Both benchmark runs then passed byte-for-byte
+output checks against the baseline, ripgrep, and GNU grep.
+
+Three pinned four-worker rounds on the 24-file, 600,000-row sparse corpus
+changed the median of round medians from 11.954 to 12.157 ms for fixed search
+(+1.7%), 12.878 to 12.955 ms for regex (+0.6%), and 12.763 to 13.125 ms for
+line-numbered `-C 1` context as a control (+2.8%). Ignore walking moved 4.4%
+slower. On the dense corpus, fixed changed from 13.263 to 13.012 ms (-1.9%),
+regex from 15.214 to 15.536 ms (+2.1%), and context as a control from 21.227
+to 21.174 ms (-0.2%); ignore walking moved 1.4% slower. Round changes were
+inconsistent, so neither run establishes a scanner gain. The candidate was
+removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-newline-scan-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-newline-scan-dense-equal4-20261221.md`.
