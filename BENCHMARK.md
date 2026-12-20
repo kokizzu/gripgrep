@@ -163,6 +163,19 @@ the focused correctness cases remain in `scripts/test_search_chunk_boundary.sh`.
 Reports: `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-sparse-192files-20261220.md`
 and `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-nomatch-120mb-20261220.md`.
 
+A 4 MiB ordinary-file chunk was also tested against the published 1 MiB chunk
+on a 24-file, 120 MiB no-match corpus. Boundary, byte-limit, UTF-16 BOM, and
+context parity passed, but paired three-round medians regressed fixed search
+18.5%, regex 9.2%, and context 17.0%. The larger chunk was removed without
+running the sparse comparison because it already lost in all three modes.
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk4-nomatch-120mb-20261220.md`.
+
+At the same checkpoint, eight requested workers were slower than the automatic
+four-worker default on the same 120 MiB no-match workload: fixed was 28.480 ms
+versus 26.297 ms (+8.3%), and regex was 31.281 ms versus 27.956 ms (+11.9%).
+The automatic cap remains four. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-workers-8-nomatch-120mb-20261220.md`.
+
 For `-C 1`, the before-context path previously updated dynamic line-number and
 byte-offset vectors on every input row. Storing that one line's metadata in
 scalars reduced the paired context median from 28.415 ms to 25.967 ms (-8.6%)
