@@ -845,3 +845,25 @@ Output parity passed in both runs. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-default-control-nomatch-120mb-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-textmode-nomatch-120mb-equal4-20261221.md`.
+
+## AVX2 byte and pair scanner experiment (rejected)
+
+A C helper with runtime AVX2 dispatch replaced Goose's 16-byte runtime scanner
+for exact-byte line/binary checks and fixed-string pair candidates. Exhaustive
+byte and pair parity tests, fixed/regex chunk-boundary parity, and the 32-bit
+CLI suite passed. Three pinned paired rounds on the 120 MiB sparse corpus
+verified identical fixed, regex, and context output against grip/gg's
+published baseline and the external tools.
+
+The first helper version dispatched through function pointers. Its median of
+round medians changed fixed search from 19.263 to 20.084 ms (+4.3%), regex
+from 20.804 to 22.206 ms (+6.7%), context from 29.779 to 29.511 ms (-0.9%),
+and ignore walking from 13.811 to 13.929 ms (+0.9%). A second version used a
+cached CPU-feature flag and a direct branch. Its medians changed fixed from
+19.832 to 19.537 ms (-1.5%), regex from 21.788 to 21.621 ms (-0.8%), context
+from 30.350 to 29.659 ms (-2.3%), and ignore walking from 13.590 to 13.846 ms
+(+1.9%). Those small mixed changes do not establish a repeatable win, so both
+versions and their C dependency were removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-branch-120mb-equal4-20261221.md`.
