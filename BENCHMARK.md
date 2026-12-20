@@ -655,6 +655,14 @@ candidate remained slower than ripgrep and GNU grep across all three search
 modes and was rejected. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-native-o3-equal1-20261220.md`.
 
+A repeat on the pinned 120 MiB corpus compared native GCC `-O3` against native
+GCC `-O2`, both with four search workers. Output parity passed. Median-of-round
+medians changed fixed search by -3.1%, regex by -0.6%, and context by +2.9%;
+context was slower in all three rounds, and fixed/regex reversed direction in
+the last round. This does not establish a broad gain, so the `-O3` candidate
+was removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gcc-o3-120mb-equal4-20261221.md`.
+
 ## Plain display path fast path
 
 When path control escaping and a custom path separator are both disabled, the
