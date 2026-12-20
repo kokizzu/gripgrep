@@ -12,6 +12,7 @@ FILES=${GRIPGREP_BENCH_FILES:-24}
 ROWS_PER_FILE=${GRIPGREP_BENCH_ROWS_PER_FILE:-25000}
 NEEDLE_EVERY=${GRIPGREP_BENCH_NEEDLE_EVERY:-101}
 TARGET_EVERY=${GRIPGREP_BENCH_TARGET_EVERY:-251}
+NEAR_PREFIX_EVERY=${GRIPGREP_BENCH_NEAR_PREFIX_EVERY:-0}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
@@ -29,7 +30,7 @@ done
     printf 'invalid expected context thread count: %s\n' "$EXPECTED_CONTEXT_THREADS" >&2
     exit 2
 }
-for value in "$NEEDLE_EVERY" "$TARGET_EVERY"; do
+for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
         printf 'invalid benchmark match interval: %s\n' "$value" >&2
         exit 2
@@ -90,16 +91,18 @@ mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
     start_row=$(((file_number - 1) * ROWS_PER_FILE))
-    awk -v rows="$ROWS_PER_FILE" -v start_row="$start_row" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" 'BEGIN {
+    awk -v rows="$ROWS_PER_FILE" -v start_row="$start_row" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" -v near_prefix_every="$NEAR_PREFIX_EVERY" 'BEGIN {
         for (i = 1; i <= rows; i++) {
             row = start_row + i
             value = "haystack"
             if (needle_every > 0 && row % needle_every == 0) value = "needle"
             else if (target_every > 0 && row % target_every == 0) value = "target-42"
+            else if (near_prefix_every > 0 && row % near_prefix_every == 0) value = "nxxxxxx"
             printf "row-%06d %s\n", row, value
         }
     }' > "$FIXTURE/$filename"
 done
+FALSE_PREFIX_ROWS=$(awk 'index($0, " nxxxxxx") { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
 
 run_search_discard 'default thread discovery' env -u RIPGREP_THREADS "$BIN" --debug -F "$PATTERN" "$FIXTURE" \
     2> "$TASK_TMP/default-threads.debug"
@@ -399,7 +402,8 @@ All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and one-line-context matching. The fixed pattern was
 needle; the regex was $REGEX. The generator uses a global row index across files,
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
-with 0 disabling that token. Context
+false-prefix `nxxxxxx` every $NEAR_PREFIX_EVERY lines, unless a true match token
+takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines). Context
 mode used \`-C 1\` with the fixed pattern.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); ripgrep and GNU grep used their defaults. Context mode

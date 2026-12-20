@@ -9,11 +9,13 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 run_case() {
     local label="$1" needle_every="$2" target_every="$3" fixed_expected="$4"
     local regex_expected="${5:-$fixed_expected}" files="${6:-2}" rows="${7:-202}"
+    local near_prefix_every="${8:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
+        BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -24,6 +26,15 @@ run_case() {
         rg -n 'Fixed search matched' "$report" >&2 || true
         return 1
     fi
+    if (( near_prefix_every > 0 )); then
+        local expected_near_prefix_rows=$(((files * rows + near_prefix_every - 1) / near_prefix_every))
+        if ! rg -F -q "False-prefix collision rows: $expected_near_prefix_rows" "$report"; then
+            printf 'benchmark %s did not report %s false-prefix collision rows:\n' \
+                "$label" "$expected_near_prefix_rows" >&2
+            rg -n 'False-prefix collision rows' "$report" >&2 || true
+            return 1
+        fi
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -31,6 +42,7 @@ run_case dense 2 0 202
 run_case every-line 1 0 404
 run_case split-boundary 101 0 3 3 2 200
 run_case no-matches 0 0 0 0 2 202
+run_case prefix-collisions 0 0 0 0 2 202 1
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
@@ -39,4 +51,4 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid benchmark match interval: -1' "$TASK_TMP/invalid.log"
-printf 'Benchmark density settings passed (sparse, dense, every-line, no matches).\n'
+printf 'Benchmark density settings passed (sparse, dense, every-line, no matches, false-prefix collisions).\n'
