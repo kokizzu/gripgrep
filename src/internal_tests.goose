@@ -278,7 +278,7 @@ fn test_fixture_writer_contract() {
 fn test_single_before_context_uses_constant_metadata_space() {
     const ID = "single_before_context_uses_constant_metadata_space";
     var context = ContextState { .. };
-    var options = SearchOptions { BeforeContext: 1, .. };
+    var options = SearchOptions { LineNumber: true, ByteOffset: true, BeforeContext: 1, .. };
     remember_context_line("previous line", 7, 42, options, context);
     if context.BeforeNumbers.len != 0 || context.BeforeOffsets.len != 0 {
         print(str("context optimization test failed: ", ID,
@@ -298,10 +298,13 @@ fn test_single_before_context_uses_constant_metadata_space() {
     var expression = regex::nothing();
     var state = SearchState { .. };
     var output: u8[>..] = [];
-    emit_before_context("", false, options, expression, state, context, output);
-    if output != "previous line\n" {
+    emit_before_context("sample.txt", true, options, expression, state, context, output);
+    var direct: u8[>..] = [];
+    print_plain_search_line("sample.txt", true, 7, 42, "previous line", true, 0,
+        options, direct);
+    if output != "sample.txt-7-42-previous line\n" || output != direct {
         print(str("context optimization test failed: ", ID,
-            ": emitted before-context line differed\n"));
+            ": direct before-context formatting differed\n"));
         exit(1);
     }
     print(str("CONTEXTTEST ", ID, "\n"));
