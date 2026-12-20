@@ -266,6 +266,26 @@ so the source trial was removed. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-line-number-candidates-no-match-120mb-20261220.md`.
 
+## Thread-count sweep
+
+Seven-sample comparisons show no single worker count wins across these corpus
+shapes. On 192 sparse 12 MiB files, fixed/regex medians were 12.681/13.677 ms
+at `-j1`, 15.567/15.594 ms at `-j2`, and 15.431/17.216 ms with the default
+`-j4`; context was 24.938 ms at `-j1` and 20.030 ms at `-j2`. On 24 zero-match
+120 MiB files, fixed/regex were 40.782/42.760 ms at `-j1`, 28.607/29.748 ms
+at `-j2`, and 25.283/27.678 ms at default `-j4`. Context was 118.138 ms at
+`-j1` and 69.734 ms at `-j2`; a separate `-j4` run measured 44.336 ms.
+
+The 32-logical-CPU host was busy during these runs (`llama-server` used about
+10 CPUs, and several other processes were active); sample ranges widened. The
+results are directional: small-file fixed/regex work favors one worker, while
+larger no-match and context searches benefit from more. No global default
+change is justified. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-2-sparse-192files-20261220.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-2-no-match-120mb-20261220.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-4-no-match-120mb-20261220.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
