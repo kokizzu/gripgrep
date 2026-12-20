@@ -867,3 +867,23 @@ versions and their C dependency were removed. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-120mb-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-branch-120mb-equal4-20261221.md`.
+
+## Count-only scanner-path diagnostic (in progress)
+
+`make benchmark BENCH_COUNT_ONLY=1` checks per-file fixed and regex count
+totals against full line output, verifies normalized output across grip/gg,
+ripgrep, and GNU grep, and records seven-sample timings. GNU grep's zero-count
+rows are omitted for parity when files have no matches. The source-pinned
+120 MiB comparison pinned all processes to CPUs 24–31, with grip/gg and ripgrep
+both at four threads. Median-of-rounds count-only results for grip/gg were
+86.740 ms fixed and 99.378 ms regex; full line output took 21.679 and 22.827 ms
+respectively, so count mode was 4.00× and 4.35× slower. In the last current
+round, ripgrep took 12.665 / 14.830 ms and GNU grep 2.999 / 2.950 ms for
+count-only fixed / regex. Count-only is a separate summary path rather than a
+pure output-suppression control. Source inspection found that `Count` disables
+`simple_search_fast_path`, which also prevents the optimized chunk-candidate
+scans. The next experiment is to add a restricted count path and check the
+existing count edge cases, chunk-boundary parity, and full benchmark suite.
+The three-round same-source control changed count medians by +0.5% fixed and
+-0.4% regex. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-only-120mb-equal4-20261221.md`.

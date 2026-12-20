@@ -84,6 +84,19 @@ run_case multi-line-context 101 251 4 5 2 202 0 "" 1 0 5
 run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
 run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
 
+count_report="$TASK_TMP/count-only.md"
+if ! make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$count_report" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=101 \
+    BENCH_TARGET_EVERY=251 BENCH_COUNT_ONLY=1 > "$TASK_TMP/count-only.log" 2>&1; then
+    cat "$TASK_TMP/count-only.log" >&2
+    exit 1
+fi
+if ! rg -F -q 'Count-only fixed and regex output verified across tools' "$count_report"; then
+    printf 'benchmark did not report count-only output parity:\n' >&2
+    rg -n 'Count-only|count-only' "$count_report" >&2 || true
+    exit 1
+fi
+
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \
     > "$TASK_TMP/invalid.log" 2>&1; then
@@ -126,4 +139,11 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid benchmark text-mode setting: yes' "$TASK_TMP/invalid-text.log"
-printf 'Benchmark density, context metadata, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions, single- and multi-line context, context line-number modes, mmap worker parity, text-mode output parity).\n'
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-count-only.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_COUNT_ONLY=yes \
+    > "$TASK_TMP/invalid-count-only.log" 2>&1; then
+    printf 'benchmark accepted an invalid count-only setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid count-only benchmark setting: yes' "$TASK_TMP/invalid-count-only.log"
+printf 'Benchmark density, count-only parity, context metadata, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions, fixed/regex counts, single- and multi-line context, context line-number modes, mmap worker parity, text-mode output parity).\n'

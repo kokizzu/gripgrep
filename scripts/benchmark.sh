@@ -21,6 +21,7 @@ CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
+COUNT_ONLY=${GRIPGREP_BENCH_COUNT_ONLY:-0}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
         printf 'invalid benchmark corpus size: %s\n' "$value" >&2
@@ -53,6 +54,10 @@ done
 }
 [[ "$TEXT_MODE" =~ ^[01]$ ]] || {
     printf 'invalid benchmark text-mode setting: %s\n' "$TEXT_MODE" >&2
+    exit 2
+}
+[[ "$COUNT_ONLY" =~ ^[01]$ ]] || {
+    printf 'invalid count-only benchmark setting: %s\n' "$COUNT_ONLY" >&2
     exit 2
 }
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
@@ -259,6 +264,76 @@ context_output_lines=$(wc -l < "$TASK_TMP/gg.context.out")
 assert_search_statuses context "$expected_fixed_status" "$gg_context_single_status" \
     "$gg_context_parallel_status" "$rg_context_status" "$grep_context_status"
 
+if [[ "$COUNT_ONLY" == 1 ]]; then
+    run_search_to_file 'count-only fixed gg single-thread' "$TASK_TMP/gg.count_single.out" \
+        "${GG_COMMAND[@]}" --threads 1 -c -H -F "$PATTERN" "$FIXTURE"
+    gg_count_single_status=$SEARCH_STATUS
+    run_search_to_file 'count-only fixed gg parallel' "$TASK_TMP/gg.count_parallel.out" \
+        "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -F "$PATTERN" "$FIXTURE"
+    gg_count_parallel_status=$SEARCH_STATUS
+    run_search_to_file 'count-only fixed gg default' "$TASK_TMP/gg.count_default.out" \
+        env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -F "$PATTERN" "$FIXTURE"
+    gg_count_default_status=$SEARCH_STATUS
+    run_search_to_file 'count-only fixed ripgrep' "$TASK_TMP/rg.count.out" \
+        "${RG_COMMAND[@]}" --no-heading --count --with-filename -F -- "$PATTERN" "$FIXTURE"
+    rg_count_status=$SEARCH_STATUS
+    run_search_to_file 'count-only fixed grep' "$TASK_TMP/grep.count.out" \
+        "${GREP_COMMAND[@]}" -rH -cF -- "$PATTERN" "$FIXTURE"
+    grep_count_status=$SEARCH_STATUS
+    sed -E '/:0$/d' "$TASK_TMP/grep.count.out" > "$TASK_TMP/grep.count.nonzero.out"
+    for label in gg.count_single gg.count_parallel gg.count_default rg.count; do
+        LC_ALL=C sort "$TASK_TMP/$label.out" > "$TASK_TMP/$label.sorted"
+    done
+    LC_ALL=C sort "$TASK_TMP/grep.count.nonzero.out" > "$TASK_TMP/grep.count.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.sorted" "$TASK_TMP/gg.count_parallel.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.sorted" "$TASK_TMP/gg.count_default.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.sorted" "$TASK_TMP/rg.count.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.sorted" "$TASK_TMP/grep.count.sorted"
+    count_fixed_total=$(awk -F: '{ total += $NF } END { print total + 0 }' "$TASK_TMP/gg.count_single.out")
+    [[ "$count_fixed_total" == "$match_lines" ]] || {
+        printf 'count-only fixed total was %s; full output had %s matching lines\n' \
+            "$count_fixed_total" "$match_lines" >&2
+        exit 1
+    }
+    assert_search_statuses 'count-only fixed' "$expected_fixed_status" \
+        "$gg_count_single_status" "$gg_count_parallel_status" "$gg_count_default_status" \
+        "$rg_count_status" "$grep_count_status"
+
+    run_search_to_file 'count-only regex gg single-thread' "$TASK_TMP/gg.count_single.regex.out" \
+        "${GG_COMMAND[@]}" --threads 1 -c -H -- "$REGEX" "$FIXTURE"
+    gg_count_single_regex_status=$SEARCH_STATUS
+    run_search_to_file 'count-only regex gg parallel' "$TASK_TMP/gg.count_parallel.regex.out" \
+        "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -- "$REGEX" "$FIXTURE"
+    gg_count_parallel_regex_status=$SEARCH_STATUS
+    run_search_to_file 'count-only regex gg default' "$TASK_TMP/gg.count_default.regex.out" \
+        env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -- "$REGEX" "$FIXTURE"
+    gg_count_default_regex_status=$SEARCH_STATUS
+    run_search_to_file 'count-only regex ripgrep' "$TASK_TMP/rg.count.regex.out" \
+        "${RG_COMMAND[@]}" --no-heading --count --with-filename -- "$REGEX" "$FIXTURE"
+    rg_count_regex_status=$SEARCH_STATUS
+    run_search_to_file 'count-only regex grep' "$TASK_TMP/grep.count.regex.out" \
+        "${GREP_COMMAND[@]}" -rH -cE -- "$REGEX" "$FIXTURE"
+    grep_count_regex_status=$SEARCH_STATUS
+    sed -E '/:0$/d' "$TASK_TMP/grep.count.regex.out" > "$TASK_TMP/grep.count.regex.nonzero.out"
+    for label in gg.count_single.regex gg.count_parallel.regex gg.count_default.regex rg.count.regex; do
+        LC_ALL=C sort "$TASK_TMP/$label.out" > "$TASK_TMP/$label.sorted"
+    done
+    LC_ALL=C sort "$TASK_TMP/grep.count.regex.nonzero.out" > "$TASK_TMP/grep.count.regex.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.regex.sorted" "$TASK_TMP/gg.count_parallel.regex.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.regex.sorted" "$TASK_TMP/gg.count_default.regex.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.regex.sorted" "$TASK_TMP/rg.count.regex.sorted"
+    assert_same_output "$TASK_TMP/gg.count_single.regex.sorted" "$TASK_TMP/grep.count.regex.sorted"
+    count_regex_total=$(awk -F: '{ total += $NF } END { print total + 0 }' "$TASK_TMP/gg.count_single.regex.out")
+    [[ "$count_regex_total" == "$regex_match_lines" ]] || {
+        printf 'count-only regex total was %s; full output had %s matching lines\n' \
+            "$count_regex_total" "$regex_match_lines" >&2
+        exit 1
+    }
+    assert_search_statuses 'count-only regex' "$expected_regex_status" \
+        "$gg_count_single_regex_status" "$gg_count_parallel_regex_status" \
+        "$gg_count_default_regex_status" "$rg_count_regex_status" "$grep_count_regex_status"
+fi
+
 measure() {
     local label="$1"
     shift
@@ -303,6 +378,26 @@ measure_context() {
     esac
 }
 
+measure_count_fixed() {
+    case "$1" in
+        gg_single) measure gg_count_single "${GG_COMMAND[@]}" --threads 1 -c -H -F "$PATTERN" "$FIXTURE" ;;
+        gg_parallel) measure gg_count_parallel "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -F "$PATTERN" "$FIXTURE" ;;
+        gg_default) measure gg_count_default env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -F "$PATTERN" "$FIXTURE" ;;
+        rg) measure rg_count "${RG_COMMAND[@]}" --no-heading --count --with-filename -F -- "$PATTERN" "$FIXTURE" ;;
+        grep) measure grep_count "${GREP_COMMAND[@]}" -rH -cF -- "$PATTERN" "$FIXTURE" ;;
+    esac
+}
+
+measure_count_regex() {
+    case "$1" in
+        gg_single) measure gg_count_single_regex "${GG_COMMAND[@]}" --threads 1 -c -H -- "$REGEX" "$FIXTURE" ;;
+        gg_parallel) measure gg_count_parallel_regex "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -- "$REGEX" "$FIXTURE" ;;
+        gg_default) measure gg_count_default_regex env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -- "$REGEX" "$FIXTURE" ;;
+        rg) measure rg_count_regex "${RG_COMMAND[@]}" --no-heading --count --with-filename -- "$REGEX" "$FIXTURE" ;;
+        grep) measure grep_count_regex "${GREP_COMMAND[@]}" -rH -cE -- "$REGEX" "$FIXTURE" ;;
+    esac
+}
+
 # Warm the page cache once, then collect repeated measurements.
 run_search_discard 'fixed gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 -F "$PATTERN" "$FIXTURE"
 run_search_discard 'fixed gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
@@ -321,11 +416,27 @@ run_search_discard 'context grep warmup' "${GREP_COMMAND[@]}" "${GREP_CONTEXT_AR
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
 context_order=(gg_single gg_parallel rg grep)
+if [[ "$COUNT_ONLY" == 1 ]]; then
+    run_search_discard 'count-only fixed gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 -c -H -F "$PATTERN" "$FIXTURE"
+    run_search_discard 'count-only fixed gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -F "$PATTERN" "$FIXTURE"
+    run_search_discard 'count-only fixed gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -F "$PATTERN" "$FIXTURE"
+    run_search_discard 'count-only fixed ripgrep warmup' "${RG_COMMAND[@]}" --no-heading --count --with-filename -F -- "$PATTERN" "$FIXTURE"
+    run_search_discard 'count-only fixed grep warmup' "${GREP_COMMAND[@]}" -rH -cF -- "$PATTERN" "$FIXTURE"
+    run_search_discard 'count-only regex gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 -c -H -- "$REGEX" "$FIXTURE"
+    run_search_discard 'count-only regex gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -- "$REGEX" "$FIXTURE"
+    run_search_discard 'count-only regex gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -c -H -- "$REGEX" "$FIXTURE"
+    run_search_discard 'count-only regex ripgrep warmup' "${RG_COMMAND[@]}" --no-heading --count --with-filename -- "$REGEX" "$FIXTURE"
+    run_search_discard 'count-only regex grep warmup' "${GREP_COMMAND[@]}" -rH -cE -- "$REGEX" "$FIXTURE"
+fi
 for ((run = 1; run <= RUNS; run++)); do
     for step in 0 1 2 3 4; do
         index=$(((run + step - 1) % ${#fixed_order[@]}))
         measure_fixed "${fixed_order[$index]}"
         measure_regex "${regex_order[$index]}"
+        if [[ "$COUNT_ONLY" == 1 ]]; then
+            measure_count_fixed "${fixed_order[$index]}"
+            measure_count_regex "${regex_order[$index]}"
+        fi
         if ((index < ${#context_order[@]})); then
             measure_context "${context_order[$index]}"
         fi
@@ -403,6 +514,50 @@ gg_context_single_mibs=$(format_mibs "$fixture_bytes" "$gg_context_single_median
 gg_context_parallel_mibs=$(format_mibs "$fixture_bytes" "$gg_context_parallel_median")
 rg_context_mibs=$(format_mibs "$fixture_bytes" "$rg_context_median")
 grep_context_mibs=$(format_mibs "$fixture_bytes" "$grep_context_median")
+if [[ "$COUNT_ONLY" == 1 ]]; then
+    gg_count_single_median=$(median_ns gg_count_single)
+    gg_count_parallel_median=$(median_ns gg_count_parallel)
+    gg_count_default_median=$(median_ns gg_count_default)
+    rg_count_median=$(median_ns rg_count)
+    grep_count_median=$(median_ns grep_count)
+    gg_count_single_regex_median=$(median_ns gg_count_single_regex)
+    gg_count_parallel_regex_median=$(median_ns gg_count_parallel_regex)
+    gg_count_default_regex_median=$(median_ns gg_count_default_regex)
+    rg_count_regex_median=$(median_ns rg_count_regex)
+    grep_count_regex_median=$(median_ns grep_count_regex)
+    gg_count_single_range="$(format_ms "$(min_ns gg_count_single)")–$(format_ms "$(max_ns gg_count_single)")"
+    gg_count_parallel_range="$(format_ms "$(min_ns gg_count_parallel)")–$(format_ms "$(max_ns gg_count_parallel)")"
+    gg_count_default_range="$(format_ms "$(min_ns gg_count_default)")–$(format_ms "$(max_ns gg_count_default)")"
+    rg_count_range="$(format_ms "$(min_ns rg_count)")–$(format_ms "$(max_ns rg_count)")"
+    grep_count_range="$(format_ms "$(min_ns grep_count)")–$(format_ms "$(max_ns grep_count)")"
+    gg_count_single_regex_range="$(format_ms "$(min_ns gg_count_single_regex)")–$(format_ms "$(max_ns gg_count_single_regex)")"
+    gg_count_parallel_regex_range="$(format_ms "$(min_ns gg_count_parallel_regex)")–$(format_ms "$(max_ns gg_count_parallel_regex)")"
+    gg_count_default_regex_range="$(format_ms "$(min_ns gg_count_default_regex)")–$(format_ms "$(max_ns gg_count_default_regex)")"
+    rg_count_regex_range="$(format_ms "$(min_ns rg_count_regex)")–$(format_ms "$(max_ns rg_count_regex)")"
+    grep_count_regex_range="$(format_ms "$(min_ns grep_count_regex)")–$(format_ms "$(max_ns grep_count_regex)")"
+    gg_count_single_ms=$(format_ms "$gg_count_single_median")
+    gg_count_parallel_ms=$(format_ms "$gg_count_parallel_median")
+    gg_count_default_ms=$(format_ms "$gg_count_default_median")
+    rg_count_ms=$(format_ms "$rg_count_median")
+    grep_count_ms=$(format_ms "$grep_count_median")
+    gg_count_single_regex_ms=$(format_ms "$gg_count_single_regex_median")
+    gg_count_parallel_regex_ms=$(format_ms "$gg_count_parallel_regex_median")
+    gg_count_default_regex_ms=$(format_ms "$gg_count_default_regex_median")
+    rg_count_regex_ms=$(format_ms "$rg_count_regex_median")
+    grep_count_regex_ms=$(format_ms "$grep_count_regex_median")
+    gg_count_single_mibs=$(format_mibs "$fixture_bytes" "$gg_count_single_median")
+    gg_count_parallel_mibs=$(format_mibs "$fixture_bytes" "$gg_count_parallel_median")
+    gg_count_default_mibs=$(format_mibs "$fixture_bytes" "$gg_count_default_median")
+    rg_count_mibs=$(format_mibs "$fixture_bytes" "$rg_count_median")
+    grep_count_mibs=$(format_mibs "$fixture_bytes" "$grep_count_median")
+    gg_count_single_regex_mibs=$(format_mibs "$fixture_bytes" "$gg_count_single_regex_median")
+    gg_count_parallel_regex_mibs=$(format_mibs "$fixture_bytes" "$gg_count_parallel_regex_median")
+    gg_count_default_regex_mibs=$(format_mibs "$fixture_bytes" "$gg_count_default_regex_median")
+    rg_count_regex_mibs=$(format_mibs "$fixture_bytes" "$rg_count_regex_median")
+    grep_count_regex_mibs=$(format_mibs "$fixture_bytes" "$grep_count_regex_median")
+    gg_fixed_count_slowdown=$(ratio "$gg_count_parallel_median" "$gg_parallel_median")
+    gg_regex_count_slowdown=$(ratio "$gg_count_parallel_regex_median" "$gg_parallel_regex_median")
+fi
 gg_fixed_speedup=$(ratio "$gg_single_median" "$gg_parallel_median")
 gg_fixed_default_vs_parallel=$(ratio "$gg_default_median" "$gg_parallel_median")
 gg_fixed_vs_rg=$(ratio "$gg_parallel_median" "$rg_median")
@@ -459,6 +614,7 @@ emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY line
 false-prefix \`nxxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
 Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
+Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
 Binary handling mode: $binary_handling_description.
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
@@ -536,6 +692,54 @@ search, not every ripgrep feature. See README.md for the current compatibility
 differences.
 EOF
 
+if [[ "$COUNT_ONLY" == 1 ]]; then
+    cat >> "$REPORT" <<EOF
+
+## Count-only scan control
+
+Count-only fixed and regex output verified across tools. Count output was
+normalized to matching files so GNU grep's explicit zero counts do not create a
+parity difference when a file has no matches. Fixed and regex per-file totals
+matched the full-output line totals, and normalized count output was byte-identical
+across grip/gg, ripgrep, and GNU grep. Count-only is a separate per-file summary
+path, not a pure output-suppression control: grip/gg currently excludes Count
+from `simple_search_fast_path`, so it uses generic per-line matching here.
+
+| Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Count-only fixed: grip/gg -j1 | $gg_count_single_ms | $gg_count_single_range | $gg_count_single_mibs |
+| Count-only fixed: grip/gg -j$THREADS | $gg_count_parallel_ms | $gg_count_parallel_range | $gg_count_parallel_mibs |
+| Count-only fixed: grip/gg default (-j$DEFAULT_THREADS) | $gg_count_default_ms | $gg_count_default_range | $gg_count_default_mibs |
+| Count-only fixed: rg | $rg_count_ms | $rg_count_range | $rg_count_mibs |
+| Count-only fixed: GNU grep | $grep_count_ms | $grep_count_range | $grep_count_mibs |
+| Count-only regex: grip/gg -j1 | $gg_count_single_regex_ms | $gg_count_single_regex_range | $gg_count_single_regex_mibs |
+| Count-only regex: grip/gg -j$THREADS | $gg_count_parallel_regex_ms | $gg_count_parallel_regex_range | $gg_count_parallel_regex_mibs |
+| Count-only regex: grip/gg default (-j$DEFAULT_THREADS) | $gg_count_default_regex_ms | $gg_count_default_regex_range | $gg_count_default_regex_mibs |
+| Count-only regex: rg | $rg_count_regex_ms | $rg_count_regex_range | $rg_count_regex_mibs |
+| Count-only regex: GNU grep | $grep_count_regex_ms | $grep_count_regex_range | $grep_count_regex_mibs |
+
+Compared with full line output, grip/gg -j$THREADS count-only fixed and regex
+took $gg_fixed_count_slowdown and $gg_regex_count_slowdown times as long. The
+counts still include per-file aggregation and compact count output work.
+
+Raw count-only fixed samples in nanoseconds (run order):
+
+- grip/gg -j1: $(samples "$TASK_TMP/gg_count_single.times")
+- grip/gg -j$THREADS: $(samples "$TASK_TMP/gg_count_parallel.times")
+- grip/gg default: $(samples "$TASK_TMP/gg_count_default.times")
+- rg: $(samples "$TASK_TMP/rg_count.times")
+- grep: $(samples "$TASK_TMP/grep_count.times")
+
+Raw count-only regex samples in nanoseconds (run order):
+
+- grip/gg -j1: $(samples "$TASK_TMP/gg_count_single_regex.times")
+- grip/gg -j$THREADS: $(samples "$TASK_TMP/gg_count_parallel_regex.times")
+- grip/gg default: $(samples "$TASK_TMP/gg_count_default_regex.times")
+- rg: $(samples "$TASK_TMP/rg_count_regex.times")
+- grep: $(samples "$TASK_TMP/grep_count_regex.times")
+EOF
+fi
+
 if [[ -s "$TASK_TMP/historical-report-sections.md" ]]; then
     printf '\n' >> "$REPORT"
     cat "$TASK_TMP/historical-report-sections.md" >> "$REPORT"
@@ -552,3 +756,9 @@ printf 'Regex medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, g
     "$gg_single_regex_ms" "$THREADS" "$gg_parallel_regex_ms" "$gg_default_regex_ms" "$rg_regex_ms" "$grep_regex_ms"
 printf 'Context medians: grip/gg -j1 %s ms, -j%s %s ms, rg %s ms, grep %s ms\n' \
     "$gg_context_single_ms" "$THREADS" "$gg_context_parallel_ms" "$rg_context_ms" "$grep_context_ms"
+if [[ "$COUNT_ONLY" == 1 ]]; then
+    printf 'Count-only fixed medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
+        "$gg_count_single_ms" "$THREADS" "$gg_count_parallel_ms" "$gg_count_default_ms" "$rg_count_ms" "$grep_count_ms"
+    printf 'Count-only regex medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
+        "$gg_count_single_regex_ms" "$THREADS" "$gg_count_parallel_regex_ms" "$gg_count_default_regex_ms" "$rg_count_regex_ms" "$grep_count_regex_ms"
+fi

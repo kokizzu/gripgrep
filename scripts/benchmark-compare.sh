@@ -14,8 +14,13 @@ BENCH_NEEDLE_EVERY=${BENCH_NEEDLE_EVERY:-101}
 BENCH_TARGET_EVERY=${BENCH_TARGET_EVERY:-251}
 BENCH_NEAR_PREFIX_EVERY=${BENCH_NEAR_PREFIX_EVERY:-0}
 BENCH_MMAP=${BENCH_MMAP:-0}
+BENCH_COUNT_ONLY=${BENCH_COUNT_ONLY:-0}
 [[ -z "$BENCH_RIPGREP_THREADS" || "$BENCH_RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid ripgrep benchmark thread count: %s\n' "$BENCH_RIPGREP_THREADS" >&2
+    exit 2
+}
+[[ "$BENCH_COUNT_ONLY" =~ ^[01]$ ]] || {
+    printf 'invalid count-only benchmark setting: %s\n' "$BENCH_COUNT_ONLY" >&2
     exit 2
 }
 RG_COMMAND=(rg)
@@ -130,12 +135,12 @@ run_benchmark() {
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
         BENCH_NEAR_PREFIX_EVERY="$BENCH_NEAR_PREFIX_EVERY" \
-        BENCH_MMAP="$BENCH_MMAP" \
+        BENCH_MMAP="$BENCH_MMAP" BENCH_COUNT_ONLY="$BENCH_COUNT_ONLY" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
     fi
-    sed -n '/Fixed, regex, and context output verified/p; /Fixed medians:/p; /Regex medians:/p; /Context medians:/p' "$log"
+    sed -n '/Fixed, regex, and context output verified/p; /Fixed medians:/p; /Regex medians:/p; /Context medians:/p; /Count-only fixed medians:/p; /Count-only regex medians:/p' "$log"
 }
 
 report_value() {
@@ -167,6 +172,12 @@ for round in 1 2 3; do
     current_regex[$round]=$(report_value "$current_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
     baseline_context[$round]=$(report_value "$baseline_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
     current_context[$round]=$(report_value "$current_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
+    if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
+        baseline_count_fixed[$round]=$(report_value "$baseline_report" "Count-only fixed: grip/gg -j$BENCH_THREADS" 3)
+        current_count_fixed[$round]=$(report_value "$current_report" "Count-only fixed: grip/gg -j$BENCH_THREADS" 3)
+        baseline_count_regex[$round]=$(report_value "$baseline_report" "Count-only regex: grip/gg -j$BENCH_THREADS" 3)
+        current_count_regex[$round]=$(report_value "$current_report" "Count-only regex: grip/gg -j$BENCH_THREADS" 3)
+    fi
     for value in "${baseline_fixed[$round]}" "${current_fixed[$round]}" \
         "${baseline_regex[$round]}" "${current_regex[$round]}" \
         "${baseline_context[$round]}" "${current_context[$round]}"; do
@@ -175,6 +186,15 @@ for round in 1 2 3; do
             exit 2
         }
     done
+    if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
+        for value in "${baseline_count_fixed[$round]}" "${current_count_fixed[$round]}" \
+            "${baseline_count_regex[$round]}" "${current_count_regex[$round]}"; do
+            [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] || {
+                printf 'could not parse count-only benchmark result in round %s\n' "$round" >&2
+                exit 2
+            }
+        done
+    fi
 done
 
 mkdir -p "$(dirname "$REPORT")"
@@ -191,6 +211,16 @@ regex_delta_pct=$(awk -v baseline="$baseline_regex_median" -v current="$current_
     'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
 context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$current_context_median" \
     'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
+    baseline_count_fixed_median=$(median_of_three "${baseline_count_fixed[1]}" "${baseline_count_fixed[2]}" "${baseline_count_fixed[3]}")
+    current_count_fixed_median=$(median_of_three "${current_count_fixed[1]}" "${current_count_fixed[2]}" "${current_count_fixed[3]}")
+    baseline_count_regex_median=$(median_of_three "${baseline_count_regex[1]}" "${baseline_count_regex[2]}" "${baseline_count_regex[3]}")
+    current_count_regex_median=$(median_of_three "${current_count_regex[1]}" "${current_count_regex[2]}" "${current_count_regex[3]}")
+    count_fixed_delta_pct=$(awk -v baseline="$baseline_count_fixed_median" -v current="$current_count_fixed_median" \
+        'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+    count_regex_delta_pct=$(awk -v baseline="$baseline_count_regex_median" -v current="$current_count_regex_median" \
+        'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+fi
 
 {
     printf '\n## Comparison with earlier Goose build\n\n'
@@ -226,6 +256,22 @@ context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$curr
     printf 'or binary-input performance.\n'
 } >> "$REPORT"
 
+if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
+    {
+        printf '\n## Count-only source comparison\n\n'
+        printf 'Count-only per-file totals were checked against the full-output line totals and normalized outputs were byte-identical before timing. Each cell is a seven-sample warm-cache median in milliseconds.\n\n'
+        printf '| Round | Baseline fixed | Current fixed | Change | Baseline regex | Current regex | Change |\n'
+        printf '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n'
+        for round in 1 2 3; do
+            awk -v round="$round" -v bf="${baseline_count_fixed[$round]}" -v cf="${current_count_fixed[$round]}" \
+                -v br="${baseline_count_regex[$round]}" -v cr="${current_count_regex[$round]}" \
+                'BEGIN { printf "| %s | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", round, bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100 }'
+        done
+        printf '\nMedian-of-round changes were %s fixed and %s regex; positive values are slower.\n' \
+            "$count_fixed_delta_pct" "$count_regex_delta_pct"
+    } >> "$REPORT"
+fi
+
 {
     printf '\n## Ignore-walk comparison\n\n'
     printf 'The generated Git repository has %s ignored `.tmp` files and %s visible `.txt` files under `data/deep`. ' \
@@ -255,6 +301,14 @@ printf '  regex: baseline %s / %s / %s; current %s / %s / %s\n' \
 printf '  context: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_context[1]}" "${baseline_context[2]}" "${baseline_context[3]}" \
     "${current_context[1]}" "${current_context[2]}" "${current_context[3]}"
+if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
+    printf '  count-only fixed: baseline %s / %s / %s; current %s / %s / %s (%s)\n' \
+        "${baseline_count_fixed[1]}" "${baseline_count_fixed[2]}" "${baseline_count_fixed[3]}" \
+        "${current_count_fixed[1]}" "${current_count_fixed[2]}" "${current_count_fixed[3]}" "$count_fixed_delta_pct"
+    printf '  count-only regex: baseline %s / %s / %s; current %s / %s / %s (%s)\n' \
+        "${baseline_count_regex[1]}" "${baseline_count_regex[2]}" "${baseline_count_regex[3]}" \
+        "${current_count_regex[1]}" "${current_count_regex[2]}" "${current_count_regex[3]}" "$count_regex_delta_pct"
+fi
 printf '  ignore walk: Goose baseline %s ms; working tree %s ms (%s); rg %s ms\n' \
     "$baseline_ignore_ms" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
 printf 'Benchmark report written to %s\n' "$REPORT"

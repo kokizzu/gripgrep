@@ -15,6 +15,7 @@ help:
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINES=5  Compare multi-line context throughput'
 	@printf '%s\n' '  make benchmark BENCH_MMAP=1  Compare explicit mmap-mode search throughput'
 	@printf '%s\n' '  make benchmark BENCH_TEXT=1  Compare text-mode throughput with binary detection disabled'
+	@printf '%s\n' '  make benchmark BENCH_COUNT_ONLY=1  Add count-only fixed/regex runs to separate scanning from per-match output cost'
 	@printf '%s\n' '  make benchmark-compare-pinned BENCH_CPUS=0-7  Compare baseline and working tree with all benchmark processes pinned to the same CPUs'
 	@printf '%s\n' '  make benchmark-compare-native-pinned BENCH_CPUS=0-7  Compare a native-target GCC build with the default GCC build'
 	@printf '%s\n' '  make benchmark-inline-level-pinned BENCH_INLINE_LEVEL=1 BENCH_CPUS=0-7 BENCH_REPORT=/absolute/report.md  Compare a supplied Goose inlining level with the default build'
