@@ -629,3 +629,16 @@ changed by -3.6%, but that isolated result does not improve search throughput.
 LTO left all three search modes slower than ripgrep and GNU grep and was
 rejected as a general throughput fix. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gcc-lto-equal1-20261220.md`.
+
+## Native GCC `-O3` trial (rejected)
+
+A candidate built with GCC `-O3 -march=native -mtune=native` was compared with
+the default GCC build of the same Goose source. Three paired rounds used 24
+files × 25,000 rows and one worker. Fixed, regex, and context outputs matched
+the baseline, ripgrep, and GNU grep byte-for-byte. The median of round medians
+changed fixed search from 9.568 to 9.754 ms (+1.9%), regex from 9.894 to
+10.056 ms (+1.6%), and line-numbered context from 14.159 to 14.451 ms (+2.1%).
+Ignore walking changed by -7.9%, but this did not improve search modes. The
+candidate remained slower than ripgrep and GNU grep across all three search
+modes and was rejected. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-native-o3-equal1-20261220.md`.
