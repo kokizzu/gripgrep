@@ -616,3 +616,16 @@ from 9.175 to 15.323 ms (+66.9%) and line-numbered context from 14.251 to
 20.812 ms (+46.0%). Regex changed from 10.207 to 10.412 ms (+2.0%) as a
 control. The generic path was removed; the SIMD-backed candidate scan remains.
 Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-find-sparse-24files-20261220.md`.
+
+## GCC link-time optimization trial (rejected)
+
+A separate GCC `-flto` build was compared with the same Goose source built with
+the default compiler settings. Three paired rounds used 24 files × 25,000 rows
+and one search worker. Fixed, regex, and context output matched the baseline,
+ripgrep, and GNU grep byte-for-byte. The median of round medians changed fixed
+search from 9.086 to 9.247 ms (+1.8%), regex from 9.485 to 9.380 ms (-1.1%),
+and line-numbered context from 13.757 to 14.110 ms (+2.6%). Ignore walking
+changed by -3.6%, but that isolated result does not improve search throughput.
+LTO left all three search modes slower than ripgrep and GNU grep and was
+rejected as a general throughput fix. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gcc-lto-equal1-20261220.md`.
