@@ -915,3 +915,19 @@ Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-last-pair-120mb-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-last-pair-dense-120mb-equal4-20261221.md`.
+
+## Parallel output flush guard (rejected)
+
+A candidate skipped `flush_output` calls from `print_plain_search_line` while
+inside parallel workers, where the helper immediately returns. A new parallel
+fixture writes more than the 64 KiB flush threshold per file and compares
+single-worker and four-worker output with ripgrep. `make test-parallel-search`
+and `make format-check` passed with the candidate.
+
+Against `da89376`, three pinned dense 120 MiB rounds changed median-of-round
+medians from 26.168 to 26.527 ms for fixed search (+1.4%), from 28.784 to
+29.143 ms for regex (+1.2%), and from 66.525 to 67.516 ms for context (+1.5%).
+All search controls moved similarly, and ignore walking changed -0.5%; the
+candidate has no attributable gain and was removed. The large-output parity
+fixture remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-worker-flush-guard-dense-120mb-equal4-20261221.md`.

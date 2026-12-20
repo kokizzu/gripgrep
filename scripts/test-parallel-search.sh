@@ -37,6 +37,11 @@ mkdir -p "$TASK_TMP/queue-fixture"
 for ((index = 1; index <= 96; index++)); do
     printf 'hit file-%03d\nmiss\n' "$index" > "$TASK_TMP/queue-fixture/file-$index.txt"
 done
+mkdir -p "$TASK_TMP/flush-fixture"
+for ((index = 1; index <= 4; index++)); do
+    awk -v file="$index" 'BEGIN { for (i = 1; i <= 5000; i++) printf "hit file-%d row-%05d\n", file, i }' \
+        > "$TASK_TMP/flush-fixture/file-$index.txt"
+done
 mkdir -p "$TASK_TMP/large-auto-fixture"
 for ((index = 1; index <= 4; index++)); do
     awk 'BEGIN { print "hit auto"; for (i = 1; i <= 140000; i++) print "miss auto" }' \
@@ -179,5 +184,17 @@ rg -q '^96 matches$' "$TASK_TMP/queue-stats"
 rg -q '^96 matched lines$' "$TASK_TMP/queue-stats"
 rg -q '^96 files contained matches$' "$TASK_TMP/queue-stats"
 rg -q '^96 files searched$' "$TASK_TMP/queue-stats"
+
+(
+    cd "$TASK_TMP/flush-fixture"
+    rg --no-heading -n hit . > "$TASK_TMP/flush-expected"
+    RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n hit . > "$TASK_TMP/flush-single"
+    RIPGREP_THREADS=4 "$BIN" --threads 4 --no-heading -n hit . > "$TASK_TMP/flush-parallel"
+)
+LC_ALL=C sort "$TASK_TMP/flush-expected" > "$TASK_TMP/flush-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/flush-single" > "$TASK_TMP/flush-single.sorted"
+LC_ALL=C sort "$TASK_TMP/flush-parallel" > "$TASK_TMP/flush-parallel.sorted"
+diff -u "$TASK_TMP/flush-expected.sorted" "$TASK_TMP/flush-single.sorted"
+diff -u "$TASK_TMP/flush-expected.sorted" "$TASK_TMP/flush-parallel.sorted"
 
 printf 'parallel search regression passed\n'
