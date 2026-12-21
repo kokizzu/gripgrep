@@ -1276,3 +1276,26 @@ Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-nomatch-repeat-120mb-equal3-20261221.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-sparse-120mb-equal3-20261221.md`.
+
+## AVX2 regex prefix candidate scan (rejected)
+
+A runtime-dispatched AVX2 scan searched the regex compiler's one- or two-byte
+prefix sets before calling the existing Goose regex matcher. Internal coverage
+checked empty and inverted sets, vector tails, false prefix candidates, and a
+real match after a false candidate. `make test-internals`,
+`make test-search-chunk-boundary`, and `make format-check` passed, and both
+benchmark runs verified fixed, regex, and context output byte-for-byte against
+the baseline, ripgrep, and GNU grep.
+
+On two pinned three-round no-match runs against `84f12f9`, the regex
+median-of-round-medians improved by 8.7% and 2.5%. The repeat had mixed paired
+rounds (-2.4%, +6.1%, -2.5%) while the untouched fixed/context controls and
+ignore-walk result also moved. On the sparse-hit corpus, the regex median moved
+by -4.3%, but the paired rounds were -9.3%, +1.2%, and +4.2%, so two of three
+rounds were slower. Fixed and context controls shifted as well. The source
+candidate was removed because these results do not establish a repeatable
+regex gain without a common-case regression. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefix-avx2-nomatch-120mb-equal3-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefix-avx2-nomatch-repeat-120mb-equal3-20261221.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefix-avx2-sparse-120mb-equal3-20261221.md`.
