@@ -1277,6 +1277,24 @@ Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-sparse-120mb-equal3-20261221.md`.
 
+## AVX2 Goose regex-module prefilter replacement (rejected)
+
+A local copy of the Goose v2026.5 regex module routed its `find_any` and
+`find_pair` prefilters through an AVX2 C helper for byte sets the helper could
+represent, falling back to the original runtime for short inputs, complex sets,
+and CPUs without AVX2. Internal byte-set parity, the full internal suite,
+fixed/regex chunk-boundary parity, and format checks passed.
+
+Against `7cfaaaf`, three pinned rounds on the 24-file / 125 MB no-match corpus
+verified byte-identical output across the baseline, working tree, ripgrep, and
+GNU grep. Median-of-round-medians changed fixed search from 22.260 to 21.598 ms
+(-3.0%), regex from 23.753 to 24.887 ms (+4.8%), and line-numbered `-C 1`
+context from 21.275 to 21.833 ms (+2.6%). The regex candidate was slower in two
+of three paired rounds (+4.8%, -12.2%, and +4.7%); ignore walking changed +3.0%.
+The no-match result does not justify the copied module and AVX2 path, so the
+candidate was removed without spending another full run on sparse hits. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-avx2-byteset-nomatch-120mb-equal3-20261221.md`.
+
 ## AVX2 regex prefix candidate scan (rejected)
 
 A runtime-dispatched AVX2 scan searched the regex compiler's one- or two-byte
