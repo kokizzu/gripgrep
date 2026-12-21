@@ -15009,11 +15009,11 @@ fn goose_symlink_loop_ancestor(
 
 fn goose_list_dir(path: const u8[:], output: u8[>..]&) -> i32 {
     var entry_kinds: u8[>..] = [];
-    return goose_list_dir_with_kinds(path, output, entry_kinds);
+    return goose_list_dir_with_kinds(path, output, entry_kinds, true);
 }
 
 fn goose_list_dir_with_kinds(
-    path: const u8[:], output: u8[>..]&, entry_kinds: u8[>..]&,
+    path: const u8[:], output: u8[>..]&, entry_kinds: u8[>..]&, sort_names: bool,
 ) -> i32 {
     if path.len <= 0 || path.len >= 4096 { return 0; }
     var native_path: u8[4096] = [0; 4096];
@@ -15074,7 +15074,7 @@ fn goose_list_dir_with_kinds(
     gripgrep_os_close_directory(directory_fd);
     if !success { return 0; }
 
-    directory_names_heap_sort(entries, name_data);
+    if sort_names { directory_names_heap_sort(entries, name_data); }
     for entry in entries {
         output.append(name_data[entry.Start..entry.Start + entry.Length]);
         output.push(0);
@@ -18908,7 +18908,8 @@ fn main() {
             if !options.NoIgnoreFiles { load_directory_ignores(path, no_require_git_enabled, state); }
             var names:       u8[>..] = [];
             var entry_kinds: u8[>..] = [];
-            if goose_list_dir_with_kinds(path, names, entry_kinds) == 0 {
+            let sort_directory_names = !options.SortPaths || options.SortKind != SORT_KIND_PATH;
+            if goose_list_dir_with_kinds(path, names, entry_kinds, sort_directory_names) == 0 {
                 report_io_error(str("cannot list ", path));
                 state.HadError = true;
                 continue;

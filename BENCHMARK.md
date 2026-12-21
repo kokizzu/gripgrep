@@ -1137,3 +1137,24 @@ slower in every round. Regex, which does not use the fixed matcher, changed
 -1.5% as a control, and ignore walking changed +3.2%. The sampled Horspool
 selection was removed; the existing SIMD pair scan remains. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-bmh-adaptive-sparse-120mb-equal4-20261221.md`.
+
+## Skip redundant per-directory sorting for path-sorted output
+
+When `--sort path` or `--sortr path` is requested, the walker now skips sorting
+each directory's entries before the complete discovered path list is sorted.
+Other sort modes and unsorted traversal retain their per-directory ordering.
+Ascending and reverse path-sort output still matches ripgrep byte-for-byte,
+including names with control and non-ASCII bytes.
+
+Two pinned comparisons used 5,000 ignored `.tmp` files and 5,000 visible
+`.txt` files under one directory, one warm-up, and seven alternating samples.
+The optimized walker was faster in both runs: 17.241 to 15.052 ms (-12.7%),
+then 17.220 to 15.666 ms (-9.0%). Ripgrep measured 21.411 and 21.349 ms;
+the optimized grip/gg run was 29.7% and 26.6% faster on this sorted ignore-walk
+fixture. Fixed, regex, and context output parity also passed. Their control
+timings moved by a few percent and are not attributed to the walker change.
+This result covers sorted output for the measured directory shape, not every
+filesystem or traversal mode. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-sortpath-skip-directory-sort-pinned-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-sortpath-skip-directory-sort-repeat-pinned-20261221.md`.

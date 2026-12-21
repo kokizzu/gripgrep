@@ -44,6 +44,16 @@ if ! cmp -s "$TASK_TMP/rg" "$TASK_TMP/gg"; then
     exit 1
 fi
 
+run_isolated_rg --sortr path --null --files "$dirent_tree" > "$TASK_TMP/rg-reverse"
+run_isolated_gg --sortr path --null --files "$dirent_tree" > "$TASK_TMP/gg-reverse"
+if ! cmp -s "$TASK_TMP/rg-reverse" "$TASK_TMP/gg-reverse"; then
+    printf '%s\n' 'rg reverse-sorted directory entries:' >&2
+    while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/rg-reverse"
+    printf '%s\n' 'gg reverse-sorted directory entries:' >&2
+    while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/gg-reverse"
+    exit 1
+fi
+
 rg_follow_status=0
 run_isolated_rg --follow --sort path --null --files "$dirent_tree" \
     > "$TASK_TMP/rg-follow" 2> "$TASK_TMP/rg-follow.err" || rg_follow_status=$?
