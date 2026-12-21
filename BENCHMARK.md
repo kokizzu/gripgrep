@@ -1295,6 +1295,22 @@ The no-match result does not justify the copied module and AVX2 path, so the
 candidate was removed without spending another full run on sparse hits. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-avx2-byteset-nomatch-120mb-equal3-20261221.md`.
 
+## One-line before-context plain-printer rerun (rejected)
+
+The existing one-line before-context characterization passed before and during
+a repeat of the plain-printer dispatch on a 24-file / 125 MB corpus with a
+match every other line. The full internal suite, format checks, and fixed,
+regex, and context output parity passed across the baseline, working tree,
+ripgrep, and GNU grep.
+
+Against `1ac9d6e`, three pinned four-worker rounds changed median-of-round
+medians from 188.251 to 191.701 ms for line-numbered `-C 1` context (+1.8%
+slower). The paired context changes were -0.1%, +18.5%, and +0.5%; fixed and
+regex controls changed +4.4% and +1.0%, and ignore walking changed +6.5%. The
+context path did not improve repeatably and the second round moved broadly, so
+the shortcut was removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-fastpath-dense-120mb-equal4-rerun-20261221.md`.
+
 ## AVX2 regex prefix candidate scan (rejected)
 
 A runtime-dispatched AVX2 scan searched the regex compiler's one- or two-byte
