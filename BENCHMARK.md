@@ -1019,3 +1019,22 @@ All search controls moved similarly, and ignore walking changed -0.5%; the
 candidate has no attributable gain and was removed. The large-output parity
 fixture remains. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-worker-flush-guard-dense-120mb-equal4-20261221.md`.
+
+## Two-word context byte-count unroll (rejected)
+
+The context profile on the sparse-hit corpus still attributed 63.2% of sampled
+CPU to `count_byte_wordwise`. A candidate processed two 64-bit words per loop
+iteration while keeping the existing SWAR lane count. The internal byte-count
+suite, including all byte targets and arbitrary slice boundaries, passed, as
+did `make format-check` and `git diff --check`.
+
+Against `5bf900c`, three paired rounds on the same 120 MiB sparse-hit corpus
+changed median-of-round medians from 22.326 to 22.643 ms for fixed search
+(+1.4%), from 23.750 to 24.187 ms for regex (+1.8%), and from 32.901 to
+32.814 ms for line-numbered `-C 1` context (-0.3%). Ignore walking changed
+-4.6%, so the small context shift is not an attributable improvement. The
+unroll was removed. The comparison also shows the remaining broad gap on this
+workload: current grip/gg is 1.44x, 1.30x, and 1.52x slower than ripgrep for
+fixed, regex, and context search respectively. The baseline comparison report
+with all samples is:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-wordwise-unroll2-sparse-120mb-equal4-20261221.md`.
