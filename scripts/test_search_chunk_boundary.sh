@@ -67,6 +67,17 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-count-buffered.out" "$TASK_TMP/gg-count.out"
 done
 
+# A no-match regex chunk can be skipped only if the line and byte counters
+# remain exact when a match appears in a later reader chunk.
+regex_no_match_prefix="$TASK_TMP/regex-no-match-prefix.txt"
+awk 'BEGIN { for (i = 0; i < 200000; i++) print "no-match"; print "needle"; }' \
+    > "$regex_no_match_prefix"
+rg --no-heading --no-filename --line-number --byte-offset -- needle \
+    "$regex_no_match_prefix" > "$TASK_TMP/rg-regex-no-match-prefix.out"
+"$binary" --no-heading --no-filename --line-number --byte-offset -- needle \
+    "$regex_no_match_prefix" > "$TASK_TMP/gg-regex-no-match-prefix.out"
+diff -u "$TASK_TMP/rg-regex-no-match-prefix.out" "$TASK_TMP/gg-regex-no-match-prefix.out"
+
 # Fixed pair scanning must verify the whole literal when its first and last
 # bytes match at the right gap but the bytes between them differ.
 pair_gap_fixture="$TASK_TMP/fixed-pair-gap.txt"

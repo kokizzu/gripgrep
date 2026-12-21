@@ -1609,3 +1609,25 @@ detection. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-adaptive-density-sparse-120mb-equal4-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-adaptive-density-dense-120mb-equal4-20261222.md`.
+
+## Regex no-match chunk line counting (rejected)
+
+A test-first characterization adds more than one input chunk of nonmatching
+regex lines followed by a match, and checks both its line number and byte
+offset against ripgrep. A candidate shortcut used the existing SIMD byte
+counter to advance through a complete chunk after the chunk-wide regex scan
+found no match, retaining any incomplete final line. The boundary suite passed
+before and after the candidate; paired runs verified exact output parity.
+
+The no-match comparison changed the fixed/regex/context median-of-round
+medians from 22.847/25.408/22.083 ms to 21.813/24.417/21.942 ms (-4.5%/-3.9%/
+-0.6%). On a one-hit-per-million-lines corpus, the first run changed those
+medians from 20.823/24.106/22.314 ms to 20.587/22.845/19.801 ms (-1.1%/-5.2%/
+-11.3%). A repeat changed them from 19.198/21.582/20.950 ms to 20.977/23.721/
+20.087 ms (+9.3%/+9.9%/-4.1%). The large cross-run and control variation does
+not establish a repeatable regex gain, so the shortcut was removed and the
+line/offset characterization remains. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-no-match-chunk-skip-120mb-equal4-20261222.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-one-hit-chunk-skip-120mb-equal4-20261222.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-one-hit-chunk-skip-120mb-equal4-20261222-run2.md`.
