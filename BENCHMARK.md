@@ -1120,3 +1120,20 @@ existing profile still points to the shared `gs_scan_pair` path for fixed and
 regex and to context byte counting for context. This is one warm-cache,
 single-host workload, not a general scaling result. Full samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-sparse-120mb-20261221.md`.
+
+## Adaptive Horspool selection (rejected)
+
+A test-first candidate sampled the first 128 bytes of each search slice and
+chose the existing Horspool matcher when the average skip was at least three
+quarters of the pattern length; otherwise it kept the SIMD pair scan. Internal
+strategy and match-position tests, format checks, and fixed/regex chunk-boundary
+parity passed.
+
+Against `943972f`, three paired four-worker rounds on the 24-file / 124.9 MB
+sparse-hit corpus verified identical output, but the median of round medians
+regressed fixed search from 21.724 to 40.256 ms (+85.3%) and line-numbered
+`-C 1` context from 33.290 to 54.045 ms (+62.3%). Fixed and context were
+slower in every round. Regex, which does not use the fixed matcher, changed
+-1.5% as a control, and ignore walking changed +3.2%. The sampled Horspool
+selection was removed; the existing SIMD pair scan remains. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-bmh-adaptive-sparse-120mb-equal4-20261221.md`.
