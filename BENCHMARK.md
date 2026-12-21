@@ -397,6 +397,16 @@ below. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-4-no-match-120mb-20261220.md`.
 
+A pinned follow-up on the 24-file, 125 MB no-match workload measured eight
+workers against the automatic four-worker mode. Fixed search medians were
+28.021 ms at `-j8` and 24.614 ms at default `-j4` (+13.8%); regex was
+28.737 ms and 26.439 ms (+8.7%). Their sample ranges overlap, so treat these
+as directional evidence against raising the automatic cap, not a universal
+worker-count result. The run measured context at `-j8` (26.875 ms) but did not
+include a same-run `-j4` context row. No worker-count source change was made.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads-8-nomatch-120mb-equal8-20261221.md`.
+
 ## Chunk-level context candidate scan
 
 The plain fixed-string and eligible default-regex context path now finds match
