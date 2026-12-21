@@ -3499,7 +3499,11 @@ fn test_fused_pair_nul_scan() {
                 if !check_fused_pair_nul(sample, 'n', distance, 'l') {
                     fail_line_test(ID, "AVX2 pair/NUL scan was unexpectedly unavailable after the probe");
                 }
-                for nul_position in [0, 15, 16, 31, 32, length - 1] {
+                for nul_position in [
+                    0, 15, 16, 31, 32, 63, 64, 95, 96, 127, 128, 191, 192, 255,
+                    length - 1,
+                ] {
+                    if nul_position >= length { continue; }
                     var binary = copy(sample);
                     binary[nul_position] = 0;
                     if !check_fused_pair_nul(binary, 'n', distance, 'l') {

@@ -1299,3 +1299,23 @@ regex gain without a common-case regression. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefix-avx2-nomatch-repeat-120mb-equal3-20261221.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefix-avx2-sparse-120mb-equal3-20261221.md`.
+
+## 64-byte fused scan unroll (rejected)
+
+A test-first experiment unrolled the fused AVX2 fixed-pair/NUL scan from one
+32-byte vector to two vectors per iteration. Expanded NUL-offset coverage at
+the 32-byte and 64-byte boundaries passed in `make test-internals`, as did
+`make test-search-chunk-boundary`; `make format-check` passed. The full CLI
+comparison verified byte-identical fixed, regex, and context output on a
+24-file / 125 MB no-match corpus.
+
+Three paired rounds against `84f12f9` measured fixed search at a median-of-round
+medians of 23.284 ms baseline and 23.398 ms with the unroll (+0.5% slower),
+regex at 25.985 and 25.897 ms (-0.3%), and line-numbered `-C 1` context at
+22.188 and 24.086 ms (+8.6% slower). Fixed improved in two rounds and regressed
+in one; context improved only slightly in one round and regressed in two.
+Ignore walking also moved -6.7% as an unrelated control under host load, so it
+does not establish a traversal improvement. The unroll was removed; the
+published one-vector loop remains. The expanded boundary characterization is
+kept. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll64-nomatch-120mb-equal3-20261221.md`.
