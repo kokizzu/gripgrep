@@ -619,6 +619,18 @@ unchanged control, moved by +0.4%. The single-byte candidate was removed; the
 rare-pair scanner remains. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-single-byte-nomatch-120mb-equal4-20261221.md`.
 
+### `find_any` rare-byte scan (rejected)
+
+The generic substring `find` trial above was followed by a distinct
+memchr-backed `find_any` scan for the selected rare first byte, with the
+second pair byte checked at each candidate. Internal tests and fixed/regex
+chunk-boundary parity passed. On the same 125 MB no-match corpus, three paired
+four-worker rounds passed output parity but each round was slower in fixed,
+regex, and context modes. Median-of-round-median changes were +5.9% fixed,
++4.1% regex, and +3.4% context. The `find_any` candidate was removed; the
+two-byte `find_pair` prefilter remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-find-any-pair-nomatch-120mb-equal4-20261221.md`.
+
 ### Popcount reduction for context delimiter counting (rejected)
 
 The no-match context profile on `bd79d79` attributed 68.8% of sampled CPU to
