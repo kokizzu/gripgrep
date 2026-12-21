@@ -528,6 +528,35 @@ fn test_fixed_first_byte_scan_heuristic() {
     print(str("FIXEDTEST ", ID, "\n"));
 }
 
+fn test_fixed_pair_scan_wide_input() {
+    const ID = "fixed_pair_scan_wide_input";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    prepare_fixed_search_tables(options);
+    var wide_text: u8[80] = [0; 80];
+    for index in 80 { wide_text[index] = 'x'; }
+    wide_text[8] = 'd';
+    wide_text[9] = 'l';
+    for index in options.Pattern.len { wide_text[50 + index] = options.Pattern[index]; }
+    if fixed_find_case_sensitive(wide_text, 0, options.Pattern,
+        options.FixedFirstByteSet, options.FixedSecondByteSet,
+        options.FixedPairFirstIndex, options.FixedPairSecondIndex) != 50 {
+        print(str("FIXEDTEST ", ID, ": wide pair scan mishandled a false pair before a match\n"));
+        exit(1);
+    }
+    var tail_text: u8[80] = [0; 80];
+    for index in 80 { tail_text[index] = 'x'; }
+    for index in options.Pattern.len { tail_text[66 + index] = options.Pattern[index]; }
+    if fixed_find_case_sensitive(tail_text, 0, options.Pattern,
+        options.FixedFirstByteSet, options.FixedSecondByteSet,
+        options.FixedPairFirstIndex, options.FixedPairSecondIndex) != 66 {
+        print(str("FIXEDTEST ", ID, ": wide pair scan missed a match near end of input\n"));
+        exit(1);
+    }
+    print(str("FIXEDTEST ", ID, "\n"));
+}
+
 fn test_linux_dirent_type_classification() {
     const ID = "walk::linux_dirent_type_classification";
     let unknown = decode_linux_dirent_type(LINUX_DIRENT_TYPE_UNKNOWN);
@@ -3733,6 +3762,7 @@ fn main() {
     test_single_before_context_uses_constant_metadata_space();
     test_sparse_context_tail_skip_preserves_multi_before_context();
     test_fixed_first_byte_scan_heuristic();
+    test_fixed_pair_scan_wide_input();
     test_linux_dirent_type_classification();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);
     test_glob_fixture();

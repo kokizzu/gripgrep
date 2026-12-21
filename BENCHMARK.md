@@ -1038,3 +1038,22 @@ workload: current grip/gg is 1.44x, 1.30x, and 1.52x slower than ripgrep for
 fixed, regex, and context search respectively. The baseline comparison report
 with all samples is:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-wordwise-unroll2-sparse-120mb-equal4-20261221.md`.
+
+## 32-lane fixed pair scan (rejected)
+
+A Goose `simd fn` candidate compared two rare pattern bytes across 32 candidate
+positions before verifying the full literal. Its wide-block false-pair and
+scalar-tail tests passed in the GCC and Clang-backed internal suites. The
+candidate replaced the existing Goose runtime pair scan, which already uses
+16-byte SSE2 blocks on this host.
+
+Against `0be9357`, three paired no-match rounds on 24 files / 6,000,000 lines /
+125,000,001 bytes changed median-of-round medians from 29.656 to 68.432 ms for
+fixed search (+130.8%), from 33.302 to 29.411 ms for regex (-11.7%), and from
+39.283 to 64.550 ms for line-numbered `-C 1` context (+64.3%). The regex change
+does not use the fixed scanner and is not attributed to it. All outputs matched
+byte-for-byte; ignore walking changed -6.0%, which is unrelated. The fixed and
+context regressions reject the candidate, so its implementation was removed.
+The wide-block regression test remains against the existing pair scanner.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-32lane-nomatch-120mb-20261221.md`.
