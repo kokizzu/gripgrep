@@ -276,6 +276,55 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-context-gap-buffered-$engine.out" "$TASK_TMP/gg-context-gap-$engine.out"
 done
 
+# A final raw chunk with no search candidates may skip line-count bookkeeping
+# once after-context is complete. Keep exact output and exit status when it has
+# an unmatched unterminated tail, and retain EOF matching for a final hit.
+context_final_unmatched="$TASK_TMP/context-final-unmatched.txt"
+awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123"; print "old"; print "last"; printf "pending-no-newline" }' \
+    > "$context_final_unmatched"
+context_final_hit="$TASK_TMP/context-final-hit.txt"
+awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123"; print "previous"; printf "needle-final" }' \
+    > "$context_final_hit"
+for engine in fixed regex; do
+    mode=()
+    pattern=needle
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    else
+        pattern='needle|target-[0-9]{2}'
+    fi
+    context_final_args=(--no-heading --line-number --before-context=1 --after-context=1 --max-columns 40)
+    if rg "${context_final_args[@]}" "${mode[@]}" -- "$pattern" "$context_final_unmatched" \
+        > "$TASK_TMP/rg-context-final-unmatched-$engine.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" "${context_final_args[@]}" "${mode[@]}" -- "$pattern" "$context_final_unmatched" \
+        > "$TASK_TMP/gg-context-final-unmatched-$engine.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$rg_status" -eq "$gg_status" ]] || {
+        printf 'final unmatched context %s status mismatch: rg=%s gg=%s\n' \
+            "$engine" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    diff -u "$TASK_TMP/rg-context-final-unmatched-$engine.out" \
+        "$TASK_TMP/gg-context-final-unmatched-$engine.out"
+
+    rg "${context_final_args[@]}" "${mode[@]}" -- "$pattern" "$context_final_hit" \
+        > "$TASK_TMP/rg-context-final-hit-$engine.out"
+    "$binary" "${context_final_args[@]}" "${mode[@]}" -- "$pattern" "$context_final_hit" \
+        > "$TASK_TMP/gg-context-final-hit-$engine.out"
+    "$binary" --line-buffered "${context_final_args[@]}" "${mode[@]}" \
+        -- "$pattern" "$context_final_hit" > "$TASK_TMP/gg-context-final-hit-buffered-$engine.out"
+    diff -u "$TASK_TMP/rg-context-final-hit-$engine.out" "$TASK_TMP/gg-context-final-hit-$engine.out"
+    diff -u "$TASK_TMP/gg-context-final-hit-buffered-$engine.out" \
+        "$TASK_TMP/gg-context-final-hit-$engine.out"
+done
+
 # Without line numbers or context, ordinary search only needs to visit matched
 # records. Keep these characterizations for the sparse-match path and its
 # buffered fallback, including one record split across the 1 MiB read edge.

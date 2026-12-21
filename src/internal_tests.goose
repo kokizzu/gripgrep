@@ -398,7 +398,7 @@ fn test_sparse_context_tail_skip_preserves_multi_before_context() {
     var next_offset: i64 = 0;
     let no_match_chunk = "first\nsecond\nthird\nfourth\nfifth\nsixth\n";
     skip_sparse_context_unmatched_tail(no_match_chunk, 0, line, next_line,
-        next_offset, options, context);
+        next_offset, options, context, false);
     if next_line != 7 || next_offset != 38
         || context.BeforeNumbers.len - context.BeforeNumberStart != 5
         || context.BeforeOffsets.len - context.BeforeNumberStart != 5 {
@@ -426,11 +426,11 @@ fn test_sparse_context_tail_skip_preserves_multi_before_context() {
     var partial_next_line: i64 = 1;
     var partial_next_offset: i64 = 0;
     skip_sparse_context_unmatched_tail("a\nb\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context);
+        partial_next_line, partial_next_offset, options, partial_context, false);
     skip_sparse_context_unmatched_tail("c\nd\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context);
+        partial_next_line, partial_next_offset, options, partial_context, false);
     skip_sparse_context_unmatched_tail("e\nf\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context);
+        partial_next_line, partial_next_offset, options, partial_context, false);
     if partial_next_line != 7 || partial_next_offset != 12
         || partial_context.BeforeNumbers.len - partial_context.BeforeNumberStart != 5
         || partial_context.BeforeOffsets.len - partial_context.BeforeNumberStart != 5 {
@@ -3481,6 +3481,39 @@ fn test_wordwise_byte_count() {
                 fail_line_test(ID, "dense repeated-byte count differed from scalar reference");
             }
         }
+    }
+    record_line_test(ID);
+}
+
+fn test_sparse_context_final_unmatched_tail() {
+    const ID = "context::final_unmatched_tail";
+    var options = SearchOptions { .. };
+    options.BeforeContext = 1;
+    options.LineNumber = true;
+    var context = ContextState { .. };
+    context.BeforeText = "prior";
+    context.BeforeOneNumber = 7;
+    context.BeforeOneOffset = 99;
+    var line: u8[>..] = [];
+    var next_line = 41;
+    var next_offset = 2048;
+    skip_sparse_context_unmatched_tail("old\nlast\npending", 0, line,
+        next_line, next_offset, options, context, true);
+    if next_line != 41 || next_offset != 2048 || line.len != 0
+        || context.BeforeText != "prior" || context.BeforeOneNumber != 7
+        || context.BeforeOneOffset != 99 {
+        fail_line_test(ID, "final unmatched chunk retained bytes or changed deferred metadata");
+    }
+
+    line = [];
+    next_line = 41;
+    next_offset = 2048;
+    skip_sparse_context_unmatched_tail("old\nlast\npending", 0, line,
+        next_line, next_offset, options, context, false);
+    if next_line != 43 || next_offset != 9 || line != "pending"
+        || context.BeforeText != "last" || context.BeforeOneNumber != 42
+        || context.BeforeOneOffset != 4 {
+        fail_line_test(ID, "non-final unmatched chunk lost exact line/context metadata");
     }
     record_line_test(ID);
 }

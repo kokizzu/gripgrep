@@ -157,6 +157,28 @@ time by about one-third on this workload; it remains roughly 2x ripgrep and
 
 ## Earlier performance follow-ups
 
+A final raw-file chunk now skips exact line-count and before-context metadata
+updates when the candidate scan found no match and pending after-context is
+complete. The optimization is limited to uncompressed raw input; a final tail
+with a candidate still reaches the EOF matcher. Internal tests and the
+chunk-boundary CLI suite passed fixed and regex comparisons with ripgrep,
+including final-tail matches and unmatched tails. Three paired rounds on
+24 files / 125 MB with no matches measured a context median of 30.031 ms versus
+32.193 ms against `070fb4a` (-6.7%); fixed changed -0.1% and regex +0.0%. With
+one match per file and a large unmatched final chunk, context changed +0.9%; fixed
+(-7.1%) and regex (-8.4%) also moved despite not using this code path. The
+paired results varied with
+background CPU load, and sample ranges overlap, so the no-match context result
+is a modest directional gain rather than a broadly repeatable speedup. After
+these runs, the final helper was simplified to return immediately instead of
+scanning backward to retain an unmatched tail; the reports therefore measure a
+more expensive intermediate candidate, and the exact final source still needs
+a quieter-host rerun. The change stays scoped to the final unmatched context
+chunk. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-no-match-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-one-hit-120mb-equal4-20261221.md`.
+
 An initial-read reuse candidate cached the first ordinary-file chunk for both
 encoding detection and search and reused one dynamic buffer for later chunks.
 It passed the focused chunk, byte-limit, UTF-16 BOM, and mmap parity checks, but

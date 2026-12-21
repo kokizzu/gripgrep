@@ -12806,8 +12806,13 @@ fn skip_sparse_context_prefix_to_candidate(
 
 fn skip_sparse_context_unmatched_tail(
     chunk:       const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
-    next_offset: i64&, options: const SearchOptions&, context: ContextState&,
+    next_offset: i64&, options: const SearchOptions&, context: ContextState&, final_chunk: bool,
 ) {
+    if final_chunk {
+        // The caller already scanned this suffix and found no candidate. With
+        // no later input, neither record counts nor an unmatched tail matter.
+        return;
+    }
     if options.BeforeContext > 1 {
         let terminator = record_terminator(options);
         var complete_end = chunk.len;
@@ -12959,10 +12964,11 @@ fn skip_sparse_context_unmatched_tail(
 }
 
 fn process_sparse_context_candidate_chunk(
-    path:         const u8[:], show_filename: bool, chunk: const u8[:],
-    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
-    options:      const SearchOptions&, expression: regex::Regex&,
-    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+    path:              const u8[:], show_filename: bool, chunk: const u8[:],
+    line:              u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:           const SearchOptions&, expression: regex::Regex&,
+    file_matches:      i64&, state: SearchState&, context: ContextState&,
+    final_input_chunk: bool, output: u8[>..]&,
 ) {
     var start = 0;
     if line.len > 0 {
@@ -12995,7 +13001,7 @@ fn process_sparse_context_candidate_chunk(
     while start < chunk.len {
         if candidates_enabled && candidate < 0 && next_line > context.AfterUntil {
             skip_sparse_context_unmatched_tail(chunk, start, line, next_line,
-                next_offset, options, context);
+                next_offset, options, context, final_input_chunk);
             return;
         }
         if candidates_enabled && candidate >= start
@@ -13068,10 +13074,11 @@ fn process_sparse_context_candidate_chunk(
 }
 
 fn process_chunk(
-    path:         const u8[:], show_filename: bool, chunk: const u8[:],
-    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
-    options:      const SearchOptions&, expression: regex::Regex&,
-    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+    path:              const u8[:], show_filename: bool, chunk: const u8[:],
+    line:              u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:           const SearchOptions&, expression: regex::Regex&,
+    file_matches:      i64&, state: SearchState&, context: ContextState&,
+    final_input_chunk: bool, output: u8[>..]&,
 ) {
     if sparse_candidate_scan_enabled(options) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
@@ -13080,7 +13087,8 @@ fn process_chunk(
     }
     if sparse_context_candidate_scan_enabled(options) {
         process_sparse_context_candidate_chunk(path, show_filename, chunk, line, next_line,
-            next_offset, options, expression, file_matches, state, context, output);
+            next_offset, options, expression, file_matches, state, context,
+            final_input_chunk, output);
         return;
     }
     if options.RegexChunkCandidateScan {
@@ -14195,16 +14203,21 @@ fn search_file(
     while true {
         var chunk: u8[>..] = [];
         var count = 0;
+        var final_input_chunk = false;
         if compressed_prefix_pending {
             compressed_prefix_pending = false;
             if compressed_prefix.len > encoding_skip { chunk.append(compressed_prefix[encoding_skip..]); }
             count = chunk.len;
         } else if options.MaxBytes < 0 {
             count = read_search_chunk(path, reader_handle, raw_offset, CHUNK_BYTES, chunk);
+            final_input_chunk = !reader_handle.Active && encoding_kind == ENCODING_RAW
+                && count >= 0 && count < CHUNK_BYTES;
         } else {
             let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
             if request_size == 0 { reached_end = true; break; }
             count = read_search_chunk(path, reader_handle, raw_offset, request_size, chunk);
+            final_input_chunk = !reader_handle.Active && encoding_kind == ENCODING_RAW
+                && count >= 0 && (count < request_size || raw_offset + count >= options.MaxBytes);
         }
         if count < 0 {
             gripgrep_decompress_close(reader_handle);
@@ -14233,7 +14246,7 @@ fn search_file(
         if relative_nul >= 0 {
             if options.Json {
                 process_chunk(path, show_filename, chunk[..relative_nul], line, next_line, next_offset,
-                    options, expression, file_matches, state, context, output);
+                    options, expression, file_matches, state, context, false, output);
                 if !context.Stopped && line.len > 0 {
                     process_line(path, show_filename, line, next_line, next_offset, false,
                         options, expression, file_matches, state, context, output);
@@ -14250,7 +14263,7 @@ fn search_file(
             let safe_bytes = max(0, detection_boundary - chunk_start);
             if safe_bytes > 0 {
                 process_chunk(path, show_filename, chunk[..safe_bytes], line, next_line, next_offset,
-                    options, expression, file_matches, state, context, output);
+                    options, expression, file_matches, state, context, false, output);
             }
             if context.Stopped || (max_count_reached(options, file_matches)
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
@@ -14273,7 +14286,7 @@ fn search_file(
             return;
         }
         process_chunk(path, show_filename, chunk, line, next_line, next_offset,
-            options, expression, file_matches, state, context, output);
+            options, expression, file_matches, state, context, final_input_chunk, output);
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }
@@ -14287,7 +14300,7 @@ fn search_file(
         }
         if final_chunk.len > 0 {
             process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
-                options, expression, file_matches, state, context, output);
+                options, expression, file_matches, state, context, false, output);
         }
     }
     finish_search_reader(path, reader_handle, state);
@@ -14427,7 +14440,7 @@ fn search_stdin(
             let safe_bytes = max(0, detection_boundary - input_offset);
             if safe_bytes > 0 {
                 process_chunk(path, show_filename, chunk[..safe_bytes], line, next_line, next_offset,
-                    options, expression, file_matches, state, context, output);
+                    options, expression, file_matches, state, context, false, output);
             }
             if context.Stopped || max_count_reached(options, file_matches)
                 && (options.AfterContext <= 0 || next_line > context.AfterUntil) { break; }
@@ -14438,7 +14451,7 @@ fn search_stdin(
             count_binary_chunk(chunk, line, file_matches, state.MatchCount, next_line, options, expression);
         } else {
             process_chunk(path, show_filename, chunk, line, next_line, next_offset,
-                options, expression, file_matches, state, context, output);
+                options, expression, file_matches, state, context, false, output);
         }
         input_offset += chunk.len;
         if context.Stopped { break; }
@@ -14458,7 +14471,7 @@ fn search_stdin(
                 count_binary_chunk(final_chunk, line, file_matches, state.MatchCount, next_line, options, expression);
             } else {
                 process_chunk(path, show_filename, final_chunk, line, next_line, next_offset,
-                    options, expression, file_matches, state, context, output);
+                    options, expression, file_matches, state, context, false, output);
             }
             input_offset += final_chunk.len;
         }
