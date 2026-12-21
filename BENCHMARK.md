@@ -1675,3 +1675,19 @@ GNU grep. Paired reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-workers-estimate-many-small-files-40mb-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-workers-estimate-small-files-12mb-20261222.md`.
+
+## Larger output flush threshold (rejected)
+
+A candidate raised `OUTPUT_FLUSH_BYTES` from 64 KiB to 256 KiB to reduce
+write calls for dense output. The pinned 24-file / 119 MB corpus matched 50%
+of lines. Fixed, regex, context, and count output matched byte-for-byte across
+the baseline, candidate, ripgrep, and GNU grep.
+
+Against `cb6fe29`, three paired four-worker rounds changed the median-of-round
+medians by +1.6% fixed, -0.8% regex, and +0.8% context; count-only fixed and
+regex changed -2.9% and -1.1%. The four-worker paths do not use this flush
+threshold. Single-worker medians changed -2.9% fixed, -2.2% regex, and -2.3%
+context, but paired deltas reversed across rounds. Count-only controls moved
+despite not using the threshold, indicating enough run variation to make the
+small single-worker shifts inconclusive. The candidate was removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-flush-threshold-256k-dense-120mb-equal4-20261222.md`.
