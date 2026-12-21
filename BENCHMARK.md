@@ -1057,3 +1057,16 @@ context regressions reject the candidate, so its implementation was removed.
 The wide-block regression test remains against the existing pair scanner.
 Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-32lane-nomatch-120mb-20261221.md`.
+
+A follow-up moved the full 32-lane candidate loop inside one `simd fn` call per
+chunk, instead of dispatching once for every block. This avoided the first
+version's call frequency but still replaced Goose's runtime `find_pair` scan
+with scalar lane loads and lane checks inside the dispatched function. On the
+same no-match workload (24 files, 125,000,001 bytes), against `acc1c1c`, the
+median of three paired rounds regressed fixed search from 29.466 to 52.227 ms
+(+77.2%) and line-numbered `-C 1` context from 41.061 to 59.969 ms (+46.0%).
+Regex changed -18.9%, but it does not use this fixed scanner; ignore walking
+was unchanged (-0.1%). Output parity passed. The large fixed and context
+regressions reject this dispatch-level variant too; the existing `find_pair`
+implementation remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-chunk-dispatch-nomatch-120mb-20261221.md`.
