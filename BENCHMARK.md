@@ -1510,3 +1510,20 @@ separate regex and `-P` results. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-bulk-sparse-120mb-equal4-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-bulk-dense-120mb-equal4-20261221.md`.
+
+## Default-regex mandatory-literal prefilter (rejected)
+
+A test-first prefilter extracted a mandatory literal from each top-level regex
+branch and scanned candidate byte pairs before verifying each candidate line
+with the real regex. The internal and CLI regressions passed after the prefilter
+was changed to inspect the same normalized regex expression used by the CLI;
+parity also covered Unicode escapes and false candidate lines.
+
+Against `d492d4a`, three pinned paired rounds on the 24-file / 125 MB sparse
+prefix-collision corpus increased four-worker regex time from a 26.841 ms
+baseline median to 43.477 ms (+62.0%). The candidate was slower in every paired
+round. Fixed search was effectively flat (-1.6% by median), context improved
+9.4%, and ignore walking improved 1.0%; these controls do not offset the regex
+regression. All fixed, regex, and context outputs matched byte-for-byte. The
+prefilter and its candidate-only tests were removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-mandatory-literal-sparse-120mb-equal4-20261222.md`.
