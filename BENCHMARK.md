@@ -1566,3 +1566,25 @@ so the source change and its candidate-only test were removed. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-output-buffer-sparse-120mb-equal4-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-output-buffer-dense-120mb-equal4-20261222.md`.
+
+## Fused pair overflow short-circuit (rejected)
+
+The AVX2 helper that collects fixed-search pair offsets continues scanning for
+NUL bytes after its 32,768-entry candidate buffer fills. The caller discards
+that partial list and falls back to finding candidates per line, so a
+test-first change stopped enumerating further pair hits while retaining the
+NUL scan. Internal tests cover a NUL after overflow; `make test-internals`
+passed against both the published helper and the candidate. The benchmark
+verified byte-identical fixed, regex, and context output in every round.
+
+Against `6a948bd`, three pinned sparse rounds improved fixed medians in every
+pair (20.540/20.466/23.846 ms versus 23.794/21.221/24.954 ms). However, regex
+and context controls also moved substantially, so the 13.7% median fixed gain
+is not fully attributable. Dense fixed search regressed in two of three pairs:
+median-of-round medians rose from 53.650 ms to 62.832 ms (+17.1%). Regex and
+context controls changed -0.2% and +4.1% by median, and ignore walking changed
++0.6%. The candidate was removed because the dense fixed regression outweighs
+the noisy sparse result. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-nul-only-sparse-120mb-equal4-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-nul-only-dense-120mb-equal4-20261222.md`.

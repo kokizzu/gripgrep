@@ -3568,6 +3568,10 @@ fn test_fused_pair_nul_scan() {
     if !check_fused_pair_nul_all(overflow, 'n', 1, 'l', 8) {
         fail_line_test(ID, "AVX2 candidate overflow scan was unexpectedly unavailable");
     }
+    overflow[121] = 0;
+    if !check_fused_pair_nul_all(overflow, 'n', 1, 'l', 8) {
+        fail_line_test(ID, "NUL after candidate overflow was not detected");
+    }
 
     for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {
         for distance in [1, 3, 15, 16, 31, 32, 63, 127, 255] {
