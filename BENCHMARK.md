@@ -1386,3 +1386,49 @@ helper, moved -5.0%, and ignore walking moved -2.7%, so the small aggregate
 context change is not repeatable evidence of a gain. The candidate was
 removed; sparse and dense reruns were not warranted. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-testz-nomatch-120mb-equal4-20261221.md`.
+
+## Published-source sparse prefix-collision throughput
+
+Commit `9d3cba4` was measured on 24 files × 250,000 rows (124,904,859 bytes),
+with `needle` every 101 lines, `target-42` every 251, and false `ne` prefixes
+every 17 lines. Grip/gg and ripgrep used four workers. Fixed, regex, and
+line-numbered context output matched byte-for-byte across grip/gg, ripgrep,
+and GNU grep.
+
+| Mode | grip/gg `-j4` (ms) | ripgrep (ms) | GNU grep (ms) | grip/gg / rg | grip/gg / grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 21.661 | 15.893 | 3.376 | 1.36× | 6.42× |
+| Regex | 23.564 | 21.042 | 3.153 | 1.12× | 7.47× |
+| `-C 1` context | 26.109 | 23.627 | 3.518 | 1.11× | 7.42× |
+
+This is one pinned single-host comparison with seven warm-cache samples per
+tool and mode; it confirms that the remaining gap against ripgrep is modest on
+this sparse workload and that GNU grep is much faster on this particular
+corpus. It does not establish performance on other storage, data, or machines.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-sparse-prefix-collisions-120mb-equal4-20261221.md`.
+
+The corresponding coarse, instrumented single-worker profile attributes fixed
+search samples to Goose `gs_scan_pair` (40.0%) and the fused AVX2 pair/NUL
+helper (26.7%). Regex samples are dominated by `gs_scan_any` (33.3%) and
+`gs_scan_pair` (29.6%). Context samples include `gs_scan_pair` (29.3%), the
+AVX2 newline counter (17.1%), and `gs_memcpy` (12.2%). These profiles select
+candidate areas; they are not uninstrumented timing claims. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261221.md`.
+
+## glibc memmem fixed-search path (rejected)
+
+A test-first C helper used glibc `memmem` to find fixed matches in slices of at
+least 128 bytes, with a portable `memcmp` fallback. New internal tests covered
+offsets, embedded NULs, empty needles, and invalid offsets; the existing fixed
+scanner tests cover overlapping matches. The full internal suite, fixed/regex
+chunk-boundary check, format checks, and byte-identical output comparison
+passed.
+
+Against `9d3cba4`, three pinned rounds on the sparse prefix-collision corpus
+made fixed search 9.5% slower and line-numbered `-C 1` context 4.3% slower by
+median; fixed and context were slower in every paired round. Regex, an
+unmodified control, moved 7.2% faster, and ignore walking moved 1.0% faster.
+The helper and candidate-only tests were removed. A dense follow-up was not
+warranted. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-memmem-fixed-sparse-120mb-equal4-20261221.md`.
