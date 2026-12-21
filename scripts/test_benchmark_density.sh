@@ -96,6 +96,16 @@ if ! rg -F -q 'Count-only fixed and regex output verified across tools' "$count_
     rg -n 'Count-only|count-only' "$count_report" >&2 || true
     exit 1
 fi
+if rg -F -q 'simple_search_fast_path: command not found' "$TASK_TMP/count-only.log"; then
+    printf 'benchmark emitted a shell error while writing the count-only report:\n' >&2
+    rg -F 'simple_search_fast_path: command not found' "$TASK_TMP/count-only.log" >&2
+    exit 1
+fi
+if ! rg -F -q 'from `simple_search_fast_path`, so it uses generic per-line matching here.' "$count_report"; then
+    printf 'benchmark count-only report omitted the simple-search fast-path name:\n' >&2
+    rg -n 'generic per-line matching' "$count_report" >&2 || true
+    exit 1
+fi
 
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_NEEDLE_EVERY=-1 \

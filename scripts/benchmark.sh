@@ -703,7 +703,7 @@ parity difference when a file has no matches. Fixed and regex per-file totals
 matched the full-output line totals, and normalized count output was byte-identical
 across grip/gg, ripgrep, and GNU grep. Count-only is a separate per-file summary
 path, not a pure output-suppression control: grip/gg currently excludes Count
-from `simple_search_fast_path`, so it uses generic per-line matching here.
+from \`simple_search_fast_path\`, so it uses generic per-line matching here.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |
