@@ -27,6 +27,11 @@ dirent_names=(omega alpha 'under_score' $'line\nbreak' $'tab\tname' 'backslash\\
 for name in "${dirent_names[@]}"; do
     : > "$dirent_tree/$name"
 done
+for index in {1..512}; do
+    printf -v name 'generated-%04d' "$index"
+    if (( index % 3 == 0 )); then name="$name-longer"; fi
+    : > "$dirent_tree/$name"
+done
 : > "$dirent_tree/nested/child"
 : > "$dirent_tree/target-file"
 : > "$dirent_tree/target-dir/child.txt"

@@ -1158,3 +1158,16 @@ filesystem or traversal mode. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-sortpath-skip-directory-sort-pinned-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-sortpath-skip-directory-sort-repeat-pinned-20261221.md`.
+
+## Reused child-path buffer trial (rejected)
+
+The directory walker was changed experimentally to reuse a dynamic buffer
+while checking successive child paths. A 512-name varied-length stress fixture
+passed ascending and reverse path-sort parity with ripgrep. Against `5b96854`,
+three pinned rounds on the 5,000-ignored / 5,000-visible-file walk measured
+13.495 ms before and 13.241 ms after (-1.9%); the ranges overlap
+(12.823–14.298 and 12.743–15.626 ms). Fixed, regex, and context controls moved
+12.7–23.9% slower in this run, so the buffer change did not establish a
+repeatable traversal win and was removed. The 512-name parity case remains.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-reuse-child-path-buffer-pinned-20261221.md`.
