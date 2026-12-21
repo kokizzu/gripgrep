@@ -1353,3 +1353,20 @@ does not establish a traversal improvement. The unroll was removed; the
 published one-vector loop remains. The expanded boundary characterization is
 kept. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll64-nomatch-120mb-equal3-20261221.md`.
+
+## Function-scoped GCC O3 for AVX2 helpers (rejected)
+
+The profile-dominant C helpers, the fused pair/NUL scan and AVX2 newline
+counter, were tested with GCC `-O3` applied only to those functions; the rest
+of the build retained its existing flags. Exhaustive internal helper parity
+and `make test-internals` passed, as did format and diff checks.
+
+Against `563c7f3`, three pinned four-worker rounds on the 24-file / 125 MB
+no-match corpus verified byte-identical fixed, regex, and context output.
+Median-of-round medians changed fixed search from 22.854 to 23.989 ms (+5.0%
+slower), regex as an untouched control from 24.923 to 28.394 ms (+13.9%), and
+line-numbered `-C 1` context from 22.404 to 23.624 ms (+5.4%). Ignore walking
+changed +9.3%, and fixed was slower in all three paired rounds. The wide
+control movement gives no evidence of a scoped optimization, so it was removed
+without a dense rerun. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scoped-o3-nomatch-120mb-equal4-20261221.md`.
