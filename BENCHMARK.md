@@ -1370,3 +1370,19 @@ changed +9.3%, and fixed was slower in all three paired rounds. The wide
 control movement gives no evidence of a scoped optimization, so it was removed
 without a dense rerun. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scoped-o3-nomatch-120mb-equal4-20261221.md`.
+
+## AVX2 testz mask gates (rejected)
+
+The fused pair/NUL scan tried `_mm256_testz_si256` before extracting a movemask
+for NUL and first-byte matches. Exhaustive helper tests, the full internal
+suite, the end-to-end fixed/regex chunk-boundary check, format checks, and
+byte-for-byte benchmark output parity passed.
+
+Against `0fb9643`, three pinned four-worker rounds on the 24-file / 125 MB
+no-match corpus changed the median-of-round medians by +0.5% fixed and -2.2%
+line-numbered `-C 1` context. Fixed paired rounds were -4.9%, +7.7%, and -7.1%;
+context rounds were -9.2%, +2.5%, and -7.5%. Regex, which does not use this
+helper, moved -5.0%, and ignore walking moved -2.7%, so the small aggregate
+context change is not repeatable evidence of a gain. The candidate was
+removed; sparse and dense reruns were not warranted. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-testz-nomatch-120mb-equal4-20261221.md`.
