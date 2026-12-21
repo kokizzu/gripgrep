@@ -38,7 +38,9 @@ artifacts_current() {
     for artifact in "${artifacts[@]}"; do
         [[ -x "$artifact" ]] || return 1
     done
-    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh"; do
+    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c \
+        "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh" \
+        "$ROOT/scripts/gcc-context-count.sh" "$ROOT/scripts/gcc-context-count-32.sh"; do
         for artifact in "${artifacts[@]}"; do
             [[ "$source" -nt "$artifact" ]] && return 1
         done
@@ -49,7 +51,9 @@ artifacts_current() {
 main_artifact_current() {
     local output="$1" source
     [[ -x "$output" ]] || return 1
-    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh"; do
+    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c \
+        "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-32.sh" \
+        "$ROOT/scripts/gcc-context-count.sh" "$ROOT/scripts/gcc-context-count-32.sh"; do
         [[ "$source" -nt "$output" ]] && return 1
     done
     return 0
@@ -81,11 +85,16 @@ prepare_variant() {
 
 compile_variant() {
     local compiler="$1" source="$2" output="$3" target64="$4" stack_reserve="$5"
+    local real_cc="${GOOSE_CC:-/usr/bin/cc}"
     mkdir -p "$(dirname "$output")"
     if [[ "$target64" == false ]]; then
-        GOOSE_CC="$ROOT/scripts/gcc-32.sh" "$compiler" build "$source" -o "$output" --stack-reserve "$stack_reserve"
+        chmod 755 "$ROOT/scripts/gcc-context-count.sh" "$ROOT/scripts/gcc-context-count-32.sh"
+        GOOSE_CC="$ROOT/scripts/gcc-context-count-32.sh" \
+            "$compiler" build "$source" -o "$output" --stack-reserve "$stack_reserve"
     else
-        "$compiler" build "$source" -o "$output"
+        chmod 755 "$ROOT/scripts/gcc-context-count.sh"
+        GRIPGREP_REAL_CC="$real_cc" GOOSE_CC="$ROOT/scripts/gcc-context-count.sh" \
+            "$compiler" build "$source" -o "$output"
     fi
 }
 

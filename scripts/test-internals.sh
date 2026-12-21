@@ -77,7 +77,9 @@ cp -- "$ROOT/src/gripgrep.goose" "$TASK_TMP/goose-src/gripgrep.goose"
 cp -- "$ROOT/src/internal_tests.goose" "$TASK_TMP/goose-src/internal_tests.goose"
 cp -- "$ROOT/src/pcre2.goose" "$TASK_TMP/goose-src/pcre2.goose"
 sed -i 's/^const PCRE2_HELPER = false;$/const PCRE2_HELPER = true;/' "$TASK_TMP/goose-src/pcre2.goose"
-make -C "$ROOT" goose ARGS="build $TASK_TMP/goose-src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
+chmod 755 "$ROOT/scripts/gcc-context-count.sh"
+GRIPGREP_REAL_CC="${GOOSE_CC:-/usr/bin/cc}" GOOSE_CC="$ROOT/scripts/gcc-context-count.sh" \
+    make -C "$ROOT" goose ARGS="build $TASK_TMP/goose-src/internal_tests.goose -o $TASK_TMP/gg-internal-tests"
 output="$TASK_TMP/test-output"
 test_status=0
 (cd "$TASK_TMP" && timeout --kill-after=2s 30s "$TASK_TMP/gg-internal-tests") > "$output" || test_status=$?

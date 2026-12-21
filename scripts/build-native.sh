@@ -27,7 +27,8 @@ if [[ -x "$OUTPUT" && -f "$MARKER" ]]; then
     if [[ "$expected_hash" == "$actual_hash" && "$expected_toolchain" == "$TOOLCHAIN_FINGERPRINT" ]]; then
         stale=false
         for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c \
-            "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-native.sh" "$ROOT/scripts/build-native.sh"; do
+            "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-context-count.sh" \
+            "$ROOT/scripts/gcc-native.sh" "$ROOT/scripts/build-native.sh"; do
             if [[ -e "$source" && "$source" -nt "$OUTPUT" ]]; then stale=true; break; fi
         done
         if [[ "$stale" == false ]]; then

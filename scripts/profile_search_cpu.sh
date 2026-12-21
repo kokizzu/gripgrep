@@ -102,13 +102,15 @@ build_seconds=0
 rebuild=false
 if [[ ! -x "$BIN" ]]; then rebuild=true; fi
 for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c \
-    "$ROOT/scripts/gripgrep.sh" "$GOOSE_CC_PROFILED" "$PROFILE_SOURCE"; do
+    "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-context-count.sh" \
+    "$GOOSE_CC_PROFILED" "$PROFILE_SOURCE"; do
     if [[ -e "$source" && "$source" -nt "$BIN" ]]; then rebuild=true; fi
 done
 if [[ "$rebuild" == true ]]; then
     build_started=$SECONDS
-    GOOSE_CC="$GOOSE_CC_PROFILED" bash "$ROOT/scripts/gripgrep.sh" goose build \
-        "$PROFILE_SOURCE" -o "$TASK_TMP/gg" --cc "$GOOSE_CC_PROFILED"
+    chmod 755 "$ROOT/scripts/gcc-context-count.sh"
+    GRIPGREP_REAL_CC="$GOOSE_CC_PROFILED" GOOSE_CC="$ROOT/scripts/gcc-context-count.sh" \
+        bash "$ROOT/scripts/gripgrep.sh" goose build "$PROFILE_SOURCE" -o "$TASK_TMP/gg"
     mv -- "$TASK_TMP/gg" "$BIN"
     build_seconds=$((SECONDS - build_started))
 else

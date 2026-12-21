@@ -1191,3 +1191,35 @@ ranges were wide; there is no repeatable fixed-search gain to support the new
 comparisons, so the implementation was removed. The false-pair regression
 coverage remains. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-slice-compare-120mb-equal4-20261221.md`.
+
+## AVX2 bulk context byte count
+
+Sparse context skips previously counted line terminators with a Goose loop
+that assembled each 64-bit word from eight byte-index operations. For slices
+of at least 128 bytes, x86 builds now use a runtime-dispatched AVX2 plus POPCNT
+helper to compare 32 bytes at once and count the resulting mask. CPUs without
+both instructions retain the existing Goose wordwise counter.
+
+Two pinned three-round comparisons used 24 files, 6,000,000 rows, and
+124,904,859 bytes with two search workers pinned to CPUs 24–25. The first
+contained no matches; the second used the sparse fixed and regex matches. All
+fixed, regex, and context outputs matched the baseline, ripgrep, and GNU grep
+byte-for-byte.
+
+| Workload / mode | Baseline median (ms) | AVX2 median (ms) | Change |
+| --- | ---: | ---: | ---: |
+| No-match fixed | 25.648 | 24.928 | -2.8% |
+| No-match regex | 27.103 | 26.837 | -1.0% |
+| No-match context | 41.675 | 25.556 | -38.7% |
+| Sparse fixed | 25.753 | 25.470 | -1.1% |
+| Sparse regex | 28.245 | 28.024 | -0.8% |
+| Sparse context | 47.153 | 32.768 | -30.5% |
+
+Context improved in every paired round in both workloads, while the fixed and
+regex controls stayed near baseline. The no-match context median remains about
+19% slower than ripgrep (21.407 ms); on the sparse workload it is about 10%
+slower (29.720 ms). This is a measured context improvement, not closure of the
+overall search-throughput gap. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-avx2-count-nomatch-120mb-equal2-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-avx2-count-sparse-120mb-equal2-20261221.md`.

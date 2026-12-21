@@ -16,6 +16,7 @@ extern fn sysconf(name: i32) -> i32 = "sysconf";
 extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
+extern fn gripgrep_count_byte_avx2(text: const u8&, length: i64, target: u8) -> i64;
 
 fn gripgrep_pcre2_available() -> i64 { return pcre2::available(); }
 fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64 { return pcre2::version(output, capacity); }
@@ -12737,6 +12738,10 @@ fn sparse_context_counters_may_saturate(options: const SearchOptions&) -> bool {
 }
 
 fn count_byte_wordwise(text: const u8[:], target: u8) -> i64 {
+    if text.len >= 128 {
+        let count = gripgrep_count_byte_avx2(text[0], text.len, target);
+        if count >= 0 { return count; }
+    }
     let byte_ones: u64 = 0x0101010101010101;
     let low_mask = byte_ones * 127;
     let high_mask = byte_ones << 7;
