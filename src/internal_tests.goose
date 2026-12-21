@@ -492,6 +492,10 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": false pair before the real match skipped its candidate\n"));
         exit(1);
     }
+    if fixed_find("xxxdX\nneedle", 0, options) != 6 {
+        print(str("FIXEDTEST ", ID, ": false rare-byte hit before the pair skipped its candidate\n"));
+        exit(1);
+    }
     var overlap_options = SearchOptions { .. };
     overlap_options.FixedStrings = true;
     overlap_options.Pattern = "aa";

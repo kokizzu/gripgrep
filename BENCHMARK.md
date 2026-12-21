@@ -606,6 +606,19 @@ for the remaining throughput gap. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-pair-sparse-120mb-equal4-20261221.md`.
 
+### Single-byte prefilter trial (rejected)
+
+To test whether the pair-search primitive caused the remaining no-match cost,
+an experimental scanner searched only the selected rare first byte and checked
+the partner byte directly. A new regression covers a false first-byte hit
+before the real rare pair. Output parity passed on 24 × 250,000 rows (125 MB)
+with no matches, using three paired rounds and seven samples per tool and mode.
+However, compared with published `3b82494`, median-of-round-median time was
+57.8% slower for fixed search and 45.6% slower for `-C 1` context. Regex, an
+unchanged control, moved by +0.4%. The single-byte candidate was removed; the
+rare-pair scanner remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-single-byte-nomatch-120mb-equal4-20261221.md`.
+
 ## `--mmap` worker support and reader experiment
 
 `--mmap` was excluded from the multi-file worker path. The flag and its search
