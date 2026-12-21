@@ -1432,3 +1432,21 @@ unmodified control, moved 7.2% faster, and ignore walking moved 1.0% faster.
 The helper and candidate-only tests were removed. A dense follow-up was not
 warranted. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-memmem-fixed-sparse-120mb-equal4-20261221.md`.
+
+## AVX2 fixed pair-search replacement (rejected)
+
+A test-first candidate replaced Goose's pair scanner with an AVX2 32-byte
+candidate scan for case-sensitive fixed searches over slices of at least 128
+bytes. It validated every pair candidate against the full pattern and retained
+the existing Goose path when AVX2 was unavailable. Internal parity cases
+covered false candidates, vector boundaries, the final valid position, and a
+nonadjacent pair. The full internal suite, format checks, and fixed/regex
+chunk-boundary comparisons passed with byte-identical outputs.
+
+Against `081f1d6`, three pinned rounds on the 24-file / 125 MB sparse
+prefix-collision corpus measured fixed search 4.9% slower by the median of
+round medians. Regex, an untouched control, changed 1.6% slower; context changed
+2.0% slower. Individual rounds varied, and ignore walking changed 2.4% faster.
+The candidate did not improve the shared workload, so its helper and tests were
+removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-avx2-pair-scan-sparse-120mb-equal4-20261221.md`.
