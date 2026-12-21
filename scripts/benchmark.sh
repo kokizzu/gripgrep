@@ -702,8 +702,8 @@ normalized to matching files so GNU grep's explicit zero counts do not create a
 parity difference when a file has no matches. Fixed and regex per-file totals
 matched the full-output line totals, and normalized count output was byte-identical
 across grip/gg, ripgrep, and GNU grep. Count-only is a separate per-file summary
-path, not a pure output-suppression control: grip/gg currently excludes Count
-from \`simple_search_fast_path\`, so it uses generic per-line matching here.
+path, not a pure output-suppression control: timings include matching, per-file
+aggregation, and count formatting.
 
 | Mode / tool | Median (ms) | Range (ms) | Throughput (MiB/s) |
 | --- | ---: | ---: | ---: |

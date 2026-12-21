@@ -101,9 +101,9 @@ if rg -F -q 'simple_search_fast_path: command not found' "$TASK_TMP/count-only.l
     rg -F 'simple_search_fast_path: command not found' "$TASK_TMP/count-only.log" >&2
     exit 1
 fi
-if ! rg -F -q 'from `simple_search_fast_path`, so it uses generic per-line matching here.' "$count_report"; then
-    printf 'benchmark count-only report omitted the simple-search fast-path name:\n' >&2
-    rg -n 'generic per-line matching' "$count_report" >&2 || true
+if ! rg -F -q 'timings include matching, per-file' "$count_report"; then
+    printf 'benchmark count-only report omitted the matching and aggregation note:\n' >&2
+    rg -n 'Count-only is a separate|timings include matching' "$count_report" >&2 || true
     exit 1
 fi
 

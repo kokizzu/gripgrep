@@ -12794,7 +12794,7 @@ fn fused_fixed_binary_scan_enabled(
     options: const SearchOptions&, binary_check_required: bool, chunk_length: i64,
 ) -> bool {
     return binary_check_required && chunk_length >= 128
-        && options.FixedStrings && !options.IgnoreCase && !options.Count
+        && options.FixedStrings && !options.IgnoreCase
         && options.Pattern.len >= 2
         && (sparse_candidate_scan_enabled(options)
             || sparse_context_candidate_scan_enabled(options));

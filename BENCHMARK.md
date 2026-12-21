@@ -1718,3 +1718,34 @@ Grip/gg remains 1.59x, 1.63x, and 1.47x slower than ripgrep in fixed, regex,
 and context modes on this mmap workload; this narrows that mode's gap but does
 not close the broader throughput gaps. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-fastpath-120mb-20261222.md`.
+
+## Fused fixed scan for per-file counts
+
+Plain fixed-string `-c` searches now use the existing fused pair/NUL candidate
+scanner when their full-chunk binary check is required. Per-file line counts
+still count each matching line once even when the literal occurs multiple
+times on that line. `--count-matches` and context-count combinations remain on
+their existing paths.
+
+Test-first dispatch coverage first failed because plain fixed `-c` did not
+select the fused scanner. The internal dispatch test now checks that eligibility
+and excludes `--count-matches` and context. CLI regressions check repeated
+literal hits on one line and a late NUL in binary input. Native and 32-bit full
+tests, format validation, benchmark-density parity, and `git diff --check`
+passed.
+
+Three pinned paired rounds against `a0633f9` used the 24-file, 6,000,000-row,
+119,904,888-byte warm-cache corpus with `-j4`; each cell is a seven-sample
+median. Fixed count-only medians changed by -2.2%, +2.7%, and +0.5% on sparse
+matches, -7.3%, -4.8%, and -0.3% on no-match input, and -25.5%, -24.8%, and
+-26.2% on dense input. The median-of-round medians were -1.3%, -6.4%, and
+-26.2%, respectively. Dense fixed counts improved in all rounds while the
+regex count control stayed within +0.6%; the sparse result is neutral, and
+no-match controls also moved, so those cases do not establish an attributable
+gain. Normalized per-file output and counts matched the published baseline,
+ripgrep, and GNU grep; explicit repeated-hit and late-NUL cases passed. The
+change is retained for the consistent dense-count improvement. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fused-sparse-120mb-equal4-20261222.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fused-nomatch-120mb-equal4-20261222.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fused-dense-120mb-equal4-20261222.md`.

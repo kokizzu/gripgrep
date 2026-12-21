@@ -3644,8 +3644,19 @@ fn test_fused_pair_nul_dispatch() {
         fail_line_test(ID, "selected the fused scan without a full binary-checked chunk");
     }
     options.Count = true;
+    if !simple_search_fast_path(options, false)
+        || !sparse_candidate_scan_enabled(options)
+        || !fused_fixed_binary_scan_enabled(options, true, 4096) {
+        fail_line_test(ID, "plain count-only fixed search did not select fused pair/NUL scanning");
+    }
+    options.CountMatches = true;
     if fused_fixed_binary_scan_enabled(options, true, 4096) {
-        fail_line_test(ID, "count-only search selected the slower fused scan");
+        fail_line_test(ID, "count-matches search selected line-only fused scanning");
+    }
+    options.CountMatches = false;
+    options.BeforeContext = 1;
+    if fused_fixed_binary_scan_enabled(options, true, 4096) {
+        fail_line_test(ID, "context count selected plain fused scanning");
     }
     record_line_test(ID);
 }

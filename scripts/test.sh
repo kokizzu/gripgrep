@@ -5944,6 +5944,17 @@ for count_flags in '--count --count-matches' '-c --count-matches'; do
     diff -u "$TASK_TMP/expected" "$TASK_TMP/$count_label-gg"
 done
 
+printf 'needle needle\nplain padding\nneedle\n' > "$TASK_TMP/data/count-fused.txt"
+for _ in {1..16}; do printf 'plain padding content\n' >> "$TASK_TMP/data/count-fused.txt"; done
+expect_printer_file_parity count-fused-repeated-fixed "$TASK_TMP/data/count-fused.txt" \
+    --count --fixed-strings needle
+printf '2\n' > "$TASK_TMP/expected"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/count-fused-repeated-fixed-rg"
+diff -u "$TASK_TMP/expected" "$TASK_TMP/count-fused-repeated-fixed-gg"
+
+expect_printer_file_parity count-fused-binary "$TASK_TMP/binary-late/hay" \
+    --count --fixed-strings match
+
 "$TASK_TMP/gg" --count-matches --invert-match --with-filename the count-matches.txt > "$TASK_TMP/actual"
 printf 'count-matches.txt:1\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
