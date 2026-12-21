@@ -1588,3 +1588,24 @@ the noisy sparse result. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-nul-only-sparse-120mb-equal4-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-nul-only-dense-120mb-equal4-20261222.md`.
+
+## Fixed-pair density sampling (rejected)
+
+A test-first adaptive route sampled the first 4 KiB of each eligible fixed
+search chunk into a 64-position buffer. Sparse samples kept the full candidate
+collection path; dense samples switched to the existing first-candidate scan.
+The internal suite and fixed/regex chunk-boundary parity passed, and the
+benchmark verified byte-identical output for fixed, regex, and context modes.
+
+Against `db31d61`, three paired rounds on the 24-file / 120 MiB sparse corpus
+changed fixed median-of-round medians from 32.254 to 28.140 ms (-12.8%). The
+untouched regex and context controls also shifted sharply between rounds, so
+the sparse change is inconclusive. On the dense corpus, fixed time rose from
+51.086 to 61.434 ms (+20.3%) and was slower in all three pairs (+18.6%,
++21.5%, and +25.2%). That consistent fixed-search regression rejects the
+adaptive route. Its production code and wrapper-only test were removed; the
+existing fused-helper test still covers candidate overflow followed by NUL
+detection. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-adaptive-density-sparse-120mb-equal4-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-adaptive-density-dense-120mb-equal4-20261222.md`.
