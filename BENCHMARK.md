@@ -157,6 +157,35 @@ time by about one-third on this workload; it remains roughly 2x ripgrep and
 
 ## Earlier performance follow-ups
 
+For ordinary case-sensitive fixed searches, an AVX2 helper can find the
+configured rare byte-pair candidate while checking the whole raw chunk for
+NULs. This replaces separate binary-detection and sparse-candidate passes for
+eligible chunks of at least 128 bytes. Count-only searches stay on the old path:
+an initial fused-count trial regressed fixed count by 5.4%, while a follow-up
+with the gate enabled measured count fixed +0.7% and count regex +1.1% across
+the paired-round medians. The helper is runtime-dispatched and the old Goose
+path remains the fallback when AVX2 is unavailable.
+
+Exhaustive pair offsets/distances and NUL positions around vector and chunk
+edges passed internal parity tests. `make test-search-chunk-boundary`,
+`make test-internals`, and the full `make test-32` suite passed. On 24 files /
+120 MiB with no matches, a repeated paired comparison improved fixed search
+12.4% (22.971 to 20.116 ms) and `-C 1` context 8.6% (22.656 to 20.712 ms).
+The first comparison showed smaller fixed/context gains of 6.3%/1.7%; a sparse
+hit run was essentially flat (-1.0% fixed, -1.1% regex, -1.4% context), as was
+the dense run (-3.5% fixed, -0.8% regex, -1.2% context). Regex and traversal
+changes are controls, not attributed to this helper. The result improves the
+large no-match case but does not close the overall gap: grip/gg still measured
+1.40x/6.77x ripgrep/GNU grep for fixed search, 1.37x/7.76x for regex, and
+1.41x/8.64x for context on the corresponding 120 MiB comparison. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-nomatch-120mb-equal4-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-nomatch-repeat-120mb-equal4-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-sparse-120mb-equal4-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-dense-120mb-equal4-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-count-sparse-120mb-equal4-20261221.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-pair-nul-count-gated-sparse-120mb-equal4-20261221.md`.
+
 A final raw-file chunk now skips exact line-count and before-context metadata
 updates when the candidate scan found no match and pending after-context is
 complete. The optimization is limited to uncompressed raw input; a final tail

@@ -17,6 +17,14 @@ extern fn isatty(fd: i32) -> i32 = "isatty";
 extern fn readlink(path: const u8[16]&, buffer: u8[4096]&, size: i32) -> i32 = "readlink";
 extern fn statx(directory_fd: i32, path: u8[4096]&, flags: i32, mask: u32, info: Statx&) -> i32 = "statx";
 extern fn gripgrep_count_byte_avx2(text: const u8&, length: i64, target: u8) -> i64;
+extern fn gripgrep_scan_pair_and_nul(
+    text:   const u8&, length: i64, first: u8, distance: i64,
+    second: u8, nul_offset: i64&,
+) -> i64;
+
+const FIXED_SCAN_NO_HINT = -3;
+const FIXED_SCAN_NO_PAIR = -1;
+const FUSED_SCAN_UNAVAILABLE = -2;
 
 fn gripgrep_pcre2_available() -> i64 { return pcre2::available(); }
 fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64 { return pcre2::version(output, capacity); }
@@ -12652,10 +12660,11 @@ fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
 }
 
 fn process_sparse_candidate_chunk(
-    path:         const u8[:], show_filename: bool, chunk: const u8[:],
-    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
-    options:      const SearchOptions&, expression: regex::Regex&,
-    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+    path:                    const u8[:], show_filename: bool, chunk: const u8[:],
+    line:                    u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:                 const SearchOptions&, expression: regex::Regex&,
+    file_matches:            i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+    initial_fixed_candidate: i64,
 ) {
     var start = 0;
     if line.len > 0 {
@@ -12686,11 +12695,18 @@ fn process_sparse_candidate_chunk(
     }
 
     var search_from = start;
+    var fixed_candidate_hint = initial_fixed_candidate;
     while search_from < tail_start {
         var candidate = -1;
         var candidate_end = -1;
         if options.FixedStrings {
-            candidate = fixed_find(chunk, search_from, options);
+            if fixed_candidate_hint == FIXED_SCAN_NO_PAIR { break; }
+            if fixed_candidate_hint >= search_from {
+                candidate = fixed_candidate_hint;
+            } else {
+                candidate = fixed_find(chunk, search_from, options);
+            }
+            fixed_candidate_hint = FIXED_SCAN_NO_HINT;
             if candidate >= 0 { candidate_end = candidate + options.Pattern.len; }
         } else {
             candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, search_from);
@@ -12731,6 +12747,16 @@ fn sparse_context_candidate_scan_enabled(options: const SearchOptions&) -> bool 
     return options.RegexEngine == REGEX_ENGINE_DEFAULT && !options.Multiline
         && !regex_pattern_has_line_anchors(options.Pattern)
         && !regex_pattern_has_chunk_position_anchor(options.Pattern);
+}
+
+fn fused_fixed_binary_scan_enabled(
+    options: const SearchOptions&, binary_check_required: bool, chunk_length: i64,
+) -> bool {
+    return binary_check_required && chunk_length >= 128
+        && options.FixedStrings && !options.IgnoreCase && !options.Count
+        && options.Pattern.len >= 2
+        && (sparse_candidate_scan_enabled(options)
+            || sparse_context_candidate_scan_enabled(options));
 }
 
 fn sparse_context_counters_may_saturate(options: const SearchOptions&) -> bool {
@@ -12973,7 +12999,7 @@ fn process_sparse_context_candidate_chunk(
     line:              u8[>..]&, next_line: i64&, next_offset: i64&,
     options:           const SearchOptions&, expression: regex::Regex&,
     file_matches:      i64&, state: SearchState&, context: ContextState&,
-    final_input_chunk: bool, output: u8[>..]&,
+    final_input_chunk: bool, output: u8[>..]&, initial_fixed_candidate: i64,
 ) {
     var start = 0;
     if line.len > 0 {
@@ -12997,7 +13023,13 @@ fn process_sparse_context_candidate_chunk(
     var candidate_end = -1;
     if start < chunk.len {
         if options.FixedStrings {
-            candidate = fixed_find(chunk, start, options);
+            if initial_fixed_candidate == FIXED_SCAN_NO_PAIR {
+                candidate = -1;
+            } else if initial_fixed_candidate >= start {
+                candidate = initial_fixed_candidate;
+            } else {
+                candidate = fixed_find(chunk, start, options);
+            }
         } else {
             candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, start);
         }
@@ -13078,22 +13110,23 @@ fn process_sparse_context_candidate_chunk(
     }
 }
 
-fn process_chunk(
+fn process_chunk_with_fixed_hint(
     path:              const u8[:], show_filename: bool, chunk: const u8[:],
     line:              u8[>..]&, next_line: i64&, next_offset: i64&,
     options:           const SearchOptions&, expression: regex::Regex&,
     file_matches:      i64&, state: SearchState&, context: ContextState&,
-    final_input_chunk: bool, output: u8[>..]&,
+    final_input_chunk: bool, output: u8[>..]&, fixed_candidate_hint: i64,
 ) {
     if sparse_candidate_scan_enabled(options) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
-            next_offset, options, expression, file_matches, state, context, output);
+            next_offset, options, expression, file_matches, state, context, output,
+            fixed_candidate_hint);
         return;
     }
     if sparse_context_candidate_scan_enabled(options) {
         process_sparse_context_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context,
-            final_input_chunk, output);
+            final_input_chunk, output, fixed_candidate_hint);
         return;
     }
     if options.RegexChunkCandidateScan {
@@ -13187,6 +13220,18 @@ fn process_chunk(
         }
         start = newline + 1;
     }
+}
+
+fn process_chunk(
+    path:              const u8[:], show_filename: bool, chunk: const u8[:],
+    line:              u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:           const SearchOptions&, expression: regex::Regex&,
+    file_matches:      i64&, state: SearchState&, context: ContextState&,
+    final_input_chunk: bool, output: u8[>..]&,
+) {
+    process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
+        options, expression, file_matches, state, context, final_input_chunk, output,
+        FIXED_SCAN_NO_HINT);
 }
 
 fn count_binary_chunk(
@@ -14245,9 +14290,31 @@ fn search_file(
         let chunk_start = offset;
         offset += chunk.len;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        let relative_nul = if !options.Text && !options.NullData && (!options.Mmap || reader_handle.Active || options.Json) {
-            find_any(chunk, BINARY_BYTE_SET)
-        } else { -1 };
+        let binary_check_required = !options.Text && !options.NullData
+            && (!options.Mmap || reader_handle.Active || options.Json);
+        var relative_nul = -1;
+        var fixed_candidate_hint = FIXED_SCAN_NO_HINT;
+        let fuse_fixed_binary_scan = fused_fixed_binary_scan_enabled(
+            options, binary_check_required, chunk.len,
+        );
+        if fuse_fixed_binary_scan {
+            var fused_nul_offset = -1;
+            let fused_candidate = gripgrep_scan_pair_and_nul(
+                chunk[0], chunk.len,
+                options.Pattern[options.FixedPairFirstIndex],
+                options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+                options.Pattern[options.FixedPairSecondIndex], fused_nul_offset,
+            );
+            if fused_candidate == FUSED_SCAN_UNAVAILABLE {
+                relative_nul = find_any(chunk, BINARY_BYTE_SET);
+            } else {
+                relative_nul = fused_nul_offset;
+                fixed_candidate_hint = if fused_candidate < 0
+                    { FIXED_SCAN_NO_PAIR } else { fused_candidate };
+            }
+        } else if binary_check_required {
+            relative_nul = find_any(chunk, BINARY_BYTE_SET);
+        }
         if relative_nul >= 0 {
             if options.Json {
                 process_chunk(path, show_filename, chunk[..relative_nul], line, next_line, next_offset,
@@ -14290,8 +14357,9 @@ fn search_file(
             }
             return;
         }
-        process_chunk(path, show_filename, chunk, line, next_line, next_offset,
-            options, expression, file_matches, state, context, final_input_chunk, output);
+        process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
+            options, expression, file_matches, state, context, final_input_chunk, output,
+            fixed_candidate_hint);
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }

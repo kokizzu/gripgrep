@@ -3445,6 +3445,94 @@ fn test_line_count() {
     record_line_test(ID);
 }
 
+fn fused_pair_nul_reference(
+    text: const u8[:], first: u8, distance: i64, second: u8,
+) -> i64, i64 {
+    for index in text.len {
+        if text[index] == 0 { return -1, index; }
+    }
+    for index in text.len {
+        if index + distance < text.len
+            && text[index] == first && text[index + distance] == second {
+            return index, -1;
+        }
+    }
+    return -1, -1;
+}
+
+fn check_fused_pair_nul(
+    text: const u8[:], first: u8, distance: i64, second: u8,
+) -> bool {
+    const ID = "search::fused_pair_nul_scan";
+    let expected_pair, expected_nul = fused_pair_nul_reference(text, first, distance, second);
+    var actual_nul = -1;
+    let actual_pair = gripgrep_scan_pair_and_nul(
+        text[0], text.len, first, distance, second, actual_nul,
+    );
+    if actual_pair == -2 { return false; }
+    if actual_pair != expected_pair || actual_nul != expected_nul {
+        fail_line_test(ID, "fused candidate or binary offset differed from scalar reference");
+    }
+    return true;
+}
+
+fn test_fused_pair_nul_scan() {
+    const ID = "search::fused_pair_nul_scan";
+    var probe: u8[>..] = [];
+    for _ in 128 { probe.push('x'); }
+    var probe_nul = -1;
+    if gripgrep_scan_pair_and_nul(probe[0], probe.len, 'n', 1, 'l', probe_nul) == -2 {
+        record_line_test(ID);
+        return;
+    }
+
+    for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {
+        for distance in [1, 3, 15, 16, 31, 32, 63, 127, 255] {
+            for boundary in 0..2 {
+                var sample: u8[>..] = [];
+                for _ in length { sample.push('x'); }
+                if distance < length {
+                    let candidate = if boundary == 0 { 0 } else { length - distance - 1 };
+                    sample[candidate] = 'n';
+                    sample[candidate + distance] = 'l';
+                }
+                if !check_fused_pair_nul(sample, 'n', distance, 'l') {
+                    fail_line_test(ID, "AVX2 pair/NUL scan was unexpectedly unavailable after the probe");
+                }
+                for nul_position in [0, 15, 16, 31, 32, length - 1] {
+                    var binary = copy(sample);
+                    binary[nul_position] = 0;
+                    if !check_fused_pair_nul(binary, 'n', distance, 'l') {
+                        fail_line_test(ID, "AVX2 pair/NUL scan became unavailable during boundary checks");
+                    }
+                }
+            }
+        }
+    }
+    record_line_test(ID);
+}
+
+fn test_fused_pair_nul_dispatch() {
+    const ID = "search::fused_pair_nul_dispatch";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    options.MaxCount = -1;
+    prepare_fixed_search_tables(options);
+    if !fused_fixed_binary_scan_enabled(options, true, 128) {
+        fail_line_test(ID, "ordinary fixed search did not select the fused scan");
+    }
+    if fused_fixed_binary_scan_enabled(options, false, 4096)
+        || fused_fixed_binary_scan_enabled(options, true, 127) {
+        fail_line_test(ID, "selected the fused scan without a full binary-checked chunk");
+    }
+    options.Count = true;
+    if fused_fixed_binary_scan_enabled(options, true, 4096) {
+        fail_line_test(ID, "count-only search selected the slower fused scan");
+    }
+    record_line_test(ID);
+}
+
 fn test_wordwise_byte_count() {
     const ID = "lines::wordwise_byte_count";
     var sample: u8[>..] = [];
@@ -3821,6 +3909,8 @@ fn main() {
     test_ignore_walker_semantics();
     test_ignore_root_precondition();
     test_line_count();
+    test_fused_pair_nul_scan();
+    test_fused_pair_nul_dispatch();
     test_wordwise_byte_count();
     test_line_locate();
     test_line_locate_weird();
