@@ -34,8 +34,8 @@ BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
 BASELINE_LABEL=${BASELINE_COMMIT:0:7}
 CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
 CURRENT_BINARY=${BENCH_CURRENT_BINARY:-"$ROOT/build/gg"}
-if ! git -C "$ROOT" diff --quiet HEAD -- src/gripgrep.goose; then
-    CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted Goose source changes"
+if ! git -C "$ROOT" diff --quiet HEAD -- src; then
+    CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted source changes"
 fi
 [[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
 EARLIER_REPORT=$REPORT
@@ -46,7 +46,9 @@ fi
 mkdir -p "$TASK_TMP/baseline"
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 
-make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline"
+GRIPGREP_REAL_CC=${GRIPGREP_REAL_CC:-/usr/bin/cc} \
+GRIPGREP_CONTEXT_COUNT_SOURCE="$TASK_TMP/baseline/src/context_count.c" \
+    make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline --cc $ROOT/scripts/gcc-context-count.sh"
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
 IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
