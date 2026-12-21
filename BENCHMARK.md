@@ -1171,3 +1171,23 @@ three pinned rounds on the 5,000-ignored / 5,000-visible-file walk measured
 repeatable traversal win and was removed. The 512-name parity case remains.
 Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-reuse-child-path-buffer-pinned-20261221.md`.
+
+## Slice equality for rare-pair verification (rejected)
+
+After the existing rare-byte pair scan found a candidate, a test-first change
+compared the remaining prefix, gap, and suffix with slice equality instead of
+checking each byte in a loop. Internal coverage includes a false nonadjacent
+pair with mismatches in the gap and suffix; the internal suite passed both
+before and after the implementation change. The paired benchmark also verified
+fixed, regex, and context output byte-for-byte against the baseline, ripgrep,
+and GNU grep.
+
+Against `5cf9121`, three pinned rounds on 24 files / 6,000,000 rows /
+124,904,859 bytes measured fixed-search medians of round medians at 27.618 ms
+before and 27.630 ms after (+0.0%). Context moved from 41.141 to 42.708 ms
+(+3.8%). Regex changed -8.0% as an unrelated control, and ignore walking
+changed +0.8%. The host load average was about 9 during the run and sample
+ranges were wide; there is no repeatable fixed-search gain to support the new
+comparisons, so the implementation was removed. The false-pair regression
+coverage remains. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-slice-compare-120mb-equal4-20261221.md`.

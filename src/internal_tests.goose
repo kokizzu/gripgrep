@@ -525,6 +525,12 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": rare pair offsets were not ordered or aligned\n"));
         exit(1);
     }
+    if fixed_find_case_sensitive("axaaazxxa:aaaaazaaa", 0, distant_options.Pattern,
+        distant_options.FixedFirstByteSet, distant_options.FixedSecondByteSet,
+        distant_options.FixedPairFirstIndex, distant_options.FixedPairSecondIndex) != 10 {
+        print(str("FIXEDTEST ", ID, ": false nonadjacent pair skipped the later match\n"));
+        exit(1);
+    }
     print(str("FIXEDTEST ", ID, "\n"));
 }
 
