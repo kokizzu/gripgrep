@@ -1691,3 +1691,30 @@ context, but paired deltas reversed across rounds. Count-only controls moved
 despite not using the threshold, indicating enough run variation to make the
 small single-worker shifts inconclusive. The candidate was removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-flush-threshold-256k-dense-120mb-equal4-20261222.md`.
+
+## mmap chunk fast path
+
+`simple_search_fast_path` previously rejected `--mmap`, leaving fixed, regex,
+and context search on the generic per-line path. Raw mmap input now checks each
+read chunk for NUL bytes before dispatching to the existing optimized chunk
+scanners. This keeps late binary detection while enabling fixed pair scanning,
+regex candidate scanning, and context candidate scanning.
+
+Test-first coverage first failed because mmap fixed, regex, and context options
+did not select the simple chunk path. The new internal dispatch check passes.
+The chunk-boundary suite compares mmap fixed, regex, and context output with
+ripgrep and checks a NUL after the initial 64 KiB binary probe for fixed and
+regex modes. `make test-internals`, `make test-search-chunk-boundary`,
+`make format-check`, `make test`, and `git diff --check` passed. All tested
+outputs matched byte-for-byte.
+
+Three pinned paired rounds against `cf07484` used 24 files, 6,000,000 rows,
+and 119,904,888 bytes with `--mmap` enabled. The change reduced the
+median-of-round medians by 78.9% for fixed search (103.752 to 21.888 ms),
+79.5% for regex (118.523 to 24.321 ms), and 75.7% for `-C 1` context
+(113.570 to 27.641 ms). Ignore walking changed +1.4% as a control. Output
+parity passed against the baseline, ripgrep, and GNU grep in every round.
+Grip/gg remains 1.59x, 1.63x, and 1.47x slower than ripgrep in fixed, regex,
+and context modes on this mmap workload; this narrows that mode's gap but does
+not close the broader throughput gaps. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-fastpath-120mb-20261222.md`.

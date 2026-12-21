@@ -46,6 +46,14 @@ for engine in fixed regex; do
         > "$TASK_TMP/gg-context-buffered.out"
     diff -u "$TASK_TMP/gg-context-buffered.out" "$TASK_TMP/gg.out"
 
+    # mmap must keep the same chunk fast path without changing output at the
+    # reader boundary.
+    rg --mmap "${common[@]}" "${mode[@]}" -- needle "$fixture" \
+        > "$TASK_TMP/rg-mmap-context.out"
+    "$binary" --mmap "${common[@]}" "${mode[@]}" -- needle "$fixture" \
+        > "$TASK_TMP/gg-mmap-context.out"
+    diff -u "$TASK_TMP/rg-mmap-context.out" "$TASK_TMP/gg-mmap-context.out"
+
     # Line buffering disables the parallel/fast output path, giving us a
     # reference for the plain-search chunk path added to the benchmark.
     fast_common=(--no-heading --line-number)
@@ -65,6 +73,38 @@ for engine in fixed regex; do
         > "$TASK_TMP/gg-count-buffered.out"
     diff -u "$TASK_TMP/rg-count.out" "$TASK_TMP/gg-count.out"
     diff -u "$TASK_TMP/gg-count-buffered.out" "$TASK_TMP/gg-count.out"
+done
+
+# mmap chunk scanning must still find a NUL after its initial 64 KiB probe and
+# preserve binary-file output for fixed and regex searches. Context output for
+# binary files remains on the existing generic path below.
+mmap_binary_fixture="$TASK_TMP/mmap-binary-late-nul.txt"
+awk 'BEGIN { for (i = 0; i < 10000; i++) print "no-match"; printf "needle-before\0needle-after\n"; }' \
+    > "$mmap_binary_fixture"
+for engine in fixed regex; do
+    mode=()
+    if [[ "$engine" == fixed ]]; then mode=(-F); fi
+    if rg --mmap --no-heading "${mode[@]}" -- needle "$mmap_binary_fixture" \
+        > "$TASK_TMP/rg-mmap-binary.out"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" --mmap --no-heading "${mode[@]}" -- needle "$mmap_binary_fixture" \
+        > "$TASK_TMP/gg-mmap-binary.out"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    [[ "$gg_status" -eq "$rg_status" ]] || {
+        printf 'mmap late-NUL %s status mismatch: rg=%s gg=%s\n' \
+            "$engine" "$rg_status" "$gg_status" >&2
+        exit 1
+    }
+    if ! diff -u "$TASK_TMP/rg-mmap-binary.out" "$TASK_TMP/gg-mmap-binary.out"; then
+        printf 'mmap late-NUL %s output mismatch\n' "$engine" >&2
+        exit 1
+    fi
 done
 
 # A no-match regex chunk can be skipped only if the line and byte counters

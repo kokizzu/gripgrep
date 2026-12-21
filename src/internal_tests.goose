@@ -3650,6 +3650,33 @@ fn test_fused_pair_nul_dispatch() {
     record_line_test(ID);
 }
 
+fn test_mmap_simple_search_fast_path() {
+    const ID = "search::mmap_simple_fast_path";
+    var options = SearchOptions { .. };
+    options.Mmap = true;
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    options.MaxCount = -1;
+    prepare_fixed_search_tables(options);
+    if !simple_search_fast_path(options, false) {
+        fail_line_test(ID, "mmap fixed search did not select the simple chunk path");
+    }
+
+    options.BeforeContext = 1;
+    if !simple_search_fast_path(options, true) {
+        fail_line_test(ID, "mmap context search did not select the simple chunk path");
+    }
+
+    options.BeforeContext = 0;
+    options.FixedStrings = false;
+    options.Pattern = "needle|target-[0-9]{2}";
+    prepare_regex_chunk_candidate_scan(options);
+    if !options.RegexChunkCandidateScan {
+        fail_line_test(ID, "mmap regex search did not select chunk candidate scanning");
+    }
+    record_line_test(ID);
+}
+
 fn test_fused_pair_nul_unroll_boundaries() {
     const ID = "search::fused_pair_nul_unroll_boundaries";
     const LENGTH = 512;
@@ -4055,6 +4082,7 @@ fn main() {
     test_line_count();
     test_fused_pair_nul_scan();
     test_fused_pair_nul_dispatch();
+    test_mmap_simple_search_fast_path();
     test_fused_pair_nul_unroll_boundaries();
     test_wordwise_byte_count();
     test_line_locate();
