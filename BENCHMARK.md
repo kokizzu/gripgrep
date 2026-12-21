@@ -1416,6 +1416,18 @@ AVX2 newline counter (17.1%), and `gs_memcpy` (12.2%). These profiles select
 candidate areas; they are not uninstrumented timing claims. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261221.md`.
 
+## GCC profile-guided optimization training (unusable)
+
+The GCC-instrumented Goose build completed, and the instrumented `gg-pgo`
+binary passed output-parity checks for fixed, regex, context, and count-only
+search on the 24-file / 125 MB sparse-prefix corpus. After those benchmark
+runs, the requested GCC profile directory was still empty: no `.gcda` data was
+written. The binary contains GCC profile runtime symbols, but there is no
+training profile to feed into a profile-use build, so no PGO performance
+comparison was possible and no speedup is claimed. The temporary build and
+profile directory were removed. Revisit only after finding a reliable way to
+collect profile data from the Goose-generated executable.
+
 ## glibc memmem fixed-search path (rejected)
 
 A test-first C helper used glibc `memmem` to find fixed matches in slices of at
