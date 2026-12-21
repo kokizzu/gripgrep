@@ -1102,3 +1102,21 @@ was unchanged (-0.1%). Output parity passed. The large fixed and context
 regressions reject this dispatch-level variant too; the existing `find_pair`
 implementation remains. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-simd-chunk-dispatch-nomatch-120mb-20261221.md`.
+
+## Eight-worker sparse-hit comparison
+
+A matched eight-worker comparison on 24 files / 6,000,000 rows / 124.9 MB
+measured grip/gg `-j8` at 28.325 ms fixed, 30.680 ms regex, and 33.472 ms for
+line-numbered `-C 1` context. Ripgrep `--threads 8` measured 16.409, 15.941,
+and 17.961 ms. GNU grep's default single-process run measured 3.783, 3.537,
+and 3.752 ms. Output parity passed for all modes.
+
+Grip/gg's automatic four-worker default was faster than `-j8` in fixed and
+regex modes (25.533 and 28.334 ms), so increasing the default worker cap is
+not supported by this run. At eight workers, grip/gg remained 1.73x / 1.92x /
+1.86x slower than ripgrep for fixed / regex / context. This confirms that
+worker count alone does not close the scan-throughput gap on this corpus; the
+existing profile still points to the shared `gs_scan_pair` path for fixed and
+regex and to context byte counting for context. This is one warm-cache,
+single-host workload, not a general scaling result. Full samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-sparse-120mb-20261221.md`.
