@@ -3439,6 +3439,20 @@ fn test_wordwise_byte_count() {
             }
         }
     }
+    var dense: u8[>..] = [];
+    for index in 257 {
+        if index % 2 == 0 { dense.push('\n'); }
+        else { dense.push('x'); }
+    }
+    for start in 0..16 {
+        for end in start..dense.len + 1 {
+            let slice = dense[start..end];
+            if count_byte_wordwise(slice, '\n') != line_count(slice, '\n')
+                || count_byte_wordwise(slice, 'x') != line_count(slice, 'x') {
+                fail_line_test(ID, "dense repeated-byte count differed from scalar reference");
+            }
+        }
+    }
     record_line_test(ID);
 }
 

@@ -619,6 +619,19 @@ unchanged control, moved by +0.4%. The single-byte candidate was removed; the
 rare-pair scanner remains. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-rare-single-byte-nomatch-120mb-equal4-20261221.md`.
 
+### Popcount reduction for context delimiter counting (rejected)
+
+The no-match context profile on `bd79d79` attributed 68.8% of sampled CPU to
+`count_byte_wordwise`. The counter was experimentally changed to reduce its
+per-word match mask with Goose `popcount` instead of the existing lane
+multiply. An added dense alternating-byte characterization checks multiple
+matches per 64-bit word and arbitrary slice ends. Three paired four-worker
+rounds on the 125 MB no-match corpus passed fixed, regex, and context output
+parity. The median-of-round-median context time regressed from 27.536 to
+33.339 ms (+21.1%); fixed changed -2.4% and regex -1.3%. The `popcount` change
+was removed and the existing lane-multiply implementation remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-popcount-nomatch-120mb-equal4-20261221.md`.
+
 ## `--mmap` worker support and reader experiment
 
 `--mmap` was excluded from the multi-file worker path. The flag and its search
