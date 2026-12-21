@@ -1589,6 +1589,17 @@ the noisy sparse result. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-nul-only-dense-120mb-equal4-20261222.md`.
 
+A follow-up all-hit overflow comparison against `b402f2f` used 24 files ×
+50,000 rows (1.2 million matches), forcing the same 32,768-entry buffer to
+overflow in each file. Output parity passed for fixed, regex, context, and
+count-only modes. Fixed full-output changed -0.8% by the median of three paired
+rounds. Count-only fixed changed -5.4%, but its regex count control changed
+-2.8%; the paired fixed-count deltas (-12.2%, -5.3%, -5.4%) track the control
+shifts (-12.0%, -8.0%, -2.8%) and do not establish an attributable gain. The
+helper remains unchanged. Added count-output overflow parity to the boundary
+suite. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-scan-all-hit-25mb-equal4-20261222.md`.
+
 ## Fixed-pair density sampling (rejected)
 
 A test-first adaptive route sampled the first 4 KiB of each eligible fixed

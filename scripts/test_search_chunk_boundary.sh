@@ -230,6 +230,11 @@ awk 'BEGIN { for (i = 0; i < 40000; i++) print "needle" }' > "$overflow_fixture"
 rg --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/rg-overflow.out"
 "$binary" --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/gg-overflow.out"
 diff -u "$TASK_TMP/rg-overflow.out" "$TASK_TMP/gg-overflow.out"
+rg --no-heading --count --no-filename -F -- needle "$overflow_fixture" \
+    > "$TASK_TMP/rg-overflow-count.out"
+"$binary" --no-heading --count --no-filename -F -- needle "$overflow_fixture" \
+    > "$TASK_TMP/gg-overflow-count.out"
+diff -u "$TASK_TMP/rg-overflow-count.out" "$TASK_TMP/gg-overflow-count.out"
 
 # Keep regex parity observable when the first 1 MiB chunk has no candidates
 # and a later chunk has both a false prefix and real matches.
