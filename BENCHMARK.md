@@ -1527,3 +1527,21 @@ round. Fixed search was effectively flat (-1.6% by median), context improved
 regression. All fixed, regex, and context outputs matched byte-for-byte. The
 prefilter and its candidate-only tests were removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-mandatory-literal-sparse-120mb-equal4-20261222.md`.
+
+## Fused default-regex prefilter and binary scan (rejected)
+
+A test-first AVX2 helper attempted to fuse NUL detection with Goose's compiled
+regex byte-pair filter, then pass the first candidate into the existing regex
+matcher. Internal byte-set parity and CLI output checks passed, including
+false-prefix, context, dense-match, and large multi-chunk fixtures. A 120 MiB
+sparse-prefix comparison initially measured a 13.8% regex improvement by the
+median of three round medians, but all modes regressed in its third round and
+the external tool controls also slowed. One pinned repeat showed fixed/regex/
+context changes of -1.8%/-0.7%/-0.1%, with overlapping round variation. The
+dedicated no-match comparison regressed fixed/regex/context by 3.3%/9.2%/3.8%
+by median, despite output parity. The helper was removed; the large-chunk CLI
+characterization remains. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefilter-fused-sparse-120mb-equal4-20261222.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefilter-fused-sparse-120mb-equal4-20261222-run2.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefilter-fused-nomatch-120mb-equal4-20261222.md`.

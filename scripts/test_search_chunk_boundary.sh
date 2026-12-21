@@ -180,6 +180,28 @@ rg --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/rg-overflow.out"
 "$binary" --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/gg-overflow.out"
 diff -u "$TASK_TMP/rg-overflow.out" "$TASK_TMP/gg-overflow.out"
 
+# Keep regex parity observable when the first 1 MiB chunk has no candidates
+# and a later chunk has both a false prefix and real matches.
+regex_large_fixture="$TASK_TMP/regex-large-prefilter.txt"
+awk 'BEGIN { for (i = 0; i < 120000; i++) print "xxxxxxxx" }' > "$regex_large_fixture"
+printf '%s\n' 'nexxxxxx' 'target-4x' 'needle' 'target-42 suffix' '12345needle' >> "$regex_large_fixture"
+regex_large_pattern='needle|target-[0-9]{2}'
+rg --no-heading -- "$regex_large_pattern" "$regex_large_fixture" > "$TASK_TMP/rg-regex-large.out"
+"$binary" --no-heading -- "$regex_large_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/gg-regex-large.out"
+diff -u "$TASK_TMP/rg-regex-large.out" "$TASK_TMP/gg-regex-large.out"
+regex_offset_pattern='.{5}needle'
+rg --no-heading -- "$regex_offset_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/rg-regex-offset.out"
+"$binary" --no-heading -- "$regex_offset_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/gg-regex-offset.out"
+diff -u "$TASK_TMP/rg-regex-offset.out" "$TASK_TMP/gg-regex-offset.out"
+rg --no-heading --before-context=1 --after-context=1 -- "$regex_large_pattern" \
+    "$regex_large_fixture" > "$TASK_TMP/rg-regex-large-context.out"
+"$binary" --no-heading --before-context=1 --after-context=1 -- "$regex_large_pattern" \
+    "$regex_large_fixture" > "$TASK_TMP/gg-regex-large-context.out"
+diff -u "$TASK_TMP/rg-regex-large-context.out" "$TASK_TMP/gg-regex-large-context.out"
+
 # Implicit binary files must keep their count suppressed when binary detection
 # encounters a NUL after an earlier match in the same reader stream.
 binary_count_dir="$TASK_TMP/implicit-binary-count"
