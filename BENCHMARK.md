@@ -1450,3 +1450,17 @@ round medians. Regex, an untouched control, changed 1.6% slower; context changed
 The candidate did not improve the shared workload, so its helper and tests were
 removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-avx2-pair-scan-sparse-120mb-equal4-20261221.md`.
+
+## Eight-worker sparse search comparison
+
+Against `300f4a4`, the 24-file / 125 MB sparse prefix-collision corpus was
+measured with eight search workers and eight workers for ripgrep. All fixed,
+regex, and context outputs matched byte-for-byte. In this run, fixed search
+measured 24.283 ms at `-j8` versus 21.464 ms with the automatic `-j4` setting;
+regex measured 26.504 ms at `-j8` versus 23.858 ms at `-j4`. Eight-worker
+context measured 26.984 ms, 1.62x ripgrep and 7.82x GNU grep; the nearest
+four-worker context comparison was 25.218 ms in the preceding paired report,
+so this cross-run comparison is directional. The extra workers did not improve
+fixed or regex throughput on this corpus, and no default change was made.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-sparse-prefix-120mb-equal4-20261221.md`.
