@@ -3533,6 +3533,33 @@ fn test_fused_pair_nul_dispatch() {
     record_line_test(ID);
 }
 
+fn test_fused_pair_nul_unroll_boundaries() {
+    const ID = "search::fused_pair_nul_unroll_boundaries";
+    const LENGTH = 512;
+    var empty: u8[>..] = [];
+    for _ in LENGTH { empty.push('x'); }
+
+    for distance in [1, 31, 32, 33, 63, 64, 127, 128, 255] {
+        for candidate in 0..(LENGTH - distance) {
+            var sample = copy(empty);
+            sample[candidate] = 'n';
+            sample[candidate + distance] = 'l';
+            if !check_fused_pair_nul(sample, 'n', distance, 'l') {
+                fail_line_test(ID, "candidate differed at a vector or unroll boundary");
+            }
+        }
+    }
+
+    for nul_position in LENGTH {
+        var binary = copy(empty);
+        binary[nul_position] = 0;
+        if !check_fused_pair_nul(binary, 'n', 32, 'l') {
+            fail_line_test(ID, "NUL offset differed at a vector or unroll boundary");
+        }
+    }
+    record_line_test(ID);
+}
+
 fn test_wordwise_byte_count() {
     const ID = "lines::wordwise_byte_count";
     var sample: u8[>..] = [];
@@ -3911,6 +3938,7 @@ fn main() {
     test_line_count();
     test_fused_pair_nul_scan();
     test_fused_pair_nul_dispatch();
+    test_fused_pair_nul_unroll_boundaries();
     test_wordwise_byte_count();
     test_line_locate();
     test_line_locate_weird();
