@@ -1252,3 +1252,27 @@ overall search-throughput gap. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-avx2-count-nomatch-120mb-equal2-20261221.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-avx2-count-sparse-120mb-equal2-20261221.md`.
+
+## 128-byte fused scan unroll (rejected)
+
+A candidate unrolled the fused AVX2 pair/NUL scan to process four 32-byte
+vectors per loop iteration, retaining the existing 32-byte loop and scalar
+tail. The exhaustive pair and NUL boundary characterization, internal tests,
+format checks, and chunk-boundary parity had already passed on both the
+published scan and this candidate.
+
+Two pinned no-match comparisons against `50d298c` produced mixed results.
+The first median-of-round-medians reported -5.3% fixed and -3.1% context, but
+its third round regressed fixed, regex, and context by 54.1%, 71.8%, and 35.8%.
+A repeat reported -2.5% fixed, +0.7% regex, and +2.0% context; its third round
+also slowed the ignore-walk control by 7.6%. The sparse-hit comparison reported
++3.8% fixed, +2.3% regex, and +0.1% context, with the third round 17.4–46.3%
+slower across search modes. All outputs matched byte-for-byte, but the controls
+and repeated runs do not establish a stable throughput gain. The unroll was
+removed; the existing 32-byte scan remains.
+
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-nomatch-120mb-equal3-20261221.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-nomatch-repeat-120mb-equal3-20261221.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-scan-unroll128-sparse-120mb-equal3-20261221.md`.
