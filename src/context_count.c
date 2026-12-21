@@ -100,3 +100,89 @@ int64_t gripgrep_scan_pair_and_nul(
 #endif
     return -2;
 }
+
+/* Return every pair candidate while checking the whole chunk for NUL. The
+   positions are written in ascending order as 32-bit offsets (search chunks
+   are at most 1 MiB). Return -1 when a NUL is present, -3 when the caller's
+   candidate buffer is too small, and -2 when AVX2 is unavailable. */
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+__attribute__((target("avx2")))
+static int64_t gripgrep_scan_pair_and_nul_all_avx2(
+    const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
+    uint8_t second, uint32_t *pair_offsets, int64_t pair_capacity,
+    int64_t *nul_offset) {
+    const __m256i zeroes = _mm256_setzero_si256();
+    const __m256i first_byte = _mm256_set1_epi8((char)first);
+    const __m256i second_byte = _mm256_set1_epi8((char)second);
+    const int64_t pair_positions = distance < length ? length - distance : 0;
+    int64_t pair_count = 0;
+    int overflow = 0;
+    int64_t index = 0;
+
+    for (; index <= pair_positions - 32; index += 32) {
+        const __m256i bytes = _mm256_loadu_si256((const __m256i *)(text + index));
+        const unsigned nul = (unsigned)_mm256_movemask_epi8(_mm256_cmpeq_epi8(bytes, zeroes));
+        if (nul) {
+            *nul_offset = index + __builtin_ctz(nul);
+            return -1;
+        }
+        const unsigned first_matches = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes, first_byte));
+        if (first_matches) {
+            const __m256i shifted = _mm256_loadu_si256(
+                (const __m256i *)(text + index + distance));
+            unsigned pairs = first_matches & (unsigned)_mm256_movemask_epi8(
+                _mm256_cmpeq_epi8(shifted, second_byte));
+            while (pairs) {
+                const unsigned bit = (unsigned)__builtin_ctz(pairs);
+                if (pair_count < pair_capacity) {
+                    pair_offsets[pair_count++] = (uint32_t)(index + bit);
+                } else {
+                    overflow = 1;
+                }
+                pairs &= pairs - 1;
+            }
+        }
+    }
+
+    for (; index < length; index++) {
+        if (text[index] == 0) {
+            *nul_offset = index;
+            return -1;
+        }
+        if (index < pair_positions && text[index] == first
+            && text[index + distance] == second) {
+            if (pair_count < pair_capacity) {
+                pair_offsets[pair_count++] = (uint32_t)index;
+            } else {
+                overflow = 1;
+            }
+        }
+    }
+    *nul_offset = -1;
+    return overflow ? -3 : pair_count;
+}
+#endif
+
+int64_t gripgrep_scan_pair_and_nul_all(
+    const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
+    uint8_t second, uint32_t *pair_offsets, int64_t pair_capacity,
+    int64_t *nul_offset) {
+    if (!nul_offset || length < 0 || distance < 0 || pair_capacity < 0
+        || (pair_capacity > 0 && !pair_offsets)) {
+        return -2;
+    }
+    *nul_offset = -1;
+    if (length == 0) return 0;
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+    __builtin_cpu_init();
+    if (__builtin_cpu_supports("avx2")) {
+        return gripgrep_scan_pair_and_nul_all_avx2(
+            text, length, first, distance, second, pair_offsets,
+            pair_capacity, nul_offset);
+    }
+#endif
+    return -2;
+}

@@ -83,6 +83,103 @@ rg --no-heading -F -- needle "$pair_gap_fixture" > "$TASK_TMP/rg-pair-gap.out"
 diff -u "$TASK_TMP/rg-pair-gap.out" "$TASK_TMP/gg-pair-gap.out"
 diff -u "$TASK_TMP/gg-pair-gap-buffered.out" "$TASK_TMP/gg-pair-gap.out"
 
+# The fused binary/pair scan returns the rare pair's byte offset, which must
+# still be checked against the full fixed literal before selecting a line.
+false_pair_fixture="$TASK_TMP/fixed-false-pair-long-line.txt"
+awk 'BEGIN {
+    for (i = 0; i < 160; i++) {
+        if (i == 40) printf "d"
+        else if (i == 41) printf "l"
+        else printf "x"
+    }
+    printf "\n"
+}' > "$false_pair_fixture"
+if rg --no-heading -F -- needle "$false_pair_fixture" > "$TASK_TMP/rg-false-pair.out"; then
+    rg_false_pair_status=0
+else
+    rg_false_pair_status=$?
+fi
+if "$binary" --no-heading -F -- needle "$false_pair_fixture" > "$TASK_TMP/gg-false-pair.out"; then
+    gg_false_pair_status=0
+else
+    gg_false_pair_status=$?
+fi
+[[ "$gg_false_pair_status" -eq "$rg_false_pair_status" ]] || {
+    printf 'fixed false-pair status mismatch: rg=%s gg=%s\n' \
+        "$rg_false_pair_status" "$gg_false_pair_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-false-pair.out" "$TASK_TMP/gg-false-pair.out"
+
+if rg --no-heading -F -C 1 -- needle "$false_pair_fixture" > "$TASK_TMP/rg-false-pair-context.out"; then
+    rg_false_pair_context_status=0
+else
+    rg_false_pair_context_status=$?
+fi
+if "$binary" --no-heading -F -C 1 -- needle "$false_pair_fixture" \
+    > "$TASK_TMP/gg-false-pair-context.out"; then
+    gg_false_pair_context_status=0
+else
+    gg_false_pair_context_status=$?
+fi
+[[ "$gg_false_pair_context_status" -eq "$rg_false_pair_context_status" ]] || {
+    printf 'fixed false-pair context status mismatch: rg=%s gg=%s\n' \
+        "$rg_false_pair_context_status" "$gg_false_pair_context_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-false-pair-context.out" "$TASK_TMP/gg-false-pair-context.out"
+
+# A false rare pair before the first literal can map to a negative candidate
+# start. It must not be mistaken for the no-candidate sentinel or hide the
+# later real match on the same line.
+early_false_pair_fixture="$TASK_TMP/fixed-early-false-pair.txt"
+printf 'xxdlneedle' > "$early_false_pair_fixture"
+printf '%140s\n' '' >> "$early_false_pair_fixture"
+if rg --no-heading -F -- needle "$early_false_pair_fixture" > "$TASK_TMP/rg-early-false-pair.out"; then
+    rg_early_pair_status=0
+else
+    rg_early_pair_status=$?
+fi
+if "$binary" --no-heading -F -- needle "$early_false_pair_fixture" \
+    > "$TASK_TMP/gg-early-false-pair.out"; then
+    gg_early_pair_status=0
+else
+    gg_early_pair_status=$?
+fi
+[[ "$gg_early_pair_status" -eq "$rg_early_pair_status" ]] || {
+    printf 'fixed early false-pair status mismatch: rg=%s gg=%s\n' \
+        "$rg_early_pair_status" "$gg_early_pair_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-early-false-pair.out" "$TASK_TMP/gg-early-false-pair.out"
+if rg --no-heading -F -C 1 -- needle "$early_false_pair_fixture" \
+    > "$TASK_TMP/rg-early-false-pair-context.out"; then
+    rg_early_pair_context_status=0
+else
+    rg_early_pair_context_status=$?
+fi
+if "$binary" --no-heading -F -C 1 -- needle "$early_false_pair_fixture" \
+    > "$TASK_TMP/gg-early-false-pair-context.out"; then
+    gg_early_pair_context_status=0
+else
+    gg_early_pair_context_status=$?
+fi
+[[ "$gg_early_pair_context_status" -eq "$rg_early_pair_context_status" ]] || {
+    printf 'fixed early false-pair context status mismatch: rg=%s gg=%s\n' \
+        "$rg_early_pair_context_status" "$gg_early_pair_context_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-early-false-pair-context.out" \
+    "$TASK_TMP/gg-early-false-pair-context.out"
+
+# Exceed the fixed rare-pair offset buffer and verify that the overflow path
+# falls back without losing or duplicating any matching lines.
+overflow_fixture="$TASK_TMP/fixed-pair-candidate-overflow.txt"
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "needle" }' > "$overflow_fixture"
+rg --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/rg-overflow.out"
+"$binary" --no-heading -F -- needle "$overflow_fixture" > "$TASK_TMP/gg-overflow.out"
+diff -u "$TASK_TMP/rg-overflow.out" "$TASK_TMP/gg-overflow.out"
+
 # Implicit binary files must keep their count suppressed when binary detection
 # encounters a NUL after an earlier match in the same reader stream.
 binary_count_dir="$TASK_TMP/implicit-binary-count"

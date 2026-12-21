@@ -3476,6 +3476,52 @@ fn check_fused_pair_nul(
     return true;
 }
 
+fn check_fused_pair_nul_all(
+    text: const u8[:], first: u8, distance: i64, second: u8, capacity: i64,
+) -> bool {
+    const ID = "search::fused_pair_nul_candidates";
+    var expected: i64[>..] = [];
+    var expected_nul = -1;
+    for index in text.len {
+        if text[index] == 0 { expected_nul = index; break; }
+        if index + distance < text.len
+            && text[index] == first && text[index + distance] == second {
+            expected.push(index);
+        }
+    }
+
+    var actual: u32[>..] = [];
+    actual.resize(capacity, 0);
+    var actual_nul = -1;
+    let count = gripgrep_scan_pair_and_nul_all(
+        text[0], text.len, first, distance, second, actual[0], capacity, actual_nul,
+    );
+    if count == -2 { return false; }
+    if expected_nul >= 0 {
+        if count != -1 || actual_nul != expected_nul {
+            fail_line_test(ID, "candidate scan did not prioritize the first NUL offset");
+        }
+        return true;
+    }
+    if expected.len > capacity {
+        if count != -3 || actual_nul != -1 {
+            fail_line_test(ID, "candidate scan did not report candidate-buffer overflow");
+        }
+        return true;
+    }
+    if count != expected.len || actual_nul != -1 {
+        fail_line_test(ID, "candidate count or no-NUL result differed from scalar reference");
+        return true;
+    }
+    for index in expected.len {
+        if actual[index] != expected[index] {
+            fail_line_test(ID, "candidate positions differed from scalar reference");
+            break;
+        }
+    }
+    return true;
+}
+
 fn test_fused_pair_nul_scan() {
     const ID = "search::fused_pair_nul_scan";
     var probe: u8[>..] = [];
@@ -3484,6 +3530,43 @@ fn test_fused_pair_nul_scan() {
     if gripgrep_scan_pair_and_nul(probe[0], probe.len, 'n', 1, 'l', probe_nul) == -2 {
         record_line_test(ID);
         return;
+    }
+
+    if !check_fused_pair_nul_all(probe, 'n', 1, 'l', 16) {
+        record_line_test(ID);
+        return;
+    }
+
+    for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {
+        for distance in [0, 1, 3, 15, 16, 31, 32, 63, 127, 255] {
+            var sample: u8[>..] = [];
+            for _ in length { sample.push('x'); }
+            if distance < length {
+                for candidate in [0, 15, 16, 31, 32, 63, 127, length - distance - 1] {
+                    if candidate + distance < length {
+                        sample[candidate] = 'n';
+                        sample[candidate + distance] = 'l';
+                    }
+                }
+            }
+            if !check_fused_pair_nul_all(sample, 'n', distance, 'l', 32) {
+                fail_line_test(ID, "AVX2 candidate scan was unexpectedly unavailable after the probe");
+            }
+            if sample.len > 64 { sample[64] = 0; }
+            if !check_fused_pair_nul_all(sample, 'n', distance, 'l', 32) {
+                fail_line_test(ID, "AVX2 candidate scan became unavailable in NUL checks");
+            }
+        }
+    }
+
+    var overflow: u8[128] = [0; 128];
+    for index in 128 {
+        overflow[index] = 'x';
+        if index % 2 == 0 { overflow[index] = 'n'; }
+        else { overflow[index] = 'l'; }
+    }
+    if !check_fused_pair_nul_all(overflow, 'n', 1, 'l', 8) {
+        fail_line_test(ID, "AVX2 candidate overflow scan was unexpectedly unavailable");
     }
 
     for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {

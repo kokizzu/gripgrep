@@ -1476,3 +1476,37 @@ so this cross-run comparison is directional. The extra workers did not improve
 fixed or regex throughput on this corpus, and no default change was made.
 Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-sparse-prefix-120mb-equal4-20261221.md`.
+
+## AVX2 bulk fixed-pair candidates
+
+For eligible case-sensitive fixed searches, the binary-detection pass now
+records every rare byte-pair candidate in the current chunk while checking the
+whole chunk for NUL. The searcher verifies each complete literal before using
+the candidate. A bounded 32,768-offset buffer falls back to the existing
+candidate search after overflow; CPUs without AVX2 keep the existing path.
+Context search verifies its initial candidate through the same full literal
+check.
+
+Test-first coverage reproduced two incorrect cases in the prior hint path: a
+rare pair on a long nonmatching line could select that line, and a false pair
+before a real literal could map to the no-candidate sentinel. The boundary
+script now checks both cases with and without context, plus output parity after
+40,000 matches overflow the offset buffer. The internal helper tests compare
+ordered offsets, NUL positions, vector boundaries, and overflow with a scalar
+reference. `make test-internals`, `make test-search-chunk-boundary`,
+`make test-32`, `make format-check`, and `git diff --check` pass.
+
+Against `01665b7`, three pinned paired rounds on the 24-file / 125 MB sparse
+prefix-collision corpus improved fixed search from 20.121 ms to 19.586 ms
+(-2.7%). Regex changed +0.8%, context -1.0%, and ignore walking +0.7%; these
+are controls and are not attributed to the fixed path. On a 119 MB dense corpus
+with `needle` every other line (3,000,000 fixed matches), fixed search improved
+from 59.277 ms to 52.597 ms (-11.3%). The three paired fixed changes were
+-11.3%, -16.7%, and -4.3%. Regex changed +1.1%, context -0.9%, and ignore
+walking +1.8%, with wider round-to-round movement in the dense run. Outputs
+matched byte-for-byte in both comparisons. The gain is limited to eligible
+fixed searches; this does not close the overall gap to GNU grep or address the
+separate regex and `-P` results. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-bulk-sparse-120mb-equal4-20261221.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-bulk-dense-120mb-equal4-20261221.md`.
