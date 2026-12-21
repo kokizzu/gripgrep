@@ -48,7 +48,7 @@ for ((index = 1; index <= 4; index++)); do
         > "$TASK_TMP/large-auto-fixture/file-$index.txt"
 done
 mkdir -p "$TASK_TMP/aggregate-auto-fixture"
-for ((index = 1; index <= 20; index++)); do
+for ((index = 1; index <= 40; index++)); do
     awk 'BEGIN { print "hit auto"; for (i = 1; i <= 100000; i++) print "miss auto" }' \
         > "$TASK_TMP/aggregate-auto-fixture/file-$index.txt"
 done
@@ -130,6 +130,17 @@ diff -u "$TASK_TMP/aggregate-auto-expected.sorted" "$TASK_TMP/aggregate-auto-act
 if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/aggregate-auto-debug"; then
     printf 'expected aggregate-input default worker count %s, got:\n' \
         "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    cat "$TASK_TMP/aggregate-auto-debug" >&2
+    exit 1
+fi
+aggregate_worker_path_count=$(awk '
+    /search path:/ { search_paths++ }
+    /using [0-9]+ thread\(s\)/ { print search_paths; found = 1; exit }
+    END { if (!found) exit 1 }
+' "$TASK_TMP/aggregate-auto-debug")
+if (( aggregate_worker_path_count > 10 )); then
+    printf 'automatic search waited through %s paths before starting workers; expected at most 10\n' \
+        "$aggregate_worker_path_count" >&2
     cat "$TASK_TMP/aggregate-auto-debug" >&2
     exit 1
 fi

@@ -1631,3 +1631,47 @@ line/offset characterization remains. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-one-hit-chunk-skip-120mb-equal4-20261222.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-one-hit-chunk-skip-120mb-equal4-20261222-run2.md`.
+
+## Early automatic workers for large flat directories
+
+Automatic non-context searches previously scanned small files sequentially
+until they had actually read 16 MiB. On a large flat directory of similarly
+sized sub-1-MiB files, this delayed the worker pool even when the total input
+was already known to be much larger. The automatic path now samples file sizes
+and starts workers once the projected total is at least 32 MiB, with file sizes
+within a 2x range. Larger individual files and the existing observed 16 MiB
+threshold retain their immediate behavior. Nested trees keep the existing
+observed-size fallback.
+
+The regression fixture has 40 files, each about 1 MB, and verifies exact
+output parity with ripgrep. It also checks that automatic workers start within
+10 search-path log entries, including the root directory. The internal suite,
+parallel CLI regression, format check, and main build passed. A test-first
+nested variant confirmed that this early projection is currently limited to
+flat directories; it fell back to the 16 MiB observed-size threshold and was
+removed from the early-start assertion.
+
+Three paired rounds against `15c144a` used a 40-file / 39.3 MB flat corpus and
+a 192-file / 12 MB corpus. Every fixed, regex, context, and count output
+comparison matched; automatic worker selection is disabled for context mode.
+Default-thread medians improved in every measured mode:
+
+| Corpus / mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| 39.3 MB fixed | 20.378 | 16.987 | -16.6% |
+| 39.3 MB regex | 22.616 | 18.554 | -18.0% |
+| 39.3 MB count fixed | 20.691 | 17.579 | -15.0% |
+| 39.3 MB count regex | 22.084 | 19.192 | -13.1% |
+| 12 MB fixed | 12.685 | 12.529 | -1.2% |
+| 12 MB regex | 14.139 | 13.330 | -5.7% |
+| 12 MB count fixed | 13.291 | 12.396 | -6.7% |
+| 12 MB count regex | 13.020 | 12.744 | -2.1% |
+
+These are three-round medians from one warm-cache host and apply to automatic
+thread selection on the tested flat-directory workloads. Explicit `-j4`
+measurements were noisy and do not show an attributable improvement. The
+heuristic does not address the broader per-file scan and matcher gap to rg and
+GNU grep. Paired reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-workers-estimate-many-small-files-40mb-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-workers-estimate-small-files-12mb-20261222.md`.

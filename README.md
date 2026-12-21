@@ -116,8 +116,10 @@ independently. Neither codec library is a `gg` runtime dependency.
   worker count capped at 4. Automatic non-context searches without
   `--max-filesize` stay sequential
   while each eligible file is smaller than 1 MiB and their combined size is
-  below 16 MiB; a larger file or total activates parallel search. Context
-  searches retain the normal automatic worker count. Stdin and a single
+  below 16 MiB; a larger file or total activates parallel search. In one flat
+  directory with at least eight similarly sized eligible files, an early size
+  sample can activate workers when the projected total is at least 32 MiB.
+  Context searches retain the normal automatic worker count. Stdin and a single
   explicitly named file run on one thread. Modes that need other ordered or
   shared output fall back to one thread, including path sorting, quiet and
   heading output, file enumeration, hyperlinks, replacement, preprocessors,

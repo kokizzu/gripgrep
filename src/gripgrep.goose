@@ -4535,8 +4535,10 @@ let UNICODE_SCRIPT_EXTENSIONS_RANGES: i64[3054] = [
 let UNICODE_ASCII_PROPERTY_RANGES: i64[2] = [0, 0x7f];
 let UNICODE_ANY_PROPERTY_RANGES:   i64[2] = [0, 0x10ffff];
 let CHUNK_BYTES = 1048576;
-let AUTO_PARALLEL_FILE_BYTES:  u64 = 1048576;
-let AUTO_PARALLEL_TOTAL_BYTES: u64 = 16777216;
+let AUTO_PARALLEL_FILE_BYTES:     u64 = 1048576;
+let AUTO_PARALLEL_TOTAL_BYTES:    u64 = 16777216;
+let AUTO_PARALLEL_ESTIMATE_BYTES: u64 = 33554432;
+let AUTO_PARALLEL_SAMPLE_FILES:   u64 = 8;
 let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let RECORD_TERMINATOR_BYTE_SET = byte_set("\n");
@@ -14989,6 +14991,25 @@ fn log_thread_count(options: const SearchOptions&, count: i64) {
     }
 }
 
+fn auto_parallel_sample_predicts_large_workload(
+    sample_bytes:   u64, sample_count: u64, total_files: u64,
+    min_file_bytes: u64, max_file_bytes: u64,
+) -> bool {
+    if sample_count < AUTO_PARALLEL_SAMPLE_FILES || total_files < sample_count
+        || total_files == 0 || min_file_bytes == 0 {
+        return false;
+    }
+    if max_file_bytes > min_file_bytes
+        && max_file_bytes - min_file_bytes > min_file_bytes {
+        return false;
+    }
+    // Require a 2x margin over the observed threshold to keep projection conservative.
+    let average_file_bytes = sample_bytes / sample_count;
+    var required_average_bytes = AUTO_PARALLEL_ESTIMATE_BYTES / total_files;
+    if AUTO_PARALLEL_ESTIMATE_BYTES % total_files > 0 { required_average_bytes += 1; }
+    return average_file_bytes >= required_average_bytes;
+}
+
 struct DirectoryNameSpan {
     Start:  i64,
     Length: i64,
@@ -18959,9 +18980,16 @@ fn main() {
     if !parallel_requested { options.ThreadCount = 1; }
     let adapt_small_file_threads = automatic_thread_count && !context_enabled(options)
         && !options.MaxFilesizeSet && parallel_requested;
+    var auto_parallel_estimate_supported = paths.len == 1;
     var auto_parallel_enabled = !adapt_small_file_threads;
-    var auto_parallel_total_bytes: u64      = 0;
-    var parallel_workers:          i64[>..] = [];
+    var auto_parallel_total_bytes:   u64      = 0;
+    var auto_parallel_pending_files: u64      = 0;
+    var auto_parallel_files_seen:    u64      = 0;
+    var auto_parallel_sample_bytes:  u64      = 0;
+    var auto_parallel_sample_count:  u64      = 0;
+    var auto_parallel_sample_min:    u64      = 0;
+    var auto_parallel_sample_max:    u64      = 0;
+    var parallel_workers:            i64[>..] = [];
     var parallel_started = false;
     var parallel_first_job = ParallelJob { .. };
     var parallel_has_first_job = false;
@@ -19035,6 +19063,10 @@ fn main() {
         let path_end = path_start + path_end_offset;
         path.append(pending[path_start..path_end]);
         pending_index = path_end + 1;
+        if adapt_small_file_threads && auto_parallel_estimate_supported
+            && queue_kind == 1 && auto_parallel_pending_files > 0 {
+            auto_parallel_pending_files -= 1;
+        }
         let log_level = if options.LoggingMode == LOGGING_MODE_DEBUG { "DEBUG" }
             else if options.LoggingMode == LOGGING_MODE_TRACE { "TRACE" } else { "" };
         if log_level.len > 0 {
@@ -19066,7 +19098,8 @@ fn main() {
                 state.HadError = true;
                 continue;
             }
-            var child_pending: u8[>..] = [];
+            var child_pending:    u8[>..] = [];
+            var child_file_count: u64     = 0;
             var name_start = 0;
             var entry_index = 0;
             while name_start < names.len {
@@ -19122,6 +19155,12 @@ fn main() {
                     continue;
                 }
                 if child_exists && child_allowed {
+                    if adapt_small_file_threads && auto_parallel_estimate_supported {
+                        if child_is_directory {
+                            auto_parallel_estimate_supported = false;
+                        }
+                        else { child_file_count += 1; }
+                    }
                     child_pending.push(1);
                     child_pending.push((depth + 1) as u8);
                     child_pending.push(if child_is_directory { 2 } else { 1 });
@@ -19140,6 +19179,9 @@ fn main() {
                 exit(2);
             }
             if child_pending.len > 0 {
+                if adapt_small_file_threads && auto_parallel_estimate_supported {
+                    auto_parallel_pending_files += child_file_count;
+                }
                 var next_pending: u8[>..] = [];
                 next_pending.append(child_pending);
                 next_pending.append(pending[pending_index..]);
@@ -19151,6 +19193,7 @@ fn main() {
             if glob_allowed && file_type_allowed(path, false, options) {
                 var path_parallel_requested = parallel_requested;
                 if path_parallel_requested && adapt_small_file_threads && !auto_parallel_enabled {
+                    auto_parallel_files_seen += 1;
                     let size, ok = file_size(path);
                     if !ok || size >= AUTO_PARALLEL_FILE_BYTES {
                         auto_parallel_enabled = true;
@@ -19160,6 +19203,24 @@ fn main() {
                             auto_parallel_enabled = true;
                         } else {
                             auto_parallel_total_bytes += size;
+                        }
+                        if auto_parallel_estimate_supported {
+                            if auto_parallel_sample_count == 0 || size < auto_parallel_sample_min {
+                                auto_parallel_sample_min = size;
+                            }
+                            if size > auto_parallel_sample_max { auto_parallel_sample_max = size; }
+                            auto_parallel_sample_bytes += size;
+                            auto_parallel_sample_count += 1;
+                            let estimated_file_count = auto_parallel_files_seen
+                                + auto_parallel_pending_files;
+                            if auto_parallel_sample_count == auto_parallel_files_seen
+                                && auto_parallel_sample_predicts_large_workload(
+                                    auto_parallel_sample_bytes, auto_parallel_sample_count,
+                                    estimated_file_count, auto_parallel_sample_min,
+                                    auto_parallel_sample_max,
+                                ) {
+                                    auto_parallel_enabled = true;
+                                }
                         }
                     }
                     path_parallel_requested = auto_parallel_enabled;

@@ -2614,6 +2614,31 @@ thread_fn parallel_failure_join_test_worker(config: ParallelSearchConfig) {
     }
 }
 
+fn test_auto_parallel_sample_projection() {
+    const ID = "walk::automatic_thread_sample_projection";
+    if !auto_parallel_sample_predicts_large_workload(
+        1600000, 8, 192, 200000, 200000,
+    ) {
+        fail_ignore_test(ID, "a uniform large aggregate was not projected above the worker threshold");
+    }
+    if auto_parallel_sample_predicts_large_workload(
+        500000, 8, 192, 62500, 62500,
+    ) {
+        fail_ignore_test(ID, "a uniform small aggregate was projected above the worker threshold");
+    }
+    if auto_parallel_sample_predicts_large_workload(
+        3200000, 8, 192, 100000, 400000,
+    ) {
+        fail_ignore_test(ID, "a nonuniform sample was treated as a reliable projection");
+    }
+    if auto_parallel_sample_predicts_large_workload(
+        700000, 7, 192, 100000, 100000,
+    ) {
+        fail_ignore_test(ID, "a sample smaller than the required count was accepted");
+    }
+    record_ignore_test(ID);
+}
+
 fn test_parallel_worker_failure_join() {
     const ID = "walk::panic_in_parallel";
     qlimit<ParallelJob>(64);
@@ -2775,6 +2800,7 @@ fn test_ignore_walker_semantics() {
     require_depth_result(MIN_DEPTH, 3, 10, -1, true, false, false, false, false, true);
     record_ignore_test(MIN_DEPTH);
 
+    test_auto_parallel_sample_projection();
     test_parallel_worker_failure_join();
     test_parallel_builder_failure_join();
 
