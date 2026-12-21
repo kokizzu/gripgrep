@@ -1545,3 +1545,24 @@ characterization remains. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefilter-fused-sparse-120mb-equal4-20261222-run2.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-prefilter-fused-nomatch-120mb-equal4-20261222.md`.
+
+## Direct output-buffer printing (rejected)
+
+A test-first printer change removed the temporary per-row byte vector and
+copied each rendered row directly into the shared output buffer. Internal
+accounting, chunk-boundary, formatting, and full CLI regression checks passed;
+fixed, regex, and context outputs matched byte-for-byte in the comparisons.
+
+Three paired rounds on the 24-file / 120 MiB corpus produced inconsistent
+results. On sparse matches, median-of-round medians changed fixed search by
+-0.0%, regex by +11.8%, and line-numbered `-C 1` context by +1.6%; the regex
+paired deltas were +13.3%, -12.4%, and +14.5%. On dense matches, the same
+medians changed fixed/regex/context by -4.1%/-7.0%/-5.9%, but round three
+contained unusually large changes across all modes (-18.1%/-9.6%/-20.4%), and
+the seven-sample timing ranges overlapped. Ignore walking changed +2.1% on the
+sparse corpus and -0.1% on the dense corpus. These runs do not establish an
+attributable, repeatable gain and include a material sparse regex regression,
+so the source change and its candidate-only test were removed. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-output-buffer-sparse-120mb-equal4-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-output-buffer-dense-120mb-equal4-20261222.md`.
