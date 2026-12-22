@@ -12685,6 +12685,32 @@ fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
     return options.RegexChunkCandidateScan;
 }
 
+fn count_fixed_candidate_lines(
+    chunk:                   const u8[:], start: i64, tail_start: i64,
+    options:                 const SearchOptions&,
+    fixed_candidate_offsets: const u32[:], fixed_candidate_count: i64,
+) -> i64 {
+    var search_from = start;
+    var line_matches = 0;
+    for candidate_index in fixed_candidate_count {
+        let pair_offset = fixed_candidate_offsets[candidate_index] as i64;
+        let candidate = pair_offset - options.FixedPairFirstIndex;
+        if candidate < search_from || candidate < start { continue; }
+        if candidate >= tail_start { break; }
+        if candidate + options.Pattern.len > chunk.len
+            || chunk[candidate..candidate + options.Pattern.len] != options.Pattern {
+            continue;
+        }
+        let relative_terminator = find_record_terminator(chunk, candidate, options);
+        if relative_terminator < 0 { continue; }
+        let terminator = candidate + relative_terminator;
+        if terminator >= tail_start { continue; }
+        line_matches += 1;
+        search_from = terminator + 1;
+    }
+    return line_matches;
+}
+
 fn process_sparse_candidate_chunk(
     path:                    const u8[:], show_filename: bool, chunk: const u8[:],
     line:                    u8[>..]&, next_line: i64&, next_offset: i64&,
@@ -12722,6 +12748,12 @@ fn process_sparse_candidate_chunk(
     }
 
     if options.FixedStrings && fixed_candidate_count >= 0 {
+        if options.Count {
+            file_matches += count_fixed_candidate_lines(chunk, start, tail_start,
+                options, fixed_candidate_offsets, fixed_candidate_count);
+            if tail_start < chunk.len { line.append(chunk[tail_start..]); }
+            return;
+        }
         var search_from = start;
         for candidate_index in fixed_candidate_count {
             let pair_offset = fixed_candidate_offsets[candidate_index] as i64;

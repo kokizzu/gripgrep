@@ -534,6 +534,28 @@ fn test_fixed_first_byte_scan_heuristic() {
     print(str("FIXEDTEST ", ID, "\n"));
 }
 
+fn test_fixed_candidate_count_lines() {
+    const ID = "fixed_candidate_count_lines";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    prepare_fixed_search_tables(options);
+    let text = "needle needle\nneedle\nnexxxdlx\nneedle needle";
+    let pair_offsets: u32[6] = [3, 10, 17, 27, 33, 40];
+    if count_fixed_candidate_lines(text, 0, 30, options,
+        pair_offsets, pair_offsets.len) != 2 {
+        print(str("FIXEDTEST ", ID,
+            ": counted repeated matches, a false pair, or an unterminated tail incorrectly\n"));
+        exit(1);
+    }
+    if count_fixed_candidate_lines(text, 14, 30, options,
+        pair_offsets, pair_offsets.len) != 1 {
+        print(str("FIXEDTEST ", ID, ": resumed at a chunk boundary with the wrong count\n"));
+        exit(1);
+    }
+    print(str("FIXEDTEST ", ID, "\n"));
+}
+
 fn test_fixed_pair_scan_wide_input() {
     const ID = "fixed_pair_scan_wide_input";
     var options = SearchOptions { .. };
@@ -4176,6 +4198,7 @@ fn main() {
     test_single_before_context_uses_constant_metadata_space();
     test_sparse_context_tail_skip_preserves_multi_before_context();
     test_fixed_first_byte_scan_heuristic();
+    test_fixed_candidate_count_lines();
     test_fixed_pair_scan_wide_input();
     test_linux_dirent_type_classification();
     check_glob_case("matchpat3", "*hello.txt", "some/path/to/hello.txt", true);

@@ -157,6 +157,19 @@ time by about one-third on this workload; it remains roughly 2x ripgrep and
 
 ## Earlier performance follow-ups
 
+Plain fixed-string `--count` now consumes the already-sorted rare-pair
+candidates directly. It verifies each full literal and advances past the
+matching record without walking backward to that record's start or invoking
+the output-oriented line handler. Internal coverage checks repeated hits on a
+line, a false pair, resumed input, and an unterminated tail; the chunk-boundary
+CLI suite also matched ripgrep's count output. On 24 files / 11.4 MB with
+300,000 fixed matches, three alternating rounds of seven warm-cache samples
+improved the count-only fixed median by 15.0% (11.351 to 9.650 ms) against
+`310830d`. Regex count changed -1.0%; full-output fixed, regex, and context
+controls changed -2.0%, -2.8%, and -5.3%. Count outputs were byte-identical
+across grip/gg, ripgrep, and GNU grep. Full measurements:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-countopt-20261222.md`.
+
 A base-100 digit-pair formatter was tested for nonnegative line and column
 numbers to reduce the per-digit division and append work in dense numbered
 context output. It passed decimal edge cases and byte-for-byte output checks,
