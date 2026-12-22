@@ -2307,3 +2307,19 @@ Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-init-dispatch-nomatch-12mb-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-init-dispatch-nomatch-12mb-20261222-run2.md`.
+
+## Combined AVX2 testz mask for empty candidate vectors (rejected)
+
+A candidate combined the NUL and first-pattern-byte equality vectors and used
+one `_mm256_testz_si256` check to skip movemask extraction when neither byte
+occurred in the current vector. The existing internal scanner parity suite
+and fixed/regex chunk-boundary output checks passed.
+
+The pinned first gate used 24 files × 25,000 rows (12 MB), no matches, four
+search workers, three alternating rounds, and seven warm samples. The fixed
+median of round medians regressed from 13.502 to 14.460 ms (+7.1%). Regex and
+context controls also moved slower by 12.6% and 10.6%; ignore walking was flat.
+The candidate was removed after the no-match gate failed, and the dense
+follow-up was skipped. The restored published source passed the chunk-boundary
+check. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-combined-testz-fixed-nomatch-12mb-20261222.md`.
