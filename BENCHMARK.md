@@ -2538,3 +2538,29 @@ Only the final paired round improved; the candidate medians were slower in all
 three search modes, so the branch was removed. Keep the added printer
 characterization test. Restored-source checks passed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-raw-inline-dense-12mb-20261222.md`.
+
+## Direct file chunk reads (rejected)
+
+A test-first helper used `pread64` to fill the requested search chunk directly
+instead of Goose's `read_file` path. Offset, short-EOF, append-to-existing-output,
+and selector cases passed the internal suite; fixed and regex chunk-boundary
+parity also passed. The initial version enabled direct reads for all ordinary
+file search modes. Three pinned one-worker rounds on 24 files × 25,000 rows
+(12 MB), with output and status parity, improved fixed search by 5.8% at the
+median but regressed regex by 29.5% and context by 33.9%. The generic reader
+change was removed.
+
+A scoped follow-up used the helper only for the existing plain, raw, non-context
+fixed-search path. Its first three-round screen changed fixed/regex/context by
+-5.2%/-3.8%/-6.9%, while ignore walking changed -3.7%; the search modes and
+controls moved together, and fixed search lost its final paired round. A repeat
+on a quieter CPU set changed fixed/regex/context by +1.7%/+2.6%/+0.2%, with
+ignore walking -0.6%. This does not establish a repeatable fixed-search gain.
+The helper, its tests, and its selector were removed. The published source was
+rebuilt and its chunk-boundary parity passed.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-sparse-12mb-equal1-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-fixed-only-sparse-12mb-equal1-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-fixed-only-sparse-12mb-equal1-run2-20261222.md`
