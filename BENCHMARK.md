@@ -2146,3 +2146,20 @@ includes formatting three million match lines per tool. The benchmark targets
 trap-cleaned their private scratch. Reuse these reports and rerun a dense
 full-output comparison only when a later candidate changes the matched-output
 path or when a focused dense check is required.
+
+## Exact-source dense CPU profile (diagnostic)
+
+Profiled source `4bfde7b` on 24 files / 6,000,000 rows / 114 MB with a match
+every other row, 20 instrumented single-thread runs per mode. The profile
+reported 46.9% self time in `print_context_line` for dense context; fixed and
+regex samples also named Goose runtime and output helpers alongside scanner
+functions. This profile is not an uninstrumented timing result.
+
+The gprof call graph attributes millions of calls to functions whose source
+call sites cannot account for those counts (for example, canonical-path
+resolution while hyperlinks are inactive). Treat its per-function attribution
+as suspect and do not select an optimization from these percentages alone.
+Use direct paired benchmarks for candidate decisions. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-4bfde7b-dense-120mb-20261222.md`.
+The instrumented build took 1:27 and the complete profiling target took 1:56;
+its private `/tmp` fixture was trap-cleaned.
