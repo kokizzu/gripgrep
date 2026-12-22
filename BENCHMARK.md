@@ -578,6 +578,20 @@ that comparison after the host is quieter. Reports:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-autothreads-no-match-120mb-20261220.md`.
 
+On the current `9f55803` source, a 24-file / 11.4 MB dense workload benefited
+from four workers in fixed output (-15.9%), regex output (-31.2%), and `-C 1`
+context (-45.2%). Fixed count remained faster with one worker: the new
+count-only candidate path measured 9.960 ms at `-j1` and 12.826 ms at `-j4`.
+On the same-sized sparse workload, `-j4` was 39–62% slower across fixed,
+regex, context, and count modes. Since the dense and sparse directories have
+the same file count and byte size, a lower size-only automatic threshold would
+trade a dense win for a broad sparse regression. Keep the current conservative
+threshold unless a match-density signal can select workers safely. Both runs
+passed byte/count parity; reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-countopt-current-threads-12mb-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-workers-24files-sparse-12mb-20261222.md`.
+
 ## PCRE2 plain-literal Goose route
 
 Measured 2026-12-19 15:44–15:46 SGT on Goose v2026.5, Linux x86_64. The C-free
