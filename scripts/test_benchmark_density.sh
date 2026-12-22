@@ -5,6 +5,23 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BIN=${1:-"$ROOT/build/gg"}
 bash -n "$ROOT/scripts/benchmark.sh" "$ROOT/scripts/benchmark-compare.sh" \
     "$ROOT/scripts/benchmark-native-compiler.sh" "$ROOT/scripts/benchmark_inline_level.sh" "$0"
+exact_ref_plan=$(make -s -n -C "$ROOT" benchmark-compare \
+    BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD)
+if ! rg -F -q 'BENCH_CURRENT_BINARY="" BENCH_CURRENT_REF="HEAD"' <<< "$exact_ref_plan"; then
+    printf 'exact-ref benchmark plan also selected a prebuilt current binary:\n%s\n' \
+        "$exact_ref_plan" >&2
+    exit 1
+fi
+if conflicting_ref=$(make -s -o build-main -C "$ROOT" benchmark-compare \
+    BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD BENCH_CURRENT_BINARY="$BIN" 2>&1); then
+    printf 'benchmark accepted both BENCH_CURRENT_REF and BENCH_CURRENT_BINARY\n' >&2
+    exit 1
+fi
+if ! rg -F -q 'set BENCH_CURRENT_REF or BENCH_CURRENT_BINARY, not both' <<< "$conflicting_ref"; then
+    printf 'benchmark rejected both candidate selectors for an unexpected reason:\n%s\n' \
+        "$conflicting_ref" >&2
+    exit 1
+fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 

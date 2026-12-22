@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
+BENCH_CURRENT_REF=${BENCH_CURRENT_REF:-}
+BENCH_CURRENT_BINARY=${BENCH_CURRENT_BINARY:-}
 BENCH_THREADS=${BENCH_THREADS:-4}
 BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
 BENCH_CONTEXT_LINE_NUMBERS=${BENCH_CONTEXT_LINE_NUMBERS:-1}
@@ -16,12 +18,17 @@ BENCH_NEAR_PREFIX_EVERY=${BENCH_NEAR_PREFIX_EVERY:-0}
 BENCH_REGEX=${BENCH_REGEX:-'needle|target-[0-9]{2}'}
 BENCH_MMAP=${BENCH_MMAP:-0}
 BENCH_COUNT_ONLY=${BENCH_COUNT_ONLY:-0}
+BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 [[ -z "$BENCH_RIPGREP_THREADS" || "$BENCH_RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid ripgrep benchmark thread count: %s\n' "$BENCH_RIPGREP_THREADS" >&2
     exit 2
 }
 [[ "$BENCH_COUNT_ONLY" =~ ^[01]$ ]] || {
     printf 'invalid count-only benchmark setting: %s\n' "$BENCH_COUNT_ONLY" >&2
+    exit 2
+}
+[[ -z "$BENCH_CURRENT_REF" || -z "$BENCH_CURRENT_BINARY" ]] || {
+    printf '%s\n' 'set BENCH_CURRENT_REF or BENCH_CURRENT_BINARY, not both' >&2
     exit 2
 }
 RG_COMMAND=(rg)
@@ -33,12 +40,16 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 
 BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
 BASELINE_LABEL=${BASELINE_COMMIT:0:7}
-CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
-CURRENT_BINARY=${BENCH_CURRENT_BINARY:-"$ROOT/build/gg"}
-if ! git -C "$ROOT" diff --quiet HEAD -- src; then
-    CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted source changes"
+if [[ -n "$BENCH_CURRENT_REF" ]]; then
+    CURRENT_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BENCH_CURRENT_REF^{commit}")
+    CURRENT_SOURCE=${CURRENT_COMMIT:0:7}
+else
+    CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
+    if ! git -C "$ROOT" diff --quiet HEAD -- src; then
+        CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted source changes"
+    fi
 fi
-[[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
+CURRENT_BINARY=${BENCH_CURRENT_BINARY:-"$ROOT/build/gg"}
 EARLIER_REPORT=$REPORT
 if [[ ! -f "$EARLIER_REPORT" ]]; then EARLIER_REPORT="$ROOT/BENCHMARK.md"; fi
 if [[ -f "$EARLIER_REPORT" ]]; then
@@ -47,9 +58,26 @@ fi
 mkdir -p "$TASK_TMP/baseline"
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline"
 
-GRIPGREP_REAL_CC=${GRIPGREP_REAL_CC:-/usr/bin/cc} \
-GRIPGREP_CONTEXT_COUNT_SOURCE="$TASK_TMP/baseline/src/context_count.c" \
-    make -C "$ROOT" goose ARGS="build $TASK_TMP/baseline/src/gripgrep.goose -o $TASK_TMP/gg-baseline --cc $ROOT/scripts/gcc-context-count.sh"
+build_snapshot() {
+    local snapshot_dir="$1" output="$2"
+    local context_count_source="$snapshot_dir/src/context_count.c"
+    local real_cc=${GRIPGREP_REAL_CC:-/usr/bin/cc}
+    if [[ -f "$context_count_source" ]]; then
+        GRIPGREP_REAL_CC="$real_cc" \
+        GRIPGREP_CONTEXT_COUNT_SOURCE="$context_count_source" \
+            make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $output --cc $ROOT/scripts/gcc-context-count.sh"
+    else
+        make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $output --cc $real_cc"
+    fi
+}
+build_snapshot "$TASK_TMP/baseline" "$TASK_TMP/gg-baseline"
+if [[ -n "$BENCH_CURRENT_REF" ]]; then
+    mkdir -p "$TASK_TMP/current"
+    git -C "$ROOT" archive "$CURRENT_COMMIT" src | tar -x -C "$TASK_TMP/current"
+    build_snapshot "$TASK_TMP/current" "$TASK_TMP/gg-current"
+    CURRENT_BINARY="$TASK_TMP/gg-current"
+fi
+[[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
 IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
@@ -272,6 +300,7 @@ fi
         "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)"
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'
+    printf '\nComparison CPU affinity: %s.\n' "$BENCH_CPU_AFFINITY"
 } >> "$REPORT"
 
 {
@@ -315,10 +344,10 @@ fi
     printf 'One warm-up preceded seven alternating wall-clock runs; each timing includes process startup and path traversal.\n\n'
     printf '| Tool | Median (ms) | Range (ms) |\n| --- | ---: | ---: |\n'
     printf '| Goose baseline `%s` | %s | %s |\n' "$BASELINE_LABEL" "$baseline_ignore_ms" "$baseline_ignore_range"
-    printf '| Goose working tree | %s | %s |\n' "$current_ignore_ms" "$current_ignore_range"
+    printf '| Goose candidate `%s` | %s | %s |\n' "$CURRENT_SOURCE" "$current_ignore_ms" "$current_ignore_range"
     printf '| ripgrep | %s | %s |\n' "$rg_ignore_ms" "$rg_ignore_range"
-    printf '\nThe Goose working-tree change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.\n' \
-        "$ignore_delta_pct"
+    printf '\nThe Goose candidate `%s` change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.\n' \
+        "$CURRENT_SOURCE" "$ignore_delta_pct"
 } >> "$REPORT"
 
 if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
@@ -326,7 +355,7 @@ if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
     cat "$TASK_TMP/earlier-performance.md" >> "$REPORT"
 fi
 
-printf 'Baseline %s vs working tree; per-round medians (ms):\n' "$BASELINE_LABEL"
+printf 'Baseline %s vs %s; per-round medians (ms):\n' "$BASELINE_LABEL" "$CURRENT_SOURCE"
 printf '  fixed: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_fixed[1]}" "${baseline_fixed[2]}" "${baseline_fixed[3]}" \
     "${current_fixed[1]}" "${current_fixed[2]}" "${current_fixed[3]}"
@@ -350,6 +379,6 @@ if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
         "${baseline_count_regex[1]}" "${baseline_count_regex[2]}" "${baseline_count_regex[3]}" \
         "${current_count_regex[1]}" "${current_count_regex[2]}" "${current_count_regex[3]}" "$count_regex_delta_pct"
 fi
-printf '  ignore walk: Goose baseline %s ms; working tree %s ms (%s); rg %s ms\n' \
-    "$baseline_ignore_ms" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
+printf '  ignore walk: Goose baseline %s ms; candidate %s %s ms (%s); rg %s ms\n' \
+    "$baseline_ignore_ms" "$CURRENT_SOURCE" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
 printf 'Benchmark report written to %s\n' "$REPORT"

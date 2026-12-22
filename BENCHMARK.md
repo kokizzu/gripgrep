@@ -222,20 +222,29 @@ updates when the candidate scan found no match and pending after-context is
 complete. The optimization is limited to uncompressed raw input; a final tail
 with a candidate still reaches the EOF matcher. Internal tests and the
 chunk-boundary CLI suite passed fixed and regex comparisons with ripgrep,
-including final-tail matches and unmatched tails. Three paired rounds on
-24 files / 125 MB with no matches measured a context median of 30.031 ms versus
-32.193 ms against `070fb4a` (-6.7%); fixed changed -0.1% and regex +0.0%. With
-one match per file and a large unmatched final chunk, context changed +0.9%; fixed
-(-7.1%) and regex (-8.4%) also moved despite not using this code path. The
-paired results varied with
-background CPU load, and sample ranges overlap, so the no-match context result
-is a modest directional gain rather than a broadly repeatable speedup. After
-these runs, the final helper was simplified to return immediately instead of
-scanning backward to retain an unmatched tail; the reports therefore measure a
-more expensive intermediate candidate, and the exact final source still needs
-a quieter-host rerun. The change stays scoped to the final unmatched context
-chunk. Reports:
-`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-no-match-120mb-equal4-20261221.md`
+including final-tail matches and unmatched tails. The published source `afd5c83`
+was then rebuilt from archived source and compared with its parent `070fb4a` in
+three alternating rounds, with seven warm-cache samples per mode. Both builds
+passed byte-for-byte output checks on 24 files × 250,000 rows (125,000,001
+bytes), pinned to CPUs 8, 11, 12, and 15 with equal `-j4` settings. In the
+no-match case, median-of-round medians changed fixed search from 21.370 to
+20.250 ms (-5.2%), regex from 21.930 to 22.137 ms (+0.9%), and context from
+28.669 to 26.686 ms (-6.9%). Default-thread fixed/regex changed -8.8%/-10.8%;
+ignore walking changed +2.2%. Context was faster in two of three paired rounds,
+but fixed search also improved, so the context result is directional rather
+than isolated.
+
+The sparse-hit corpus emitted a match every 170,000 global rows (35 hits total
+across 24 files) and 138 context lines. Context changed from 27.853 to 27.492 ms
+(-1.3%) but was slower in two of three rounds; fixed changed +4.7%, regex -2.7%,
+and ignore walking -12.7%. Treat the sparse-hit result as effectively flat with
+visible round/control movement. These exact-source results do not establish a
+broad speedup; they support keeping the final-tail shortcut as a narrow
+no-match optimization without a median context regression on sparse hits.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-no-match-exact-120mb-20261223.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-one-hit-exact-120mb-20261223.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-no-match-120mb-equal4-20261221.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-final-tail-one-hit-120mb-equal4-20261221.md`.
 
