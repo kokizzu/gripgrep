@@ -2286,3 +2286,24 @@ Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-full-pattern-nomatch-120mb-equal4-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-full-pattern-nomatch-120mb-equal4-20261222-run2.md`.
+
+## Repeated CPU dispatch initialization (rejected)
+
+A small dispatch cleanup removed `__builtin_cpu_init()` from the two AVX2
+pair/NUL runtime-dispatch wrappers, leaving `__builtin_cpu_supports("avx2")`
+in place. The candidate passed `make test-internals`, including scalar parity
+coverage for both pair scanners, and `make test-search-chunk-boundary`.
+
+Two pinned first-gate comparisons used 24 files × 25,000 rows (12 MB), no
+matches, four search workers, three alternating rounds, and seven warm samples.
+The first run changed fixed search from 13.515 to 12.796 ms (-5.3%) by the
+median of round medians; regex changed -1.2% and context -0.1%. The repeat
+changed fixed search from 12.949 to 14.029 ms (+8.3%), while regex changed
+-3.8% and context -3.1%. Ignore walking changed -8.3% in the first run and
++2.6% in the repeat. The opposing fixed results and control movement provide
+no repeatable gain, so the cleanup was removed and the 120 MB follow-up was
+skipped. The restored published source passed the chunk-boundary parity check.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-init-dispatch-nomatch-12mb-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-init-dispatch-nomatch-12mb-20261222-run2.md`.
