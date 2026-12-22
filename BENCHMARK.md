@@ -2882,3 +2882,35 @@ Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-literal-regex-pair-nomatch-12mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-literal-regex-pair-nomatch-120mb-20261223.md`
+
+## Plain-search path-prefix fast path (rejected)
+
+A test-first candidate combined ordinary path rendering and its match/context
+separator into one append path, while retaining the general renderer for
+implicit paths, escaping, custom separators or terminators, NUL output, color,
+and hyperlinks. The internal reference test covered both match and context
+prefixes and each fallback. `make -s test-internals` and `make -s format-check`
+passed, and the benchmark verified byte-identical output against the baseline,
+ripgrep, and GNU grep.
+
+Three pinned rounds compared `25fdbd6` with the working tree on 24 files ×
+25,000 rows (600,000 rows, 11.4 MB), matching every second row (300,000 matches).
+Each mode used seven warm samples per round on CPUs 2, 19, 25, and 28. Values
+below are medians of the three round medians; positive changes are slower.
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 16.478 | 16.865 | +2.3% |
+| Regex `-j4` | 18.314 | 19.843 | +8.3% |
+| Context `-j4` | 29.386 | 30.667 | +4.4% |
+| Fixed default | 17.236 | 18.005 | +4.5% |
+| Regex default | 20.857 | 22.051 | +5.7% |
+| Ignore walk | 11.902 | 11.761 | -1.2% |
+
+The candidate did not show a repeatable win. The primary search medians and
+default-thread controls were slower, with round-to-round variation; the small
+ignore-walk improvement is unrelated to path printing. The source fast path and
+its candidate-only test were removed.
+
+Detailed samples and parity results:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-fastpath-dense-600krows-20261223.md`
