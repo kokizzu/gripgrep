@@ -1833,3 +1833,20 @@ by itself explain the scan-throughput gap. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-nomatch-120mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-current-sparse-12mb-20261222.md`
+
+## Goose `-O1` inlining screen (inconclusive)
+
+An `-O1` Goose build was compared with the default `-O2` build on the same
+24-file, 120 MiB sparse corpus. Fixed, regex, context, and normalized count
+outputs matched ripgrep and GNU grep byte-for-byte. Median-of-round medians
+favored `-O1` by 7.9% fixed, 11.9% regex, 8.8% context, 9.2% fixed count, and
+8.4% regex count. Ignore walking regressed 6.2%.
+
+The paired deltas were mixed: the first round was slower for `-O1` in every
+search mode, while later rounds were faster. Ripgrep and GNU grep timings also
+shifted substantially between rounds. A concurrent `llama-server` used about
+3.5 CPU cores during the run, alongside browser and ClickHouse activity, and
+the sample ranges overlap. These measurements cannot attribute the apparent
+search gains to the inlining level, so the default remains `-O2`. Revisit on a
+quieter host before changing build settings. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-cross-120mb-equal4-20261222.md`.
