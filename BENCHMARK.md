@@ -2346,3 +2346,28 @@ chunk-boundary check. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-line-map-dense-12mb-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-line-map-dense-12mb-20261222-run2.md`.
+
+## Single-file no-match throughput diagnostic
+
+Two repeated runs compared the published-source `gg` binary with ripgrep and
+GNU grep on one 125,000,001-byte file containing 6,000,000 nonmatching lines.
+Each tool used one search thread, default binary detection, a warm file cache,
+and seven samples per mode. All three produced zero matching lines and passed
+the benchmark's output and status parity checks. This isolates the one-file
+scan path from multi-file worker scaling; process startup remains part of the
+timing, and concurrent host work was present.
+
+| Mode | `gg` medians (ms) | `rg` medians (ms) | GNU grep medians (ms) | `gg` vs `rg` | `gg` vs GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 34.474 / 32.971 | 29.246 / 28.667 | 27.863 / 26.953 | 15–18% slower | 22–24% slower |
+| Regex | 41.234 / 39.221 | 36.676 / 34.915 | 26.161 / 26.589 | about 12% slower | 48–58% slower |
+| `-C 1` context | 36.143 / 34.859 | 32.546 / 31.873 | 53.670 / 53.278 | 9–11% slower | 31–35% faster |
+
+On one large file, the remaining gap against ripgrep is modest across these
+three no-match modes. GNU grep is faster for fixed and regex scans, while
+grip/gg is faster for context. This does not explain the much larger GNU grep
+lead observed on some dense multi-file cases; those need a separate matched-
+output and worker-scaling diagnosis. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-nomatch-120mb-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-nomatch-120mb-20261222-run2.md`
