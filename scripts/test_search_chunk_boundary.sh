@@ -107,10 +107,11 @@ for engine in fixed regex; do
     fi
 done
 
-# A no-match regex chunk can be skipped only if the line and byte counters
-# remain exact when a match appears in a later reader chunk.
+# Several no-match regex chunks can be skipped only if the line and byte
+# counters remain exact when a match appears after them. The reader boundary
+# also splits a no-match line so the next chunk starts with pending line data.
 regex_no_match_prefix="$TASK_TMP/regex-no-match-prefix.txt"
-awk 'BEGIN { for (i = 0; i < 200000; i++) print "no-match"; print "needle"; }' \
+awk 'BEGIN { for (i = 0; i < 400000; i++) print "no-match"; print "needle"; }' \
     > "$regex_no_match_prefix"
 rg --no-heading --no-filename --line-number --byte-offset -- needle \
     "$regex_no_match_prefix" > "$TASK_TMP/rg-regex-no-match-prefix.out"

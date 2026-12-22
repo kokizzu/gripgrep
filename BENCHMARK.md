@@ -1984,3 +1984,23 @@ default. The host had active background workloads and external-tool controls
 shifted between rounds; treat these as workload-specific paired timings.
 Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-threads8-120mb-20261222.md`.
+
+## Regex no-match chunk skipping (rejected)
+
+A candidate skipped per-line splitting when the regex pre-scan found no
+candidate in a complete reader chunk. It counted record terminators and kept
+the trailing incomplete line so later chunks retained exact line numbers and
+byte offsets. The candidate passed `make test-internals` and
+`make test-search-chunk-boundary`; the boundary case now includes 400,000
+no-match lines before a final match, spanning several chunks and a split line.
+
+Three pinned paired rounds on the 120 MiB no-match corpus changed regex
+median-of-round medians from 22.908 to 22.093 ms (-3.6%). Fixed search, an
+unchanged control, also improved 3.8%; context changed +0.7%. On the sparse
+corpus, regex changed +1.0%, while fixed and context changed +2.9% and +4.6%;
+round-to-round movement was large across all modes. These controls do not show
+an attributable regex throughput gain, so the fast path was removed. Keep the
+expanded boundary regression case. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-no-match-skip-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-sparse-skip-120mb-equal4-20261222.md`
