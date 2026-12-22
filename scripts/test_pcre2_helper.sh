@@ -42,14 +42,16 @@ chmod +x "$TASK_TMP/fake/gg-pcre2"
 printf 'needle with spaces\nfoo bar\n' > "$TASK_TMP/input with spaces.txt"
 
 # A fake colocated helper makes forwarding and process replacement observable.
-expect_helper_dispatch explicit -P 'needle with spaces' "$TASK_TMP/input with spaces.txt"
+# Keep this pattern outside the Goose literal route so helper forwarding remains
+# observable as a distinct behavior.
+expect_helper_dispatch explicit -P '(?i)needle with spaces' "$TASK_TMP/input with spaces.txt"
 expect_helper_dispatch version --version
 expect_helper_dispatch pcre2-version --pcre2-version
 expect_helper_dispatch auto-hybrid --auto-hybrid-regex '(?<=foo )bar' "$TASK_TMP/input with spaces.txt"
 
 printf '%s\n' '--pcre2' > "$TASK_TMP/config"
 RIPGREP_CONFIG_PATH="$TASK_TMP/config" \
-    expect_helper_dispatch config 'needle with spaces' "$TASK_TMP/input with spaces.txt"
+    expect_helper_dispatch config '(?i)needle with spaces' "$TASK_TMP/input with spaces.txt"
 
 set +e
 printf 'stdin marker\n' | "$TASK_TMP/fake/gg" -P needle - > "$TASK_TMP/actual" 2> "$TASK_TMP/error"
@@ -106,7 +108,7 @@ printf 'needle with spaces\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 [[ ! -s "$TASK_TMP/error" ]] || fail "default search wrote unexpected stderr without PCRE2"
 if LD_LIBRARY_PATH="$TASK_TMP/unavailable" \
-    "$TASK_TMP/fake/gg" -P needle "$TASK_TMP/input with spaces.txt" \
+    "$TASK_TMP/fake/gg" -P '(?i)needle' "$TASK_TMP/input with spaces.txt" \
     > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
     status=0
 else

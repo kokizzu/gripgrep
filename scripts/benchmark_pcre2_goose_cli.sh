@@ -6,31 +6,49 @@ if [[ "$#" -ne 1 ]]; then
     exit 2
 fi
 
-binary="$1"
-[[ -x "$binary" ]] || { printf 'benchmark binary is not executable: %s\n' "$binary" >&2; exit 2; }
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-goose-bench.XXXXXX")
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+CURRENT_BINARY="$1"
+BASELINE_REF=HEAD
+if env | rg -q '^BENCH_BASELINE_REF='; then
+    BASELINE_REF=$(printenv BENCH_BASELINE_REF)
+fi
+BASELINE_COMMIT=$(git -C "$ROOT" rev-parse --verify "$BASELINE_REF^{commit}")
+BASELINE_LABEL=$(printf '%.7s' "$BASELINE_COMMIT")
+CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
+if ! git -C "$ROOT" diff --quiet HEAD -- src; then
+    CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted source changes"
+fi
+[[ -x "$CURRENT_BINARY" ]] || { printf 'benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
+
+TASK_TMP=$(mktemp -d /tmp/gripgrep-pcre2-goose-bench.XXXXXX)
 trap 'rm -rf -- "$TASK_TMP"' EXIT
-FIXTURE="$TASK_TMP/corpus"
+mkdir -p "$TASK_TMP/baseline-source"
+BASELINE_BINARY="$TASK_TMP/gg-baseline"
+build_started=$(date +%s%N)
+git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline-source"
+if ! GRIPGREP_REAL_CC=/usr/bin/cc \
+    GRIPGREP_CONTEXT_COUNT_SOURCE="$TASK_TMP/baseline-source/src/context_count.c" \
+    make -C "$ROOT" goose \
+        ARGS="build $TASK_TMP/baseline-source/src/gripgrep.goose -o $BASELINE_BINARY --cc $ROOT/scripts/gcc-context-count.sh" \
+        > "$TASK_TMP/baseline-build.log" 2>&1; then
+    cat "$TASK_TMP/baseline-build.log" >&2
+    exit 1
+fi
+build_finished=$(date +%s%N)
+baseline_build_ms=$(((build_finished - build_started) / 1000000))
+[[ -x "$BASELINE_BINARY" ]] || { printf 'baseline benchmark binary was not built: %s\n' "$BASELINE_BINARY" >&2; exit 2; }
+
 FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
 PATTERN=needle
-
 rg --version > /dev/null
-mkdir -p "$FIXTURE"
-for ((file_number = 1; file_number <= FILES; file_number++)); do
-    printf -v filename 'file-%02d.txt' "$file_number"
-    awk -v rows="$ROWS_PER_FILE" 'BEGIN { for (i = 1; i <= rows; i++) printf "row-%06d %s\n", i, (i % 101 == 0 ? "needle" : (i % 251 == 0 ? "target-42" : "haystack")) }' > "$FIXTURE/$filename"
-done
+grep --version > /dev/null
 
-"$binary" -P "$PATTERN" "$FIXTURE" > "$TASK_TMP/goose.out"
-rg --threads 1 --no-heading -P -- "$PATTERN" "$FIXTURE" > "$TASK_TMP/rg.out"
-LC_ALL=C sort "$TASK_TMP/goose.out" > "$TASK_TMP/goose.sorted"
-LC_ALL=C sort "$TASK_TMP/rg.out" > "$TASK_TMP/rg.sorted"
-diff -q "$TASK_TMP/goose.sorted" "$TASK_TMP/rg.sorted" > /dev/null || {
-    printf '%s\n' 'Goose PCRE2 literal output differed from ripgrep; benchmark stopped.' >&2
-    exit 1
-}
+median_ns() { LC_ALL=C sort -n "$TASK_TMP/$1.times" | sed -n '4p'; }
+min_ns() { LC_ALL=C sort -n "$TASK_TMP/$1.times" | sed -n '1p'; }
+max_ns() { LC_ALL=C sort -n "$TASK_TMP/$1.times" | sed -n '7p'; }
+samples_ns() { awk 'BEGIN { separator = "" } { printf "%s%s", separator, $0; separator = " " }' "$TASK_TMP/$1.times"; }
 
 measure() {
     local label="$1" started finished
@@ -41,40 +59,123 @@ measure() {
     printf '%s\n' "$((finished - started))" >> "$TASK_TMP/$label.times"
 }
 
-# Warm both tools, then alternate run order so one binary does not always get
-# the warmer page cache or the same position in each round.
-"$binary" -P "$PATTERN" "$FIXTURE" > /dev/null
-rg --threads 1 --no-heading -P -- "$PATTERN" "$FIXTURE" > /dev/null
-for ((run = 1; run <= RUNS; run++)); do
-    if ((run % 2)); then
-        measure goose "$binary" -P "$PATTERN" "$FIXTURE"
-        measure rg rg --threads 1 --no-heading -P -- "$PATTERN" "$FIXTURE"
-    else
-        measure rg rg --threads 1 --no-heading -P -- "$PATTERN" "$FIXTURE"
-        measure goose "$binary" -P "$PATTERN" "$FIXTURE"
-    fi
-done
+run_baseline() { "$BASELINE_BINARY" -P "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
+run_current() { "$CURRENT_BINARY" -P "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
+run_rg() { rg --threads 1 --no-heading -P -- "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
+run_grep() { grep -r -H -P -- "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
 
-goose_median=$(LC_ALL=C sort -n "$TASK_TMP/goose.times" | sed -n '4p')
-goose_min=$(LC_ALL=C sort -n "$TASK_TMP/goose.times" | sed -n '1p')
-goose_max=$(LC_ALL=C sort -n "$TASK_TMP/goose.times" | sed -n '7p')
-rg_median=$(LC_ALL=C sort -n "$TASK_TMP/rg.times" | sed -n '4p')
-rg_min=$(LC_ALL=C sort -n "$TASK_TMP/rg.times" | sed -n '1p')
-rg_max=$(LC_ALL=C sort -n "$TASK_TMP/rg.times" | sed -n '7p')
-goose_samples=$(awk 'BEGIN { separator = "" } { printf "%s%s", separator, $0; separator = " " }' "$TASK_TMP/goose.times")
-rg_samples=$(awk 'BEGIN { separator = "" } { printf "%s%s", separator, $0; separator = " " }' "$TASK_TMP/rg.times")
-fixture_bytes=$(du -sb "$FIXTURE" | awk '{ print $1 }')
-awk -v goose_ns="$goose_median" -v rg_ns="$rg_median" -v bytes="$fixture_bytes" \
-    -v goose_min="$goose_min" -v goose_max="$goose_max" -v rg_min="$rg_min" -v rg_max="$rg_max" \
-    -v runs="$RUNS" -v pattern="$PATTERN" \
-    'BEGIN {
-        printf "PCRE2 literal CLI parity passed; pattern=%s; bytes=%d; runs=%d\n", pattern, bytes, runs;
-        printf "median ms: grip/gg Goose=%0.3f, ripgrep PCRE2=%0.3f; ratio=%0.2fx\n",
-            goose_ns / 1000000, rg_ns / 1000000, goose_ns / rg_ns;
-        printf "range ms: grip/gg Goose=%0.3f-%0.3f, ripgrep PCRE2=%0.3f-%0.3f\n",
-            goose_min / 1000000, goose_max / 1000000, rg_min / 1000000, rg_max / 1000000;
-        printf "throughput MiB/s: grip/gg Goose=%0.1f, ripgrep PCRE2=%0.1f\n",
-            bytes / (goose_ns / 1000000000) / 1048576,
-            bytes / (rg_ns / 1000000000) / 1048576;
-    }'
-printf 'raw samples ns: grip/gg Goose=%s; ripgrep PCRE2=%s\n' "$goose_samples" "$rg_samples"
+scenario() {
+    local name="$1" needle_every="$2"
+    local fixture="$TASK_TMP/$name/corpus"
+    mkdir -p "$fixture"
+    for ((file_number = 1; file_number <= FILES; file_number++)); do
+        printf -v filename 'file-%02d.txt' "$file_number"
+        awk -v rows="$ROWS_PER_FILE" -v needle_every="$needle_every" 'BEGIN {
+            for (i = 1; i <= rows; i++) {
+                value = "haystack"
+                if (needle_every > 0 && i % needle_every == 0) value = "needle"
+                printf "row-%06d %s\n", i, value
+            }
+        }' > "$fixture/$filename"
+    done
+
+    local baseline_output="$TASK_TMP/$name-baseline.out"
+    local current_output="$TASK_TMP/$name-current.out"
+    local rg_output="$TASK_TMP/$name-rg.out"
+    local grep_output="$TASK_TMP/$name-grep.out"
+    local baseline_sorted="$TASK_TMP/$name-baseline.sorted"
+    local current_sorted="$TASK_TMP/$name-current.sorted"
+    local rg_sorted="$TASK_TMP/$name-rg.sorted"
+    local grep_sorted="$TASK_TMP/$name-grep.sorted"
+    run_baseline "$fixture" > "$baseline_output"
+    run_current "$fixture" > "$current_output"
+    run_rg "$fixture" > "$rg_output"
+    run_grep "$fixture" > "$grep_output"
+    LC_ALL=C sort "$baseline_output" > "$baseline_sorted"
+    LC_ALL=C sort "$current_output" > "$current_sorted"
+    LC_ALL=C sort "$rg_output" > "$rg_sorted"
+    LC_ALL=C sort "$grep_output" > "$grep_sorted"
+    diff -q "$baseline_sorted" "$current_sorted" > /dev/null || {
+        printf 'candidate output differed from baseline in %s mode; benchmark stopped.\n' "$name" >&2
+        return 1
+    }
+    diff -q "$baseline_sorted" "$rg_sorted" > /dev/null || {
+        printf 'Goose PCRE2 output differed from ripgrep in %s mode; benchmark stopped.\n' "$name" >&2
+        return 1
+    }
+    diff -q "$baseline_sorted" "$grep_sorted" > /dev/null || {
+        printf 'Goose PCRE2 output differed from GNU grep in %s mode; benchmark stopped.\n' "$name" >&2
+        return 1
+    }
+
+    run_baseline "$fixture" > /dev/null
+    run_current "$fixture" > /dev/null
+    run_rg "$fixture" > /dev/null
+    run_grep "$fixture" > /dev/null
+    for ((run = 1; run <= RUNS; run++)); do
+        case $((run % 4)) in
+            1)
+                measure "$name-baseline" run_baseline "$fixture"
+                measure "$name-rg" run_rg "$fixture"
+                measure "$name-current" run_current "$fixture"
+                measure "$name-grep" run_grep "$fixture"
+                ;;
+            2)
+                measure "$name-rg" run_rg "$fixture"
+                measure "$name-current" run_current "$fixture"
+                measure "$name-grep" run_grep "$fixture"
+                measure "$name-baseline" run_baseline "$fixture"
+                ;;
+            0)
+                measure "$name-current" run_current "$fixture"
+                measure "$name-grep" run_grep "$fixture"
+                measure "$name-baseline" run_baseline "$fixture"
+                measure "$name-rg" run_rg "$fixture"
+                ;;
+            3)
+                measure "$name-grep" run_grep "$fixture"
+                measure "$name-baseline" run_baseline "$fixture"
+                measure "$name-rg" run_rg "$fixture"
+                measure "$name-current" run_current "$fixture"
+                ;;
+        esac
+    done
+
+    local bytes baseline_median current_median rg_median grep_median
+    bytes=$(du -sb "$fixture" | awk '{ print $1 }')
+    baseline_median=$(median_ns "$name-baseline")
+    current_median=$(median_ns "$name-current")
+    rg_median=$(median_ns "$name-rg")
+    grep_median=$(median_ns "$name-grep")
+    awk -v name="$name" -v bytes="$bytes" \
+        -v baseline="$baseline_median" -v current="$current_median" -v rg="$rg_median" -v grep="$grep_median" \
+        -v baseline_min="$(min_ns "$name-baseline")" -v baseline_max="$(max_ns "$name-baseline")" \
+        -v current_min="$(min_ns "$name-current")" -v current_max="$(max_ns "$name-current")" \
+        -v rg_min="$(min_ns "$name-rg")" -v rg_max="$(max_ns "$name-rg")" \
+        -v grep_min="$(min_ns "$name-grep")" -v grep_max="$(max_ns "$name-grep")" \
+        'BEGIN {
+            printf "%s: parity passed; bytes=%d; samples=7\n", name, bytes;
+            printf "median ms: baseline=%0.3f candidate=%0.3f ripgrep=%0.3f grep=%0.3f; candidate/baseline=%0.2fx; candidate/rg=%0.2fx; candidate/grep=%0.2fx\n",
+                baseline / 1000000, current / 1000000, rg / 1000000, grep / 1000000,
+                current / baseline, current / rg, current / grep;
+            printf "range ms: baseline=%0.3f-%0.3f candidate=%0.3f-%0.3f ripgrep=%0.3f-%0.3f grep=%0.3f-%0.3f\n",
+                baseline_min / 1000000, baseline_max / 1000000, current_min / 1000000,
+                current_max / 1000000, rg_min / 1000000, rg_max / 1000000,
+                grep_min / 1000000, grep_max / 1000000;
+            printf "throughput MiB/s: baseline=%0.1f candidate=%0.1f ripgrep=%0.1f grep=%0.1f\n",
+                bytes / (baseline / 1000000000) / 1048576,
+                bytes / (current / 1000000000) / 1048576,
+                bytes / (rg / 1000000000) / 1048576,
+                bytes / (grep / 1000000000) / 1048576;
+        }'
+    printf 'raw samples ns: baseline=%s; candidate=%s; ripgrep=%s; grep=%s\n' \
+        "$(samples_ns "$name-baseline")" "$(samples_ns "$name-current")" \
+        "$(samples_ns "$name-rg")" "$(samples_ns "$name-grep")"
+}
+
+printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
+    "$BASELINE_LABEL" "$CURRENT_SOURCE"
+printf 'baseline source build: %s ms\n' "$baseline_build_ms"
+scenario no-match 0
+scenario sparse 101
+scenario dense 2

@@ -6,10 +6,11 @@ const ERROR_BADOPTION = -34;
 const MATCHER_SLOTS = 256;
 const MAX_LITERAL_PATTERN = 1024;
 
-var LITERAL_PATTERNS: u8[262144] = [0; 262144];
-var LITERAL_LENGTHS:  i64[256]   = [0; 256];
-var LITERAL_CASELESS: u8[256]    = [0; 256];
-var LITERAL_USED:     u8[256]    = [0; 256];
+var LITERAL_PATTERNS:    u8[262144] = [0; 262144];
+var LITERAL_LENGTHS:     i64[256]   = [0; 256];
+var LITERAL_CASELESS:    u8[256]    = [0; 256];
+var LITERAL_USED:        u8[256]    = [0; 256];
+var LITERAL_SKIP_TABLES: u16[65536] = [0; 65536];
 
 fn ascii_lower(value: u8) -> u8 {
     if value >= 'A' && value <= 'Z' { return (value as i64 + 32) as u8; }
@@ -80,30 +81,42 @@ fn supports_plain_literal(pattern: const u8[:]) -> bool {
 // The optional caseless mode uses PCRE2's default ASCII byte folding.
 fn find_literal(
     pattern:  const u8[:], text: const u8[:], start_offset: i64,
-    caseless: bool, output: i64[2]&,
+    caseless: bool, skip_table: const u16[:], output: i64[2]&,
 ) -> i64 {
     output[0] = -1;
     output[1] = -1;
     if start_offset < 0 || start_offset > text.len { return ERROR_BADOPTION; }
 
+    if pattern.len == 0 {
+        output[0] = start_offset;
+        output[1] = start_offset;
+        return 1;
+    }
     var candidate = start_offset;
     let last_candidate = text.len - pattern.len;
     while candidate <= last_candidate {
-        var matched = true;
-        for index in pattern.len {
-            let pattern_byte = if caseless { ascii_lower(pattern[index]) } else { pattern[index] };
-            let text_byte = if caseless { ascii_lower(text[candidate + index]) } else { text[candidate + index] };
-            if pattern_byte != text_byte {
-                matched = false;
-                break;
+        let tail = if caseless { ascii_lower(text[candidate + pattern.len - 1]) } else { text[candidate + pattern.len - 1] };
+        if tail == (if caseless { ascii_lower(pattern[pattern.len - 1]) } else { pattern[pattern.len - 1] }) {
+            var pattern_index = pattern.len - 1;
+            while pattern_index > 0 {
+                pattern_index -= 1;
+                let pattern_byte = if caseless { ascii_lower(pattern[pattern_index]) } else { pattern[pattern_index] };
+                let text_byte = if caseless { ascii_lower(text[candidate + pattern_index]) } else { text[candidate + pattern_index] };
+                if pattern_byte != text_byte { break; }
+            }
+            if pattern_index == 0 {
+                let first_pattern_byte = if caseless { ascii_lower(pattern[0]) } else { pattern[0] };
+                let first_text_byte = if caseless { ascii_lower(text[candidate]) } else { text[candidate] };
+                if first_pattern_byte == first_text_byte {
+                    output[0] = candidate;
+                    output[1] = candidate + pattern.len;
+                    return 1;
+                }
             }
         }
-        if matched {
-            output[0] = candidate;
-            output[1] = candidate + pattern.len;
-            return 1;
-        }
-        candidate += 1;
+        var step = skip_table[tail] as i64;
+        if step < 1 { step = 1; }
+        candidate += step;
     }
     return 0;
 }
@@ -118,6 +131,13 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
         for offset in pattern.len { LITERAL_PATTERNS[base + offset] = pattern[offset]; }
         LITERAL_LENGTHS[index] = pattern.len;
         LITERAL_CASELESS[index] = if caseless { 1 } else { 0 };
+        let skip_base = index * 256;
+        for byte in 256 { LITERAL_SKIP_TABLES[skip_base + byte] = pattern.len as u16; }
+        for offset in pattern.len {
+            if offset + 1 >= pattern.len { continue; }
+            let byte = if caseless { ascii_lower(pattern[offset]) } else { pattern[offset] };
+            LITERAL_SKIP_TABLES[skip_base + byte] = (pattern.len - offset - 1) as u16;
+        }
         LITERAL_USED[index] = 1;
         return index + 1;
     }
@@ -141,8 +161,9 @@ fn find(handle: i64, text: const u8[:], start_offset: i64, output: i64[2]&) -> i
     if LITERAL_USED[index] == 0 { return ERROR_BADOPTION; }
     let length = LITERAL_LENGTHS[index];
     let base = index * MAX_LITERAL_PATTERN;
+    let skip_base = index * 256;
     return find_literal(LITERAL_PATTERNS[base..base + length], text, start_offset,
-        LITERAL_CASELESS[index] != 0, output);
+        LITERAL_CASELESS[index] != 0, LITERAL_SKIP_TABLES[skip_base..skip_base + 256], output);
 }
 
 // Releases a matcher slot. Call only after all searches using the handle end.

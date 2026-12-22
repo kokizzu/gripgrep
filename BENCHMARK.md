@@ -636,6 +636,28 @@ native-helper fallback. These escapes are decoded once when compiling the
 pattern, so the recorded search-loop benchmark above still measures the same
 Goose byte matcher.
 
+### Goose PCRE2 ASCII-literal skip table — 2026-12-23
+
+Added a per-matcher Boyer–Moore–Horspool skip table to the Goose literal scan.
+The case-insensitive path builds and probes the table with the existing ASCII
+folding. On an archived clean `8d712aa` baseline and the working-tree candidate,
+three 24-file corpora were compared with seven alternating warm-cache samples;
+output parity passed against the baseline, ripgrep, and GNU grep in every mode.
+
+| Corpus | Bytes | Baseline (ms) | Candidate (ms) | ripgrep (ms) | GNU grep (ms) | Candidate / baseline | Candidate / ripgrep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No match | 12,000,000 | 44.989 | 41.423 | 24.148 | 30.738 | 0.92x | 1.72x |
+| Sparse, every 101 rows | 11,988,144 | 43.835 | 41.803 | 26.433 | 3.675 | 0.95x | 1.58x |
+| Dense, every 2 rows | 11,400,000 | 73.413 | 66.968 | 51.990 | 3.667 | 0.91x | 1.29x |
+
+The skip table improves the Goose CLI median by 4.6–8.8% against the baseline.
+It still trails ripgrep in all three modes, and GNU grep remains much faster on
+sparse and dense output. This is a measured incremental improvement, not a fix
+for the broader throughput gap. The API microprobe measured 2.022 ms versus
+11.528 ms for native PCRE2 on 100,000 no-match searches, and 1.813 ms versus
+11.308 ms on 100,000 late-match searches. Full ranges and raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-horspool-cli-12mb-20261223.md`.
+
 ## Linux directory-entry metadata reuse
 
 The Linux walker now keeps the `d_type` byte returned by `getdents64` beside
