@@ -2158,6 +2158,34 @@ trap-cleaned their private scratch. Reuse these reports and rerun a dense
 full-output comparison only when a later candidate changes the matched-output
 path or when a focused dense check is required.
 
+## 256 KiB fixed-only reader chunk (rejected)
+
+Screened a 256 KiB fixed-only chunk against published `919d28e` with the same
+plain fixed-search path. The expected-red selector test failed against the
+512 KiB baseline, then passed after the candidate change. The chunk-boundary
+suite matched ripgrep at the 256 KiB fixed and 1 MiB regex boundaries, and the
+format check passed.
+
+The first paired timing gate used 24 files × 25,000 rows (12 MB), four search
+workers, three alternating rounds, seven warm samples, and output parity across
+grip/gg, ripgrep, and GNU grep. On no-match fixed search, round medians were:
+
+| Round | 512 KiB baseline (ms) | 256 KiB candidate (ms) | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 12.103 | 12.020 | -0.7% |
+| 2 | 14.174 | 13.379 | -5.6% |
+| 3 | 11.786 | 12.905 | +9.5% |
+| Median of rounds | 12.103 | 12.905 | +6.6% |
+
+The fixed result did not repeat: the candidate was slower in round three and
+6.6% slower by the median of round medians. Untouched regex and context control
+medians also shifted (-4.6% and +0.6%), indicating substantial host variation.
+Reject 256 KiB without running the slower sparse and dense follow-ups; restore
+the published 512 KiB fixed-only chunk. The candidate boundary and internal
+checks passed before restoration, and the restored-source chunk-boundary check
+passed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk256k-nomatch-12mb-equal4-20261222.md`.
+
 ## Exact-source dense CPU profile (diagnostic)
 
 Profiled source `4bfde7b` on 24 files / 6,000,000 rows / 114 MB with a match
