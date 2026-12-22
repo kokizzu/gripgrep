@@ -2063,3 +2063,27 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-dense-120mb-equal4-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-count-sparse-120mb-equal4-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-count-nomatch-120mb-equal4-20261222.md`
+
+## Context fused scan with full tail counting (rejected)
+
+The first context variant fused fixed-pair, NUL, and full-chunk newline
+counting. It could reuse that total after a candidate match, but the count
+added work to chunks after the first pair. Internal and chunk-boundary tests
+passed. On the 120 MiB no-match corpus, three pinned paired rounds against
+`2c7dcff` changed median-of-round medians by +6.1% fixed, +4.8% regex, and
++3.8% context. The context candidate median was 23.470 ms versus 22.619 ms
+baseline; the controls also moved across rounds, so this did not establish a
+repeatable throughput gain. Removed total-after-pair counting. The narrower
+follow-up returns prefix counts for pair hits and full counts only when no
+pair is found.
+
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-fused-newline-nomatch-120mb-equal4-20261222.md`.
+
+A narrower variant counted only through the first pair, or through the whole
+chunk when no pair existed. It also passed internal and chunk-boundary tests,
+but three pinned paired rounds changed context median-of-round medians from
+19.785 to 20.979 ms (+6.0%). Fixed changed +6.8% and regex -0.2%; the controls
+varied, and context was slower in all three individual rounds. This did not
+show an attributable gain, so the fused context scan was removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-fused-prefix-newline-nomatch-120mb-equal4-20261222.md`.
