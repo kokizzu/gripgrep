@@ -1941,3 +1941,26 @@ the sample ranges overlap. These measurements cannot attribute the apparent
 search gains to the inlining level, so the default remains `-O2`. Revisit on a
 quieter host before changing build settings. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-cross-120mb-equal4-20261222.md`.
+
+## Single before-context plain-printer fast path (rejected)
+
+A candidate routed the one-line before-context case through the plain search
+printer whenever simple output was eligible. The existing exact-output
+characterization passed, and the paired 120 MiB dense comparison verified
+fixed, regex, and context outputs byte-for-byte across tools. Three paired
+rounds used 24 files, four search workers, and seven warm-cache samples per
+tool. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed | 57.018 | 54.960 | -3.6% |
+| Regex | 79.277 | 85.229 | +7.5% |
+| `-C 1` context | 221.612 | 231.905 | +4.6% |
+| Ignore walk | 13.691 | 13.559 | -1.0% |
+
+Context was slower in each paired round (+6.3%, +1.3%, and +2.8%). The fixed
+gain does not apply to the changed path. Regex was also slower in all rounds
+(+23.8%, +1.5%, and +7.5%); this control's variable magnitude shows the host
+was noisy, but it does not change the context regression. The candidate was
+removed; retain the characterization test. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-dense-120mb-20261222.md`.
