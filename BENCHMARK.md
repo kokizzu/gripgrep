@@ -2231,3 +2231,30 @@ repeated fixed regression. Reject the buffer reuse and stop before sparse and
 dense runs. Restored the published source, rebuilt it, and passed the
 chunk-boundary check again. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-worker-buffer-nomatch-12mb-equal4-20261222.md`.
+
+## Reusable regular-file read chunk (rejected)
+
+A test-first refactor moved the raw search chunk buffer outside the read loop
+and reset its length before each read, attempting to reuse its allocation
+across chunks. The stale-tail characterization failed first on the missing
+reset helper, then passed with the implementation. The candidate passed
+`make test-internals`, `make format-check`, and `make test-search-chunk-boundary`;
+the restored source passed the chunk-boundary check again.
+
+The first timing gate used 24 files × 250,000 rows (120 MB), no matches, four
+search workers, three alternating rounds, and seven warm samples. Fixed
+`-j4` round medians were:
+
+| Round | Baseline `f784971` (ms) | Candidate (ms) | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 21.729 | 23.796 | +9.5% |
+| 2 | 19.654 | 18.505 | -5.8% |
+| 3 | 20.310 | 21.528 | +6.0% |
+| Median of rounds | 20.310 | 21.528 | +6.0% |
+
+Fixed improved in only one pair and was 6.0% slower by median of round
+medians. Regex and context controls also moved (+0.8% and +2.4% by median),
+and ignore walking changed +7.3%. There is no repeatable gain to attribute to
+the buffer reuse, so reject it and skip sparse/dense follow-ups. Restored the
+published implementation. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-reusable-chunk-nomatch-120mb-equal4-20261222.md`.
