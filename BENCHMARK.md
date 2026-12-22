@@ -2323,3 +2323,26 @@ The candidate was removed after the no-match gate failed, and the dense
 follow-up was skipped. The restored published source passed the chunk-boundary
 check. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-combined-testz-fixed-nomatch-12mb-20261222.md`.
+
+## Dense fixed-candidate line-range map (rejected)
+
+A test-first AVX2 helper mapped sorted fixed-pair candidates to their complete
+LF-delimited records, so dense candidate chunks could skip repeated per-match
+newline and backward line-start scans. Internal coverage checked candidates
+around vector boundaries and in an unterminated tail. A CLI regression used
+3,001 pair candidates, multiple matches on some lines, and a final unterminated
+matching row. `make test-internals` and `make test-search-chunk-boundary`
+passed with the candidate.
+
+Two pinned first-gate comparisons used 24 files × 25,000 rows (12 MB), a match
+every other row, four search workers, three alternating rounds, and seven warm
+samples. The first run changed fixed search from 16.406 to 14.927 ms (-9.0%),
+but regex and context controls also improved 6.4% and 4.3%. In the repeat,
+fixed search regressed from 16.095 to 16.594 ms (+3.1%) and was slower in all
+three paired rounds; regex changed +2.9% and context -0.8%. The results do not
+show a repeatable fixed-search gain, so the candidate was removed and the
+120 MB dense run was skipped. The restored published source passed the
+chunk-boundary check. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-line-map-dense-12mb-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-line-map-dense-12mb-20261222-run2.md`.
