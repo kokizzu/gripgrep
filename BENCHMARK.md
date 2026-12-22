@@ -2202,3 +2202,32 @@ Use direct paired benchmarks for candidate decisions. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-4bfde7b-dense-120mb-20261222.md`.
 The instrumented build took 1:27 and the complete profiling target took 1:56;
 its private `/tmp` fixture was trap-cleaned.
+
+## Per-worker fixed-candidate buffer reuse (rejected)
+
+A behavior-preserving refactor reused the 32,768-entry fixed pair-offset
+buffer across files handled by each search worker, instead of allocating a new
+buffer for each file. A new reused-buffer characterization checked that later
+candidate scans overwrite earlier offsets and that an empty scan does not
+report stale positions. The candidate passed `make test-internals`,
+`make format-check`, and `make test-search-chunk-boundary`; all three tools
+also returned identical empty output in the timing run.
+
+The first timing gate used 24 files × 25,000 rows (12 MB), no matches, four
+search workers, three alternating rounds, and seven warm samples. Fixed
+`-j4` round medians were:
+
+| Round | Baseline `7c551d6` (ms) | Candidate (ms) | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 11.867 | 12.015 | +1.2% |
+| 2 | 11.989 | 13.066 | +9.0% |
+| 3 | 11.399 | 13.604 | +19.3% |
+| Median of rounds | 11.867 | 13.066 | +10.1% |
+
+The fixed path was slower in all three pairs. Regex and context controls were
+also +2.4% and +3.7% by median, with wide round movement, while ignore walking
+was -2.5%; these controls show host variation but do not explain away the
+repeated fixed regression. Reject the buffer reuse and stop before sparse and
+dense runs. Restored the published source, rebuilt it, and passed the
+chunk-boundary check again. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-worker-buffer-nomatch-12mb-equal4-20261222.md`.
