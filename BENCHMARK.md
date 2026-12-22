@@ -2914,3 +2914,40 @@ its candidate-only test were removed.
 
 Detailed samples and parity results:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-fastpath-dense-600krows-20261223.md`
+
+## Cached plain-search path-prefix eligibility (rejected)
+
+A test-first follow-up cached the ordinary path-prefix eligibility once after
+CLI options were finalized and copied the flag to parallel workers. The test
+checked match and context prefixes plus every formatting fallback. The expected
+red internal test failed on the missing field/helper; after implementation,
+`make -s test-internals` and `make -s format-check` passed. Both benchmark
+corpora passed byte-for-byte output and status parity against the baseline,
+ripgrep, and GNU grep.
+
+Three pinned rounds compared `cf37f10` with the candidate on the same 24-file,
+600,000-row corpus shape, using seven warm samples per round on CPUs 0, 8, 25,
+and 28. Dense mode matched 300,000 rows; sparse mode matched 5,940 fixed and
+8,307 regex rows. Values below are medians of round medians; positive changes
+are slower.
+
+| Mode | Dense baseline (ms) | Dense candidate (ms) | Dense change | Sparse baseline (ms) | Sparse candidate (ms) | Sparse change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed `-j4` | 18.069 | 16.736 | -7.4% | 11.244 | 12.233 | +8.8% |
+| Regex `-j4` | 20.623 | 20.019 | -2.9% | 12.420 | 13.099 | +5.5% |
+| Context `-j4` | 34.712 | 31.332 | -9.7% | 11.947 | 13.165 | +10.2% |
+| Fixed default | 19.510 | 18.652 | -4.4% | 7.916 | 7.959 | +0.5% |
+| Regex default | 23.275 | 21.095 | -9.4% | 8.796 | 8.854 | +0.7% |
+| Ignore walk | 13.259 | 13.005 | -1.9% | 12.094 | 12.166 | +0.6% |
+
+The dense gains did not hold on sparse input: all explicit `-j4` modes became
+5.5–10.2% slower, while default fixed and regex were effectively flat. The
+candidate is therefore rejected and its source and candidate-only test were
+removed. The earlier path-prefix experiment and this cache both show that this
+printer micro-optimization is not a reliable throughput win across match
+densities.
+
+Detailed samples and parity results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-dense-600krows-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-sparse-600krows-20261223.md`
