@@ -236,6 +236,21 @@ rg --no-heading --count --no-filename -F -- needle "$overflow_fixture" \
     > "$TASK_TMP/gg-overflow-count.out"
 diff -u "$TASK_TMP/rg-overflow-count.out" "$TASK_TMP/gg-overflow-count.out"
 
+# Plain fixed count can cross multiple reader chunks, including a carried
+# record split at the boundary and a final unterminated matching record.
+multichunk_count_fixture="$TASK_TMP/fixed-multichunk-count.txt"
+awk 'BEGIN { for (i = 0; i < 180000; i++) print "needle"; printf "needle" }' \
+    > "$multichunk_count_fixture"
+rg --no-heading --count --no-filename -F -- needle "$multichunk_count_fixture" \
+    > "$TASK_TMP/rg-multichunk-count.out"
+"$binary" --no-heading --count --no-filename -F -- needle "$multichunk_count_fixture" \
+    > "$TASK_TMP/gg-multichunk-count.out"
+diff -u "$TASK_TMP/rg-multichunk-count.out" "$TASK_TMP/gg-multichunk-count.out"
+[[ "$(<"$TASK_TMP/gg-multichunk-count.out")" == 180001 ]] || {
+    printf '%s\n' 'fixed multi-chunk count lost a boundary or final line' >&2
+    exit 1
+}
+
 # Keep regex parity observable when the first 1 MiB chunk has no candidates
 # and a later chunk has both a false prefix and real matches.
 regex_large_fixture="$TASK_TMP/regex-large-prefilter.txt"

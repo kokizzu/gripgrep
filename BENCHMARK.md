@@ -1760,3 +1760,25 @@ change is retained for the consistent dense-count improvement. Reports:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fused-nomatch-120mb-equal4-20261222.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-count-fused-dense-120mb-equal4-20261222.md`.
+
+## Direct fused fixed line counter (rejected)
+
+A follow-up tried to count complete fixed-match lines inside the AVX2 C
+candidate scan, avoiding the candidate-offset buffer and per-candidate Goose
+line handling. Internal tests covered vector boundaries, repeated matches,
+NUL positions, and a carried line prefix. The chunk-boundary regression now
+also checks 180,001 matching records across multiple chunks, including a
+record split at a chunk boundary and a final unterminated match.
+
+On the 600,000-row dense corpus, fixed count improved 3.3% but the regex count
+control improved 2.8%, so that run did not isolate an attributable gain. On a
+6,000,000-row, 100%-match corpus, the baseline's final two fixed-count medians
+were 24.910 and 25.950 ms. The candidate measured 52.055 and 52.678 ms, about
+2.1x slower than the warmed baseline. The first baseline round was a 49.821 ms
+outlier. The candidate was removed after two rounds; the CLI regression test
+remains. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-direct-fused-dense-120mb-partial-20261222.md`.
+The smaller dense and default-density comparisons are recorded in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-direct-fused-dense-12mb-equal3-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-count-direct-fused-12mb-equal3-20261222.md`.
