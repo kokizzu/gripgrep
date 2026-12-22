@@ -2752,3 +2752,30 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-dense-count-12mb-595388f-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-count-120mb-595388f-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-sparse-count-120mb-595388f-20261223.md`
+
+## Combined AVX2 pair-mask scan (rejected)
+
+A test-first scanner experiment removed the first-byte mask extraction and
+data-dependent branch. It always loaded the shifted vector, compared both
+pattern bytes in SIMD registers, and extracted one combined pair mask. The
+existing internal scanner suite passed on the candidate, covering vector and
+scalar tails, nonadjacent byte pairs, NUL detection, and candidate overflow;
+format validation and `git diff --check` also passed.
+
+Three pinned paired rounds compared the candidate with `b3b2bf2` on the 12 MB
+no-match corpus (24 files × 25,000 rows), using seven warm samples per run and
+CPUs 24–31. Candidate and baseline output/status parity passed against all
+tools. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed | 11.112 | 11.292 | +1.6% |
+| Regex control | 12.123 | 11.825 | -2.5% |
+| Context control | 10.932 | 10.862 | -0.6% |
+| Ignore walk control | 12.513 | 12.288 | -1.8% |
+
+Fixed changed +1.6%, -2.6%, and +2.0% in the individual rounds, so the
+candidate did not show an attributable improvement. The source change was
+removed and the published scanner rebuilt; `make test-search-chunk-boundary`
+passed afterward. Larger follow-ups were skipped. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-mask-combined-nomatch-12mb-20261223.md`.
