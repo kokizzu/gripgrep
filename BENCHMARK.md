@@ -2030,3 +2030,36 @@ showed no repeatable gain. Reject the output fast path and retain only the
 CRLF correctness fix. `make test-search-chunk-boundary` and `make test` passed
 after removing the fast path. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-raw-record-append-dense-120mb-20261222.md`.
+
+## libc `memchr` binary-detection scan (rejected)
+
+A candidate routed large binary-NUL checks through libc `memchr` instead of
+Goose's `find_any` set scan. The candidate passed internal NUL-boundary tests,
+chunk-boundary tests, format checks, and byte-for-byte output comparisons
+against ripgrep and GNU grep.
+
+Across three pinned paired rounds on 120 MiB corpora, the full-output sparse
+and no-match workloads appeared faster in every mode:
+
+| Workload | Fixed | Regex | `-C 1` context |
+| --- | ---: | ---: | ---: |
+| Sparse change | -13.6% | -17.5% | -17.9% |
+| No-match change | -12.4% | -12.4% | -12.9% |
+| Dense 50%-match change | +3.5% | -0.8% | +3.0% |
+
+However, count-only controls did not corroborate a consistent scan gain:
+sparse changed -4.0% fixed and +0.1% regex; no-match changed +5.3% fixed and
++5.1% regex. On this host, eligible fixed/context chunks use the existing
+fused AVX2 pair/NUL scan, so their sparse/no-match movement is not attributable
+to the new helper. Search and traversal controls also moved materially between
+rounds, and dense results were mixed. The full-output gains therefore do not
+establish a repeatable benefit from libc `memchr`; the candidate and its tests
+were removed.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-sparse-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-nomatch-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-dense-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-count-sparse-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-find-nul-memchr-count-nomatch-120mb-equal4-20261222.md`
