@@ -118,6 +118,22 @@ rg --no-heading --no-filename --line-number --byte-offset -- needle \
     "$regex_no_match_prefix" > "$TASK_TMP/gg-regex-no-match-prefix.out"
 diff -u "$TASK_TMP/rg-regex-no-match-prefix.out" "$TASK_TMP/gg-regex-no-match-prefix.out"
 
+# Large regex chunks must keep Goose's byte-set scan exact for literal unions
+# and range sets across vector tails.
+runtime_scan_fixture="$TASK_TMP/regex-runtime-scan.txt"
+awk 'BEGIN {
+    for (i = 0; i < 10000; i++) print "0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefghijklmnop"
+    print "aneedle"
+    print "target-42"
+}' > "$runtime_scan_fixture"
+for pattern in 'needle|target-[0-9]{2}' '[a-z]needle' '[a-z]needle|target-[0-9]{2}'; do
+    rg --no-heading --no-filename --line-number -- "$pattern" \
+        "$runtime_scan_fixture" > "$TASK_TMP/rg-runtime-scan.out"
+    "$binary" --no-heading --no-filename --line-number -- "$pattern" \
+        "$runtime_scan_fixture" > "$TASK_TMP/gg-runtime-scan.out"
+    diff -u "$TASK_TMP/rg-runtime-scan.out" "$TASK_TMP/gg-runtime-scan.out"
+done
+
 # Fixed pair scanning must verify the whole literal when its first and last
 # bytes match at the right gap but the bytes between them differ.
 pair_gap_fixture="$TASK_TMP/fixed-pair-gap.txt"

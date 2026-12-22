@@ -1862,6 +1862,31 @@ verification strategy. The report path includes `120mb`, but this run's corpus
 was 11,990,487 bytes:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-pair-prefilter-120mb-equal4-20261222.md`.
 
+## AVX2 Goose runtime scan interposition (rejected)
+
+A temporary wrapper used AVX2 for large Goose `gs_scan_any` and `gs_scan_pair`
+calls with simple byte sets, falling back to the compiler runtime for short
+inputs and unsupported set forms. The wrapped build passed `make test-internals`,
+the full `make test` suite, and the CLI chunk-boundary comparison. Three pinned
+paired rounds used 24 files × 250,000 rows, four search threads, and byte-for-byte
+output checks. Median-of-round medians:
+
+| Workload | Fixed (baseline → candidate) | Regex (baseline → candidate) | Context (baseline → candidate) |
+| --- | ---: | ---: | ---: |
+| Sparse | 27.432 → 25.761 ms (-6.1%) | 30.765 → 27.205 ms (-11.6%) | 30.667 → 31.013 ms (+1.1%) |
+| No match | 24.206 → 24.699 ms (+2.0%) | 25.711 → 26.642 ms (+3.6%) | 23.681 → 24.369 ms (+2.9%) |
+| 50% match | 60.142 → 63.288 ms (+5.2%) | 79.367 → 88.094 ms (+11.0%) | 210.520 → 217.158 ms (+3.2%) |
+
+Ignore walking changed +2.3% on sparse, -3.6% on no-match, and +4.3% on dense
+data. The sparse regex win did not carry to no-match or dense workloads; dense
+regex regressed in all three paired rounds. The wrapper was removed. Long-chunk
+regex literal-union and range parity cases remain in
+`scripts/test_search_chunk_boundary.sh`. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-avx2-scan-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-avx2-nomatch-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-avx2-dense-120mb-equal4-20261222.md`
+
 ## Goose `-O1` inlining level (inconclusive)
 
 This setting was screened on source `2086f27` on 2026-12-20. On a 120 MiB
