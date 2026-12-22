@@ -1964,3 +1964,23 @@ gain does not apply to the changed path. Regex was also slower in all rounds
 was noisy, but it does not change the context regression. The candidate was
 removed; retain the characterization test. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-before-context-plain-printer-dense-120mb-20261222.md`.
+
+## Eight-worker no-match screen (rejected)
+
+The current source `31e9b87` was measured against itself in three pinned
+paired rounds on the 120 MiB no-match corpus. Every fixed, regex, and context
+output matched across the tools. For fixed and regex, the six interleaved
+seven-sample medians compared explicit `-j8` with the automatic `-j4` setting:
+
+| Mode | `-j8` (ms) | Automatic `-j4` (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed | 30.900 | 25.330 | +22.0% |
+| Regex | 34.619 | 29.868 | +15.9% |
+
+Eight workers were slower in all six individual comparisons for both modes,
+so the automatic four-worker cap stays. The run's context comparison used
+`-j8` versus `-j1`, not automatic `-j4`, and is not used to choose the context
+default. The host had active background workloads and external-tool controls
+shifted between rounds; treat these as workload-specific paired timings.
+Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-threads8-120mb-20261222.md`.
