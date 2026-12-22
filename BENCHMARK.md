@@ -1834,13 +1834,22 @@ by itself explain the scan-throughput gap. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-current-sparse-12mb-20261222.md`
 
-## Goose `-O1` inlining screen (inconclusive)
+## Goose `-O1` inlining level (inconclusive)
 
-An `-O1` Goose build was compared with the default `-O2` build on the same
-24-file, 120 MiB sparse corpus. Fixed, regex, context, and normalized count
-outputs matched ripgrep and GNU grep byte-for-byte. Median-of-round medians
-favored `-O1` by 7.9% fixed, 11.9% regex, 8.8% context, 9.2% fixed count, and
-8.4% regex count. Ignore walking regressed 6.2%.
+This setting was screened on source `2086f27` on 2026-12-20. On a 120 MiB
+no-match corpus at one worker, `-O1` changed fixed/regex/context by
+-6.5%/-9.0%/+3.1%; on a 192-file sparse corpus, it changed them by
+-2.4%/+2.9%/-0.8%. The earlier reports are
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-vs-o2-120mb-equal1-20261220.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-vs-o2-sparse-192files-equal4-20261220.md`.
+
+On current source `9257911`, an `-O1` Goose build was compared with the default
+`-O2` build on the same 24-file, 120 MiB sparse corpus. Fixed, regex, context,
+and normalized count outputs matched ripgrep and GNU grep byte-for-byte.
+Median-of-round medians favored `-O1` by 7.9% fixed, 11.9% regex, 8.8%
+context, 9.2% fixed count, and 8.4% regex count. Ignore walking regressed
+6.2%.
 
 The paired deltas were mixed: the first round was slower for `-O1` in every
 search mode, while later rounds were faster. Ripgrep and GNU grep timings also
