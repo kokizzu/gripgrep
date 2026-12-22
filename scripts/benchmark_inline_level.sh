@@ -5,7 +5,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 LEVEL=${BENCH_INLINE_LEVEL:-1}
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 REPORT=${BENCH_REPORT:-}
+BUILD_ONLY=${BENCH_BUILD_ONLY:-0}
 [[ "$LEVEL" =~ ^[012]$ ]] || { printf 'invalid Goose inlining level: %s\n' "$LEVEL" >&2; exit 2; }
+[[ "$BUILD_ONLY" =~ ^[01]$ ]] || { printf 'invalid build-only setting: %s\n' "$BUILD_ONLY" >&2; exit 2; }
 [[ -n "$REPORT" ]] || { printf 'set BENCH_REPORT to a persistent report path\n' >&2; exit 2; }
 if ! git -C "$ROOT" diff --quiet "$BASELINE_REF" -- src; then
     printf 'baseline %s does not contain the same src/ tree as the working tree; inlining comparisons require identical Goose source\n' \
@@ -19,8 +21,13 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-inline-bench.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 candidate="$TASK_TMP/gg-inline-o$LEVEL"
 
-unset GOOSE_CC
-make -C "$ROOT" goose ARGS="build $ROOT/src/gripgrep.goose -o $candidate -O$LEVEL"
+GOOSE_CC="$ROOT/scripts/gcc-context-count.sh" \
+    make -C "$ROOT" goose ARGS="build $ROOT/src/gripgrep.goose -o $candidate -O$LEVEL"
+
+if [[ "$BUILD_ONLY" == 1 ]]; then
+    printf 'Built Goose inlining candidate at -O%s; benchmark skipped.\n' "$LEVEL"
+    exit 0
+fi
 
 BENCH_CURRENT_BINARY="$candidate" \
 BENCH_BASELINE_REF="$BASELINE_REF" \
