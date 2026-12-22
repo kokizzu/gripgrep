@@ -1782,3 +1782,54 @@ The smaller dense and default-density comparisons are recorded in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-count-direct-fused-dense-12mb-equal3-20261222.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-count-direct-fused-12mb-equal3-20261222.md`.
+
+## Current cross-tool throughput baseline (2026-12-22)
+
+The published source `a5e1563` was remeasured against ripgrep 16.0.0 and GNU
+grep 3.11 on the 5950X host. The comparisons use 24 files × 250,000 rows,
+warm cache, seven samples per tool and mode, grip/gg `-j4`, and ripgrep
+`--threads 4`; output parity passed in every run. These are workload-specific
+results, not a general ranking:
+
+| Workload / mode | grip/gg (ms) | ripgrep (ms) | GNU grep (ms) | grip/gg / rg | grip/gg / grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No match, fixed | 19.866 | 12.761 | 22.883 | 1.56× | 0.87× |
+| No match, regex | 21.708 | 14.546 | 23.235 | 1.49× | 0.93× |
+| No match, `-C 1` | 20.194 | 14.118 | 50.885 | 1.43× | 0.40× |
+| Sparse, fixed | 21.247 | 14.602 | 3.306 | 1.45× | 6.43× |
+| Sparse, regex | 23.777 | 17.523 | 3.600 | 1.36× | 6.61× |
+| Sparse, `-C 1` | 25.171 | 20.551 | 3.529 | 1.22× | 7.13× |
+| Sparse count, fixed | 20.805 | 13.536 | 3.312 | 1.54× | 6.28× |
+| Sparse count, regex | 23.238 | 16.681 | 3.224 | 1.39× | 7.21× |
+| 50% match, fixed | 54.590 | 87.949 | 3.599 | 0.62× | 15.17× |
+| 50% match, regex | 68.772 | 110.059 | 3.480 | 0.62× | 19.76× |
+| 50% match, `-C 1` | 173.678 | 207.555 | 3.467 | 0.84× | 50.09× |
+
+Grip/gg loses to both external tools on sparse and sparse count cases, but
+wins against ripgrep on the 50% match cases. On no-match data, it is slower
+than ripgrep and close to GNU grep for fixed and regex. The largest ripgrep
+ratios here are 1.56× for no-match fixed and 1.54× for sparse fixed count.
+GNU grep's very low sparse and dense medians are repeatable within each
+seven-sample run; they are retained as measured and need separate
+investigation before drawing cross-workload conclusions. The no-match `--mmap`
+control changed grip/gg's
+fixed/regex/context medians from 19.866/21.708/20.194 ms to
+20.198/22.209/20.231 ms, so it did not close the gap on that workload.
+
+The 120 MB no-match CPU profile attributes fixed-search samples to the AVX2
+pair/NUL scan and regex samples primarily to Goose's `gs_scan_pair` and
+`gs_scan_any`. Sparse profiles show the same scanner families, with more
+per-match work. These gprof samples are coarse and instrumented; use them to
+choose candidates, not as uninstrumented timing evidence. A small syscall
+profile shows grip/gg using substantially more `read` calls than GNU grep on
+its 12 MB fixture, while ripgrep's read count is similar to grip/gg. It does not
+by itself explain the scan-throughput gap. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-sparse-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-dense-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-count-sparse-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-mmap-nomatch-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-nomatch-120mb-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-current-sparse-12mb-20261222.md`
