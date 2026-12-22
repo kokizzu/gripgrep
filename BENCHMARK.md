@@ -2837,3 +2837,39 @@ The repeated regex regression is attributable: the fixed and context controls
 stayed close, while the literal byte search was substantially slower than the
 regex engine's SIMD scanner. The source optimization was removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-regex-nomatch-120mb-c86d5c2-20261223.md`.
+
+## Plain-literal regex rare-pair search (rejected)
+
+A second test-first candidate routed safe, case-sensitive, exact-literal regex
+patterns through the existing SIMD rare-pair matcher, including chunk-level
+candidate searches. It excluded regex metacharacters, case folding, boundaries,
+anchors, multiline mode, and non-default engines. `make -s test-internals` and
+`make -s test-parallel-search` passed on the candidate, including literal match
+offsets and a two-worker CLI parity case.
+
+Three pinned paired rounds compared the candidate with `cfe2b7b` on 12 MB and
+120 MB no-match corpora, each with 24 files and seven warm samples per mode.
+CPUs 24–25 and 27–31 were pinned. Output and exit status matched ripgrep and
+GNU grep in every round. Median-of-round medians:
+
+| Mode | Size | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Regex `-j4` | 12 MB | 13.031 | 13.495 | +3.6% |
+| Regex default | 12 MB | 9.017 | 8.899 | -1.3% |
+| Regex `-j4` | 120 MB | 19.131 | 20.441 | +6.8% |
+| Regex default | 120 MB | 19.791 | 20.778 | +5.0% |
+| Fixed default control | 120 MB | 17.273 | 18.633 | +7.9% |
+| Context `-j4` control | 120 MB | 17.579 | 18.793 | +6.9% |
+| Ignore-walk control | n/a | 12.728 | 12.884 | +1.2% |
+
+The 12 MB `-j4` regex change was slower in all three rounds (+3.6%, +3.6%,
+and +9.4%); default regex varied from -11.6% to +10.0%. At 120 MB, regex,
+fixed, and context controls all shifted slower in rounds two and three, so the
+overall drift prevents attributing the full regression to this candidate. The
+candidate showed no repeatable benefit and was removed. The separate two-worker
+exact-literal regex test remains in `scripts/test-parallel-search.sh`.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-literal-regex-pair-nomatch-12mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-literal-regex-pair-nomatch-120mb-20261223.md`

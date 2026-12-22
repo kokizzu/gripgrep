@@ -28,6 +28,9 @@ fi
 mkdir -p "$TASK_TMP/fixture"
 printf 'hit alpha\nmiss alpha\n' > "$TASK_TMP/fixture/alpha.txt"
 printf 'miss beta\nhit beta\n' > "$TASK_TMP/fixture/beta.txt"
+mkdir -p "$TASK_TMP/regex-literal-fixture"
+printf 'needle alpha\nmiss alpha\n' > "$TASK_TMP/regex-literal-fixture/alpha.txt"
+printf 'miss beta\nneedle beta\n' > "$TASK_TMP/regex-literal-fixture/beta.txt"
 mkdir -p "$TASK_TMP/context-fixture"
 printf 'before-a\nhit first\nafter-a\ngap-a\ngap-b\nhit second\nafter-b\n' \
     > "$TASK_TMP/context-fixture/alpha.txt"
@@ -91,6 +94,14 @@ done
 )
 
 (
+    cd "$TASK_TMP/regex-literal-fixture"
+    RIPGREP_THREADS=1 "$BIN" --threads 2 --debug --no-heading -n needle . \
+        > "$TASK_TMP/regex-literal-actual" 2> "$TASK_TMP/regex-literal-debug"
+    RIPGREP_THREADS=1 rg --threads 1 --no-heading -n needle . \
+        > "$TASK_TMP/regex-literal-expected"
+)
+
+(
     cd "$TASK_TMP/context-fixture"
     RIPGREP_THREADS=1 "$BIN" --threads 1 --no-heading -n -B 1 -A 1 hit . \
         > "$TASK_TMP/context-options-expected"
@@ -111,6 +122,10 @@ printf 'alpha.txt:1:hit alpha\nbeta.txt:2:hit beta\n' > "$TASK_TMP/implicit-expe
 LC_ALL=C sort "$TASK_TMP/expected" > "$TASK_TMP/expected.sorted"
 LC_ALL=C sort "$TASK_TMP/actual" > "$TASK_TMP/actual.sorted"
 diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/actual.sorted"
+LC_ALL=C sort "$TASK_TMP/regex-literal-expected" > "$TASK_TMP/regex-literal-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/regex-literal-actual" > "$TASK_TMP/regex-literal-actual.sorted"
+diff -u "$TASK_TMP/regex-literal-expected.sorted" "$TASK_TMP/regex-literal-actual.sorted"
+rg -Fq 'using 2 thread(s)' "$TASK_TMP/regex-literal-debug"
 rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/debug"
 LC_ALL=C sort "$TASK_TMP/default-actual" > "$TASK_TMP/default-actual.sorted"
 diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/default-actual.sorted"
