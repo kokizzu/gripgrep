@@ -2682,3 +2682,73 @@ regex or context; ignore-walk control changed -0.3%. Removed the source change.
 After restoration, format, build, and multi-megabyte parallel output checks
 passed. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-worker-output-flush-guard-dense-12mb-equal4-20261223.md`.
+
+## Current scanner and thread baseline (2026-12-23)
+
+Measured the published `595388f` binary against ripgrep 16.0.0 and GNU grep
+3.11. Each report uses seven warm-cache samples, validates output and exit
+status parity, and compares `gg` at one and four workers plus its default. The
+12 MB corpus has 24 files × 25,000 rows; the 120 MB corpus has 24 files ×
+250,000 rows. Sparse runs match `needle` every 101 rows and `target-42` every
+251 rows. Dense runs match every other row.
+
+Full-output medians in milliseconds:
+
+| Corpus | Mode | gg `-j1` | gg `-j4` | gg default | rg `-j4` | GNU grep |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 12 MB no-match | Fixed | 8.425 | 12.497 | 9.386 | 6.428 | 5.358 |
+| 12 MB no-match | Regex | 8.834 | 13.366 | 9.997 | 7.245 | 5.275 |
+| 12 MB no-match | `-C 1` | 7.353 | 12.066 | — | 6.518 | 7.440 |
+| 12 MB sparse | Fixed | 7.923 | 12.080 | 8.939 | 6.491 | 3.360 |
+| 12 MB sparse | Regex | 8.794 | 13.318 | 9.847 | 7.057 | 3.422 |
+| 12 MB sparse | `-C 1` | 9.489 | 12.973 | — | 7.281 | 3.412 |
+| 12 MB dense | Fixed | 19.327 | 15.350 | 19.965 | 12.712 | 3.146 |
+| 12 MB dense | Regex | 25.569 | 17.153 | 25.990 | 15.492 | 2.965 |
+| 12 MB dense | `-C 1` | 48.137 | 27.035 | — | 23.999 | 3.289 |
+| 120 MB no-match | Fixed | 32.876 | 20.722 | 20.789 | 13.811 | 24.859 |
+| 120 MB no-match | Regex | 39.997 | 22.517 | 24.773 | 15.254 | 24.744 |
+| 120 MB no-match | `-C 1` | 34.358 | 21.424 | — | 15.373 | 52.627 |
+| 120 MB sparse | Fixed | 33.312 | 21.022 | 21.502 | 13.905 | 3.438 |
+| 120 MB sparse | Regex | 42.036 | 24.077 | 24.209 | 17.057 | 3.464 |
+| 120 MB sparse | `-C 1` | 51.395 | 24.644 | — | 19.548 | 3.685 |
+
+Count-only medians in milliseconds:
+
+| Corpus | Mode | gg `-j1` | gg `-j4` | gg default | rg `-j4` | GNU grep |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 12 MB no-match | Fixed | 8.235 | 12.411 | 8.776 | 6.479 | 5.037 |
+| 12 MB no-match | Regex | 8.851 | 13.033 | 9.380 | 6.687 | 4.767 |
+| 12 MB sparse | Fixed | 7.706 | 12.281 | 8.525 | 6.502 | 3.371 |
+| 12 MB sparse | Regex | 8.260 | 13.132 | 9.769 | 7.014 | 3.152 |
+| 12 MB dense | Fixed | 9.798 | 12.905 | 10.334 | 8.008 | 3.197 |
+| 12 MB dense | Regex | 16.924 | 15.424 | 19.062 | 11.161 | 2.963 |
+| 120 MB no-match | Fixed | 35.372 | 21.201 | 22.357 | 13.710 | 24.468 |
+| 120 MB no-match | Regex | 38.589 | 22.321 | 24.581 | 15.251 | 24.875 |
+| 120 MB sparse | Fixed | 31.593 | 20.833 | 21.072 | 13.096 | 3.549 |
+| 120 MB sparse | Regex | 40.180 | 23.024 | 23.547 | 15.640 | 3.216 |
+
+The current default correctly stays at one worker for the 12 MB no-match and
+sparse cases: four workers slow fixed/regex output by 48–52% and context by
+37–64% there. At 12 MB dense, four workers improve fixed, regex, and context
+output by 20.6%, 32.9%, and 43.9%, but
+slow dense fixed count by 32%. On 120 MB, four workers improve all measured
+search modes, while `gg` remains 1.26–1.59x slower than ripgrep. GNU grep is
+much faster on sparse and dense matching workloads but slower than `gg` on
+120 MB no-match fixed and regex searches. A blanket lower auto-parallel
+threshold would therefore regress no-match, sparse, and count-only workloads;
+these results point to separate scan and output costs.
+
+The exact-source no-match gprof profile identifies those scan paths: fixed
+search samples were entirely in `gripgrep_scan_pair_and_nul_all_avx2`; regex
+samples split between `gs_scan_pair` (61.1%) and `gs_scan_any` (38.9%); context
+samples were 77.8% in the AVX2 pair/NUL scan and 22.2% in the AVX2 delimiter
+counter. Instrumented timings are diagnostic only.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-595388f-nomatch-120mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-count-12mb-595388f-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-sparse-count-12mb-595388f-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-dense-count-12mb-595388f-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-nomatch-count-120mb-595388f-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-sparse-count-120mb-595388f-20261223.md`
