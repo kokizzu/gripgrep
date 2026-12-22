@@ -2600,3 +2600,38 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-text-run2-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-default-run2-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-nul-nomatch-120mb-equal1-20261222.md`
+
+## Parallel output streaming (rejected)
+
+A test-first change let parallel workers flush accumulated plain-search output
+once it reached a threshold instead of retaining each file's output until the
+worker completed. The 64 KiB threshold improved dense 120 MiB fixed and regex
+medians by 8.0% and 7.9%, but sparse fixed output regressed by 8.1%; sparse
+regex improved 1.1% while context regressed 1.2%. A smaller dense 12 MiB screen
+also improved fixed/regex/context by 7.7%/4.3%/2.7%, so the dense gains did not
+generalize to sparse output.
+
+Raising the threshold to 1 MiB did not remove the sparse regression. On a dense
+48 MiB run, one helper implementation improved fixed and regex by 2.8% and
+5.6%, with context 0.6% slower. On sparse 120 MiB, that implementation was
+3.3% slower for fixed and 3.5% slower for regex. A later branch-refined helper
+reduced the sparse regex movement to 0.6% slower and left context effectively
+flat (-0.2%), but fixed remained 3.0% slower. The dense 48 MiB result is from
+the earlier helper and is not attributed to the branch-refined version. The
+repeated fixed-output regression rejects streaming as a general optimization.
+
+The candidate's internal tests and large-output parallel parity check passed.
+After removing the production change, `make format-check`,
+`make test-internals`, `make build-main`, and
+`GRIPGREP_PARALLEL_TEST_BINARY=/home/kyz/go/src/gripgrep/build/gg make -s test-parallel-search`
+passed. The parallel fixture still emits more than 1 MiB per worker and checks
+byte-for-byte parity.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-dense-12mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-dense-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-sparse-120mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-dense-48mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-sparse-120mb-1m-threshold-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-sparse-120mb-1m-branch-optimized-equal4-20261223.md`
