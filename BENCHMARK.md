@@ -2491,3 +2491,26 @@ support changing the default read path. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-read-run2-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-read-run3-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-mmap-run3-20261222.md`
+
+## Raw-line printer append path (rejected)
+
+A test-first candidate added an eligibility helper at the start of
+`print_plain_search_line` to append complete, unmodified LF-terminated lines
+directly. The expected-red internal test failed on the missing helper; the
+candidate then passed the full internal suite, format check, and fixed/regex
+chunk-boundary parity.
+
+Three pinned rounds compared the candidate with `87a518f` on one 12 MB file
+with 50% matches, one worker, seven warm samples per tool and mode, and
+byte-for-byte output/status parity. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed output | 15.845 | 17.373 | +9.6% |
+| Regex output | 21.567 | 23.737 | +10.1% |
+| `-C 1` context | 41.534 | 44.369 | +6.8% |
+| Ignore walk control | 11.612 | 11.659 | +0.4% |
+
+The candidate was slower in every paired round for all three search modes. It
+was removed. Restored-source format, diff, and chunk-boundary checks passed.
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-raw-append-dense-12mb-20261222.md`.
