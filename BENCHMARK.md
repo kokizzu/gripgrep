@@ -2105,3 +2105,44 @@ all outputs but regressed each search mode in every round:
 Ignore walking changed -3.6%, which does not explain the slower search paths.
 Restored the 1 MiB chunk size and original boundary fixture. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk4m-nomatch-120mb-equal4-20261222.md`.
+
+## 512 KiB search chunks (rejected)
+
+Reduced the shared reader chunk from 1 MiB to 512 KiB and moved the fixed and
+regex boundary fixture to the new edge. `make test-search-chunk-boundary`
+passed. Three pinned paired comparisons used 24 files / 125 MB, four search
+workers, seven warm samples per tool, and byte-for-byte output checks against
+ripgrep and GNU grep. The sparse corpus used `needle` every 101 lines and
+`target-42` every 251; the dense corpus matched every other line.
+
+Median-of-round medians:
+
+| Workload | Mode | 1 MiB baseline (ms) | 512 KiB (ms) | Change |
+| --- | --- | ---: | ---: | ---: |
+| No-match | Fixed | 25.811 | 22.673 | -12.2% |
+| No-match | Regex | 26.483 | 27.041 | +2.1% |
+| No-match | `-C 1` context | 23.900 | 23.357 | -2.3% |
+| Sparse | Fixed | 26.002 | 24.597 | -5.4% |
+| Sparse | Regex | 28.732 | 27.292 | -5.0% |
+| Sparse | `-C 1` context | 31.443 | 28.951 | -7.9% |
+| Dense (50%) | Fixed | 63.740 | 61.311 | -3.8% |
+| Dense (50%) | Regex | 81.249 | 85.419 | +5.1% |
+| Dense (50%) | `-C 1` context | 198.070 | 204.592 | +3.3% |
+
+The fixed and sparse results favor smaller chunks, but dense regex and context
+regress, with large paired-round swings in those two modes. The global reader
+setting therefore has no safe broad win; restored the published 1 MiB size and
+original boundary fixture. The no-match and sparse ignore-walk controls moved
+-0.2% and +6.7%, respectively, and do not explain the search-specific results.
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk512k-nomatch-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk512k-sparse-120mb-equal4-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk512k-dense-120mb-equal4-20261222.md`
+
+The chunk-boundary check took 1:28. The paired no-match, sparse, and dense
+comparisons took 2:17, 2:51, and 7:31 respectively (12:39 total); dense timing
+includes formatting three million match lines per tool. The benchmark targets
+trap-cleaned their private scratch. Reuse these reports and rerun a dense
+full-output comparison only when a later candidate changes the matched-output
+path or when a focused dense check is required.
