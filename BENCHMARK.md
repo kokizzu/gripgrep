@@ -2564,3 +2564,39 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-sparse-12mb-equal1-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-fixed-only-sparse-12mb-equal1-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-direct-pread-fixed-only-sparse-12mb-equal1-run2-20261222.md`
+
+## AVX2 NUL-only binary scan (rejected)
+
+A test-first candidate added a dedicated AVX2 scan for the NUL-only default
+binary check, with the existing Goose byte-set scan as the portable fallback.
+The new unit test covered empty input, 16/32-byte vector edges, scalar tails,
+and the 64 KiB boundary. Internal tests, the full CLI regression suite,
+chunk-boundary parity, and format checks passed. Search outputs and normalized
+count-only results matched the reference tools in every benchmark round.
+
+The first unpinned default-vs-text screens suggested that skipping the binary
+check could help regex scans, but the fixed and context controls were noisy.
+The candidate was therefore tested with three pinned one-worker pairs on one
+120 MiB no-match file, all pinned to CPUs 8–10. Each round used seven warm
+samples and checked output parity. Median-of-round medians were:
+
+| Mode | HEAD source (ms) | AVX2 candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed output | 30.094 | 29.978 | -0.4% |
+| Regex output | 35.451 | 33.750 | -4.8% |
+| `-C 1` context | 31.094 | 33.144 | +6.6% |
+| Count-only fixed | 28.615 | 30.140 | +5.3% |
+| Count-only regex | 35.456 | 34.930 | -1.5% |
+
+Ignore walking changed +0.7%. The regex-output improvement was not supported
+by the count-only regex control, while count-only fixed and context output
+regressed. The AVX2 helper was removed; no repeatable benefit was established.
+The published source was rebuilt and chunk-boundary parity passed.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-default-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-text-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-text-run2-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-binary-detection-nomatch-120mb-default-run2-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-nul-nomatch-120mb-equal1-20261222.md`
