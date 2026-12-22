@@ -2514,3 +2514,27 @@ byte-for-byte output/status parity. Median-of-round medians:
 The candidate was slower in every paired round for all three search modes. It
 was removed. Restored-source format, diff, and chunk-boundary checks passed.
 Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-raw-append-dense-12mb-20261222.md`.
+
+## Inline raw-line printer branch (rejected)
+
+A follow-up kept the raw-line eligibility conditions directly in
+`print_plain_search_line`, avoiding the separate helper call. The terminated
+and unterminated default-output characterization passed against both the
+baseline and candidate; the candidate also passed the full internal suite,
+format check, and chunk-boundary parity.
+
+Three pinned rounds compared it with `d52b541` on one 12 MB file with 50%
+matches, one worker, seven warm samples per tool and mode, and byte-for-byte
+output/status parity. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed output | 16.089 | 16.467 | +2.3% |
+| Regex output | 22.258 | 22.500 | +1.1% |
+| `-C 1` context | 42.457 | 42.737 | +0.7% |
+| Ignore walk control | 11.421 | 11.455 | +0.3% |
+
+Only the final paired round improved; the candidate medians were slower in all
+three search modes, so the branch was removed. Keep the added printer
+characterization test. Restored-source checks passed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-raw-inline-dense-12mb-20261222.md`.

@@ -1289,6 +1289,24 @@ fn record_printer_api_test(id: const u8[:]) {
     print(str("PRINTERAPITEST ", id, "\n"));
 }
 
+fn test_plain_search_line_default_output() {
+    const ID = "plain_search_line_default_output";
+    var options = SearchOptions { .. };
+    var terminated: u8[>..] = [];
+    print_plain_search_line("", false, 7, 42, "matching line\n", false, 0,
+        options, terminated);
+    if terminated != "matching line\n" {
+        fail_printer_api_test(ID, "terminated plain output bytes differed");
+    }
+    var unterminated: u8[>..] = [];
+    print_plain_search_line("", false, 8, 56, "final line", false, 0,
+        options, unterminated);
+    if unterminated != "final line\n" {
+        fail_printer_api_test(ID, "unterminated final line did not receive LF");
+    }
+    record_printer_api_test(ID);
+}
+
 fn test_printer_per_match_multi_line3() {
     const ID = "per_match_multi_line3";
     var sherlock: u8[>..] = [];
@@ -4261,6 +4279,7 @@ fn main() {
     test_escape_api_cases();
     test_printer_escape_path();
     test_printer_custom_decimal_format();
+    test_plain_search_line_default_output();
     test_printer_per_match_multi_line3();
     test_printer_count_path_field_separator();
     test_printer_path_terminator();
