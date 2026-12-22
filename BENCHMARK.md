@@ -157,6 +157,16 @@ time by about one-third on this workload; it remains roughly 2x ripgrep and
 
 ## Earlier performance follow-ups
 
+A base-100 digit-pair formatter was tested for nonnegative line and column
+numbers to reduce the per-digit division and append work in dense numbered
+context output. It passed decimal edge cases and byte-for-byte output checks,
+but three paired rounds on 24 files / 119 MB with 50% matching rows measured
+round-median changes of +8.8% fixed, -1.0% regex, and -0.1% numbered context
+versus `4fcd7ca`; fixed and regex were controls, and context had no measurable
+gain. The source optimization was removed. Tests covering zero, digit-pair
+boundaries, `u64` maximum, and signed printer values remain. Full per-round
+samples and environment details: `/home/kyz/.local/state/codex/benchmarks/gripgrep-decimal-format-dense-120mb-20261222.md`.
+
 For ordinary case-sensitive fixed searches, an AVX2 helper can find the
 configured rare byte-pair candidate while checking the whole raw chunk for
 NULs. This replaces separate binary-detection and sparse-candidate passes for

@@ -1215,6 +1215,16 @@ fn require_u64_decimal(id: const u8[:], value: u64, expected: const u8[:]) {
     }
 }
 
+fn require_colorized_integer_decimal(id: const u8[:], value: i64, expected: const u8[:]) {
+    var actual: u8[>..] = [];
+    var options = SearchOptions { .. };
+    let spec = TerminalColorSpec { .. };
+    append_colorized_integer(actual, value, options, spec);
+    if actual != expected {
+        fail_printer_number_test(id, "line-number decimal bytes differed");
+    }
+}
+
 fn test_printer_custom_decimal_format() {
     const ID = "custom_decimal_format";
     require_u64_decimal(ID, 0, "0");
@@ -1229,9 +1239,22 @@ fn test_printer_custom_decimal_format() {
     require_u64_decimal(ID, 9, "9");
     require_u64_decimal(ID, 10, "10");
     require_u64_decimal(ID, 20, "20");
+    require_u64_decimal(ID, 99, "99");
     require_u64_decimal(ID, 100, "100");
+    require_u64_decimal(ID, 101, "101");
+    require_u64_decimal(ID, 999, "999");
+    require_u64_decimal(ID, 1000, "1000");
+    require_u64_decimal(ID, 9999, "9999");
+    require_u64_decimal(ID, 10000, "10000");
+    require_u64_decimal(ID, 10001, "10001");
     require_u64_decimal(ID, 123, "123");
+    require_u64_decimal(ID, 12345678901234567890, "12345678901234567890");
     require_u64_decimal(ID, 18446744073709551615, "18446744073709551615");
+    require_colorized_integer_decimal(ID, -9223372036854775807, "-9223372036854775807");
+    require_colorized_integer_decimal(ID, -1, "-1");
+    require_colorized_integer_decimal(ID, 0, "0");
+    require_colorized_integer_decimal(ID, 10000, "10000");
+    require_colorized_integer_decimal(ID, 9223372036854775807, "9223372036854775807");
     record_printer_number_test(ID);
 }
 
