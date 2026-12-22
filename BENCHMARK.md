@@ -2349,7 +2349,7 @@ and
 
 ## Single-file no-match throughput diagnostic
 
-Two repeated runs compared the published-source `gg` binary with ripgrep and
+Three repeated runs compared the published-source `gg` binary with ripgrep and
 GNU grep on one 125,000,001-byte file containing 6,000,000 nonmatching lines.
 Each tool used one search thread, default binary detection, a warm file cache,
 and seven samples per mode. All three produced zero matching lines and passed
@@ -2359,9 +2359,9 @@ timing, and concurrent host work was present.
 
 | Mode | `gg` medians (ms) | `rg` medians (ms) | GNU grep medians (ms) | `gg` vs `rg` | `gg` vs GNU grep |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Fixed | 34.474 / 32.971 | 29.246 / 28.667 | 27.863 / 26.953 | 15–18% slower | 22–24% slower |
-| Regex | 41.234 / 39.221 | 36.676 / 34.915 | 26.161 / 26.589 | about 12% slower | 48–58% slower |
-| `-C 1` context | 36.143 / 34.859 | 32.546 / 31.873 | 53.670 / 53.278 | 9–11% slower | 31–35% faster |
+| Fixed | 34.474 / 32.971 / 31.517 | 29.246 / 28.667 / 26.932 | 27.863 / 26.953 / 24.222 | 15–18% slower | 22–30% slower |
+| Regex | 41.234 / 39.221 / 39.422 | 36.676 / 34.915 / 33.532 | 26.161 / 26.589 / 23.665 | 12–18% slower | 48–67% slower |
+| `-C 1` context | 36.143 / 34.859 / 34.233 | 32.546 / 31.873 / 30.393 | 53.670 / 53.278 / 52.378 | 9–13% slower | 33–35% faster |
 
 On one large file, the remaining gap against ripgrep is modest across these
 three no-match modes. GNU grep is faster for fixed and regex scans, while
@@ -2371,3 +2371,50 @@ output and worker-scaling diagnosis. Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-nomatch-120mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-nomatch-120mb-20261222-run2.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-nomatch-120mb-20261222-run3.md`
+
+## Dense multi-file and count-only diagnostics
+
+Two runs used 24 files × 25,000 rows (11.4 MB), with `needle` on every other
+row. Each run used seven warm samples per tool and mode. Fixed and regex
+outputs contained 300,000 matching rows; context output contained 600,023
+rows. Output and status parity passed against both reference tools. Debug
+output showed the automatic Goose worker count was one; explicitly requesting
+four workers used four.
+
+| Mode | `gg -j4` medians (ms) | `rg --threads 4` (ms) | GNU grep (ms) | `gg` vs `rg` | `gg` vs GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 15.720 / 15.478 | 12.709 / 12.742 | 3.376 / 3.441 | 21–24% slower | 4.5–4.7× slower |
+| Regex | 17.876 / 17.841 | 15.845 / 16.047 | 3.424 / 3.518 | 11–13% slower | 5.1–5.2× slower |
+| `-C 1` context | 26.905 / 27.834 | 25.674 / 24.760 | 3.588 / 3.433 | 5–12% slower | 7.5–8.1× slower |
+
+The small-corpus comparison shows explicit parallelism improves full-output
+fixed, regex, and context searches versus one worker by about 18%, 30%, and
+45%. Count-only shows a different pattern:
+
+| Count mode | `gg -j1` (ms) | `gg -j4` (ms) | `rg --threads 4` (ms) | GNU grep (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed | 11.685 / 11.097 | 13.503 / 13.467 | 8.596 / 8.363 | 3.383 / 3.256 |
+| Regex | 17.732 / 17.049 | 15.565 / 15.154 | 11.500 / 11.170 | 3.602 / 3.425 |
+
+For fixed count, four workers were 16–21% slower than one worker. For regex
+count, four workers were 11–12% faster. Fixed count remained 57–61% slower
+than ripgrep and about 4× slower than GNU grep; regex count was about 36%
+slower than ripgrep and 4.3× slower than GNU grep. Since the large count-only
+gap persists without per-match output, printer cost alone does not explain it.
+
+A separate one-file 119 MB dense run matched 3,000,000 rows and passed output
+parity. `gg -j1` was faster than single-thread ripgrep in fixed, regex, and
+context modes (128.316 / 202.639 / 417.024 ms versus 301.226 / 399.427 /
+775.860 ms), but GNU grep medians were only 3.079 / 2.906 / 3.004 ms. Those
+dense GNU grep fixed/regex values are about 8–9× lower than the recent one-file
+no-match medians; dense context is about 17× lower, despite printing millions
+of rows. Similar values appear in the existing dense reports, but this
+inversion remains a workload-specific result that should be checked with
+interleaved identical-fixture measurements before generalizing it. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-12mb-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-12mb-20261222-run2.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-count-12mb-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-count-12mb-20261222-run2.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-dense-120mb-20261222.md`
