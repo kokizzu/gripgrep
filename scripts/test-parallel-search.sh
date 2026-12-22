@@ -40,7 +40,7 @@ done
 mkdir -p "$TASK_TMP/flush-fixture"
 # Exercise byte-for-byte parity when each worker emits more than 1 MiB.
 for ((index = 1; index <= 4; index++)); do
-    awk -v file="$index" 'BEGIN { for (i = 1; i <= 30000; i++) printf "hit file-%d row-%05d\n", file, i }' \
+    awk -v file="$index" 'BEGIN { for (i = 1; i <= 60000; i++) printf "hit file-%d row-%05d\n", file, i }' \
         > "$TASK_TMP/flush-fixture/file-$index.txt"
 done
 mkdir -p "$TASK_TMP/large-auto-fixture"
