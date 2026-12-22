@@ -2453,3 +2453,41 @@ interleaved identical-fixture measurements before generalizing it. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-count-12mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-multifile-dense-count-12mb-20261222-run2.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-singlefile-dense-120mb-20261222.md`
+
+## Explicit mmap screen on one-file 120 MB searches
+
+Compared the existing read path with explicit `--mmap` on one 124,904,859-byte
+file containing 6,000,000 rows, with one worker, warm cache, seven samples per
+mode, and byte-for-byte output/status checks. Both grip/gg and ripgrep received
+the same mmap setting. The no-match screen was one pair; sparse search was
+repeated in three alternating pairs. The table uses the first explicit `-j1`
+measurement from each report.
+
+| Workload / mode | Read path (ms) | `--mmap` (ms) | Change |
+| --- | ---: | ---: | ---: |
+| No match, fixed | 32.778 | 34.249 | +4.5% |
+| No match, regex | 39.807 | 42.265 | +6.2% |
+| No match, `-C 1` | 34.155 | 35.499 | +3.9% |
+| Sparse round 1, fixed | 30.436 | 35.528 | +16.7% |
+| Sparse round 2, fixed | 33.943 | 32.823 | -3.3% |
+| Sparse round 3, fixed | 31.891 | 32.791 | +2.8% |
+| Sparse round 1, regex | 40.796 | 46.147 | +13.1% |
+| Sparse round 2, regex | 40.159 | 44.300 | +10.3% |
+| Sparse round 3, regex | 41.032 | 44.201 | +7.7% |
+| Sparse round 1, `-C 1` | 46.899 | 55.193 | +17.7% |
+| Sparse round 2, `-C 1` | 47.472 | 52.681 | +11.0% |
+| Sparse round 3, `-C 1` | 47.927 | 49.972 | +4.3% |
+
+The median of the three paired sparse changes was +2.8% for fixed, +10.3% for
+regex, and +11.0% for context. Fixed movement was mixed, while regex and
+context were slower in every pair. Keep mmap opt-in; these measurements do not
+support changing the default read path. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-nomatch-120mb-read-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-nomatch-120mb-mmap-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-read-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-mmap-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-mmap-run2-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-read-run2-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-read-run3-20261222.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-sparse-120mb-mmap-run3-20261222.md`
