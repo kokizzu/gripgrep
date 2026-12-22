@@ -2635,3 +2635,28 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-dense-48mb-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-sparse-120mb-1m-threshold-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-parallel-output-streaming-sparse-120mb-1m-branch-optimized-equal4-20261223.md`
+
+## Skip no-op parallel output flush checks (rejected)
+
+A test-first candidate made parallel workers skip the output-flush threshold
+check after each append; workers flush their completed file output once. The
+multi-megabyte parallel parity fixture was corrected in `c208479` to emit
+1,260,000 bytes per worker. Candidate and baseline passed byte-for-byte output
+checks against ripgrep and GNU grep.
+
+Three pinned paired rounds compared baseline `c208479` with the candidate on
+24 files × 25,000 rows (11.4 MB), with `needle` every other row and four search
+workers. Each result is the median of seven warm-cache samples; the benchmark
+ran on CPUs 16–23. Positive changes are slower:
+
+| Mode | Round 1 | Round 2 | Round 3 | Median of round medians |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed | +11.0% | +2.2% | +7.6% | +5.8% |
+| Regex | -0.5% | +1.7% | +0.0% | +1.7% |
+| `-C 1` context | +10.4% | +2.3% | -1.0% | +2.4% |
+
+The candidate regressed fixed search in all three rounds and did not improve
+regex or context; ignore-walk control changed -0.3%. Removed the source change.
+After restoration, format, build, and multi-megabyte parallel output checks
+passed. Full report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-worker-output-flush-guard-dense-12mb-equal4-20261223.md`.
