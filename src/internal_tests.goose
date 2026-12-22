@@ -3722,6 +3722,77 @@ fn test_mmap_simple_search_fast_path() {
     record_line_test(ID);
 }
 
+fn test_search_chunk_size_selection() {
+    const ID = "search::chunk_size_selection";
+    let saved_line_buffered = stdout_line_buffered;
+    stdout_line_buffered = false;
+
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    options.MaxCount = -1;
+    prepare_fixed_search_tables(options);
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != 524288 {
+        fail_line_test(ID, "plain non-context fixed search did not select 512 KiB chunks");
+    }
+
+    options.BeforeContext = 1;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "fixed context search changed from the shared chunk size");
+    }
+    options.BeforeContext = 0;
+
+    options.Count = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "count-only search changed from the shared chunk size");
+    }
+    options.Count = false;
+
+    options.MaxBytes = 4096;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "byte-limited search changed from the shared chunk size");
+    }
+    options.MaxBytes = -1;
+
+    options.Mmap = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "mmap search changed from the shared chunk size");
+    }
+    options.Mmap = false;
+
+    options.Text = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "text-mode search changed from the shared chunk size");
+    }
+    options.Text = false;
+
+    options.NullData = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "NUL-delimited search changed from the shared chunk size");
+    }
+    options.NullData = false;
+
+    if select_search_chunk_bytes(options, ENCODING_UTF16LE, false) != CHUNK_BYTES {
+        fail_line_test(ID, "decoded text search changed from the shared chunk size");
+    }
+    options.FixedStrings = false;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "regex search changed from the shared chunk size");
+    }
+    options.FixedStrings = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, true) != CHUNK_BYTES {
+        fail_line_test(ID, "streaming search changed from the shared chunk size");
+    }
+    stdout_line_buffered = true;
+    if select_search_chunk_bytes(options, ENCODING_RAW, false) != CHUNK_BYTES {
+        fail_line_test(ID, "line-buffered search changed from the shared chunk size");
+    }
+    stdout_line_buffered = false;
+
+    stdout_line_buffered = saved_line_buffered;
+    record_line_test(ID);
+}
+
 fn test_fused_pair_nul_unroll_boundaries() {
     const ID = "search::fused_pair_nul_unroll_boundaries";
     const LENGTH = 512;
@@ -4128,6 +4199,7 @@ fn main() {
     test_fused_pair_nul_scan();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
+    test_search_chunk_size_selection();
     test_fused_pair_nul_unroll_boundaries();
     test_wordwise_byte_count();
     test_line_locate();

@@ -9,19 +9,20 @@ fi
 binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
-fixture="$TASK_TMP/cross-boundary.txt"
-
-# The pattern begins three bytes before the 1 MiB reader boundary, so both the
-# literal and its terminating newline are split across process_chunk calls.
-printf 'before\n' > "$fixture"
-printf '%1048566s' '' >> "$fixture"
-printf 'needle\nafter\n' >> "$fixture"
 
 for engine in fixed regex; do
     mode=()
+    boundary=1048576
     if [[ "$engine" == fixed ]]; then
         mode=(-F)
+        boundary=524288
     fi
+    fixture="$TASK_TMP/cross-boundary-$engine.txt"
+    # The pattern starts three bytes before the selected reader boundary, so
+    # both the literal and its newline are split across process_chunk calls.
+    printf 'before\n' > "$fixture"
+    printf '%*s' "$((boundary - 10))" '' >> "$fixture"
+    printf 'needle\nafter\n' >> "$fixture"
     common=(--no-heading --line-number --before-context=1 --after-context=1 --max-columns 20)
 
     if rg "${common[@]}" "${mode[@]}" -- needle "$fixture" > "$TASK_TMP/rg.out"; then

@@ -4535,6 +4535,7 @@ let UNICODE_SCRIPT_EXTENSIONS_RANGES: i64[3054] = [
 let UNICODE_ASCII_PROPERTY_RANGES: i64[2] = [0, 0x7f];
 let UNICODE_ANY_PROPERTY_RANGES:   i64[2] = [0, 0x10ffff];
 let CHUNK_BYTES = 1048576;
+let FIXED_SEARCH_CHUNK_BYTES = 524288;
 let AUTO_PARALLEL_FILE_BYTES:     u64 = 1048576;
 let AUTO_PARALLEL_TOTAL_BYTES:    u64 = 16777216;
 let AUTO_PARALLEL_ESTIMATE_BYTES: u64 = 33554432;
@@ -12424,6 +12425,17 @@ fn simple_search_fast_path(options: const SearchOptions&, with_context: bool) ->
         && context_enabled(options) == with_context && !stdout_line_buffered;
 }
 
+fn select_search_chunk_bytes(
+    options: const SearchOptions&, encoding_kind: i64, reader_active: bool,
+) -> i64 {
+    if options.FixedStrings && encoding_kind == ENCODING_RAW && !reader_active
+        && !options.Count && options.MaxBytes < 0 && !options.Mmap
+        && !options.Text && !options.NullData && simple_search_fast_path(options, false) {
+        return FIXED_SEARCH_CHUNK_BYTES;
+    }
+    return CHUNK_BYTES;
+}
+
 fn print_plain_search_line(
     path:            const u8[:], show_filename: bool, line_number: i64,
     absolute_offset: i64, raw_line: const u8[:], context_line: bool, column_number: i64,
@@ -14299,6 +14311,7 @@ fn search_file(
         return;
     }
 
+    let chunk_bytes = select_search_chunk_bytes(options, encoding_kind, reader_handle.Active);
     var raw_offset = encoding_skip;
     var fixed_candidate_offsets: u32[>..] = [];
     var offset = 0;
@@ -14318,11 +14331,11 @@ fn search_file(
             if compressed_prefix.len > encoding_skip { chunk.append(compressed_prefix[encoding_skip..]); }
             count = chunk.len;
         } else if options.MaxBytes < 0 {
-            count = read_search_chunk(path, reader_handle, raw_offset, CHUNK_BYTES, chunk);
+            count = read_search_chunk(path, reader_handle, raw_offset, chunk_bytes, chunk);
             final_input_chunk = !reader_handle.Active && encoding_kind == ENCODING_RAW
-                && count >= 0 && count < CHUNK_BYTES;
+                && count >= 0 && count < chunk_bytes;
         } else {
-            let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
+            let request_size = search_read_size(raw_offset, options.MaxBytes, chunk_bytes);
             if request_size == 0 { reached_end = true; break; }
             count = read_search_chunk(path, reader_handle, raw_offset, request_size, chunk);
             final_input_chunk = !reader_handle.Active && encoding_kind == ENCODING_RAW

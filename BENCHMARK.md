@@ -2106,7 +2106,7 @@ Ignore walking changed -3.6%, which does not explain the slower search paths.
 Restored the 1 MiB chunk size and original boundary fixture. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk4m-nomatch-120mb-equal4-20261222.md`.
 
-## 512 KiB search chunks (rejected)
+## 512 KiB reader chunk for plain fixed search (retained)
 
 Reduced the shared reader chunk from 1 MiB to 512 KiB and moved the fixed and
 regex boundary fixture to the new edge. `make test-search-chunk-boundary`
@@ -2129,11 +2129,22 @@ Median-of-round medians:
 | Dense (50%) | Regex | 81.249 | 85.419 | +5.1% |
 | Dense (50%) | `-C 1` context | 198.070 | 204.592 | +3.3% |
 
-The fixed and sparse results favor smaller chunks, but dense regex and context
-regress, with large paired-round swings in those two modes. The global reader
-setting therefore has no safe broad win; restored the published 1 MiB size and
-original boundary fixture. The no-match and sparse ignore-walk controls moved
--0.2% and +6.7%, respectively, and do not explain the search-specific results.
+The global reader setting had no safe broad win: dense regex and context
+regressed, with large paired-round swings. Keep 1 MiB for regex, context,
+count-only, decoded, mmap, compressed, and other special paths. Route only plain,
+non-context fixed-string file search through 512 KiB chunks. This is the same
+fixed, non-context read loop measured above; the selector runs once per file
+and does not change that loop. The focused boundary regression puts a fixed
+match across 512 KiB and a regex match across 1 MiB. Internal selector tests
+check that context, count-only, byte-limited, mmap, text, NUL-delimited,
+decoded, streaming, regex, and line-buffered searches keep 1 MiB.
+
+The no-match and sparse ignore-walk controls moved -0.2% and +6.7%,
+respectively, and do not explain the search-specific results. Reused these
+measurements for the scoped fixed path rather than repeating the costly full
+set: the matched fixed path and 512 KiB read size are identical; dense regex
+and context remain on their measured 1 MiB path. Output parity is rechecked by
+`make test-search-chunk-boundary` against ripgrep for both chunk edges.
 Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk512k-nomatch-120mb-equal4-20261222.md`
