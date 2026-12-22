@@ -53,6 +53,21 @@ for ((index = 1; index <= 40; index++)); do
     awk 'BEGIN { print "hit auto"; for (i = 1; i <= 100000; i++) print "miss auto" }' \
         > "$TASK_TMP/aggregate-auto-fixture/file-$index.txt"
 done
+mkdir -p "$TASK_TMP/dense-auto-fixture" "$TASK_TMP/sparse-auto-fixture"
+for ((index = 1; index <= 24; index++)); do
+    awk -v file="$index" 'BEGIN {
+        for (i = 1; i <= 16000; i++) {
+            kind = (i % 2 == 0) ? "hit" : "miss"
+            printf "%s dense file-%02d row-%05d\n", kind, file, i
+        }
+    }' > "$TASK_TMP/dense-auto-fixture/file-$index.txt"
+    awk -v file="$index" 'BEGIN {
+        for (i = 1; i <= 16000; i++) {
+            kind = (i % 101 == 0) ? "hit" : "miss"
+            printf "%s sparse file-%02d row-%05d\n", kind, file, i
+        }
+    }' > "$TASK_TMP/sparse-auto-fixture/file-$index.txt"
+done
 
 (
     cd "$TASK_TMP/fixture"
@@ -143,6 +158,52 @@ if (( aggregate_worker_path_count > 10 )); then
     printf 'automatic search waited through %s paths before starting workers; expected at most 10\n' \
         "$aggregate_worker_path_count" >&2
     cat "$TASK_TMP/aggregate-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/dense-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/dense-auto-actual" 2> "$TASK_TMP/dense-auto-debug"
+    rg --no-heading -n hit . > "$TASK_TMP/dense-auto-expected"
+)
+LC_ALL=C sort "$TASK_TMP/dense-auto-expected" > "$TASK_TMP/dense-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/dense-auto-actual" > "$TASK_TMP/dense-auto-actual.sorted"
+diff -u "$TASK_TMP/dense-auto-expected.sorted" "$TASK_TMP/dense-auto-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/dense-auto-debug"; then
+    printf 'dense small-file search did not choose the expected worker count %s; got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    cat "$TASK_TMP/dense-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/sparse-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/sparse-auto-actual" 2> "$TASK_TMP/sparse-auto-debug"
+    rg --no-heading -n hit . > "$TASK_TMP/sparse-auto-expected"
+)
+LC_ALL=C sort "$TASK_TMP/sparse-auto-expected" > "$TASK_TMP/sparse-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/sparse-auto-actual" > "$TASK_TMP/sparse-auto-actual.sorted"
+diff -u "$TASK_TMP/sparse-auto-expected.sorted" "$TASK_TMP/sparse-auto-actual.sorted"
+if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/sparse-auto-debug"; then
+    printf 'sparse small-file search unexpectedly enabled workers; got:\n' >&2
+    cat "$TASK_TMP/sparse-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/dense-auto-fixture"
+    if env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n absent . \
+        > "$TASK_TMP/no-match-auto-actual" 2> "$TASK_TMP/no-match-auto-debug"; then
+        printf 'no-match small-file search unexpectedly returned success\n' >&2
+        exit 1
+    else
+        search_status=$?
+        [[ "$search_status" -eq 1 ]] || exit "$search_status"
+    fi
+)
+[[ ! -s "$TASK_TMP/no-match-auto-actual" ]]
+if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/no-match-auto-debug"; then
+    printf 'no-match small-file search unexpectedly enabled workers; got:\n' >&2
+    cat "$TASK_TMP/no-match-auto-debug" >&2
     exit 1
 fi
 LC_ALL=C sort "$TASK_TMP/implicit-expected" > "$TASK_TMP/implicit-expected.sorted"

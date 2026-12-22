@@ -2699,6 +2699,36 @@ fn test_auto_parallel_sample_projection() {
     ) {
         fail_ignore_test(ID, "a sample smaller than the required count was accepted");
     }
+    if !auto_parallel_dense_output_sample_predicts_large_workload(
+        400000, 800000, 2, 24, 400000, 400000,
+    ) {
+        fail_ignore_test(ID, "dense output over a large aggregate did not enable workers");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        8000, 800000, 2, 24, 400000, 400000,
+    ) {
+        fail_ignore_test(ID, "sparse output incorrectly enabled workers");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        159999, 800000, 2, 24, 400000, 400000,
+    ) {
+        fail_ignore_test(ID, "output below the density threshold enabled workers");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        200000, 400000, 2, 4, 200000, 200000,
+    ) {
+        fail_ignore_test(ID, "a small aggregate was projected as worker-sized");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        400000, 600000, 2, 24, 100000, 500000,
+    ) {
+        fail_ignore_test(ID, "a nonuniform sample was treated as representative");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        200000, 400000, 1, 24, 400000, 400000,
+    ) {
+        fail_ignore_test(ID, "one file was accepted as a dense sample");
+    }
     record_ignore_test(ID);
 }
 

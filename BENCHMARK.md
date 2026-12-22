@@ -2779,3 +2779,34 @@ candidate did not show an attributable improvement. The source change was
 removed and the published scanner rebuilt; `make test-search-chunk-boundary`
 passed afterward. Larger follow-ups were skipped. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-mask-combined-nomatch-12mb-20261223.md`.
+
+## Output-density sample for automatic threading (2026-12-23)
+
+The default byte-only selector kept 24-file dense workloads at one worker even
+though explicit `-j4` was faster. A test-first candidate samples the printed
+bytes from the first two similarly sized files for simple, context-free plain
+search. It enables the existing workers when at least 20% of sampled input is
+printed and the projected aggregate is at least 8 MiB. No-match and sparse
+searches stay sequential; count, context, and feature-rich output paths do not
+use the sample.
+
+On 24 files × 25,000 rows (11.4 MB on disk, 50% matching), output parity passed
+against the pinned baseline, ripgrep 16.0.0, and GNU grep 3.11. The candidate
+selected four workers. Median-of-round automatic-default timings improved
+11.7% for fixed output (17.638 → 15.570 ms) and 24.7% for regex output
+(23.549 → 17.736 ms). Explicit `-j4` changed -1.9% fixed, +1.0% regex, and
+-1.1% context; ignore walking changed -1.4%.
+
+At the same 11.4 MB size, the no-match default stayed sequential and changed
+-2.7% fixed and -1.3% regex. Sparse search also stayed sequential and changed
++0.1% fixed and -2.3% regex. A 7.3 MB dense control stayed below the 8 MiB
+projection threshold and remained sequential. The sparse and no-match results
+show no material regression from sampling; the 7.3 MB run was noisy and is
+retained only as threshold evidence.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-11mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-nomatch-11mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-sparse-11mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-12mb-20261223.md` (7.3 MB threshold control)

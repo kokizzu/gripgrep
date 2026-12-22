@@ -172,6 +172,10 @@ for round in 1 2 3; do
     current_fixed[$round]=$(report_value "$current_report" "Fixed string: grip/gg -j$BENCH_THREADS" 3)
     baseline_regex[$round]=$(report_value "$baseline_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
     current_regex[$round]=$(report_value "$current_report" "Regex: grip/gg -j$BENCH_THREADS" 3)
+    baseline_default_fixed[$round]=$(report_value "$baseline_report" "Fixed string: grip/gg default" 3)
+    current_default_fixed[$round]=$(report_value "$current_report" "Fixed string: grip/gg default" 3)
+    baseline_default_regex[$round]=$(report_value "$baseline_report" "Regex: grip/gg default" 3)
+    current_default_regex[$round]=$(report_value "$current_report" "Regex: grip/gg default" 3)
     baseline_context[$round]=$(report_value "$baseline_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
     current_context[$round]=$(report_value "$current_report" "Context (-C $BENCH_CONTEXT_LINES): grip/gg -j$BENCH_THREADS" 3)
     if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
@@ -182,6 +186,8 @@ for round in 1 2 3; do
     fi
     for value in "${baseline_fixed[$round]}" "${current_fixed[$round]}" \
         "${baseline_regex[$round]}" "${current_regex[$round]}" \
+        "${baseline_default_fixed[$round]}" "${current_default_fixed[$round]}" \
+        "${baseline_default_regex[$round]}" "${current_default_regex[$round]}" \
         "${baseline_context[$round]}" "${current_context[$round]}"; do
         [[ "$value" =~ ^[0-9]+([.][0-9]+)?$ ]] || {
             printf 'could not parse benchmark result in round %s\n' "$round" >&2
@@ -205,6 +211,10 @@ baseline_fixed_median=$(median_of_three "${baseline_fixed[1]}" "${baseline_fixed
 current_fixed_median=$(median_of_three "${current_fixed[1]}" "${current_fixed[2]}" "${current_fixed[3]}")
 baseline_regex_median=$(median_of_three "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}")
 current_regex_median=$(median_of_three "${current_regex[1]}" "${current_regex[2]}" "${current_regex[3]}")
+baseline_default_fixed_median=$(median_of_three "${baseline_default_fixed[1]}" "${baseline_default_fixed[2]}" "${baseline_default_fixed[3]}")
+current_default_fixed_median=$(median_of_three "${current_default_fixed[1]}" "${current_default_fixed[2]}" "${current_default_fixed[3]}")
+baseline_default_regex_median=$(median_of_three "${baseline_default_regex[1]}" "${baseline_default_regex[2]}" "${baseline_default_regex[3]}")
+current_default_regex_median=$(median_of_three "${current_default_regex[1]}" "${current_default_regex[2]}" "${current_default_regex[3]}")
 baseline_context_median=$(median_of_three "${baseline_context[1]}" "${baseline_context[2]}" "${baseline_context[3]}")
 current_context_median=$(median_of_three "${current_context[1]}" "${current_context[2]}" "${current_context[3]}")
 fixed_delta_pct=$(awk -v baseline="$baseline_fixed_median" -v current="$current_fixed_median" \
@@ -212,6 +222,10 @@ fixed_delta_pct=$(awk -v baseline="$baseline_fixed_median" -v current="$current_
 regex_delta_pct=$(awk -v baseline="$baseline_regex_median" -v current="$current_regex_median" \
     'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
 context_delta_pct=$(awk -v baseline="$baseline_context_median" -v current="$current_context_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+default_fixed_delta_pct=$(awk -v baseline="$baseline_default_fixed_median" -v current="$current_default_fixed_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+default_regex_delta_pct=$(awk -v baseline="$baseline_default_regex_median" -v current="$current_default_regex_median" \
     'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
 if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
     baseline_count_fixed_median=$(median_of_three "${baseline_count_fixed[1]}" "${baseline_count_fixed[2]}" "${baseline_count_fixed[3]}")
@@ -258,6 +272,23 @@ fi
     printf 'or binary-input performance.\n'
 } >> "$REPORT"
 
+{
+    printf '\n## Automatic-thread source comparison\n\n'
+    printf 'Default-thread fixed-string and regex timings were captured alongside the explicit-thread and context workloads above. Each value is the median of seven warm-cache samples per round; order alternated across three rounds.\n\n'
+    printf '| Round | Baseline fixed (ms) | Current fixed (ms) | Fixed change | Baseline regex (ms) | Current regex (ms) | Regex change |\n'
+    printf '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n'
+    for round in 1 2 3; do
+        awk -v round="$round" -v bf="${baseline_default_fixed[$round]}" -v cf="${current_default_fixed[$round]}" \
+            -v br="${baseline_default_regex[$round]}" -v cr="${current_default_regex[$round]}" \
+            'BEGIN { printf "| %s | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", round, bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100 }'
+    done
+    awk -v bf="$baseline_default_fixed_median" -v cf="$current_default_fixed_median" \
+        -v br="$baseline_default_regex_median" -v cr="$current_default_regex_median" \
+        'BEGIN { printf "| Median of rounds | %s | %s | %+.1f%% | %s | %s | %+.1f%% |\n", bf, cf, (cf / bf - 1) * 100, br, cr, (cr / br - 1) * 100 }'
+    printf '\nDefault-thread changes across the three-round medians were %s fixed and %s regex; positive values are slower.\n' \
+        "$default_fixed_delta_pct" "$default_regex_delta_pct"
+} >> "$REPORT"
+
 if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
     {
         printf '\n## Count-only source comparison\n\n'
@@ -300,6 +331,12 @@ printf '  fixed: baseline %s / %s / %s; current %s / %s / %s\n' \
 printf '  regex: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_regex[1]}" "${baseline_regex[2]}" "${baseline_regex[3]}" \
     "${current_regex[1]}" "${current_regex[2]}" "${current_regex[3]}"
+printf '  default fixed: baseline %s / %s / %s; current %s / %s / %s (%s)\n' \
+    "${baseline_default_fixed[1]}" "${baseline_default_fixed[2]}" "${baseline_default_fixed[3]}" \
+    "${current_default_fixed[1]}" "${current_default_fixed[2]}" "${current_default_fixed[3]}" "$default_fixed_delta_pct"
+printf '  default regex: baseline %s / %s / %s; current %s / %s / %s (%s)\n' \
+    "${baseline_default_regex[1]}" "${baseline_default_regex[2]}" "${baseline_default_regex[3]}" \
+    "${current_default_regex[1]}" "${current_default_regex[2]}" "${current_default_regex[3]}" "$default_regex_delta_pct"
 printf '  context: baseline %s / %s / %s; current %s / %s / %s\n' \
     "${baseline_context[1]}" "${baseline_context[2]}" "${baseline_context[3]}" \
     "${current_context[1]}" "${current_context[2]}" "${current_context[3]}"

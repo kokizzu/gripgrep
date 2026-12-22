@@ -4536,10 +4536,13 @@ let UNICODE_ASCII_PROPERTY_RANGES: i64[2] = [0, 0x7f];
 let UNICODE_ANY_PROPERTY_RANGES:   i64[2] = [0, 0x10ffff];
 let CHUNK_BYTES = 1048576;
 let FIXED_SEARCH_CHUNK_BYTES = 524288;
-let AUTO_PARALLEL_FILE_BYTES:     u64 = 1048576;
-let AUTO_PARALLEL_TOTAL_BYTES:    u64 = 16777216;
-let AUTO_PARALLEL_ESTIMATE_BYTES: u64 = 33554432;
-let AUTO_PARALLEL_SAMPLE_FILES:   u64 = 8;
+let AUTO_PARALLEL_FILE_BYTES:           u64 = 1048576;
+let AUTO_PARALLEL_TOTAL_BYTES:          u64 = 16777216;
+let AUTO_PARALLEL_ESTIMATE_BYTES:       u64 = 33554432;
+let AUTO_PARALLEL_SAMPLE_FILES:         u64 = 8;
+let AUTO_PARALLEL_DENSE_SAMPLE_FILES:   u64 = 2;
+let AUTO_PARALLEL_DENSE_MIN_BYTES:      u64 = 8388608;
+let AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR: u64 = 5;
 let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let RECORD_TERMINATOR_BYTE_SET = byte_set("\n");
@@ -4597,16 +4600,18 @@ let ENCODING_KOI8U = 39;
 let ENCODING_XMACCYRILLIC = 40;
 let ENCODING_XUSERDEFINED = 41;
 // Plain --stats accounts for bytes written through the shared output buffer.
-var plain_stats_enabled:        bool    = false;
-var plain_stats_bytes_printed:  i64     = 0;
-var encoding_table_data:        u8[>..] = [];
-var encoding_tables_ready:      bool    = false;
-var stdout_line_buffered:       bool    = false;
-var parallel_worker_mode:       bool    = false;
-var no_require_git_enabled:     bool    = false;
-var no_ignore_exclude_enabled:  bool    = false;
-var no_messages_enabled:        bool    = false;
-var no_ignore_messages_enabled: bool    = false;
+var plain_stats_enabled:                       bool    = false;
+var plain_stats_bytes_printed:                 i64     = 0;
+var encoding_table_data:                       u8[>..] = [];
+var encoding_tables_ready:                     bool    = false;
+var stdout_line_buffered:                      bool    = false;
+var parallel_worker_mode:                      bool    = false;
+var auto_parallel_density_sample_active:       bool    = false;
+var auto_parallel_density_sample_output_bytes: u64     = 0;
+var no_require_git_enabled:                    bool    = false;
+var no_ignore_exclude_enabled:                 bool    = false;
+var no_messages_enabled:                       bool    = false;
+var no_ignore_messages_enabled:                bool    = false;
 
 struct GlobRule {
     Include:         bool = true,
@@ -12441,6 +12446,7 @@ fn print_plain_search_line(
     absolute_offset: i64, raw_line: const u8[:], context_line: bool, column_number: i64,
     options:         const SearchOptions&, output: u8[>..]&,
 ) {
+    let output_start = output.len;
     var text = raw_line;
     let terminator = record_terminator(options);
     let has_terminator = text.len > 0 && text[text.len - 1] == terminator;
@@ -12474,6 +12480,9 @@ fn print_plain_search_line(
     }
     if !has_terminator && options.Crlf && !options.NullData { output.push('\r'); }
     output.push(terminator);
+    if auto_parallel_density_sample_active {
+        auto_parallel_density_sample_output_bytes += (output.len - output_start) as u64;
+    }
     flush_output(output);
 }
 
@@ -15058,6 +15067,33 @@ fn auto_parallel_sample_predicts_large_workload(
     var required_average_bytes = AUTO_PARALLEL_ESTIMATE_BYTES / total_files;
     if AUTO_PARALLEL_ESTIMATE_BYTES % total_files > 0 { required_average_bytes += 1; }
     return average_file_bytes >= required_average_bytes;
+}
+
+fn auto_parallel_dense_output_sample_predicts_large_workload(
+    output_bytes:   u64, sample_bytes: u64, sample_count: u64, total_files: u64,
+    min_file_bytes: u64, max_file_bytes: u64,
+) -> bool {
+    if output_bytes == 0 || sample_bytes == 0
+        || sample_count < AUTO_PARALLEL_DENSE_SAMPLE_FILES
+        || total_files < sample_count || total_files == 0 || min_file_bytes == 0 {
+        return false;
+    }
+    if max_file_bytes > min_file_bytes
+        && max_file_bytes - min_file_bytes > min_file_bytes {
+        return false;
+    }
+    var required_output_bytes = sample_bytes / AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR;
+    if sample_bytes % AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR > 0 { required_output_bytes += 1; }
+    if output_bytes < required_output_bytes { return false; }
+    let average_file_bytes = sample_bytes / sample_count;
+    var required_average_bytes = AUTO_PARALLEL_DENSE_MIN_BYTES / total_files;
+    if AUTO_PARALLEL_DENSE_MIN_BYTES % total_files > 0 { required_average_bytes += 1; }
+    return average_file_bytes >= required_average_bytes;
+}
+
+fn auto_parallel_dense_output_sample_supported(options: const SearchOptions&) -> bool {
+    return simple_search_fast_path(options, false) && !options.Count
+        && !options.NullData && options.MaxBytes < 0;
 }
 
 struct DirectoryNameSpan {
@@ -19242,6 +19278,7 @@ fn main() {
             let glob_allowed, _ = command_glob_decision(path, false, options);
             if glob_allowed && file_type_allowed(path, false, options) {
                 var path_parallel_requested = parallel_requested;
+                var auto_parallel_density_sample_for_path = false;
                 if path_parallel_requested && adapt_small_file_threads && !auto_parallel_enabled {
                     auto_parallel_files_seen += 1;
                     let size, ok = file_size(path);
@@ -19272,6 +19309,16 @@ fn main() {
                                     auto_parallel_enabled = true;
                                 }
                         }
+                    }
+                    if !auto_parallel_enabled && auto_parallel_estimate_supported
+                        && auto_parallel_sample_count > 0
+                        && auto_parallel_sample_count <= AUTO_PARALLEL_DENSE_SAMPLE_FILES
+                        && auto_parallel_dense_output_sample_supported(options) {
+                        if auto_parallel_sample_count == 1 {
+                            auto_parallel_density_sample_output_bytes = 0;
+                        }
+                        auto_parallel_density_sample_active = true;
+                        auto_parallel_density_sample_for_path = true;
                     }
                     path_parallel_requested = auto_parallel_enabled;
                 }
@@ -19323,6 +19370,19 @@ fn main() {
                     }
                 } else {
                     process_file_path(path, show_filename, implicit, options, expression, state, output);
+                    if auto_parallel_density_sample_for_path {
+                        auto_parallel_density_sample_active = false;
+                        let estimated_file_count = auto_parallel_files_seen
+                            + auto_parallel_pending_files;
+                        if auto_parallel_dense_output_sample_predicts_large_workload(
+                            auto_parallel_density_sample_output_bytes,
+                            auto_parallel_sample_bytes, auto_parallel_sample_count,
+                            estimated_file_count, auto_parallel_sample_min,
+                            auto_parallel_sample_max,
+                        ) {
+                            auto_parallel_enabled = true;
+                        }
+                    }
                 }
             }
         } else {
