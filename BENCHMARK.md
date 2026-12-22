@@ -2810,3 +2810,30 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-nomatch-11mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-sparse-11mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-auto-dense-parallel-sample-12mb-20261223.md` (7.3 MB threshold control)
+
+## Plain-literal regex direct search (rejected)
+
+A test-first candidate routed case-sensitive regex patterns containing only
+literal bytes through Goose's generic byte `find`. It excluded patterns with
+regex metacharacters, case folding, boundaries, line anchors, multiline mode,
+or a non-default engine. Candidate-only eligibility and match-offset assertions,
+`make test-internals`, and the full `make test` CLI differential suite passed.
+
+The benchmark harness now accepts `BENCH_REGEX` so a plain literal regex can be
+measured directly; its default expression remains `needle|target-[0-9]{2}`.
+Three pinned rounds used 24 files × 250,000 rows (125,000,001 bytes), no matches,
+seven warm samples per mode, and CPUs 24–31. Output and exit-status parity
+passed against ripgrep and GNU grep. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Plain regex `-j4` | 20.107 | 34.500 | +71.6% |
+| Plain regex default | 20.471 | 34.843 | +70.2% |
+| Fixed default control | 18.751 | 18.870 | +0.6% |
+| Context `-j4` control | 18.910 | 19.376 | +2.5% |
+| Ignore-walk control | 12.462 | 12.381 | -0.7% |
+
+The repeated regex regression is attributable: the fixed and context controls
+stayed close, while the literal byte search was substantially slower than the
+regex engine's SIMD scanner. The source optimization was removed. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-regex-nomatch-120mb-c86d5c2-20261223.md`.

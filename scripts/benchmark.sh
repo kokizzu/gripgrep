@@ -67,7 +67,7 @@ for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     }
 done
 PATTERN=needle
-REGEX='needle|target-[0-9]{2}'
+REGEX=${GRIPGREP_BENCH_REGEX:-'needle|target-[0-9]{2}'}
 context_line_number_text=disabled
 CONTEXT_ARGS=(-C "$CONTEXT_LINES")
 GREP_CONTEXT_ARGS=(-r -H -C "$CONTEXT_LINES" --group-separator=-- -F)
