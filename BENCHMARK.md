@@ -2087,3 +2087,21 @@ but three pinned paired rounds changed context median-of-round medians from
 varied, and context was slower in all three individual rounds. This did not
 show an attributable gain, so the fused context scan was removed. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-fused-prefix-newline-nomatch-120mb-equal4-20261222.md`.
+
+## 4 MiB search chunks (rejected)
+
+Raised the shared reader chunk size from 1 MiB to 4 MiB and moved the
+chunk-boundary fixture to the new boundary. `make test-search-chunk-boundary`
+passed with fixed and regex output matching ripgrep, including mmap and
+context. Three pinned paired rounds on the 120 MiB no-match workload verified
+all outputs but regressed each search mode in every round:
+
+| Mode | Baseline median (ms) | 4 MiB median (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed | 21.370 | 25.130 | +17.6% |
+| Regex | 23.365 | 25.844 | +10.6% |
+| `-C 1` context | 21.977 | 24.663 | +12.2% |
+
+Ignore walking changed -3.6%, which does not explain the slower search paths.
+Restored the 1 MiB chunk size and original boundary fixture. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-chunk4m-nomatch-120mb-equal4-20261222.md`.
