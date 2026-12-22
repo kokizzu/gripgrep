@@ -1887,6 +1887,25 @@ regex literal-union and range parity cases remain in
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-avx2-nomatch-120mb-equal4-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-runtime-avx2-dense-120mb-equal4-20261222.md`
 
+## Four-vector AVX2 fixed-candidate scan (inconclusive, removed)
+
+A candidate unrolled the fused fixed-search pair/NUL scanner across four AVX2
+vectors, checking all four NUL masks before collecting pair offsets. Expanded
+the internal parity coverage through 1 KiB, including pair and NUL positions at
+the unroll boundaries. `make test-internals` passed both before and after the
+candidate, and the paired benchmark verified fixed, regex, context, and count
+output against the references.
+
+Three pinned paired rounds on the 24-file / 120 MiB sparse corpus used four
+workers and seven warm-cache samples per tool. The fixed median-of-round
+medians changed from 20.354 to 22.101 ms (+8.6%); fixed count changed from
+19.317 to 20.987 ms (+8.6%). Regex and context controls also moved slower by
+16.2% and 6.2%, and regex count by 8.0%, so the host shifts prevent attributing
+the fixed deltas cleanly. The unroll showed no throughput gain and was removed;
+the expanded boundary tests remain. No-match and dense follow-up runs were
+skipped because the sparse screen did not show a candidate win. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-avx2-unroll-sparse-120mb-20261222.md`.
+
 ## Goose `-O1` inlining level (inconclusive)
 
 This setting was screened on source `2086f27` on 2026-12-20. On a 120 MiB

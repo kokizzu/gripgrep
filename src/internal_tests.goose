@@ -3563,12 +3563,18 @@ fn test_fused_pair_nul_scan() {
         return;
     }
 
-    for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {
+    for length in [
+        128, 129, 159, 160, 191, 192, 255, 256, 257, 383, 384, 385,
+        511, 512, 513, 767, 768, 769, 1023, 1024, 1025,
+    ] {
         for distance in [0, 1, 3, 15, 16, 31, 32, 63, 127, 255] {
             var sample: u8[>..] = [];
             for _ in length { sample.push('x'); }
             if distance < length {
-                for candidate in [0, 15, 16, 31, 32, 63, 127, length - distance - 1] {
+                for candidate in [
+                    0, 15, 16, 31, 32, 63, 127, 128, 255, 256, 383, 384,
+                    511, 512, 767, 768, 1023, length - distance - 1,
+                ] {
                     if candidate + distance < length {
                         sample[candidate] = 'n';
                         sample[candidate + distance] = 'l';
@@ -3599,13 +3605,18 @@ fn test_fused_pair_nul_scan() {
         fail_line_test(ID, "NUL after candidate overflow was not detected");
     }
 
-    for length in [128, 129, 159, 160, 191, 192, 255, 256, 257, 511, 512] {
+    for length in [
+        128, 129, 159, 160, 191, 192, 255, 256, 257, 383, 384, 385,
+        511, 512, 513, 767, 768, 769, 1023, 1024, 1025,
+    ] {
         for distance in [1, 3, 15, 16, 31, 32, 63, 127, 255] {
             for boundary in 0..2 {
                 var sample: u8[>..] = [];
                 for _ in length { sample.push('x'); }
                 if distance < length {
-                    let candidate = if boundary == 0 { 0 } else { length - distance - 1 };
+                    let candidate = if boundary == 0 {
+                        min(127, length - distance - 1)
+                    } else { length - distance - 1 };
                     sample[candidate] = 'n';
                     sample[candidate + distance] = 'l';
                 }
@@ -3614,7 +3625,7 @@ fn test_fused_pair_nul_scan() {
                 }
                 for nul_position in [
                     0, 15, 16, 31, 32, 63, 64, 95, 96, 127, 128, 191, 192, 255,
-                    length - 1,
+                    383, 384, 511, 512, 767, 768, 1023, length - 1,
                 ] {
                     if nul_position >= length { continue; }
                     var binary = copy(sample);
