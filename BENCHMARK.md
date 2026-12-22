@@ -1834,6 +1834,34 @@ by itself explain the scan-throughput gap. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-sparse-120mb-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-current-sparse-12mb-20261222.md`
 
+## Default-regex pair prefilter (rejected)
+
+A prototype extracted the first two literal bytes from every top-level branch
+of eligible case-sensitive regexes, scanned the pair union with AVX2 while
+checking NULs, then verified candidate lines with the existing regex matcher.
+The internal scanner/parser checks and CLI parity tests passed.
+
+Three pinned paired rounds against `889d274` used 24 files × 25,000 rows
+(11,990,487 bytes), four search threads, seven warm-cache samples per tool,
+and count-only controls. Output matched byte-for-byte. Median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Regex | 16.010 | 23.983 | +49.8% |
+| Regex count | 14.928 | 24.204 | +62.1% |
+| Fixed control | 14.245 | 13.560 | -4.8% |
+| Fixed count control | 14.320 | 14.819 | +3.5% |
+| `-C 1` context control | 14.301 | 14.960 | +4.6% |
+
+The candidate regex run remained 2.84× slower than ripgrep and 7.03× slower
+than GNU grep. The controls stayed near baseline, while regex regressed in all
+three rounds. The extra pair-union pass and per-candidate line verification
+cost more than the existing regex engine's chunk scan on this workload, so the
+prototype was removed. Do not repeat this design without changing its scan or
+verification strategy. The report path includes `120mb`, but this run's corpus
+was 11,990,487 bytes:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-pair-prefilter-120mb-equal4-20261222.md`.
+
 ## Goose `-O1` inlining level (inconclusive)
 
 This setting was screened on source `2086f27` on 2026-12-20. On a 120 MiB
