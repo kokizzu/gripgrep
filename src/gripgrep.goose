@@ -11932,7 +11932,9 @@ fn print_line_marked(
     preview_remaining_matches: i64,
 ) {
     var text = raw_line;
-    if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+    let terminator = record_terminator(options);
+    let has_terminator = text.len > 0 && text[text.len - 1] == terminator;
+    if has_terminator { text = text[..text.len - 1]; }
     if color_printer_uses_crlf(options) && text.len > 0 && text[text.len - 1] == '\r' {
         text = text[..text.len - 1];
     }
@@ -12006,7 +12008,8 @@ fn print_line_marked(
     if color_printer_uses_crlf(options) {
         row.append("\r\n");
     } else {
-        row.push(record_terminator(options));
+        if !has_terminator && options.Crlf && !options.NullData { row.push('\r'); }
+        row.push(terminator);
     }
     append_output(output, row);
 }
@@ -12427,7 +12430,9 @@ fn print_plain_search_line(
     options:         const SearchOptions&, output: u8[>..]&,
 ) {
     var text = raw_line;
-    if text.len > 0 && text[text.len - 1] == record_terminator(options) { text = text[..text.len - 1]; }
+    let terminator = record_terminator(options);
+    let has_terminator = text.len > 0 && text[text.len - 1] == terminator;
+    if has_terminator { text = text[..text.len - 1]; }
     let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
     var display_column = column_number;
     if options.Trim && options.Column && !context_line && display_column > 0 {
@@ -12455,7 +12460,8 @@ fn print_plain_search_line(
     } else {
         output.append(display_text);
     }
-    output.push(record_terminator(options));
+    if !has_terminator && options.Crlf && !options.NullData { output.push('\r'); }
+    output.push(terminator);
     flush_output(output);
 }
 

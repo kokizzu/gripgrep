@@ -2004,3 +2004,29 @@ expanded boundary regression case. Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-no-match-skip-120mb-equal4-20261222.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-sparse-skip-120mb-equal4-20261222.md`
+
+## Whole-record output append (rejected; CRLF parity fixed)
+
+A candidate appended complete raw records in the plain printer when trimming
+and `--max-columns` were disabled, avoiding a separate record-terminator push.
+A new boundary fixture exposed a separate output mismatch: with `--crlf`, a
+final unterminated matching record ended in LF in grip/gg but CRLF in ripgrep.
+The generic and plain printers now emit CRLF for that final record; complete
+input records retain their original terminators, and NUL-delimited records
+remain NUL-delimited. The candidate-only append fast path was removed.
+
+Three pinned paired rounds on a 120 MiB, 50%-match corpus produced these
+median-of-round medians:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed | 57.710 | 58.163 | +0.8% |
+| Regex | 76.346 | 77.440 | +1.4% |
+| `-C 1` context | 204.910 | 204.294 | -0.3% |
+| Ignore walk | 13.063 | 14.656 | +12.2% |
+
+The unrelated ignore-walk control moved substantially, and the search modes
+showed no repeatable gain. Reject the output fast path and retain only the
+CRLF correctness fix. `make test-search-chunk-boundary` and `make test` passed
+after removing the fast path. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-raw-record-append-dense-120mb-20261222.md`.

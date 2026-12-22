@@ -75,6 +75,27 @@ for engine in fixed regex; do
     diff -u "$TASK_TMP/gg-count-buffered.out" "$TASK_TMP/gg-count.out"
 done
 
+# Plain output must preserve CRLF records and match ripgrep's terminator for
+# a final unterminated record. NUL data keeps its distinct record terminator.
+crlf_records="$TASK_TMP/plain-records-crlf.txt"
+printf 'needle\r\nskip\r\nneedle' > "$crlf_records"
+rg --no-heading --no-filename --crlf -F -- needle "$crlf_records" \
+    > "$TASK_TMP/rg-crlf-records.out"
+"$binary" --no-heading --no-filename --crlf -F -- needle "$crlf_records" \
+    > "$TASK_TMP/gg-crlf-records.out"
+diff -u "$TASK_TMP/rg-crlf-records.out" "$TASK_TMP/gg-crlf-records.out"
+
+nul_records="$TASK_TMP/plain-records-nul.txt"
+printf 'needle\000skip\000needle' > "$nul_records"
+rg --no-heading --no-filename --null-data -F -- needle "$nul_records" \
+    > "$TASK_TMP/rg-nul-records.out"
+"$binary" --no-heading --no-filename --null-data -F -- needle "$nul_records" \
+    > "$TASK_TMP/gg-nul-records.out"
+if ! cmp -s "$TASK_TMP/rg-nul-records.out" "$TASK_TMP/gg-nul-records.out"; then
+    printf 'plain NUL-record output mismatch\n' >&2
+    exit 1
+fi
+
 # mmap chunk scanning must still find a NUL after its initial 64 KiB probe and
 # preserve binary-file output for fixed and regex searches. Context output for
 # binary files remains on the existing generic path below.
