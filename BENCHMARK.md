@@ -2258,3 +2258,31 @@ and ignore walking changed +7.3%. There is no repeatable gain to attribute to
 the buffer reuse, so reject it and skip sparse/dense follow-ups. Restored the
 published implementation. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-candidate-reusable-chunk-nomatch-120mb-equal4-20261222.md`.
+
+## Full-pattern verification in the AVX2 fixed scan (rejected)
+
+A test-first C helper fused full fixed-pattern verification into the AVX2
+pair/NUL scan and returned only exact match offsets. Its internal scalar
+reference covered false pair hits, overlapping matches, vector boundaries,
+match-buffer overflow, and NUL detection after overflow. The missing-helper
+link failure reproduced first; the implementation then passed
+`make test-internals`, `make format-check`, `make test-search-chunk-boundary`,
+and the full `make test` suite. The CLI parity checks matched all three tools.
+
+Two 24-file × 250,000-row (120 MB) no-match comparisons against `be80f6c` each
+used four search workers, three alternating rounds, and seven warm samples.
+The first run's median-of-round-medians changed fixed from 18.749 to 21.073 ms
+(+12.4%), regex from 20.531 to 23.104 ms (+12.5%), and context from 19.167 to
+21.206 ms (+10.6%); ignore walking was +0.2%. The second run changed fixed from
+20.578 to 22.320 ms (+8.5%), regex from 23.711 to 23.689 ms (-0.1%), and
+context from 21.701 to 22.643 ms (+4.3%); ignore walking was +1.3%.
+
+The second run's fixed paired changes varied from +0.1% to +26.6%, while regex
+and context controls also moved widely. Neither run shows a repeatable fixed
+search gain, and the reports do not isolate an effect from host variation.
+The candidate was removed, the published source was rebuilt and its
+chunk-boundary parity passed again. Sparse and dense follow-ups were skipped.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-full-pattern-nomatch-120mb-equal4-20261222.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-full-pattern-nomatch-120mb-equal4-20261222-run2.md`.
