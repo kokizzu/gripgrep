@@ -170,6 +170,14 @@ controls changed -2.0%, -2.8%, and -5.3%. Count outputs were byte-identical
 across grip/gg, ripgrep, and GNU grep. Full measurements:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-countopt-20261222.md`.
 
+Inlining the validated fixed-candidate bookkeeping and print call was screened
+to remove a large wrapper call from the non-count hot loop. Internal and
+chunk-boundary parity passed, but a pinned three-round comparison against
+`9f55803` on the dense 24-file / 11.4 MB workload regressed fixed output
+6.8% (14.126 to 15.086 ms) and regex output 5.9% (16.357 to 17.327 ms);
+context changed +0.7%, and count controls also moved slower. The candidate was
+removed. Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-output-inline-dense-12mb-20261222.md`.
+
 A base-100 digit-pair formatter was tested for nonnegative line and column
 numbers to reduce the per-digit division and append work in dense numbered
 context output. It passed decimal edge cases and byte-for-byte output checks,
