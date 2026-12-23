@@ -4001,3 +4001,34 @@ the Clang build took 165.68s. The pinned comparison waited 13.61s and ran for
 reviewed and removed after the report was saved. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-clang-backend-near-prefix-125mb-20261224.md`
+
+## Sparse-context chunk-boundary fix and corrected ordinary sparse comparison (2026-12-24)
+
+A test-first CLI reproduction on five files of 250,000 rows found that the
+optimized sparse-context path could label records one line too high after a
+chunk completed a carried partial record. The exact corpus contains 1,250,000
+rows and 25,230,180 bytes, with `needle` every 101 rows and `target-42` every
+251 rows. Fixed, regex, and context results were compared byte-for-byte, with
+exit statuses checked, against ripgrep and GNU grep. The regression failed
+before the fix and passed after the chunk-boundary prefix recount correction.
+The focused chunk-boundary target, internal tests, full 64-bit suite, full
+32-bit suite, and format check passed for source commit `3d6351f`.
+
+The corrected current-source comparison emitted 12,376 fixed-match lines,
+17,307 regex-match lines, and 49,502 context lines including group separators;
+all output and status checks matched both reference tools. This was a single-
+host warm-cache comparison with one warm-up and seven measured runs per tool
+and mode, not a CPU-pinned or broad workload suite.
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep (MiB/s) | GNU grep (MiB/s) | `gg` time vs ripgrep | `gg` time vs GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed string | 1,687.3 | 2,835.1 | 7,823.8 | 1.68× | 4.64× |
+| Regex | 1,520.9 | 2,712.2 | 7,463.4 | 1.78× | 4.91× |
+| Context (`-C 1`) | 1,521.9 | 2,532.1 | 7,709.4 | 1.66× | 5.07× |
+
+The comparison against pre-fix source `a64f0c0` stopped at context output
+parity before timing, so these numbers do not claim a source-to-source speedup
+or regression. The corrected result confirms that grip/gg remains slower than
+both tools on this workload. Full samples and command details:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-context-corrected-25mb-20261224.md`
