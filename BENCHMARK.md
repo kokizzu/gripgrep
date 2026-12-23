@@ -3340,3 +3340,22 @@ its pre-context line, so that change was reverted and no context throughput
 claim is made. The next dependency for mmap context optimization is to match
 ripgrep's context-before-binary-notice behavior, then rerun byte/status parity
 before benchmarking it.
+
+## Four-vector AVX2 fixed-pair/NUL scan (rejected)
+
+A test-first experiment widened the fixed-pair/NUL scanner from two AVX2
+vectors per iteration to four. The characterization now checks every candidate
+and NUL offset across 1,024 bytes, including pair distances through 511. The
+expanded internal suite and CLI chunk-boundary parity passed on the candidate.
+
+Three pinned rounds compared the candidate with `de3eaac` on the same
+24-file, 113,000,001-byte high-collision mmap corpus. Fixed, regex, and context
+output matched byte-for-byte against the baseline, ripgrep, and GNU grep; all
+statuses were 0 with one fixed line, one regex line, and two context lines.
+The baseline/candidate median-of-round-medians were 23.103/23.637 ms for fixed
+`-j4` (+2.3% slower), and 22.807/24.851 ms for default fixed (+9.0% slower).
+Default regex, a control unaffected by this fixed-search helper, also moved
+8.4% slower. The four-vector candidate was removed; the two-vector scanner is
+retained. Full samples and parity results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-unroll4-highcollision-113mb-20261223.md`

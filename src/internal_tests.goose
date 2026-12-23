@@ -3969,11 +3969,11 @@ fn test_search_chunk_size_selection() {
 
 fn test_fused_pair_nul_unroll_boundaries() {
     const ID = "search::fused_pair_nul_unroll_boundaries";
-    const LENGTH = 512;
+    const LENGTH = 1024;
     var empty: u8[>..] = [];
     for _ in LENGTH { empty.push('x'); }
 
-    for distance in [1, 31, 32, 33, 63, 64, 127, 128, 255] {
+    for distance in [1, 31, 32, 33, 63, 64, 127, 128, 255, 511] {
         for candidate in 0..(LENGTH - distance) {
             var sample = copy(empty);
             sample[candidate] = 'n';
