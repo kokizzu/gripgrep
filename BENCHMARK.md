@@ -3745,3 +3745,33 @@ a performance change. The fix adds no measurable context regression on this
 screen. Full samples and method:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-nul-context-mmap-compare-7d1d847-working-tree-20261224.md`
+
+## Post-fix dense and no-match controls (2026-12-24)
+
+Compared published `868926f` with its immediate pre-fix source `7d1d847` on
+the same 113,000,001-byte mmap corpus (24 files × 250,000 rows), pinned to
+CPUs 0–7. Each source used three alternating rounds of seven warm-cache samples
+per tool and mode. The dense corpus matched every other row and included a
+`dldldl` false-prefix on every row; both fixed and regex searches returned
+3,000,000 lines, context returned 6,000,023 lines, and all statuses were 0.
+The no-match corpus disabled both true-match tokens while retaining the false
+prefix on every row; all outputs were empty and all statuses were 1. The
+runner verified byte-identical output and matching status across grip/gg,
+ripgrep, and GNU grep for both workloads.
+
+For dense `-j4`, the median of the three round medians changed from 98.980 to
+103.711 ms for fixed search (+4.8%), 103.142 to 101.333 ms for regex (-1.8%),
+and 349.112 to 356.977 ms for context (+2.3%). Context's per-round changes
+were +4.3%, -10.3%, and +29.0%; the ignore-walk control moved +2.0%. The
+spread does not isolate a repeatable effect from the after-context NUL check.
+
+For no-match `-j4`, fixed changed 39.233→34.198 ms (-12.8%), regex
+47.069→35.175 ms (-25.3%), and context 68.818→65.396 ms (-5.0%); ignore
+walking changed -8.9%. This workload does not execute the after-context check,
+and the large round variation means these results are not evidence of a gain.
+Keep the correctness fix; these controls show no repeatable attributable
+throughput regression. The dense comparison took 576.53s and the no-match
+comparison 221.13s. Full method, samples, ranges, and per-round results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-dense-compare-7d1d847-868926f-20261224.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-nomatch-compare-7d1d847-868926f-20261224.md`
