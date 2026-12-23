@@ -3482,3 +3482,42 @@ The pinned comparison took 168.55s. Its private scratch directory
 no benchmark process remained. Full samples and ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-context-fused-candidate-highcollision-113mb-20261223.md`
+
+## mmap context all-candidate scan (rejected)
+
+A test-first follow-up collected up to 65,536 fixed-pair offsets per chunk for
+context searches and resumed with `fixed_find` after the buffer overflowed.
+The helper test first failed because the cursor helper was not implemented;
+after implementation, `make -s format-check`, the internal suite, and the
+chunk-boundary suite passed. The internal target took 90.13s and the
+chunk-boundary target took 93.20s. The known two-match late-NUL mmap-context
+mismatch remains unresolved and was not changed by this trial.
+
+Three pinned alternating rounds compared `f8af2ef` with the candidate on the
+same 113,000,001-byte, 24-file high-collision mmap corpus, CPUs 8–15. Every
+round verified byte-identical fixed, regex, and context output and status 0
+across baseline gg, candidate gg, ripgrep, and GNU grep (1/1/2 lines). The
+measured candidate-vs-baseline changes were:
+
+| Mode | Round 1 | Round 2 | Round 3 | Median-of-rounds |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed `-j4` | +9.6% | +1.4% | +2.4% | +2.4% |
+| Regex `-j4` control | +2.4% | +8.3% | +1.3% | +6.6% |
+| Context `-C 1`, `-j4` | -1.9% | +1.6% | +3.3% | +1.6% |
+
+Positive values are slower. Context improved in only one round and its
+median-of-rounds was slower, so the candidate was rejected. In the final
+candidate screen, `gg -j4` measured 4,625.4/4,618.0/2,402.0 MiB/s for fixed,
+regex, and context; ripgrep measured 7,100.1/7,572.5/6,944.3 MiB/s and GNU
+grep 4,326.7/4,310.7/2,211.5 MiB/s. Ripgrep and GNU grep used their default
+thread settings in this candidate screen; the earlier equal-four-worker screen
+is the matched worker comparison. Treat these cross-tool throughputs as one
+screen because the paired source rounds showed host movement. The plain-text
+input had no correctness gap. The previously recorded NUL-context gap remains
+separate and unresolved.
+
+The pinned run took about 2:06. Its private scratch directory
+`/tmp/gripgrep-bench-compare.Lpx3oo` was removed by the target's cleanup trap.
+Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-context-all-candidates-highcollision-113mb-20261223.md`
