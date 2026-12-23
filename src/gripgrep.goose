@@ -9972,8 +9972,16 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
     }
     if options.RegexEngine == REGEX_ENGINE_PCRE2 {
         if pcre2_goose_options_supported(options) {
+            let pattern = pcre2_goose_pattern(options);
+            if options.Pattern == pattern && pcre2_goose::supports_raw_ascii_literal(pattern) {
+                options.FixedStrings = true;
+                options.RegexEngine = REGEX_ENGINE_DEFAULT;
+                options.Pcre2Handle = 0;
+                options.Pcre2GooseHandle = 0;
+                return regex::nothing();
+            }
             options.Pcre2GooseHandle = pcre2_goose::compile_ascii_literal_pattern(
-                pcre2_goose_pattern(options), false,
+                pattern, false,
             );
             if options.Pcre2GooseHandle != 0 {
                 options.MultilineAnchors = false;

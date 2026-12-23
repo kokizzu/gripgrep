@@ -667,6 +667,33 @@ for the broader throughput gap. The API microprobe measured 2.022 ms versus
 11.308 ms on 100,000 late-match searches. Full ranges and raw samples are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-horspool-cli-12mb-20261223.md`.
 
+### Route raw Goose PCRE2 literals through fixed search — 2026-12-23
+
+Exact raw printable-ASCII literals selected by `-P` now use the shared fixed
+search scanner. Escaped literals keep the Goose PCRE2 matcher, and unsupported
+forms and options retain the helper fallback. The test-first route assertion
+failed before the change, then the full internal suite and the 12-case CLI
+output/status suite passed; 12 unsupported forms still use the helper fallback.
+
+On the same 24-file, 12 MB no-match/sparse/dense corpus, a one-thread candidate
+matched exit status and sorted output from the serial Goose adapter, `rg
+--threads 1`, and GNU grep in all three modes. Against the old Goose adapter,
+the candidate medians improved 4.3× on no-match, 4.1× on sparse matches, and
+3.0× on dense matches. It was 2.4×–2.7× faster than ripgrep on this workload.
+GNU grep still led by 2.3× on sparse and 5.2× on dense matches, leaving a
+dense-output throughput gap.
+
+Full timings and samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-fixed-route-12mb-20261223.md`.
+
+The pinned upstream PCRE2 integration run completed 381/386 cases. Five
+`--mmap` binary-file cases differed after the NUL byte: `mmap_after_nul_match`,
+`mmap_binary_flag`, `mmap_match_explicit`, `mmap_match_implicit`, and
+`mmap_match_multiple`. Their test commands do not select `-P`, so they do not
+exercise this literal route. The failing output and case details are recorded
+in `UPSTREAM_TEST_MATRIX.md` and
+`/home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log`.
+
 ## Linux directory-entry metadata reuse
 
 The Linux walker now keeps the `d_type` byte returned by `getdents64` beside
@@ -3080,6 +3107,23 @@ status, and raw-sample results are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-rerun-20261223.md`.
 This is one fresh warm-cache sample set on one host, not evidence of a source
 regression; ranges vary between tools and overlap at the margins.
+
+After the raw `-P` literal experiment, the current working tree was measured
+again on the same 24-file, 113 MB final-row corpus; the fixed scanner source
+was unchanged by that experiment. Fixed, regex, and context output matched
+byte-for-byte after sorting, and all tools returned status 0 (one fixed and
+regex line, two context lines). Fixed medians were 43.409 ms for `gg -j1`,
+25.221 ms for `gg -j4`, 28.158 ms for automatic `gg`, 43.743 ms for `rg
+--threads 1`, and 25.911 ms for GNU grep. The explicit four-worker result was
+within the GNU grep timing range and nearly tied it; the single-worker result
+nearly tied ripgrep and took 1.67x GNU grep's median. Regex medians were 27.500
+ms for `gg -j4`, 34.680 ms for ripgrep, and 26.901 ms for GNU grep. Context
+medians were 49.641 ms for `gg -j4`, 44.993 ms for ripgrep, and 52.900 ms for
+GNU grep. This run found no correctness gap on the tested high-collision
+inputs; it remains a single-host warm-cache measurement.
+
+Full ranges, throughput, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-post-pcre2-20261223.md`.
 
 ## Alternate fixed pair after candidate overflow (rejected)
 

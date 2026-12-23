@@ -18,9 +18,27 @@ printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 compare_with_ripgrep() {
     local description="$1" pattern="$2" subject="$3"
     shift 3
-    local expected actual
-    expected=$(rg -P --color never "$pattern" < "$TASK_TMP/$subject")
-    actual=$("$TASK_TMP/gg" "$@" < "$TASK_TMP/$subject")
+    local expected actual expected_status actual_status
+    if expected=$(rg -P --color never "$pattern" < "$TASK_TMP/$subject"); then
+        expected_status=0
+    else
+        expected_status=$?
+    fi
+    if actual=$(RIPGREP_THREADS=1 "$TASK_TMP/gg" "$@" < "$TASK_TMP/$subject"); then
+        actual_status=0
+    else
+        actual_status=$?
+    fi
+    if [[ "$expected_status" -gt 1 || "$actual_status" -gt 1 ]]; then
+        printf 'PCRE2 Goose CLI search error for %s: rg=%s gg=%s\n' \
+            "$description" "$expected_status" "$actual_status" >&2
+        exit 1
+    fi
+    if [[ "$actual_status" -ne "$expected_status" ]]; then
+        printf 'PCRE2 Goose CLI exit status mismatch for %s: rg=%s gg=%s\n' \
+            "$description" "$expected_status" "$actual_status" >&2
+        exit 1
+    fi
     if [[ "$actual" != "$expected" ]]; then
         printf 'PCRE2 Goose CLI mismatch for %s\n' "$description" >&2
         printf 'expected bytes: %s\n' "$(printf '%s' "$expected" | wc -c)" >&2
@@ -40,6 +58,7 @@ compare_with_ripgrep 'escaped plus literal' '\+' valid.txt -P '\+'
 compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
 compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
+compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
 
 assert_uses_fallback() {
     local description="$1"
@@ -71,4 +90,4 @@ assert_uses_fallback 'braced hex escape' -P '\x{41}'
 assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (11 literal cases; 12 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (12 literal cases; 12 unsupported forms retained helper fallback; no helper copied).'

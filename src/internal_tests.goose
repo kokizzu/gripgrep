@@ -2246,6 +2246,10 @@ fn pcre2_test_close(options: SearchOptions&) {
         gripgrep_pcre2_close(options.Pcre2Handle);
         options.Pcre2Handle = 0;
     }
+    if options.Pcre2GooseHandle != 0 {
+        pcre2_goose::close(options.Pcre2GooseHandle);
+        options.Pcre2GooseHandle = 0;
+    }
 }
 
 fn require_empty_line_match(id: const u8[:], options: SearchOptions&, haystack: const u8[:], offset: i64, expected: i64) {
@@ -2279,6 +2283,41 @@ fn test_pcre2_candidate_lines() {
     if start != 0 || end != 5 {
         fail_pcre2_test(ID, "candidate regex did not confirm the expected line match");
     }
+    record_pcre2_test(ID);
+}
+
+fn test_pcre2_ascii_literal_uses_fixed_search() {
+    const ID = "matcher::tests::pcre2_ascii_literal_uses_fixed_search";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "needle");
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if !options.FixedStrings || options.Pattern != "needle"
+        || options.RegexEngine != REGEX_ENGINE_DEFAULT
+        || options.Pcre2GooseHandle != 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "raw ASCII literal did not select the shared fixed-search path");
+    }
+    prepare_fixed_search_tables(options);
+    let start, end = find_search_match("xneedle\n", 0, options, expression);
+    if start != 1 || end != 7 {
+        fail_pcre2_test(ID, "fixed-search route returned different match offsets");
+    }
+    pcre2_test_close(options);
+
+    var escaped_options = SearchOptions { .. };
+    pcre2_test_options(escaped_options, "\\.");
+    compile_error = [];
+    let escaped_expression = compile_search_expression(escaped_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if escaped_options.FixedStrings || escaped_options.Pcre2GooseHandle == 0 {
+        fail_pcre2_test(ID, "escaped literal did not retain the PCRE2 Goose matcher");
+    }
+    let escaped_start, escaped_end = find_search_match("x.y\n", 0, escaped_options, escaped_expression);
+    if escaped_start != 1 || escaped_end != 2 {
+        fail_pcre2_test(ID, "escaped literal matcher returned different match offsets");
+    }
+    pcre2_test_close(escaped_options);
     record_pcre2_test(ID);
 }
 
@@ -4348,6 +4387,7 @@ fn main() {
     test_regex_matcher_internal_cases();
     test_regex_ban_various();
     test_pcre2_candidate_lines();
+    test_pcre2_ascii_literal_uses_fixed_search();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();

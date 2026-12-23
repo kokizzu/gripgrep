@@ -42,6 +42,11 @@ FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
 PATTERN=needle
+CURRENT_THREADS=${BENCH_CURRENT_THREADS:-1}
+[[ "$CURRENT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid candidate thread count: %s\n' "$CURRENT_THREADS" >&2
+    exit 2
+}
 rg --version > /dev/null
 grep --version > /dev/null
 
@@ -59,10 +64,17 @@ measure() {
     printf '%s\n' "$((finished - started))" >> "$TASK_TMP/$label.times"
 }
 
-run_baseline() { "$BASELINE_BINARY" -P "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
-run_current() { "$CURRENT_BINARY" -P "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
-run_rg() { rg --threads 1 --no-heading -P -- "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
-run_grep() { grep -r -H -P -- "$PATTERN" "$1" || [ "$?" -eq 1 ]; }
+run_allow_no_match() {
+    local status=0
+    if "$@"; then return 0; else status=$?; fi
+    if [[ "$status" -eq 1 ]]; then return 0; fi
+    return "$status"
+}
+
+run_baseline() { run_allow_no_match env -u RIPGREP_THREADS "$BASELINE_BINARY" -P "$PATTERN" "$1"; }
+run_current() { run_allow_no_match env RIPGREP_THREADS="$CURRENT_THREADS" "$CURRENT_BINARY" -P "$PATTERN" "$1"; }
+run_rg() { run_allow_no_match rg --threads 1 --no-heading -P -- "$PATTERN" "$1"; }
+run_grep() { run_allow_no_match grep -r -H -P -- "$PATTERN" "$1"; }
 
 scenario() {
     local name="$1" needle_every="$2"
@@ -87,10 +99,39 @@ scenario() {
     local current_sorted="$TASK_TMP/$name-current.sorted"
     local rg_sorted="$TASK_TMP/$name-rg.sorted"
     local grep_sorted="$TASK_TMP/$name-grep.sorted"
-    run_baseline "$fixture" > "$baseline_output"
-    run_current "$fixture" > "$current_output"
-    run_rg "$fixture" > "$rg_output"
-    run_grep "$fixture" > "$grep_output"
+    local baseline_status current_status rg_status grep_status
+    if env -u RIPGREP_THREADS "$BASELINE_BINARY" -P "$PATTERN" "$fixture" > "$baseline_output"; then
+        baseline_status=0
+    else
+        baseline_status=$?
+    fi
+    if env RIPGREP_THREADS="$CURRENT_THREADS" "$CURRENT_BINARY" -P "$PATTERN" "$fixture" > "$current_output"; then
+        current_status=0
+    else
+        current_status=$?
+    fi
+    if rg --threads 1 --no-heading -P -- "$PATTERN" "$fixture" > "$rg_output"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if grep -r -H -P -- "$PATTERN" "$fixture" > "$grep_output"; then
+        grep_status=0
+    else
+        grep_status=$?
+    fi
+    for status in "$baseline_status" "$current_status" "$rg_status" "$grep_status"; do
+        if [[ "$status" -gt 1 ]]; then
+            printf 'search failed in %s with exit status %s\n' "$name" "$status" >&2
+            return 1
+        fi
+    done
+    if [[ "$baseline_status" -ne "$current_status" \
+        || "$baseline_status" -ne "$rg_status" || "$baseline_status" -ne "$grep_status" ]]; then
+        printf 'PCRE2 exit status mismatch in %s: baseline=%s candidate=%s ripgrep=%s grep=%s\n' \
+            "$name" "$baseline_status" "$current_status" "$rg_status" "$grep_status" >&2
+        return 1
+    fi
     LC_ALL=C sort "$baseline_output" > "$baseline_sorted"
     LC_ALL=C sort "$current_output" > "$current_sorted"
     LC_ALL=C sort "$rg_output" > "$rg_sorted"
@@ -154,7 +195,7 @@ scenario() {
         -v rg_min="$(min_ns "$name-rg")" -v rg_max="$(max_ns "$name-rg")" \
         -v grep_min="$(min_ns "$name-grep")" -v grep_max="$(max_ns "$name-grep")" \
         'BEGIN {
-            printf "%s: parity passed; bytes=%d; samples=7\n", name, bytes;
+            printf "%s: output/status parity passed; bytes=%d; samples=7\n", name, bytes;
             printf "median ms: baseline=%0.3f candidate=%0.3f ripgrep=%0.3f grep=%0.3f; candidate/baseline=%0.2fx; candidate/rg=%0.2fx; candidate/grep=%0.2fx\n",
                 baseline / 1000000, current / 1000000, rg / 1000000, grep / 1000000,
                 current / baseline, current / rg, current / grep;
@@ -173,8 +214,8 @@ scenario() {
         "$(samples_ns "$name-rg")" "$(samples_ns "$name-grep")"
 }
 
-printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
-    "$BASELINE_LABEL" "$CURRENT_SOURCE"
+printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
+    "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS"
 printf 'baseline source build: %s ms\n' "$baseline_build_ms"
 scenario no-match 0
 scenario sparse 101

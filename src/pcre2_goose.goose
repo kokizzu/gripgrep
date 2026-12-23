@@ -77,6 +77,16 @@ fn supports_plain_literal(pattern: const u8[:]) -> bool {
     return decode_ascii_literal_pattern(pattern, decoded) > 0;
 }
 
+// Returns whether PCRE2's pattern bytes already are the decoded printable
+// ASCII literal. This strict subset can use the shared fixed-search scanner.
+fn supports_raw_ascii_literal(pattern: const u8[:]) -> bool {
+    if pattern.len == 0 { return false; }
+    for value in pattern {
+        if value < 0x20 || value > 0x7e || regex_metacharacter(value) { return false; }
+    }
+    return true;
+}
+
 // Searches a byte subject for the first occurrence of a literal PCRE2 pattern.
 // The optional caseless mode uses PCRE2's default ASCII byte folding.
 fn find_literal(
