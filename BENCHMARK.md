@@ -3863,3 +3863,26 @@ not a source regression. The run took about six minutes. Full samples and
 method:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pinned-near-prefix-125mb-same-source-20261224.md`
+
+## Exploratory eight-worker near-prefix screen (2026-12-24)
+
+An ordinary benchmark-target run measured the same 124,999,999-byte,
+24-file near-prefix corpus with grip/gg `-j8`, its default `-j4`, ripgrep
+`--threads 8`, and GNU grep. Output and status matched across tools (one fixed
+line, one regex line, two context lines; every status 0). This run was not
+CPU-pinned: the job scheduler serializes benchmarks but does not apply its
+`BENCH_CPUS` input to the ordinary `benchmark` target. Treat these numbers as
+an exploratory screen, not a pinned comparison.
+
+The unpinned median times (ms) for `gg -j8` / ripgrep with eight threads were
+26.751 / 14.479 fixed, 29.817 / 15.494 regex, and 27.802 / 15.036 context.
+In the same run, grip/gg's default four-worker medians were 23.056 ms fixed
+and 26.249 ms regex, faster than the eight-worker medians by 16.0% and 13.6%.
+This screen gives no reason to raise the default worker count; a pinned
+comparison would be needed before treating the small-workload scaling as
+stable.
+
+The target took 11.32s and reused the current `build/gg`. The report filename
+below contains `pinned` in error; the run itself was unpinned:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pinned-near-prefix-125mb-threads8-33086d9-20261224.md`
