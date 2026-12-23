@@ -4032,3 +4032,26 @@ or regression. The corrected result confirms that grip/gg remains slower than
 both tools on this workload. Full samples and command details:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-sparse-context-corrected-25mb-20261224.md`
+
+## Current ordinary-sparse CPU profile (2026-12-24)
+
+GCC `gprof` instrumented source HEAD `74eef6c` (search source unchanged from
+`3d6351f`) on 24 files × 250,000 rows (119,904,888 bytes), warm cache, with
+`needle` every 101 lines and `target-42` every 251 lines. Each fixed, regex,
+and context mode ran 20 times with one search thread and explicit file paths.
+Instrumentation changes elapsed time, so these percentages identify sample
+hotspots only; they are not throughput measurements.
+
+| Mode | Largest gprof samples |
+| --- | --- |
+| Fixed | AVX2 pair scan 45.45%; output formatting 36.36% |
+| Regex | `gs_scan_any` 33.33%; `goose_hyperlink_canonical_path` 29.63%; `gs_scan_pair` 22.22%; output formatting 11.11% |
+| Context | output formatting 33.33%; AVX2 byte count 12.12%; AVX2 fixed-and-line count 12.12%; `gs_memcpy`, line marking, and `gs_scan_pair` 9.09% each |
+
+The hyperlink-path sample is unexpected beside the corrected plain-output
+parity check. The profiling script does not itself compare output bytes, so
+verify the profile invocation and configuration before treating that sample as
+a code hotspot. No optimization was selected from this profile alone. Full
+samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-3d6351f-20261224.md`
