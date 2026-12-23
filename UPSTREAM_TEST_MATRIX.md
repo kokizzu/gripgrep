@@ -1523,7 +1523,7 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `PCRE2::tests/feature.rs::f34_only_matching_line_column` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::f362_dfa_size_limit` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::f362_exceeds_regex_size_limit` | Optional PCRE2 integration | ported | pass | pass |  |
-| `PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow` | Optional PCRE2 integration | ported | pass | platform-gated | Requires a 32-bit target |
+| `PCRE2::tests/feature.rs::f362_u64_to_narrow_usize_overflow` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::f411_parallel_quiet_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::f411_parallel_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::f411_single_threaded_quiet_search_stats` | Optional PCRE2 integration | ported | pass | pass |  |
