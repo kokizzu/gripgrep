@@ -3840,3 +3840,26 @@ the benchmark workflow and is not an interleaved performance comparison; full
 samples are in:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-main-only-build-near-prefix-125mb-21ea0a8-20261224.md`
+
+## Pinned near-prefix throughput and same-source control (2026-12-24)
+
+Repeated the 124,999,999-byte near-prefix workload pinned to CPUs 0–7, with
+three alternating rounds of seven warm-cache samples. The corpus has 24 files
+of 250,000 rows, `nexxxxxx` on 5,999,999 rows, and one final `needle`. Fixed,
+regex, and context outputs and exit statuses matched byte-for-byte across
+grip/gg, ripgrep, and GNU grep (1, 1, and 2 output lines; status 0).
+
+Median throughput in MiB/s (`gg -j4` / `rg --threads 4` / GNU grep) was
+5068.0 / 7434.6 / 1240.5 for fixed search, 4569.4 / 7001.5 / 1019.1 for
+regex, and 4874.8 / 7235.3 / 934.2 for context. grip/gg took 1.47×, 1.53×,
+and 1.48× ripgrep's median time. This confirms the near-prefix workload is a
+useful throughput target under pinned CPUs; it does not identify a code fix.
+
+As a noise control, the paired source comparison used `fae2567` and `120c6e7`;
+their `src/` trees are identical. Across the three round medians, current
+versus baseline changed +7.6% fixed, -2.0% regex, and +2.6% context. These
+differences with identical source show the comparison's run-to-run variation,
+not a source regression. The run took about six minutes. Full samples and
+method:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pinned-near-prefix-125mb-same-source-20261224.md`
