@@ -31,6 +31,7 @@ taskset --cpu-list "$BENCH_CPUS" env \
     BENCH_NEEDLE_EVERY="${BENCH_NEEDLE_EVERY:-101}" \
     BENCH_TARGET_EVERY="${BENCH_TARGET_EVERY:-251}" \
     BENCH_NEAR_PREFIX_EVERY="${BENCH_NEAR_PREFIX_EVERY:-0}" \
+    BENCH_NEAR_PREFIX_TEXT="${BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}" \
     bash "$ROOT/scripts/benchmark-compare.sh"
 
 ACTUAL_NATIVE_HASH=$(sha256sum "$NATIVE_BINARY" | awk '{ print $1 }')

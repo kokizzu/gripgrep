@@ -33,12 +33,14 @@ run_case() {
     local mmap="${11:-0}"
     local context_lines="${12:-1}"
     local text_mode="${13:-0}"
+    local near_prefix_text="${14:-nexxxxxx}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
         BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
+        BENCH_NEAR_PREFIX_TEXT="$near_prefix_text" \
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
         BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" \
         > "$log" 2>&1; then
@@ -65,6 +67,12 @@ run_case() {
             printf 'benchmark %s did not report %s false-prefix collision rows:\n' \
                 "$label" "$expected_near_prefix_rows" >&2
             rg -n 'False-prefix collision rows' "$report" >&2 || true
+            return 1
+        fi
+        if ! rg -F -q "false-prefix \`$near_prefix_text\` every $near_prefix_every lines" "$report"; then
+            printf 'benchmark %s did not report false-prefix token %s:\n' \
+                "$label" "$near_prefix_text" >&2
+            rg -n 'false-prefix' "$report" >&2 || true
             return 1
         fi
     fi
@@ -100,6 +108,7 @@ run_case metadata-free-context 101 251 4 5 2 202 0 1 0
 run_case multi-line-context 101 251 4 5 2 202 0 "" 1 0 5
 run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
 run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
+run_case pair-overflow 0 0 0 0 2 30000 1 "" 1 0 1 0 dldldl
 
 count_report="$TASK_TMP/count-only.md"
 if ! make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$count_report" \
@@ -173,4 +182,4 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid count-only benchmark setting: yes' "$TASK_TMP/invalid-count-only.log"
-printf 'Benchmark density, count-only parity, context metadata, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions, fixed/regex counts, single- and multi-line context, context line-number modes, mmap worker parity, text-mode output parity).\n'
+printf 'Benchmark density, count-only parity, context metadata, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions including pair-overflow density, fixed/regex counts, single- and multi-line context, context line-number modes, mmap worker parity, text-mode output parity).\n'

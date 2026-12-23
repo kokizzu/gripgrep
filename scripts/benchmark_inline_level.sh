@@ -42,6 +42,7 @@ BENCH_ROWS_PER_FILE="${BENCH_ROWS_PER_FILE:-25000}" \
 BENCH_NEEDLE_EVERY="${BENCH_NEEDLE_EVERY:-101}" \
 BENCH_TARGET_EVERY="${BENCH_TARGET_EVERY:-251}" \
 BENCH_NEAR_PREFIX_EVERY="${BENCH_NEAR_PREFIX_EVERY:-0}" \
+BENCH_NEAR_PREFIX_TEXT="${BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}" \
 bash "$ROOT/scripts/benchmark-compare.sh"
 
 printf '\n## Goose inlining level\n\nThe candidate binary used Goose `-O%s`; the baseline used its default `-O2`.\n' \

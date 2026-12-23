@@ -13,6 +13,7 @@ ROWS_PER_FILE=${GRIPGREP_BENCH_ROWS_PER_FILE:-25000}
 NEEDLE_EVERY=${GRIPGREP_BENCH_NEEDLE_EVERY:-101}
 TARGET_EVERY=${GRIPGREP_BENCH_TARGET_EVERY:-251}
 NEAR_PREFIX_EVERY=${GRIPGREP_BENCH_NEAR_PREFIX_EVERY:-0}
+NEAR_PREFIX_TEXT=${GRIPGREP_BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
@@ -66,6 +67,10 @@ for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
         exit 2
     }
 done
+[[ "$NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || {
+    printf 'invalid benchmark false-prefix token: %s\n' "$NEAR_PREFIX_TEXT" >&2
+    exit 2
+}
 PATTERN=needle
 REGEX=${GRIPGREP_BENCH_REGEX:-'needle|target-[0-9]{2}'}
 context_line_number_text=disabled
@@ -144,18 +149,18 @@ mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
     start_row=$(((file_number - 1) * ROWS_PER_FILE))
-    awk -v rows="$ROWS_PER_FILE" -v start_row="$start_row" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" -v near_prefix_every="$NEAR_PREFIX_EVERY" 'BEGIN {
+    awk -v rows="$ROWS_PER_FILE" -v start_row="$start_row" -v needle_every="$NEEDLE_EVERY" -v target_every="$TARGET_EVERY" -v near_prefix_every="$NEAR_PREFIX_EVERY" -v near_prefix_text="$NEAR_PREFIX_TEXT" 'BEGIN {
         for (i = 1; i <= rows; i++) {
             row = start_row + i
             value = "haystack"
             if (needle_every > 0 && row % needle_every == 0) value = "needle"
             else if (target_every > 0 && row % target_every == 0) value = "target-42"
-            else if (near_prefix_every > 0 && row % near_prefix_every == 0) value = "nexxxxxx"
+            else if (near_prefix_every > 0 && row % near_prefix_every == 0) value = near_prefix_text
             printf "row-%06d %s\n", row, value
         }
     }' > "$FIXTURE/$filename"
 done
-FALSE_PREFIX_ROWS=$(awk 'index($0, " nexxxxxx") { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
+FALSE_PREFIX_ROWS=$(awk -v near_prefix_text="$NEAR_PREFIX_TEXT" 'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
 
 run_search_discard 'default thread discovery' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug -F "$PATTERN" "$FIXTURE" \
     2> "$TASK_TMP/default-threads.debug"
@@ -611,7 +616,7 @@ All three tools searched the same generated text corpus with fixed-string,
 regular-expression, and \`-C $CONTEXT_LINES\` context matching. The fixed pattern was
 needle; the regex was $REGEX. The generator uses a global row index across files,
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
-false-prefix \`nexxxxxx\` every $NEAR_PREFIX_EVERY lines, unless a true match token
+false-prefix \`$NEAR_PREFIX_TEXT\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
 Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
