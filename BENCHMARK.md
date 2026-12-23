@@ -3521,3 +3521,52 @@ The pinned run took about 2:06. Its private scratch directory
 Full samples and ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-context-all-candidates-highcollision-113mb-20261223.md`
+
+## Binary-checked fixed-context fused scan
+
+The equal-worker mmap screen above does not enter this path. This follow-up
+used the same 113,000,001-byte, 24-file, high-collision corpus with mmap
+disabled, pinned to CPUs 8–15, and requested four search workers for both
+grip/gg and ripgrep. The scan fuses exact fixed-literal candidate discovery,
+preceding LF counting, and whole-chunk NUL detection for sparse fixed-string
+context search. It keeps the first exact match while continuing the NUL check.
+
+The first chunk-boundary run exposed an implementation bug: later AVX2 vectors
+overwrote the first exact candidate, dropping earlier context groups. The
+scanner now latches the first match. The existing context-gap CLI regression
+and a new multi-vector internal regression cover this case. `make -s
+format-check`, `make -s -f /home/kyz/.local/opt/agent-tools/Makefile heavy
+TARGET=test-internals` (94.98s), `make -s test-search-chunk-boundary`, and
+`make -s test` passed.
+
+Three alternating, pinned rounds compared the current source with `1cdb03a`.
+Every round verified byte-identical output and status 0 against baseline gg,
+candidate gg, ripgrep, and GNU grep (one fixed line, one regex line, and two
+context lines). Context improved in every round; the median of round medians
+fell from 55.970 ms to 42.648 ms (-23.8%). The fixed and regex controls were
+noisy and do not establish attributable changes:
+
+| Mode | Baseline median-of-round medians (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 28.106 | 27.227 | -3.1% |
+| Regex `-j4` | 30.079 | 28.021 | -6.8% |
+| Context `-C 1`, `-j4` | 55.970 | 42.648 | -23.8% |
+| Fixed default | 29.646 | 28.008 | -5.5% |
+| Regex default | 30.185 | 29.143 | -3.5% |
+
+In the final cross-tool screen, candidate grip/gg throughput was 3387.4/2969.0/
+2211.5 MiB/s for fixed/regex/context. Ripgrep measured 4432.4/5022.4/4169.9
+MiB/s; GNU grep measured 3411.3/3488.6/1843.3 MiB/s. Thus grip/gg remained
+23.6%/40.9%/47.0% slower than ripgrep. Against GNU grep, it was 0.7% slower
+for fixed search, 14.9% slower for regex, and 20.0% faster for context.
+These cross-tool values are one screen; use the paired rounds above for the
+source-change comparison. The plain-text workload had no output or status gap.
+This path does not change mmap context search; the previously documented
+late-NUL mmap context gap remains open.
+
+The pinned comparison took 289.04s. Its private scratch directory
+`/tmp/gripgrep-bench-compare.NnEqrm` was absent after the benchmark cleanup
+trap. The reusable `build/gg` binary remains (2,703,200 bytes). Full samples,
+ranges, and per-round results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-context-fused-highcollision-113mb-nonmmap-20261223.md`

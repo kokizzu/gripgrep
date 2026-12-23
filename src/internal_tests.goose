@@ -398,7 +398,7 @@ fn test_sparse_context_tail_skip_preserves_multi_before_context() {
     var next_offset: i64 = 0;
     let no_match_chunk = "first\nsecond\nthird\nfourth\nfifth\nsixth\n";
     skip_sparse_context_unmatched_tail(no_match_chunk, 0, line, next_line,
-        next_offset, options, context, false);
+        next_offset, options, context, false, -1);
     if next_line != 7 || next_offset != 38
         || context.BeforeNumbers.len - context.BeforeNumberStart != 5
         || context.BeforeOffsets.len - context.BeforeNumberStart != 5 {
@@ -421,16 +421,30 @@ fn test_sparse_context_tail_skip_preserves_multi_before_context() {
         exit(1);
     }
 
+    var known_context = ContextState { .. };
+    var known_line: u8[>..] = [];
+    var known_next_line: i64 = 1;
+    var known_next_offset: i64 = 0;
+    skip_sparse_context_unmatched_tail(no_match_chunk, 0, known_line,
+        known_next_line, known_next_offset, options, known_context, false, 6);
+    if known_next_line != 7 || known_next_offset != 38
+        || known_context.BeforeNumbers.len - known_context.BeforeNumberStart != 5
+        || known_context.BeforeOffsets.len - known_context.BeforeNumberStart != 5 {
+        print(str("context optimization test failed: ", ID,
+            ": known line count did not preserve the rolling context window\n"));
+        exit(1);
+    }
+
     var partial_context = ContextState { .. };
     var partial_line: u8[>..] = [];
     var partial_next_line: i64 = 1;
     var partial_next_offset: i64 = 0;
     skip_sparse_context_unmatched_tail("a\nb\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context, false);
+        partial_next_line, partial_next_offset, options, partial_context, false, -1);
     skip_sparse_context_unmatched_tail("c\nd\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context, false);
+        partial_next_line, partial_next_offset, options, partial_context, false, -1);
     skip_sparse_context_unmatched_tail("e\nf\n", 0, partial_line,
-        partial_next_line, partial_next_offset, options, partial_context, false);
+        partial_next_line, partial_next_offset, options, partial_context, false, -1);
     if partial_next_line != 7 || partial_next_offset != 12
         || partial_context.BeforeNumbers.len - partial_context.BeforeNumberStart != 5
         || partial_context.BeforeOffsets.len - partial_context.BeforeNumberStart != 5 {
@@ -3827,6 +3841,99 @@ fn test_fused_pair_nul_scan() {
     record_line_test(ID);
 }
 
+fn check_fused_fixed_pair_line_count(
+    text: const u8[:], options: const SearchOptions&, search_from: i64,
+    expected_candidate: i64, expected_lines: i64, expected_nul: i64,
+) -> bool {
+    const ID = "search::fused_fixed_pair_line_count";
+    var actual_lines = -1;
+    var actual_nul = -1;
+    let actual_candidate = gripgrep_scan_fixed_and_line_count(
+        text[0], text.len, options.Pattern[0], options.Pattern.len,
+        options.FixedPairFirstIndex, options.FixedPairSecondIndex, search_from,
+        actual_lines, actual_nul,
+    );
+    if actual_candidate == -2 { return false; }
+    if actual_candidate != expected_candidate || actual_lines != expected_lines
+        || actual_nul != expected_nul {
+        fail_line_test(ID, "fixed match, preceding line count, or NUL offset differed");
+    }
+    return true;
+}
+
+fn test_fused_fixed_pair_line_count() {
+    const ID = "search::fused_fixed_pair_line_count";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    prepare_fixed_search_tables(options);
+    const text = "dldldl\nneedle\nfalse\nneedle";
+    if !check_fused_fixed_pair_line_count(text, options, 0, 7, 1, -1)
+        || !check_fused_fixed_pair_line_count(text, options, 14, 20, 1, -1)
+        || !check_fused_fixed_pair_line_count("dldldl\nfalse\n", options, 0, -1, 2, -1) {
+        record_line_test(ID);
+        return;
+    }
+    var repeated_matches: u8[>..] = [];
+    repeated_matches.append("lead\nneedle\n");
+    for position in 60 { repeated_matches.push('x'); }
+    repeated_matches.append("\nneedle\n");
+    for position in 60 { repeated_matches.push('x'); }
+    if !check_fused_fixed_pair_line_count(repeated_matches, options, 0, 5, 1, -1) {
+        fail_line_test(ID, "fused scan did not retain the first of multiple vector-spaced matches");
+        record_line_test(ID);
+        return;
+    }
+    var binary_after_match: u8[>..] = [];
+    binary_after_match.append(text);
+    binary_after_match[25] = 0;
+    if !check_fused_fixed_pair_line_count(binary_after_match, options, 0, -1, 1, 25) {
+        record_line_test(ID);
+        return;
+    }
+    for match_start in [0, 1, 15, 16, 31, 32, 33, 63, 64, 95, 96, 127, 128, 255, 510] {
+        var sample: u8[>..] = [];
+        for position in 1024 {
+            sample.push(if position % 17 == 16 { '\n' } else { 'x' });
+        }
+        sample[8] = 'd';
+        sample[9] = 'l';
+        sample[800] = 'd';
+        sample[801] = 'l';
+        for index in options.Pattern.len { sample[match_start + index] = options.Pattern[index]; }
+        let expected_candidate = fixed_find(sample, 0, options);
+        let expected_end = if expected_candidate >= 0 { expected_candidate } else { sample.len };
+        var expected_lines = 0;
+        for position in expected_end {
+            if sample[position] == '\n' { expected_lines += 1; }
+        }
+        if !check_fused_fixed_pair_line_count(sample, options, 0,
+            expected_candidate, expected_lines, -1) {
+            fail_line_test(ID, "AVX2 candidate or newline count differed at a vector boundary");
+        }
+        for nul_position in [0, 31, 32, 63, 64, 127, 128, 255, 512, 1023] {
+            var binary: u8[>..] = [];
+            binary.append(sample);
+            binary[nul_position] = 0;
+            var actual_lines = -1;
+            var actual_nul = -1;
+            let actual_candidate = gripgrep_scan_fixed_and_line_count(
+                binary[0], binary.len, options.Pattern[0], options.Pattern.len,
+                options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+                0, actual_lines, actual_nul,
+            );
+            if actual_candidate == -2 {
+                record_line_test(ID);
+                return;
+            }
+            if actual_candidate != -1 || actual_nul != nul_position {
+                fail_line_test(ID, "AVX2 NUL scan missed a vector-boundary offset");
+            }
+        }
+    }
+    record_line_test(ID);
+}
+
 fn test_fused_pair_nul_dispatch() {
     const ID = "search::fused_pair_nul_dispatch";
     var options = SearchOptions { .. };
@@ -4053,7 +4160,7 @@ fn test_sparse_context_final_unmatched_tail() {
     var next_line = 41;
     var next_offset = 2048;
     skip_sparse_context_unmatched_tail("old\nlast\npending", 0, line,
-        next_line, next_offset, options, context, true);
+        next_line, next_offset, options, context, true, -1);
     if next_line != 41 || next_offset != 2048 || line.len != 0
         || context.BeforeText != "prior" || context.BeforeOneNumber != 7
         || context.BeforeOneOffset != 99 {
@@ -4064,7 +4171,7 @@ fn test_sparse_context_final_unmatched_tail() {
     next_line = 41;
     next_offset = 2048;
     skip_sparse_context_unmatched_tail("old\nlast\npending", 0, line,
-        next_line, next_offset, options, context, false);
+        next_line, next_offset, options, context, false, -1);
     if next_line != 43 || next_offset != 9 || line != "pending"
         || context.BeforeText != "last" || context.BeforeOneNumber != 42
         || context.BeforeOneOffset != 4 {
@@ -4372,6 +4479,7 @@ fn main() {
     test_ignore_root_precondition();
     test_line_count();
     test_fused_pair_nul_scan();
+    test_fused_fixed_pair_line_count();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
     test_search_chunk_size_selection();

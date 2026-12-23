@@ -25,6 +25,11 @@ extern fn gripgrep_scan_pair_and_nul_all(
     text:   const u8&, length: i64, first: u8, distance: i64,
     second: u8, pair_offsets: u32&, pair_capacity: i64, nul_offset: i64&,
 ) -> i64;
+extern fn gripgrep_scan_fixed_and_line_count(
+    text:            const u8&, length: i64, pattern: const u8&, pattern_length: i64,
+    first_index:     i64, second_index: i64, search_from: i64,
+    preceding_lines: i64&, nul_offset: i64&,
+) -> i64;
 
 const FIXED_SCAN_NO_HINT = -3;
 const FIXED_SCAN_NO_PAIR = -1;
@@ -12995,25 +13000,29 @@ fn count_byte_wordwise(text: const u8[:], target: u8) -> i64 {
 }
 
 fn skip_sparse_context_prefix_to_candidate(
-    chunk:     const u8[:], start: i64, candidate_line_start: i64,
-    next_line: i64&, next_offset: i64&, options: const SearchOptions&, context: ContextState&,
+    chunk:               const u8[:], start: i64, candidate_line_start: i64,
+    next_line:           i64&, next_offset: i64&, options: const SearchOptions&, context: ContextState&,
+    known_skipped_lines: i64,
 ) -> bool {
     if candidate_line_start <= start { return false; }
-    var skipped_lines = 0;
-    if sparse_context_counters_may_saturate(options) {
-        var count_offset = start;
-        while count_offset < candidate_line_start && skipped_lines < 3 {
-            let relative_terminator = find_record_terminator(chunk, count_offset, options);
-            if relative_terminator < 0 { break; }
-            let terminator = count_offset + relative_terminator;
-            if terminator >= candidate_line_start { break; }
-            skipped_lines += 1;
-            count_offset = terminator + 1;
+    var skipped_lines = known_skipped_lines;
+    if skipped_lines < 0 {
+        skipped_lines = 0;
+        if sparse_context_counters_may_saturate(options) {
+            var count_offset = start;
+            while count_offset < candidate_line_start && skipped_lines < 3 {
+                let relative_terminator = find_record_terminator(chunk, count_offset, options);
+                if relative_terminator < 0 { break; }
+                let terminator = count_offset + relative_terminator;
+                if terminator >= candidate_line_start { break; }
+                skipped_lines += 1;
+                count_offset = terminator + 1;
+            }
+        } else {
+            skipped_lines = count_byte_wordwise(
+                chunk[start..candidate_line_start], record_terminator(options),
+            );
         }
-    } else {
-        skipped_lines = count_byte_wordwise(
-            chunk[start..candidate_line_start], record_terminator(options),
-        );
     }
     if skipped_lines == 0 { return false; }
 
@@ -13033,8 +13042,9 @@ fn skip_sparse_context_prefix_to_candidate(
 }
 
 fn skip_sparse_context_unmatched_tail(
-    chunk:       const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
-    next_offset: i64&, options: const SearchOptions&, context: ContextState&, final_chunk: bool,
+    chunk:            const u8[:], start: i64, line: u8[>..]&, next_line: i64&,
+    next_offset:      i64&, options: const SearchOptions&, context: ContextState&, final_chunk: bool,
+    known_line_count: i64,
 ) {
     if final_chunk {
         // The caller already scanned this suffix and found no candidate. With
@@ -13051,7 +13061,8 @@ fn skip_sparse_context_unmatched_tail(
             line.append(chunk[start..]);
             return;
         }
-        let line_count = count_byte_wordwise(chunk[start..complete_end], terminator);
+        let line_count = if known_line_count >= 0 { known_line_count }
+            else { count_byte_wordwise(chunk[start..complete_end], terminator) };
         if line_count >= options.BeforeContext {
             var retained_start = complete_end;
             var cursor = complete_end;
@@ -13117,9 +13128,10 @@ fn skip_sparse_context_unmatched_tail(
             && chunk[last_line_start - 1] != record_terminator(options) {
             last_line_start -= 1;
         }
-        let line_count = count_byte_wordwise(
-            chunk[start..terminator + 1], record_terminator(options),
-        );
+        let line_count = if known_line_count >= 0 { known_line_count }
+            else { count_byte_wordwise(
+                chunk[start..terminator + 1], record_terminator(options),
+            ) };
         if line_count > 0 && options.BeforeContext == 1 {
             context.BeforeText = chunk[last_line_start..terminator];
             context.BeforeOneNumber = saturating_context_add(next_line, line_count) - 1;
@@ -13147,15 +13159,20 @@ fn skip_sparse_context_unmatched_tail(
             && chunk[last_line_start - 1] != record_terminator(options) {
             last_line_start -= 1;
         }
-        var count_offset = start;
-        var line_count = 0;
-        while count_offset <= terminator && line_count < 3 {
-            let relative_terminator = find_record_terminator(chunk, count_offset, options);
-            if relative_terminator < 0 { break; }
-            let complete_terminator = count_offset + relative_terminator;
-            if complete_terminator > terminator { break; }
-            line_count += 1;
-            count_offset = complete_terminator + 1;
+        var line_count = -1;
+        if known_line_count >= 0 {
+            line_count = min(known_line_count, 3);
+        } else {
+            var count_offset = start;
+            line_count = 0;
+            while count_offset <= terminator && line_count < 3 {
+                let relative_terminator = find_record_terminator(chunk, count_offset, options);
+                if relative_terminator < 0 { break; }
+                let complete_terminator = count_offset + relative_terminator;
+                if complete_terminator > terminator { break; }
+                line_count += 1;
+                count_offset = complete_terminator + 1;
+            }
         }
         if line_count > 0 {
             context.BeforeText = chunk[last_line_start..terminator];
@@ -13170,14 +13187,33 @@ fn skip_sparse_context_unmatched_tail(
         return;
     }
     var scan = start;
-    var line_count:      i64 = 0;
-    var last_line_start: i64 = -1;
-    while scan < chunk.len {
-        let relative_terminator = find_record_terminator(chunk, scan, options);
-        if relative_terminator < 0 { break; }
-        last_line_start = scan;
-        scan += relative_terminator + 1;
-        line_count += 1;
+    var line_count = 0;
+    var last_line_start = -1;
+    if known_line_count >= 0 {
+        var terminator = chunk.len;
+        while terminator > start {
+            terminator -= 1;
+            if chunk[terminator] == record_terminator(options) { break; }
+        }
+        if terminator < start || chunk[terminator] != record_terminator(options) {
+            line.append(chunk[start..]);
+            return;
+        }
+        last_line_start = terminator;
+        while last_line_start > start
+            && chunk[last_line_start - 1] != record_terminator(options) {
+            last_line_start -= 1;
+        }
+        scan = terminator + 1;
+        line_count = known_line_count;
+    } else {
+        while scan < chunk.len {
+            let relative_terminator = find_record_terminator(chunk, scan, options);
+            if relative_terminator < 0 { break; }
+            last_line_start = scan;
+            scan += relative_terminator + 1;
+            line_count += 1;
+        }
     }
     if line_count > 0 && options.BeforeContext == 1 {
         context.BeforeText = chunk[last_line_start..scan - 1];
@@ -13192,11 +13228,12 @@ fn skip_sparse_context_unmatched_tail(
 }
 
 fn process_sparse_context_candidate_chunk(
-    path:              const u8[:], show_filename: bool, chunk: const u8[:],
-    line:              u8[>..]&, next_line: i64&, next_offset: i64&,
-    options:           const SearchOptions&, expression: regex::Regex&,
-    file_matches:      i64&, state: SearchState&, context: ContextState&,
-    final_input_chunk: bool, output: u8[>..]&, initial_fixed_candidate: i64,
+    path:                                    const u8[:], show_filename: bool, chunk: const u8[:],
+    line:                                    u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:                                 const SearchOptions&, expression: regex::Regex&,
+    file_matches:                            i64&, state: SearchState&, context: ContextState&,
+    final_input_chunk:                       bool, output: u8[>..]&, initial_fixed_candidate: i64,
+    initial_fixed_candidate_preceding_lines: i64,
 ) {
     var start = 0;
     if line.len > 0 {
@@ -13219,6 +13256,7 @@ fn process_sparse_context_candidate_chunk(
 
     var candidate = -1;
     var candidate_end = -1;
+    var candidate_preceding_lines = initial_fixed_candidate_preceding_lines;
     if start < chunk.len {
         if options.FixedStrings {
             if initial_fixed_candidate == FIXED_SCAN_NO_PAIR {
@@ -13228,19 +13266,23 @@ fn process_sparse_context_candidate_chunk(
                 if candidate + options.Pattern.len > chunk.len
                     || chunk[candidate..candidate + options.Pattern.len] != options.Pattern {
                     candidate = fixed_find(chunk, candidate + 1, options);
+                    candidate_preceding_lines = -1;
                 }
             } else {
                 candidate = fixed_find(chunk, start, options);
+                candidate_preceding_lines = -1;
             }
         } else {
             candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, start);
+            candidate_preceding_lines = -1;
         }
     }
     var candidates_enabled = true;
     while start < chunk.len {
         if candidates_enabled && candidate < 0 && next_line > context.AfterUntil {
             skip_sparse_context_unmatched_tail(chunk, start, line, next_line,
-                next_offset, options, context, final_input_chunk);
+                next_offset, options, context, final_input_chunk,
+                candidate_preceding_lines);
             return;
         }
         if candidates_enabled && candidate >= start
@@ -13259,7 +13301,8 @@ fn process_sparse_context_candidate_chunk(
                         && (candidate_end <= candidate || candidate_end > candidate_terminator) {
                         candidates_enabled = false;
                     } else if skip_sparse_context_prefix_to_candidate(chunk, start,
-                        candidate_line_start, next_line, next_offset, options, context) {
+                        candidate_line_start, next_line, next_offset, options, context,
+                        candidate_preceding_lines) {
                         start = candidate_line_start;
                     }
                 }
@@ -13295,9 +13338,11 @@ fn process_sparse_context_candidate_chunk(
         if candidate_matched_line {
             if options.FixedStrings {
                 candidate = fixed_find(chunk, terminator + 1, options);
+                candidate_preceding_lines = -1;
             } else {
                 candidate, candidate_end = next_regex_chunk_candidate(
                     expression, chunk, terminator + 1);
+                candidate_preceding_lines = -1;
             }
         }
         next_offset += raw_line.len;
@@ -13313,12 +13358,13 @@ fn process_sparse_context_candidate_chunk(
 }
 
 fn process_chunk_with_fixed_hint(
-    path:                    const u8[:], show_filename: bool, chunk: const u8[:],
-    line:                    u8[>..]&, next_line: i64&, next_offset: i64&,
-    options:                 const SearchOptions&, expression: regex::Regex&,
-    file_matches:            i64&, state: SearchState&, context: ContextState&,
-    final_input_chunk:       bool, output: u8[>..]&, fixed_candidate_hint: i64,
-    fixed_candidate_offsets: const u32[:], fixed_candidate_count: i64,
+    path:                            const u8[:], show_filename: bool, chunk: const u8[:],
+    line:                            u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:                         const SearchOptions&, expression: regex::Regex&,
+    file_matches:                    i64&, state: SearchState&, context: ContextState&,
+    final_input_chunk:               bool, output: u8[>..]&, fixed_candidate_hint: i64,
+    fixed_candidate_offsets:         const u32[:], fixed_candidate_count: i64,
+    fixed_candidate_preceding_lines: i64,
 ) {
     if sparse_candidate_scan_enabled(options) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
@@ -13329,7 +13375,8 @@ fn process_chunk_with_fixed_hint(
     if sparse_context_candidate_scan_enabled(options) {
         process_sparse_context_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context,
-            final_input_chunk, output, fixed_candidate_hint);
+            final_input_chunk, output, fixed_candidate_hint,
+            fixed_candidate_preceding_lines);
         return;
     }
     if options.RegexChunkCandidateScan {
@@ -13434,7 +13481,7 @@ fn process_chunk(
 ) {
     process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
         options, expression, file_matches, state, context, final_input_chunk, output,
-        FIXED_SCAN_NO_HINT, [], -1);
+        FIXED_SCAN_NO_HINT, [], -1, -1);
 }
 
 fn count_binary_chunk(
@@ -14499,6 +14546,7 @@ fn search_file(
         var relative_nul = -1;
         var fixed_candidate_hint = FIXED_SCAN_NO_HINT;
         var fixed_candidate_count = -1;
+        var fixed_candidate_preceding_lines = -1;
         let fuse_fixed_binary_scan = fused_fixed_binary_scan_enabled(
             options, binary_check_required, chunk.len,
         );
@@ -14580,19 +14628,28 @@ fn search_file(
                     fixed_candidate_count = all_candidates;
                 }
             } else {
-                let first_candidate = gripgrep_scan_pair_and_nul(
-                    chunk[0], chunk.len,
-                    options.Pattern[options.FixedPairFirstIndex],
-                    options.FixedPairSecondIndex - options.FixedPairFirstIndex,
-                    options.Pattern[options.FixedPairSecondIndex], fused_nul_offset,
+                var search_from = 0;
+                if line.len > 0 {
+                    let first_terminator = find_record_terminator(chunk, 0, options);
+                    search_from = if first_terminator >= 0 {
+                        first_terminator + 1
+                    } else { chunk.len };
+                }
+                let fixed_candidate = gripgrep_scan_fixed_and_line_count(
+                    chunk[0], chunk.len, options.Pattern[0], options.Pattern.len,
+                    options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+                    search_from, fixed_candidate_preceding_lines, fused_nul_offset,
                 );
-                if first_candidate == FUSED_SCAN_UNAVAILABLE {
+                if fixed_candidate == FUSED_SCAN_UNAVAILABLE {
                     relative_nul = find_any(chunk, BINARY_BYTE_SET);
+                    fixed_candidate_preceding_lines = -1;
                 } else {
                     relative_nul = fused_nul_offset;
-                    fixed_candidate_hint = fixed_candidate_hint_from_pair(
-                        first_candidate, options.FixedPairFirstIndex,
-                    );
+                    if relative_nul < 0 {
+                        fixed_candidate_hint = if fixed_candidate >= 0 {
+                            fixed_candidate
+                        } else { FIXED_SCAN_NO_PAIR };
+                    }
                 }
             }
         } else if binary_check_required {
@@ -14642,7 +14699,8 @@ fn search_file(
         }
         process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
             options, expression, file_matches, state, context, final_input_chunk, output,
-            fixed_candidate_hint, fixed_candidate_offsets, fixed_candidate_count);
+            fixed_candidate_hint, fixed_candidate_offsets, fixed_candidate_count,
+            fixed_candidate_preceding_lines);
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }

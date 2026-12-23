@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <string.h>
 
 #if (defined(__x86_64__) || defined(__i386__)) && \
     (defined(__GNUC__) || defined(__clang__))
@@ -96,6 +97,144 @@ int64_t gripgrep_scan_pair_and_nul(
     if (__builtin_cpu_supports("avx2")) {
         return gripgrep_scan_pair_and_nul_avx2(
             text, length, first, distance, second, nul_offset);
+    }
+#endif
+    return -2;
+}
+
+/* Find the first complete fixed literal, count preceding LF bytes, and check
+   the whole chunk for NUL in one pass. The caller uses the line count to skip
+   sparse context prefixes without rescanning them. */
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+__attribute__((target("avx2,popcnt")))
+static int64_t gripgrep_scan_fixed_and_line_count_avx2(
+    const uint8_t *text, int64_t length, const uint8_t *pattern,
+    int64_t pattern_length, int64_t first_index, int64_t second_index,
+    int64_t search_from, int64_t *preceding_lines, int64_t *nul_offset) {
+    if (!preceding_lines || !nul_offset || length < 0 || !pattern
+        || pattern_length < 2 || pattern_length > length
+        || first_index < 0 || second_index <= first_index
+        || second_index >= pattern_length || search_from < 0 || search_from > length) {
+        return -2;
+    }
+    *preceding_lines = 0;
+    *nul_offset = -1;
+
+    const int64_t last_start = length - pattern_length;
+    const int64_t last_pair = last_start + first_index;
+    const int64_t distance = second_index - first_index;
+    const __m256i zeroes = _mm256_setzero_si256();
+    const __m256i newlines = _mm256_set1_epi8('\n');
+    const __m256i first_byte = _mm256_set1_epi8((char)pattern[first_index]);
+    const __m256i second_byte = _mm256_set1_epi8((char)pattern[second_index]);
+    int64_t line_count = 0;
+    int64_t candidate = -1;
+    int64_t index = 0;
+
+    for (; index + 31 <= last_pair; index += 32) {
+        const __m256i bytes = _mm256_loadu_si256((const __m256i *)(text + index));
+        const unsigned nul = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes, zeroes));
+        if (nul) {
+            *nul_offset = index + __builtin_ctz(nul);
+            if (candidate < 0) *preceding_lines = line_count;
+            return -1;
+        }
+
+        const unsigned newline_mask = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes, newlines));
+        if (candidate < 0) {
+            const __m256i shifted = _mm256_loadu_si256(
+                (const __m256i *)(text + index + distance));
+            unsigned pairs = (unsigned)_mm256_movemask_epi8(
+                _mm256_cmpeq_epi8(bytes, first_byte))
+                & (unsigned)_mm256_movemask_epi8(_mm256_cmpeq_epi8(shifted, second_byte));
+            while (pairs) {
+                const unsigned bit = (unsigned)__builtin_ctz(pairs);
+                const int64_t pair_position = index + bit;
+                const int64_t match_start = pair_position - first_index;
+                if (match_start >= search_from
+                    && match_start <= last_start
+                    && memcmp(text + match_start, pattern, (size_t)pattern_length) == 0) {
+                    if (match_start >= index) {
+                        const unsigned before = (unsigned)(match_start - index) == 0
+                            ? 0U : ((1U << (unsigned)(match_start - index)) - 1U);
+                        unsigned eligible = UINT32_MAX;
+                        const int64_t first_eligible = search_from - index;
+                        if (first_eligible >= 32) eligible = 0;
+                        else if (first_eligible > 0) eligible <<= (unsigned)first_eligible;
+                        *preceding_lines = line_count
+                            + __builtin_popcount(newline_mask & eligible & before);
+                    } else {
+                        int64_t prefix_lines = 0;
+                        for (int64_t prefix = search_from; prefix < match_start; prefix++) {
+                            prefix_lines += text[prefix] == '\n';
+                        }
+                        *preceding_lines = prefix_lines;
+                    }
+                    candidate = match_start;
+                    break;
+                }
+                pairs &= pairs - 1;
+            }
+        }
+        if (candidate >= 0) continue;
+
+        unsigned eligible = UINT32_MAX;
+        const int64_t first_eligible = search_from - index;
+        if (first_eligible >= 32) eligible = 0;
+        else if (first_eligible > 0) eligible <<= (unsigned)first_eligible;
+        line_count += __builtin_popcount(newline_mask & eligible);
+    }
+
+    for (; index < length; index++) {
+        const uint8_t byte = text[index];
+        if (byte == 0) {
+            *nul_offset = index;
+            if (candidate < 0) *preceding_lines = line_count;
+            return -1;
+        }
+        if (candidate >= 0) continue;
+        const int64_t pair_position = index;
+        const int64_t match_start = pair_position - first_index;
+        if (match_start >= search_from && match_start <= last_start
+            && byte == pattern[first_index]
+            && text[pair_position + distance] == pattern[second_index]
+            && memcmp(text + match_start, pattern, (size_t)pattern_length) == 0) {
+            candidate = match_start;
+            int64_t prefix_lines = 0;
+            for (int64_t prefix = search_from; prefix < match_start; prefix++) {
+                prefix_lines += text[prefix] == '\n';
+            }
+            *preceding_lines = prefix_lines;
+        } else if (index >= search_from && byte == '\n') {
+            line_count++;
+        }
+    }
+
+    if (candidate < 0) *preceding_lines = line_count;
+    return candidate;
+}
+#endif
+
+int64_t gripgrep_scan_fixed_and_line_count(
+    const uint8_t *text, int64_t length, const uint8_t *pattern,
+    int64_t pattern_length, int64_t first_index, int64_t second_index,
+    int64_t search_from, int64_t *preceding_lines, int64_t *nul_offset) {
+    if (!preceding_lines || !nul_offset || length < 0 || pattern_length < 0
+        || (length > 0 && !text)) {
+        return -2;
+    }
+    *preceding_lines = 0;
+    *nul_offset = -1;
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+    __builtin_cpu_init();
+    if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("popcnt")) {
+        return gripgrep_scan_fixed_and_line_count_avx2(
+            text, length, pattern, pattern_length, first_index, second_index,
+            search_from, preceding_lines, nul_offset);
     }
 #endif
     return -2;
