@@ -120,6 +120,62 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
     int overflow = 0;
     int64_t index = 0;
 
+    /* Consume two vectors per iteration. The common no-match path still
+       checks NUL and the first pair byte in each vector, but pays half as
+       many loop branches and index updates. */
+    for (; index <= pair_positions - 64; index += 64) {
+        const __m256i bytes0 = _mm256_loadu_si256((const __m256i *)(text + index));
+        const __m256i bytes1 = _mm256_loadu_si256((const __m256i *)(text + index + 32));
+        const unsigned nul0 = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes0, zeroes));
+        const unsigned nul1 = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes1, zeroes));
+        if (nul0) {
+            *nul_offset = index + __builtin_ctz(nul0);
+            return -1;
+        }
+        if (nul1) {
+            *nul_offset = index + 32 + __builtin_ctz(nul1);
+            return -1;
+        }
+
+        const unsigned first_matches0 = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes0, first_byte));
+        if (first_matches0) {
+            const __m256i shifted0 = _mm256_loadu_si256(
+                (const __m256i *)(text + index + distance));
+            unsigned pairs0 = first_matches0 & (unsigned)_mm256_movemask_epi8(
+                _mm256_cmpeq_epi8(shifted0, second_byte));
+            while (pairs0) {
+                const unsigned bit = (unsigned)__builtin_ctz(pairs0);
+                if (pair_count < pair_capacity) {
+                    pair_offsets[pair_count++] = (uint32_t)(index + bit);
+                } else {
+                    overflow = 1;
+                }
+                pairs0 &= pairs0 - 1;
+            }
+        }
+
+        const unsigned first_matches1 = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes1, first_byte));
+        if (first_matches1) {
+            const __m256i shifted1 = _mm256_loadu_si256(
+                (const __m256i *)(text + index + 32 + distance));
+            unsigned pairs1 = first_matches1 & (unsigned)_mm256_movemask_epi8(
+                _mm256_cmpeq_epi8(shifted1, second_byte));
+            while (pairs1) {
+                const unsigned bit = (unsigned)__builtin_ctz(pairs1);
+                if (pair_count < pair_capacity) {
+                    pair_offsets[pair_count++] = (uint32_t)(index + 32 + bit);
+                } else {
+                    overflow = 1;
+                }
+                pairs1 &= pairs1 - 1;
+            }
+        }
+    }
+
     for (; index <= pair_positions - 32; index += 32) {
         const __m256i bytes = _mm256_loadu_si256((const __m256i *)(text + index));
         const unsigned nul = (unsigned)_mm256_movemask_epi8(_mm256_cmpeq_epi8(bytes, zeroes));

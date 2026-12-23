@@ -2952,7 +2952,7 @@ Detailed samples and parity results:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-dense-600krows-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-sparse-600krows-20261223.md`
 
-## Two-vector AVX2 fused pair/NUL scan unroll (removed pending fixed-default follow-up)
+## Two-vector AVX2 fused pair/NUL scan unroll (kept for fixed search)
 
 A test-first candidate unrolled the fused fixed pair/NUL AVX2 scanner to
 consume two vectors per loop iteration. The internal characterization expanded
@@ -2973,17 +2973,20 @@ Values are median-of-round medians; negative changes are faster.
 | No-match, confirmation | -6.6% | -8.2% | -14.0% | -2.0% | +1.4% | -2.9% |
 | Sparse | -12.3% | -1.7% | -5.4% | -6.1% | -4.3% | +0.7% |
 | Dense, 50% matches | -4.3% | +24.0% | -2.3% | +9.1% | -2.2% | +1.3% |
+| Dense follow-up, CPUs 8,25,28,29 | -0.9% | -0.2% | -1.6% | -0.8% | +2.3% | -0.2% |
 
 Do not attribute the regex or context movement to this candidate: their paths
 do not call the unrolled helper. Explicit fixed `-j4` improved in every paired
 round, with median gains of 6.4% and 6.6% in the two no-match screens, 12.3% on
 sparse input, and 4.3% on dense input. Default fixed improved 1.6% and 2.0% in
 the no-match screens and 6.1% on sparse input, but its dense median regressed
-9.1%; the three dense round changes were +14.9%, +9.1%, and -8.9%. That
-inconsistent default result does not establish a repeatable gain or a stable
-regression. The C unroll stays removed pending a focused fixed-default dense
-confirmation. The expanded boundary characterization remains because it
-passes on the published scanner and covers useful vector-edge cases.
+9.1% in the first dense screen; the three round changes were +14.9%, +9.1%,
+and -8.9%. The same dense workload was repeated on CPUs 8, 25, 28, and 29.
+Default fixed then improved 0.8% and was faster in all three rounds (-1.5%,
+-1.8%, and -0.8%); explicit `-j4` improved 0.9%. The earlier default loss did
+not reproduce, so the unroll is kept for the fixed-string path. This comparison
+does not establish why the CPU-set follow-up differed. The expanded boundary
+characterization remains and passes on both baseline and candidate.
 
 Detailed samples and parity results:
 
@@ -2991,3 +2994,4 @@ Detailed samples and parity results:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-nomatch-120mb-equal4-run2-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-sparse-120mb-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-dense-120mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-dense-default-check-120mb-20261223.md`
