@@ -4049,9 +4049,13 @@ hotspots only; they are not throughput measurements.
 | Context | output formatting 33.33%; AVX2 byte count 12.12%; AVX2 fixed-and-line count 12.12%; `gs_memcpy`, line marking, and `gs_scan_pair` 9.09% each |
 
 The hyperlink-path sample is unexpected beside the corrected plain-output
-parity check. The profiling script does not itself compare output bytes, so
-verify the profile invocation and configuration before treating that sample as
-a code hotspot. No optimization was selected from this profile alone. Full
-samples:
+parity check. A control profile with `RIPGREP_CONFIG_PATH=/dev/null` still
+recorded 1,683,260 calls (20.83% of the regex samples), so the sample is not
+explained by ripgrep configuration. Source inspection shows the canonical-path
+helper behind hyperlink handling and ignore-parse warnings; it is not a
+confirmed ordinary-search hotspot. Keep it out of optimization decisions until
+the gprof attribution is explained. No optimization was selected from this
+profile alone. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-3d6351f-20261224.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-no-config-20261224.md`
