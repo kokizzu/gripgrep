@@ -4059,3 +4059,31 @@ profile alone. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-3d6351f-20261224.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-no-config-20261224.md`
+
+## Current high-collision comparison (2026-12-24)
+
+The corrected source `3d6351f` was measured on 24 files × 250,000 rows
+(124,999,999 bytes). The generator emitted one final `needle`, disabled
+`target-42`, and emitted the false-prefix `nexxxxxx` on every row except the
+true match (5,999,999 false-prefix rows). Mmap was disabled. Each tool searched
+the same corpus with fixed, regex, and line-numbered `-C 1` modes. One warm-up preceded
+seven warm-cache samples per tool and mode; this run was not CPU-pinned.
+
+Sorted output matched byte-for-byte and exit statuses matched across grip/gg,
+ripgrep 16.0.0, and GNU grep 3.11: fixed and regex each emitted one line, and
+context emitted two lines including its separator; every status was 0. No
+correctness gap appeared in these tested modes.
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep `--threads 4` (MiB/s) | GNU grep (MiB/s) | grip/gg median time vs ripgrep | grip/gg median time vs GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed string | 5,625.0 | 8,728.6 | 1,197.9 | 1.55× slower | 4.70× faster |
+| Regex | 5,121.9 | 7,894.5 | 993.4 | 1.54× slower | 5.16× faster |
+| Context (`-C 1`) | 5,222.5 | 8,133.8 | 955.8 | 1.56× slower | 5.46× faster |
+
+This confirms a remaining 1.54–1.56× median-time gap behind ripgrep on this
+single-hit high-collision workload. It does not establish performance on
+other match densities, file sizes, storage, or CPU placements. GNU grep used
+its default threading. The full report includes all medians, ranges, raw
+samples, tool versions, and exact corpus settings:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-120mb-3d6351f-20261224.md`
