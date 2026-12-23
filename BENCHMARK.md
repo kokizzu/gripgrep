@@ -2951,3 +2951,37 @@ Detailed samples and parity results:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-dense-600krows-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-path-prefix-cache-sparse-600krows-20261223.md`
+
+## Two-vector AVX2 fused pair/NUL scan unroll (rejected)
+
+A test-first candidate unrolled the fused fixed pair/NUL AVX2 scanner to
+consume two vectors per loop iteration. The internal characterization expanded
+pair and NUL positions around 32-, 64-, and 128-byte boundaries; it passed on
+both the published scanner and the candidate. Candidate `make -s test-internals`
+and `make -s format-check` passed. Fixed, regex, and context output and status
+matched the baseline, ripgrep, and GNU grep in every comparison.
+
+Four pinned comparisons used 24 files × 250,000 rows (119 MB), seven warm
+samples per round, three alternating rounds, and CPUs 0, 8, 25, and 28.
+Values are median-of-round medians; negative changes are faster.
+
+| Workload | Fixed `-j4` | Regex `-j4` | Context `-j4` | Fixed default | Regex default | Ignore walk |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No-match, first screen | -6.4% | +7.5% | -0.0% | -1.6% | +5.1% | +1.1% |
+| No-match, confirmation | -6.6% | -8.2% | -14.0% | -2.0% | +1.4% | -2.9% |
+| Sparse | -12.3% | -1.7% | -5.4% | -6.1% | -4.3% | +0.7% |
+| Dense, 50% matches | -4.3% | +24.0% | -2.3% | +9.1% | -2.2% | +1.3% |
+
+The dense regex regression was slower in all three rounds (+20.3%, +31.4%,
+and +14.4%). Despite fixed-search gains on the tested inputs, the severe dense
+regex regression and the 9.1% slower default fixed result make this an
+unacceptable general scanner change. The C unroll was removed. The expanded
+boundary characterization remains because it passes on the published scanner
+and covers useful vector-edge cases.
+
+Detailed samples and parity results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-nomatch-120mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-nomatch-120mb-equal4-run2-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-sparse-120mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-dense-120mb-equal4-20261223.md`
