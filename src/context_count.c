@@ -152,8 +152,13 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                     pair_offsets[pair_count++] = (uint32_t)(index + bit);
                 } else {
                     overflow = 1;
+                    break;
                 }
                 pairs0 &= pairs0 - 1;
+            }
+            if (overflow) {
+                index += 64;
+                goto scan_nul_only;
             }
         }
 
@@ -170,8 +175,13 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                     pair_offsets[pair_count++] = (uint32_t)(index + 32 + bit);
                 } else {
                     overflow = 1;
+                    break;
                 }
                 pairs1 &= pairs1 - 1;
+            }
+            if (overflow) {
+                index += 64;
+                goto scan_nul_only;
             }
         }
     }
@@ -196,8 +206,13 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                     pair_offsets[pair_count++] = (uint32_t)(index + bit);
                 } else {
                     overflow = 1;
+                    break;
                 }
                 pairs &= pairs - 1;
+            }
+            if (overflow) {
+                index += 32;
+                goto scan_nul_only;
             }
         }
     }
@@ -207,7 +222,7 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
             *nul_offset = index;
             return -1;
         }
-        if (index < pair_positions && text[index] == first
+        if (!overflow && index < pair_positions && text[index] == first
             && text[index + distance] == second) {
             if (pair_count < pair_capacity) {
                 pair_offsets[pair_count++] = (uint32_t)index;
@@ -218,6 +233,25 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
     }
     *nul_offset = -1;
     return overflow ? -3 : pair_count;
+
+scan_nul_only:
+    for (; index <= length - 32; index += 32) {
+        const __m256i bytes = _mm256_loadu_si256((const __m256i *)(text + index));
+        const unsigned nul = (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(bytes, zeroes));
+        if (nul) {
+            *nul_offset = index + __builtin_ctz(nul);
+            return -1;
+        }
+    }
+    for (; index < length; index++) {
+        if (text[index] == 0) {
+            *nul_offset = index;
+            return -1;
+        }
+    }
+    *nul_offset = -1;
+    return -3;
 }
 #endif
 

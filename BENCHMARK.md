@@ -2995,3 +2995,37 @@ Detailed samples and parity results:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-sparse-120mb-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-dense-120mb-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-scan-unroll-2x-dense-default-check-120mb-20261223.md`
+
+## Stop fixed pair enumeration after candidate overflow
+
+The fixed pair/NUL scanner previously kept enumerating pair bits after its
+32,768-entry candidate buffer filled. A test-first characterization covers
+overflow on alternating pairs in 128-byte and 4 KiB inputs, with NUL bytes
+after overflow including at byte 4,095. The candidate now stops pair work at
+the first excess candidate and scans the remaining bytes for NUL, preserving
+the existing binary-detection and overflow results. `make -s test-internals`
+and `make -s test-search-chunk-boundary` passed, as did format and diff checks.
+
+The high-collision corpus used `needle` with no true matches and emitted
+`dldldl` on every row; its repeated `dl` pair fills the candidate buffer.
+Three alternating rounds of seven warm samples on CPUs 8, 25, 28, and 29
+compared `211edab` with the candidate on 24 files × 250,000 rows (113 MB).
+Fixed `-j1` improved 5.5% (134.689 to 127.302 ms), faster in all three rounds
+(-7.9%, -4.0%, -5.5%). Automatic fixed improved 2.4%; regex, context, and
+ignore-walk controls changed +1.6%, +0.9%, and +1.4%. A smaller 12 MB screen
+was mixed: automatic fixed improved 6.3%, while explicit `-j4` was 2.0%
+slower. Both comparisons passed byte-for-byte output and status parity across
+grip/gg, ripgrep, and GNU grep.
+
+A dense 12 MB comparison without false-prefix collisions also passed parity.
+Fixed medians did not regress, but the third round and regex/context controls
+moved sharply, so no dense performance gain is attributed. This change is
+kept for the repeatable single-worker high-collision result, not as a general
+throughput claim. grip/gg remains 3.2× slower than ripgrep and 5.7× slower
+than GNU grep on the 113 MB adversarial fixed-search workload.
+
+Detailed samples and parity results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dldldl-12mb-equal4-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dldldl-108mb-equal1-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dense-12mb-equal4-20261223.md`
