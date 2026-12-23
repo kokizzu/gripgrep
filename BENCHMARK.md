@@ -3225,3 +3225,26 @@ baseline, candidate, ripgrep, and GNU grep. Explicit `-j4` fixed search moved
 round-to-round changes do not show a repeatable general win, so the 2 KiB
 candidate was rejected and the 4 KiB probe retained. Full measurements:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-highcollision-113mb-probe2k-vs4k-20261223-run1.md`.
+
+## Current 120 MB no-match throughput
+
+On source `0424f7d`, the same 24-file, 125,000,001-byte no-match corpus was
+searched with fixed, regex, and `-C 1` modes. `gg -j1`, `gg -j4`, automatic
+`gg`, ripgrep, and GNU grep produced identical empty output and the expected
+no-match exit status 1 in all three modes. No correctness gap appeared.
+
+At `-j4`, throughput was 4,740.6 MiB/s for grip/gg, 7,768.2 MiB/s for
+ripgrep, and 4,198.2 MiB/s for GNU grep on fixed search; regex measured
+4,286.6 / 7,314.0 / 4,259.3 MiB/s; context measured 4,529.2 / 7,400.3 /
+2,002.7 MiB/s. Grip/gg therefore took 1.64x ripgrep's fixed median, 1.71x its
+regex median, and 1.63x its context median. It was faster than GNU grep on
+fixed and context, and effectively tied on regex. This is a single-host,
+warm-cache no-match workload, not a general throughput claim. Full ranges and
+samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-throughput-nomatch-120mb-0424f7d-20261223-run1.md`.
+
+The benchmark target took 285.16 seconds because it built default, PCRE2, and
+unversioned Goose binaries before measuring. Its private scratch was removed
+on exit. Subsequent iterations should build `build/gg` once with the existing
+`build-main` target and pass it through `BENCH_BINARY` to avoid repeating the
+unneeded helper builds.
