@@ -3359,3 +3359,43 @@ Default regex, a control unaffected by this fixed-search helper, also moved
 retained. Full samples and parity results:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-unroll4-highcollision-113mb-20261223.md`
+
+## High-collision worker-count screen (2026-12-23)
+
+The current source `3c34cef` was screened on the same 24-file, 6,000,000-line,
+113,000,001-byte mmap corpus described above, with 5,999,999 `dldldl`
+false-prefix rows and one final `needle`. Each worker-count run used one warm-up
+and seven warm-cache samples. Before timing, the benchmark target compared
+sorted output and checked exit statuses across grip/gg, ripgrep, and GNU grep.
+Every run matched byte-for-byte and returned status 0 in fixed, regex, and
+context modes (one fixed line, one regex line, and two context lines).
+
+Measured grip/gg throughput by requested worker count:
+
+| Workers | Fixed (MiB/s) | Regex (MiB/s) | Context (`-C 1`, MiB/s) |
+| ---: | ---: | ---: | ---: |
+| 4 | 4769.8 | 4503.5 | 2440.0 |
+| 8 | 4272.3 | 4055.3 | 3174.1 |
+| 16 | 3007.2 | 2761.7 | 2684.0 |
+| 24 | 2233.7 | 2132.9 | 2104.4 |
+
+In the four-worker run, ripgrep / GNU grep measured 7054.4 / 4505.9 MiB/s
+for fixed search, 7648.7 / 4583.4 MiB/s for regex, and 7347.3 / 2078.1 MiB/s
+for context. Thus `gg -j4` was 32.4% below ripgrep for fixed, 41.1% below for
+regex, and 66.8% below for context; it was 5.9% above GNU grep for fixed,
+1.7% below for regex, and 17.4% above for context. In the eight-worker run,
+context reached 3174.1 MiB/s versus ripgrep's 7330.4 and GNU grep's 2116.8
+MiB/s. This is the fastest context result in the sampled worker counts, but
+these were separate unpinned screens. Treat the apparent context gain over
+four workers as a candidate for a matched-round check, not as grounds to
+change the default. Eight, sixteen, and twenty-four workers all reduced fixed
+and regex throughput versus the four-worker screen.
+
+The plain-text high-collision input showed no correctness gap. The separate
+NUL-bearing mmap context mismatch documented above remains unresolved. Full
+samples, ranges, and per-run reference throughput:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads4-highcollision-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-highcollision-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads16-highcollision-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads24-highcollision-113mb-20261223.md`
