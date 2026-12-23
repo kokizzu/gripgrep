@@ -3645,3 +3645,30 @@ and command status checks:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-highcollision-113mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-highcollision-nomatch-113mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-ordinary-12mb-20261223.md`
+
+## Published-source high-collision rerun (`fd3fec4`)
+
+A fresh screen measured the published `fd3fec4` source against ripgrep 16.0.0
+and GNU grep 3.11 on the same generated, plain-text 113,000,001-byte corpus:
+24 files × 250,000 rows, with 5,999,999 `dldldl` false-prefix rows and one
+exact `needle` on the final row. Mmap was disabled. grip/gg and ripgrep used
+four workers; GNU grep used its default. One warmup preceded seven timed runs.
+
+Before timing, output matched byte-for-byte and all three tools returned status
+0: one fixed line, one regex line, and two context lines. Median throughput:
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep `--threads 4` (MiB/s) | GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Fixed | 4609.6 | 5089.0 | 3529.1 |
+| Regex | 3713.8 | 5587.5 | 3628.9 |
+| Context (`-C 1`) | 3969.1 | 5009.5 | 1944.1 |
+
+In this screen, grip/gg was 9.4%/33.5%/20.8% slower than ripgrep for
+fixed/regex/context and 30.6%/2.3%/104.2% faster than GNU grep. A separate
+Goose benchmark was compiling multiple C files during setup and overlapped the
+sample window. Treat this unpinned result as provisional; the sample ranges
+show the run-to-run spread. This plain-text, no-mmap input exposed no output or
+status gap. The existing late-NUL mmap-context mismatch remains unresolved and
+was not exercised here. Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-fd3fec4-20261223.md`
