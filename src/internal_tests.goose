@@ -4040,6 +4040,36 @@ fn test_mmap_simple_search_fast_path() {
     record_line_test(ID);
 }
 
+fn test_regex_candidate_prefix_skip() {
+    const ID = "search::regex_candidate_prefix_skip";
+    var options = SearchOptions { .. };
+    let chunk = "first\nsecond\nneedle\npartial";
+    let candidate = find(chunk, "needle");
+    let line_start, skipped_lines = regex_candidate_prefix_line_start_and_count(
+        chunk, 0, candidate, options,
+    );
+    if line_start != 13 || skipped_lines != 2 {
+        fail_line_test(ID, "late regex candidate did not count its complete-line prefix");
+    }
+    let second_start, second_skipped = regex_candidate_prefix_line_start_and_count(
+        chunk, 6, candidate, options,
+    );
+    if second_start != 13 || second_skipped != 1 {
+        fail_line_test(ID, "regex candidate prefix did not honor a resumed chunk offset");
+    }
+    let first_start, first_skipped = regex_candidate_prefix_line_start_and_count(
+        chunk, 0, find(chunk, "first"), options,
+    );
+    if first_start != 0 || first_skipped != 0 {
+        fail_line_test(ID, "candidate at chunk start changed the prefix counters");
+    }
+    if regex_candidate_complete_prefix_end(chunk, 0, options) != 20
+        || regex_candidate_complete_prefix_end(chunk, 20, options) != 20 {
+        fail_line_test(ID, "unmatched regex tail did not preserve its partial record");
+    }
+    record_line_test(ID);
+}
+
 fn test_search_chunk_size_selection() {
     const ID = "search::chunk_size_selection";
     let saved_line_buffered = stdout_line_buffered;
@@ -4519,6 +4549,7 @@ fn main() {
     test_fused_fixed_pair_line_count();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
+    test_regex_candidate_prefix_skip();
     test_search_chunk_size_selection();
     test_fused_pair_nul_unroll_boundaries();
     test_wordwise_byte_count();

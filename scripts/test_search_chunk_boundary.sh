@@ -753,6 +753,20 @@ rg --crlf --no-heading --line-number -- 'a\s|x' "$crlf_fixture" \
     > "$TASK_TMP/gg-regex-crlf.out"
 diff -u "$TASK_TMP/rg-regex-crlf.out" "$TASK_TMP/gg-regex-crlf.out"
 
+# A sparse regex hit after many complete unmatched records must preserve its
+# line number and byte offset when the fast path skips the unmatched prefix.
+sparse_regex_prefix="$TASK_TMP/regex-sparse-prefix.txt"
+awk 'BEGIN { for (i = 0; i < 250000; i++) print "unmatched"; print "needle" }' \
+    > "$sparse_regex_prefix"
+rg --no-heading --no-filename --line-number --byte-offset -- \
+    'needle|target-[0-9]{2}' "$sparse_regex_prefix" > "$TASK_TMP/rg-regex-sparse-prefix.out"
+"$binary" --no-heading --no-filename --line-number --byte-offset -- \
+    'needle|target-[0-9]{2}' "$sparse_regex_prefix" > "$TASK_TMP/gg-regex-sparse-prefix.out"
+diff -u "$TASK_TMP/rg-regex-sparse-prefix.out" "$TASK_TMP/gg-regex-sparse-prefix.out"
+"$binary" --line-buffered --no-heading --no-filename --line-number --byte-offset -- \
+    'needle|target-[0-9]{2}' "$sparse_regex_prefix" > "$TASK_TMP/gg-regex-sparse-prefix-buffered.out"
+diff -u "$TASK_TMP/gg-regex-sparse-prefix.out" "$TASK_TMP/gg-regex-sparse-prefix-buffered.out"
+
 # Characterize the first-read path for files with BOM-based encodings. The
 # searcher must decode the first chunk exactly once and preserve byte offsets.
 utf8_bom="$TASK_TMP/utf8-bom.txt"

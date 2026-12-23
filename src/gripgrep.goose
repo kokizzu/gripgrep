@@ -12665,6 +12665,29 @@ fn next_regex_chunk_candidate(
     return start + relative_start, start + relative_end;
 }
 
+fn regex_candidate_prefix_line_start_and_count(
+    chunk: const u8[:], start: i64, candidate: i64, options: const SearchOptions&,
+) -> i64, i64 {
+    if start < 0 || candidate < start || candidate >= chunk.len { return -1, 0; }
+    let terminator = record_terminator(options);
+    var line_start = candidate;
+    while line_start > start && chunk[line_start - 1] != terminator { line_start--; }
+    let skipped_lines = count_byte_wordwise(chunk[start..line_start], terminator);
+    return line_start, skipped_lines;
+}
+
+fn regex_candidate_complete_prefix_end(
+    chunk: const u8[:], start: i64, options: const SearchOptions&,
+) -> i64 {
+    let terminator = record_terminator(options);
+    var scan = chunk.len;
+    while scan > start {
+        scan--;
+        if chunk[scan] == terminator { return scan + 1; }
+    }
+    return start;
+}
+
 fn process_regex_candidate_chunk(
     path:         const u8[:], show_filename: bool, chunk: const u8[:],
     line:         u8[>..]&, next_line: i64&, next_offset: i64&,
@@ -12679,6 +12702,30 @@ fn process_regex_candidate_chunk(
         regex_candidate, regex_candidate_end = next_regex_chunk_candidate(expression, chunk, 0);
     }
     while start < chunk.len {
+        if line.len == 0 {
+            if regex_candidate < 0 {
+                let complete_prefix_end = regex_candidate_complete_prefix_end(
+                    chunk, start, options,
+                );
+                next_line += count_byte_wordwise(
+                    chunk[start..complete_prefix_end], record_terminator(options),
+                );
+                next_offset += complete_prefix_end - start;
+                if complete_prefix_end < chunk.len { line.append(chunk[complete_prefix_end..]); }
+                return;
+            }
+            if regex_candidate >= start {
+                let candidate_line_start, skipped_lines =
+                    regex_candidate_prefix_line_start_and_count(
+                        chunk, start, regex_candidate, options,
+                    );
+                if candidate_line_start > start {
+                    next_line += skipped_lines;
+                    next_offset += candidate_line_start - start;
+                    start = candidate_line_start;
+                }
+            }
+        }
         let relative_newline = find_record_terminator(chunk, start, options);
         if relative_newline < 0 {
             line.append(chunk[start..]);

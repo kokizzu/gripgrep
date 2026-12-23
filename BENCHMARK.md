@@ -3886,3 +3886,43 @@ The target took 11.32s and reused the current `build/gg`. The report filename
 below contains `pinned` in error; the run itself was unpinned:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pinned-near-prefix-125mb-threads8-33086d9-20261224.md`
+
+## Regex unmatched-prefix chunk skip (2026-12-24)
+
+When the default-regex chunk scan finds a match far into a chunk, grip/gg can
+count complete unmatched records in the prefix in bulk and resume at the
+matching record. When there is no candidate in a chunk, it bulk-counts complete
+records and retains only the trailing partial record. This change is limited to
+the existing simple default-regex path.
+
+The characterization test uses 250,000 unmatched rows followed by one regex
+match and checks line number and byte offset against ripgrep, then checks
+line-buffered output against grip/gg's normal output. `make -s test-internals`,
+`make -s test-search-chunk-boundary`, and `make -s format-check` passed; the
+paired benchmark also checked sorted output and exit status against the
+baseline, ripgrep, and GNU grep.
+
+On the 125 MB near-prefix corpus pinned to CPUs 0–7, three paired rounds of
+seven warm-cache samples measured the candidate against `6107be1`. Fixed,
+regex, and context output and status matched across all tools. By the median of
+round medians, explicit `-j4` changed fixed by -1.4%, regex by -5.2%, and
+context by -2.8%. Default regex changed +1.7%, so this is a narrow sparse-regex
+result and not evidence of an overall throughput improvement.
+
+A pinned 11.4 MB control with a match on every other row also passed output and
+status parity. Across three paired rounds, explicit `-j4` changed fixed by
+-6.2%, regex by -1.2%, and context by -0.7%. Default fixed changed -4.9% and
+default regex changed +3.1%. The ranges and control movement are wide enough
+that the dense test does not establish a repeatable change. Keep the candidate
+for the measured sparse-regex workload; make no default-thread or general
+performance claim from these screens.
+
+Full reports and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-sparse-prefix-skip-125mb-6107be1-20261224.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-sparse-prefix-skip-dense-12mb-6107be1-20261224.md`
+
+The dense paired run waited 352.54s for the exclusive benchmark slot and ran
+for 157.79s. Its exact scratch directory `/tmp/gripgrep-bench-compare.M2B4Kl`
+was removed by the benchmark target. Both full reports are retained under
+`/home/kyz/.local/state/codex/benchmarks/` as requested evidence.
