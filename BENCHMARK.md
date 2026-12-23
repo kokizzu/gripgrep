@@ -3693,3 +3693,32 @@ The current `build/gg-gprof` and `build/gprof-src` are ignored, reusable profile
 artifacts and will be rebuilt when their source becomes newer. Full profile:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-fd3fec4-nomatch-120mb-20261224.md`
+
+## Idle-host high-collision rerun (`df952e2`, 2026-12-24)
+
+Repeated the 113,000,001-byte high-collision screen after the earlier
+`fd3fec4` run overlapped an unrelated Goose compile. The existing `build/gg`
+was reused; `df952e2` changes only benchmark documentation relative to the
+binary's `fd3fec4` code. No competing process was active at launch. The same
+24-file corpus contained 250,000 rows per file, 5,999,999 `dldldl`
+false-prefix rows, and one final `needle`. Mmap was disabled. grip/gg and
+ripgrep used four workers; GNU grep used its default. One warmup preceded
+seven measured runs per tool and mode.
+
+Sorted output matched byte-for-byte across all three tools before timing, and
+all exit statuses were 0: one fixed line, one regex line, and two context
+lines. Median throughput:
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep `--threads 4` (MiB/s) | GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Fixed | 4722.7 | 5657.3 | 3812.9 |
+| Regex | 4204.7 | 6040.6 | 4129.3 |
+| Context (`-C 1`) | 4492.7 | 5197.2 | 1886.0 |
+
+grip/gg had lower throughput than ripgrep in all three modes; it exceeded GNU
+grep in fixed and context modes and was close to parity in regex mode. This
+plain-text, no-mmap corpus exposed no output or exit-status gap. The separate
+late-NUL mmap-context mismatch remains unresolved and was not exercised. The
+benchmark target took 9.51s. Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-df952e2-20261224.md`
