@@ -3153,3 +3153,13 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-sparse-12mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-highcollision-113mb-20261223.md` (initial 64 KiB probe)
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-dense-12mb-20261223.md` (initial 64 KiB probe)
+
+A 2 KiB density probe was compared with the committed 4 KiB probe on the same
+113 MB final-row high-collision corpus. Three pinned rounds of seven samples
+preserved fixed, regex, and context output and exit-status parity across the
+baseline, candidate, ripgrep, and GNU grep. Explicit `-j4` fixed search moved
+3.0% faster, while default fixed was 1.4% slower, regex was 0.2% slower at
+`-j4` and 3.4% slower by default, and context was 1.7% slower. The mixed
+round-to-round changes do not show a repeatable general win, so the 2 KiB
+candidate was rejected and the 4 KiB probe retained. Full measurements:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-highcollision-113mb-probe2k-vs4k-20261223-run1.md`.
