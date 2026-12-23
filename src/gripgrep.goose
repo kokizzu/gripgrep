@@ -5417,6 +5417,26 @@ fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i6
     return -1;
 }
 
+fn fixed_find_with_pair(
+    text:        const u8[:], from: i64, options: const SearchOptions&,
+    first_index: i64, second_index: i64,
+) -> i64 {
+    if options.IgnoreCase || first_index == options.FixedPairFirstIndex
+        && second_index == options.FixedPairSecondIndex {
+        return fixed_find(text, from, options);
+    }
+    let pattern = options.Pattern;
+    let first_skip = options.SkipTable[pattern[0]];
+    let tail_skip = options.SkipTable[pattern[pattern.len - 1]];
+    if !fixed_find_should_use_first_byte_scan(pattern, false, first_skip, tail_skip) {
+        return fixed_find(text, from, options);
+    }
+    let first_byte_set = byte_set(pattern[first_index..first_index + 1]);
+    let second_byte_set = byte_set(pattern[second_index..second_index + 1]);
+    return fixed_find_case_sensitive(text, from, pattern, first_byte_set,
+        second_byte_set, first_index, second_index);
+}
+
 fn fixed_matches(text: const u8[:], options: const SearchOptions&) -> bool {
     return fixed_find(text, 0, options) >= 0;
 }
@@ -12954,6 +12974,51 @@ fn fixed_pair_overflow_fallback_indices(
     return false;
 }
 
+fn fixed_pair_overflow_probe_fallback_indices(
+    chunk:                const u8[:], options: const SearchOptions&,
+    fallback_first_index: i64&, fallback_second_index: i64&,
+) -> bool {
+    fallback_first_index = -1;
+    fallback_second_index = -1;
+    if !options.FixedStrings || options.IgnoreCase || options.Pattern.len < 2
+        || chunk.len < 128
+        || !fixed_pair_overflow_fallback_indices(options.Pattern,
+            options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+            fallback_first_index, fallback_second_index) {
+            return false;
+        }
+    let probe_length = min(chunk.len, FIXED_PAIR_OVERFLOW_PROBE_BYTES);
+    var probe_offsets: u32[FIXED_PAIR_OVERFLOW_PROBE_CAPACITY] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_CAPACITY];
+    var primary_nul_offset = -1;
+    let primary_count = gripgrep_scan_pair_and_nul_all(
+        chunk[0], probe_length,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], probe_offsets[0],
+        probe_offsets.len, primary_nul_offset,
+    );
+    if primary_count != FUSED_SCAN_OVERFLOW || primary_nul_offset >= 0 {
+        fallback_first_index = -1;
+        fallback_second_index = -1;
+        return false;
+    }
+    var fallback_nul_offset = -1;
+    let fallback_count = gripgrep_scan_pair_and_nul_all(
+        chunk[0], probe_length,
+        options.Pattern[fallback_first_index],
+        fallback_second_index - fallback_first_index,
+        options.Pattern[fallback_second_index], probe_offsets[0],
+        probe_offsets.len, fallback_nul_offset,
+    );
+    if fallback_count < 0 || fallback_nul_offset >= 0 {
+        fallback_first_index = -1;
+        fallback_second_index = -1;
+        return false;
+    }
+    return true;
+}
+
 fn fixed_pair_overflow_normalized_offset(
     pair_offset: i64, pair_first_index: i64, primary_first_index: i64,
 ) -> i64 {
@@ -13234,6 +13299,7 @@ fn process_sparse_context_candidate_chunk(
     file_matches:                            i64&, state: SearchState&, context: ContextState&,
     final_input_chunk:                       bool, output: u8[>..]&, initial_fixed_candidate: i64,
     initial_fixed_candidate_preceding_lines: i64,
+    fixed_pair_first_index:                  i64, fixed_pair_second_index: i64,
 ) {
     var start = 0;
     if line.len > 0 {
@@ -13265,11 +13331,13 @@ fn process_sparse_context_candidate_chunk(
                 candidate = initial_fixed_candidate;
                 if candidate + options.Pattern.len > chunk.len
                     || chunk[candidate..candidate + options.Pattern.len] != options.Pattern {
-                    candidate = fixed_find(chunk, candidate + 1, options);
+                    candidate = fixed_find_with_pair(chunk, candidate + 1, options,
+                        fixed_pair_first_index, fixed_pair_second_index);
                     candidate_preceding_lines = -1;
                 }
             } else {
-                candidate = fixed_find(chunk, start, options);
+                candidate = fixed_find_with_pair(chunk, start, options,
+                    fixed_pair_first_index, fixed_pair_second_index);
                 candidate_preceding_lines = -1;
             }
         } else {
@@ -13337,7 +13405,8 @@ fn process_sparse_context_candidate_chunk(
             options, expression, match_start, file_matches, state, context, output);
         if candidate_matched_line {
             if options.FixedStrings {
-                candidate = fixed_find(chunk, terminator + 1, options);
+                candidate = fixed_find_with_pair(chunk, terminator + 1, options,
+                    fixed_pair_first_index, fixed_pair_second_index);
                 candidate_preceding_lines = -1;
             } else {
                 candidate, candidate_end = next_regex_chunk_candidate(
@@ -13365,6 +13434,7 @@ fn process_chunk_with_fixed_hint(
     final_input_chunk:               bool, output: u8[>..]&, fixed_candidate_hint: i64,
     fixed_candidate_offsets:         const u32[:], fixed_candidate_count: i64,
     fixed_candidate_preceding_lines: i64,
+    fixed_pair_first_index:          i64, fixed_pair_second_index: i64,
 ) {
     if sparse_candidate_scan_enabled(options) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
@@ -13376,7 +13446,8 @@ fn process_chunk_with_fixed_hint(
         process_sparse_context_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context,
             final_input_chunk, output, fixed_candidate_hint,
-            fixed_candidate_preceding_lines);
+            fixed_candidate_preceding_lines, fixed_pair_first_index,
+            fixed_pair_second_index);
         return;
     }
     if options.RegexChunkCandidateScan {
@@ -13481,7 +13552,8 @@ fn process_chunk(
 ) {
     process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
         options, expression, file_matches, state, context, final_input_chunk, output,
-        FIXED_SCAN_NO_HINT, [], -1, -1);
+        FIXED_SCAN_NO_HINT, [], -1, -1,
+        options.FixedPairFirstIndex, options.FixedPairSecondIndex);
 }
 
 fn count_binary_chunk(
@@ -14547,10 +14619,23 @@ fn search_file(
         var fixed_candidate_hint = FIXED_SCAN_NO_HINT;
         var fixed_candidate_count = -1;
         var fixed_candidate_preceding_lines = -1;
+        var fixed_pair_first_index = options.FixedPairFirstIndex;
+        var fixed_pair_second_index = options.FixedPairSecondIndex;
+        var fixed_pair_probe_fallback_selected = false;
         let fuse_fixed_binary_scan = fused_fixed_binary_scan_enabled(
             options, binary_check_required, chunk.len,
         );
         if fuse_fixed_binary_scan {
+            if binary_check_required {
+                var fallback_first_index = -1;
+                var fallback_second_index = -1;
+                if fixed_pair_overflow_probe_fallback_indices(chunk, options,
+                    fallback_first_index, fallback_second_index) {
+                    fixed_pair_first_index = fallback_first_index;
+                    fixed_pair_second_index = fallback_second_index;
+                    fixed_pair_probe_fallback_selected = true;
+                }
+            }
             var fused_nul_offset = -1;
             if !context_enabled(options) {
                 if fixed_candidate_offsets.len == 0 {
@@ -14558,9 +14643,9 @@ fn search_file(
                 }
                 let all_candidates = gripgrep_scan_pair_and_nul_all(
                     chunk[0], chunk.len,
-                    options.Pattern[options.FixedPairFirstIndex],
-                    options.FixedPairSecondIndex - options.FixedPairFirstIndex,
-                    options.Pattern[options.FixedPairSecondIndex], fixed_candidate_offsets[0],
+                    options.Pattern[fixed_pair_first_index],
+                    fixed_pair_second_index - fixed_pair_first_index,
+                    options.Pattern[fixed_pair_second_index], fixed_candidate_offsets[0],
                     fixed_candidate_offsets.len, fused_nul_offset,
                 );
                 if all_candidates == FUSED_SCAN_UNAVAILABLE {
@@ -14569,9 +14654,9 @@ fn search_file(
                     relative_nul = fused_nul_offset;
                     let first_primary_pair_offset = fixed_candidate_offsets[0] as i64;
                     fixed_candidate_hint = fixed_candidate_hint_from_pair(
-                        first_primary_pair_offset, options.FixedPairFirstIndex,
+                        first_primary_pair_offset, fixed_pair_first_index,
                     );
-                    if relative_nul < 0 {
+                    if relative_nul < 0 && !fixed_pair_probe_fallback_selected {
                         var fallback_first_index = -1;
                         var fallback_second_index = -1;
                         if fixed_pair_overflow_fallback_indices(options.Pattern,
@@ -14625,7 +14710,21 @@ fn search_file(
                     if binary_check_required { relative_nul = fused_nul_offset; }
                 } else {
                     relative_nul = fused_nul_offset;
-                    fixed_candidate_count = all_candidates;
+                    if fixed_pair_probe_fallback_selected {
+                        var normalized_count = 0;
+                        for candidate_index in all_candidates {
+                            let normalized_offset = fixed_pair_overflow_normalized_offset(
+                                fixed_candidate_offsets[candidate_index], fixed_pair_first_index,
+                                options.FixedPairFirstIndex,
+                            );
+                            if normalized_offset < 0 { continue; }
+                            fixed_candidate_offsets[normalized_count] = normalized_offset as u32;
+                            normalized_count += 1;
+                        }
+                        fixed_candidate_count = normalized_count;
+                    } else {
+                        fixed_candidate_count = all_candidates;
+                    }
                 }
             } else {
                 var search_from = 0;
@@ -14637,7 +14736,7 @@ fn search_file(
                 }
                 let fixed_candidate = gripgrep_scan_fixed_and_line_count(
                     chunk[0], chunk.len, options.Pattern[0], options.Pattern.len,
-                    options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+                    fixed_pair_first_index, fixed_pair_second_index,
                     search_from, fixed_candidate_preceding_lines, fused_nul_offset,
                 );
                 if fixed_candidate == FUSED_SCAN_UNAVAILABLE {
@@ -14700,7 +14799,8 @@ fn search_file(
         process_chunk_with_fixed_hint(path, show_filename, chunk, line, next_line, next_offset,
             options, expression, file_matches, state, context, final_input_chunk, output,
             fixed_candidate_hint, fixed_candidate_offsets, fixed_candidate_count,
-            fixed_candidate_preceding_lines);
+            fixed_candidate_preceding_lines, fixed_pair_first_index,
+            fixed_pair_second_index);
         if context.Stopped || (max_count_reached(options, file_matches)
             && (options.AfterContext <= 0 || next_line > context.AfterUntil)) { break; }
     }

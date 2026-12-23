@@ -505,6 +505,43 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": did not choose a distinct fallback pair\n"));
         exit(1);
     }
+    var collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    for index in collision_probe.len {
+        collision_probe[index] = "dldldl"[index % 6];
+    }
+    var probe_fallback_first = -1;
+    var probe_fallback_second = -1;
+    if !fixed_pair_overflow_probe_fallback_indices(collision_probe, options,
+        probe_fallback_first, probe_fallback_second)
+        || probe_fallback_first != 0 || probe_fallback_second != 1 {
+        print(str("FIXEDTEST ", ID, ": dense primary pair did not select the sparse alternate\n"));
+        exit(1);
+    }
+    var ordinary_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    for index in ordinary_probe.len { ordinary_probe[index] = 'x'; }
+    if fixed_pair_overflow_probe_fallback_indices(ordinary_probe, options,
+        probe_fallback_first, probe_fallback_second) {
+        print(str("FIXEDTEST ", ID, ": ordinary input unnecessarily selected an alternate pair\n"));
+        exit(1);
+    }
+    var dense_alternate_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    for index in dense_alternate_probe.len {
+        dense_alternate_probe[index] = "nedl"[index % 4];
+    }
+    if fixed_pair_overflow_probe_fallback_indices(dense_alternate_probe, options,
+        probe_fallback_first, probe_fallback_second) {
+        print(str("FIXEDTEST ", ID, ": dense alternate pair was selected\n"));
+        exit(1);
+    }
+    collision_probe[128] = 0;
+    if fixed_pair_overflow_probe_fallback_indices(collision_probe, options,
+        probe_fallback_first, probe_fallback_second) {
+        print(str("FIXEDTEST ", ID, ": binary probe selected an alternate pair\n"));
+        exit(1);
+    }
     var no_fallback_first = -1;
     var no_fallback_second = -1;
     if fixed_pair_overflow_fallback_indices("aaaaab", 4, 5,

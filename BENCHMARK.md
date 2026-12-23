@@ -3598,3 +3598,50 @@ This one unpinned screen is a current cross-tool measurement, not a broad
 workload or repeatability claim. Full ranges and samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-0eac73e-20261223.md`
+
+## Fixed-pair overflow preflight
+
+The fixed scanner now probes up to the first 4 KiB when binary checking is
+active. It selects the existing alternate byte pair when the primary pair
+overflows its 16-candidate probe and the alternate pair remains sparse with no
+NUL in the probe. Sparse context searches keep that selected pair for later
+matches. The no-context path normalizes alternate-pair offsets before handing
+them to the existing candidate processor.
+
+The high-collision run used 24 files × 250,000 rows (113,000,001 bytes), with
+5,999,999 `dldldl` false-prefix rows and one exact match at the end. Mmap was
+disabled; Goose and ripgrep used four workers; runs were pinned to CPUs 8–15.
+Three alternating source-comparison rounds used seven warm-cache samples per
+tool and mode. Outputs matched byte-for-byte and all tools returned status 0
+(one fixed line, one regex line, two context lines).
+
+| Mode (`-j4`) | Baseline median (ms) | Candidate (ms) | Change | Candidate MiB/s | ripgrep MiB/s | GNU grep MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 26.734 | 24.801 | -7.2% | 4296.3 | 5443.8 | 3810.9 |
+| Regex | 28.738 | 28.579 | -0.6% | 3768.7 | 5954.2 | 3721.3 |
+| Context (`-C 1`) | 41.053 | 25.628 | -37.6% | 4219.7 | 5663.8 | 2003.3 |
+
+On this single cross-tool screen, grip/gg was 21.1%/36.7%/25.5% slower than
+ripgrep for fixed/regex/context, and 12.7%/1.3%/110.6% faster than GNU grep.
+The paired context result improved in every round. The NUL-bearing mmap context
+gap recorded earlier remains unresolved; this plain-text, no-mmap run does not
+exercise it.
+
+Controls used the same high-collision corpus with no exact match, then a
+11,990,487-byte ordinary corpus with recurring matches and no synthetic
+collisions. The no-match run had empty, byte-identical output and status 1 for
+all tools in all modes. Its candidate-vs-baseline median changes were +0.5%
+fixed, +12.4% regex, and -33.5% context. The regex timing varied between rounds
+and does not isolate the fixed scanner change. The ordinary control had
+byte-identical output, status 0, and 5,940 fixed, 8,307 regex, and 23,759
+context lines; paired median changes were +2.4% fixed, -2.6% regex, and -1.6%
+context. Default fixed changed +3.0% on this small input. No repeatable
+ordinary-input regression appeared in these controls.
+
+Focused internal tests, chunk-boundary parity, format-check, and the full
+`make test` suite passed. Full sample ranges, per-round timings, throughput,
+and command status checks:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-highcollision-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-highcollision-nomatch-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-pair-preflight-ordinary-12mb-20261223.md`
