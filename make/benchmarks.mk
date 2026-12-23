@@ -34,8 +34,10 @@ PROFILE_FILES ?= 24
 PROFILE_ROWS_PER_FILE ?= 25000
 PROFILE_NEEDLE_EVERY ?= 101
 PROFILE_TARGET_EVERY ?= 251
+PROFILE_NEAR_PREFIX_EVERY ?= 0
+PROFILE_NEAR_PREFIX_TEXT ?= nexxxxxx
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-benchmark-density clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -43,7 +45,12 @@ profile-search-cpu:
 	@GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" GRIPGREP_PROFILE_FILES="$(PROFILE_FILES)" \
 		GRIPGREP_PROFILE_ROWS_PER_FILE="$(PROFILE_ROWS_PER_FILE)" \
 		GRIPGREP_PROFILE_NEEDLE_EVERY="$(PROFILE_NEEDLE_EVERY)" \
-		GRIPGREP_PROFILE_TARGET_EVERY="$(PROFILE_TARGET_EVERY)" bash scripts/profile_search_cpu.sh
+		GRIPGREP_PROFILE_TARGET_EVERY="$(PROFILE_TARGET_EVERY)" \
+		GRIPGREP_PROFILE_NEAR_PREFIX_EVERY="$(PROFILE_NEAR_PREFIX_EVERY)" \
+		GRIPGREP_PROFILE_NEAR_PREFIX_TEXT="$(PROFILE_NEAR_PREFIX_TEXT)" bash scripts/profile_search_cpu.sh
+
+test-profile-search-corpus:
+	@bash scripts/test_profile_search_corpus.sh
 
 benchmark: OUT = $(UPSTREAM_TEST_BINARY)
 benchmark: $(if $(BENCH_BINARY),,build-main)
