@@ -3830,3 +3830,13 @@ PCRE2 variants even though this screen only measured the default engine. The
 exact scratch `/tmp/gripgrep-bench.PYvZXi` was removed by the target. Reuse a
 current main binary for future default-engine screens to avoid those unused
 builds.
+
+The default `benchmark` target now depends on `build-main` and passes that
+binary to the runner; an explicit `BENCH_BINARY` still selects a caller's
+binary. Re-running this same 125 MB workload after the change reused the
+current `build/gg`, built no PCRE2 variants, and again verified all three
+outputs and statuses. The scheduled target took 11.72s. This recheck confirms
+the benchmark workflow and is not an interleaved performance comparison; full
+samples are in:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-main-only-build-near-prefix-125mb-21ea0a8-20261224.md`
