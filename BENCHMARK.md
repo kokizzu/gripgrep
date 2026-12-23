@@ -3051,3 +3051,43 @@ versus 2,646.1 MiB/s for ripgrep and 5,292.9 MiB/s for GNU grep. Full samples
 and the output/status-checked report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-cap16384-108mb-equal1-20261223.md`
+
+## Current high-collision fixed search
+
+On published source `ee17ff5`, the 24-file / 113 MB corpus placed the
+`dldldl` false prefix on 5,999,999 rows and one true `needle` on the final
+row. Fixed, regex, and `-C 1` output and exit status matched ripgrep and GNU
+grep; the match after repeated candidate overflow was preserved. Single-worker
+fixed search measured 130.033–139.596 ms (772–829 MiB/s), versus 41.901 ms
+(2,571.9 MiB/s) for ripgrep and 24.891 ms (4,329.5 MiB/s) for GNU grep.
+Automatic four-worker fixed search measured 45.749 ms (2,355.6 MiB/s). No
+correctness gap appeared in these tested modes; this remains a focused
+high-collision workload, not a general throughput comparison.
+
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-20261223.md`.
+
+## Alternate fixed pair after candidate overflow (rejected)
+
+A test-first experiment selected a different byte pair from the fixed literal
+only after the primary pair candidate buffer overflowed. The selector and
+search helper tests passed, and the 113 MB final-row workload above matched
+the reference output and status. In that candidate build, single-worker fixed
+search improved from 126.200 ms to 35.291 ms (-72.0%); the candidate measured
+3,053.6 MiB/s versus 2,981.5 MiB/s for ripgrep and 5,074.0 MiB/s for GNU grep.
+Its default fixed median improved 50.1%.
+
+The boolean-dispatch candidate's 12 MB sparse fixed screen was effectively
+flat (-1.7% at `-j4`, -0.5% default). Dense output parity passed, but fixed
+`-j4` medians regressed 3.0% and 4.5% in two screens; after moving dispatch to
+the existing hint field, the dense screen still regressed 1.5% at `-j4` and
+1.9% by default. The optimization was removed because the small dense loss
+repeated. The candidate's hint-based version did not receive another sparse
+run after the dense gate failed.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-highcollision-113mb-final-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-sparse-12mb-verify2-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify2-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify3-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify4-20261223.md`
