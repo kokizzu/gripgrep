@@ -3926,3 +3926,35 @@ The dense paired run waited 352.54s for the exclusive benchmark slot and ran
 for 157.79s. Its exact scratch directory `/tmp/gripgrep-bench-compare.M2B4Kl`
 was removed by the benchmark target. Both full reports are retained under
 `/home/kyz/.local/state/codex/benchmarks/` as requested evidence.
+
+## Goose SIMD byte-count trial (2026-12-24)
+
+A test-first trial replaced the `gripgrep_count_byte_avx2` call for inputs at
+least 128 bytes with a plain counting loop in a Goose `simd fn`. Exhaustive
+byte-value, offset, trailing-slice, and dense-byte checks passed in
+`make -s test-internals` (97.00s). In all three rounds, both baseline and
+candidate fixed, regex, and context runs passed byte-for-byte output and exit
+status checks against ripgrep and GNU grep.
+
+The pinned source comparison used baseline `4fd1f72`, CPUs 0–7, and three
+alternating rounds of seven warm-cache samples. The generated corpus had 24
+files × 25,000 rows (600,000 rows, 11,990,487 bytes), with 84,528 false
+`nexxxxxx` prefixes. The report filename includes `125mb` by mistake; this
+particular run used the benchmark target's 25,000-row default and measured
+about 11.4 MiB, not 125 MB.
+
+Median-of-round-median times in ms (baseline → candidate) changed by +5.5%
+fixed `-j4` (14.155 → 14.928), +3.2% regex `-j4` (15.748 → 16.249), and +23.4%
+context `-j4` (14.535 → 17.930). Default fixed changed +7.9%; default regex
+changed -3.4%, with its three rounds split between two slower results and one
+faster result. The 5,000-file ignore-walk control changed +4.2%. On this
+workload the candidate's `-j4` median was also 1.85×/2.05×/2.22× ripgrep's and
+4.16×/4.41×/4.74× GNU grep's for fixed/regex/context. The repeated context
+regression and lack of a consistent overall gain reject this implementation
+for this workload. The AVX2 helper remains in use; no C helper was removed.
+
+The comparison took 210.03s after waiting 94.12s for the exclusive benchmark
+slot. Its exact scratch `/tmp/gripgrep-bench-compare.LscwjB` was removed by
+the target. Full samples and raw round comparisons:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-byte-count-simd-125mb-4fd1f72-20261224.md`
