@@ -12590,6 +12590,10 @@ fn process_plain_context_line(
         context.AfterUntil = max(context.AfterUntil, saturating_context_add(line_number, options.AfterContext));
         context.PrintedAny = true;
     } else if line_number <= context.AfterUntil && line_number > context.LastPrinted {
+        if stop_for_mmap_binary_match(path, show_filename, raw_line, line_number,
+            absolute_offset, options, expression, state, context, output) {
+            return;
+        }
         separate_context_group(context, line_number, options, output);
         if matched_before_limit {
             print_plain_search_line(path, show_filename, line_number, absolute_offset, raw_line,

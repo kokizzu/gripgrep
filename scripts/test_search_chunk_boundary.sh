@@ -153,6 +153,37 @@ for engine in fixed regex; do
     fi
 done
 
+# A NUL-bearing after-context line must stop mmap output before printing that
+# line or a later match. Repeated false pair candidates exercise overflow.
+mmap_context_nul_fixture="$TASK_TMP/mmap-context-nul.txt"
+awk 'BEGIN {
+    for (i = 0; i < 40000; i++) print "dldldl"
+    print "needle-before"
+    printf "binary\000context\n"
+    print "needle-after"
+}' > "$mmap_context_nul_fixture"
+if rg --mmap --no-heading --before-context=1 --after-context=1 -F -- needle \
+    "$mmap_context_nul_fixture" > "$TASK_TMP/rg-mmap-context-nul.out"; then
+    rg_mmap_context_nul_status=0
+else
+    rg_mmap_context_nul_status=$?
+fi
+if "$binary" --mmap --no-heading --before-context=1 --after-context=1 -F -- needle \
+    "$mmap_context_nul_fixture" > "$TASK_TMP/gg-mmap-context-nul.out"; then
+    gg_mmap_context_nul_status=0
+else
+    gg_mmap_context_nul_status=$?
+fi
+[[ "$gg_mmap_context_nul_status" -eq "$rg_mmap_context_nul_status" ]] || {
+    printf 'mmap context NUL status mismatch: rg=%s gg=%s\n' \
+        "$rg_mmap_context_nul_status" "$gg_mmap_context_nul_status" >&2
+    exit 1
+}
+if ! diff -a -u "$TASK_TMP/rg-mmap-context-nul.out" "$TASK_TMP/gg-mmap-context-nul.out"; then
+    printf 'mmap context NUL output mismatch\n' >&2
+    exit 1
+fi
+
 # Several no-match regex chunks can be skipped only if the line and byte
 # counters remain exact when a match appears after them. The reader boundary
 # also splits a no-match line so the next chunk starts with pending line data.

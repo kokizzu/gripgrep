@@ -3722,3 +3722,26 @@ late-NUL mmap-context mismatch remains unresolved and was not exercised. The
 benchmark target took 9.51s. Full samples and ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-df952e2-20261224.md`
+
+## mmap late-NUL after-context parity fix (2026-12-24)
+
+A test-first CLI regression placed a NUL-bearing line in the after-context
+between `needle-before` and `needle-after`, after 40,000 `dldldl` false-pair
+rows. Against published `7d1d847`, ripgrep stopped at the NUL and emitted its
+binary notice; grip/gg printed the NUL line and the later match. Both commands
+returned status 0, so output comparison exposed the gap. The mmap context path
+now checks each unmatched after-context line for a binary byte before printing
+it. The regression passes byte-for-byte and with matching status.
+
+The focused chunk-boundary target passed in 98.72s, `format-check` and
+`git diff --check` passed, and the full 64-bit and 32-bit suites passed in
+303.05s and 353.80s. A three-round mmap high-collision comparison then checked
+the current source against the published `7d1d847` baseline, ripgrep, and GNU
+grep on identical 113,000,001-byte inputs. Each mode produced matching output
+and status across tools (100 fixed lines, 100 regex lines, and 395 context
+lines). Context median-of-round medians was 52.555 ms at baseline and 52.504 ms
+with the fix (-0.1%). Fixed and regex timings were noisy and are not evidence of
+a performance change. The fix adds no measurable context regression on this
+screen. Full samples and method:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-nul-context-mmap-compare-7d1d847-working-tree-20261224.md`
