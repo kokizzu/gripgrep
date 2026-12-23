@@ -3287,11 +3287,9 @@ unneeded helper builds.
 
 A test-first candidate enables the existing fixed-pair candidate scan for
 plain fixed searches with `--mmap`. Context searches retain the prior path.
-When the mmap scan encounters NUL bytes or candidate overflow, it falls back
-to the existing chunk handling so binary detection and selected-line output
-keep their established behavior. An internal dispatch assertion and a CLI
-false-prefix-overflow case cover the new route; existing late-NUL boundary
-cases remain in the same CLI suite.
+An internal dispatch assertion and a CLI false-prefix-overflow case cover the
+new route; existing late-NUL boundary cases remain in the same CLI suite. The
+measured high-collision corpus contains no NUL bytes.
 
 The high-collision comparison used 24 files × 250,000 lines (113,000,001
 bytes), with 5,999,999 `dldldl` false-prefix rows and one final `needle`
@@ -3331,3 +3329,14 @@ runtime selects one worker. Detailed measurements and raw samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-highcollision-113mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-dense-119mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-nomatch-125mb-20261223.md`
+
+A separate NUL-bearing mmap context fixture found a pre-existing correctness
+gap in the published `2a0a142`: grip/gg returns status 0 but emits the
+NUL-containing line and a later match, while ripgrep returns status 0 after
+the pre-NUL match and binary notice. The fixture uses 40,000 false-prefix
+rows, a match before the NUL, and a match after it. A trial that enabled full
+chunk binary detection for mmap made the existing late-NUL context check drop
+its pre-context line, so that change was reverted and no context throughput
+claim is made. The next dependency for mmap context optimization is to match
+ripgrep's context-before-binary-notice behavior, then rerun byte/status parity
+before benchmarking it.
