@@ -3672,3 +3672,24 @@ status gap. The existing late-NUL mmap-context mismatch remains unresolved and
 was not exercised here. Full samples and ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-fd3fec4-20261223.md`
+
+## Current-source CPU profile (`667e8bb`, 2026-12-24)
+
+A GCC gprof diagnostic profile used the published `667e8bb` source and a warm
+120,000,000-byte no-match corpus (24 files × 250,000 rows). Each mode ran 20
+times with one search thread and explicit file paths. Instrumentation changes
+elapsed time, so these percentages identify sampled hot paths and are not
+throughput measurements.
+
+| Mode | Sampled hot path |
+| --- | --- |
+| Fixed | 83.3% in the AVX2 pair/NUL scan; 16.7% in stream reads |
+| Regex | 53.3% in `gs_scan_pair`; 46.7% in `gs_scan_any` |
+| Context | 94.4% in the AVX2 fixed/line-count scan |
+
+The profile target took 97.73s wall time; rebuilding the stale instrumented
+binary accounted for 93s. Its private `/tmp` corpus was removed by the target.
+The current `build/gg-gprof` and `build/gprof-src` are ignored, reusable profile
+artifacts and will be rebuilt when their source becomes newer. Full profile:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-fd3fec4-nomatch-120mb-20261224.md`
