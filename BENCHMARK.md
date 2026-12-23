@@ -690,8 +690,12 @@ The pinned upstream PCRE2 integration run completed 381/386 cases. Five
 `--mmap` binary-file cases differed after the NUL byte: `mmap_after_nul_match`,
 `mmap_binary_flag`, `mmap_match_explicit`, `mmap_match_implicit`, and
 `mmap_match_multiple`. Their test commands do not select `-P`, so they do not
-exercise this literal route. The failing output and case details are recorded
-in `UPSTREAM_TEST_MATRIX.md` and
+directly exercise this literal route. The upstream `rgtest!` macro runs each
+case with the default engine first, then repeats it with PCRE2 only if the
+first run passes. The captured failure output does not identify which
+invocation failed, so this run does not isolate either engine or establish a
+PCRE2-specific gap. The failing output and case details are recorded in
+`UPSTREAM_TEST_MATRIX.md` and
 `/home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log`.
 
 ## Linux directory-entry metadata reuse
