@@ -125,7 +125,12 @@ diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/actual.sorted"
 LC_ALL=C sort "$TASK_TMP/regex-literal-expected" > "$TASK_TMP/regex-literal-expected.sorted"
 LC_ALL=C sort "$TASK_TMP/regex-literal-actual" > "$TASK_TMP/regex-literal-actual.sorted"
 diff -u "$TASK_TMP/regex-literal-expected.sorted" "$TASK_TMP/regex-literal-actual.sorted"
-rg -Fq 'using 2 thread(s)' "$TASK_TMP/regex-literal-debug"
+if ! rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/regex-literal-debug"; then
+    printf 'regex-literal search did not use the expected worker count %s; got:\n' \
+        "$EXPECTED_WORKER_COUNT" >&2
+    cat "$TASK_TMP/regex-literal-debug" >&2
+    exit 1
+fi
 rg -Fq "using $EXPECTED_WORKER_COUNT thread(s)" "$TASK_TMP/debug"
 LC_ALL=C sort "$TASK_TMP/default-actual" > "$TASK_TMP/default-actual.sorted"
 diff -u "$TASK_TMP/expected.sorted" "$TASK_TMP/default-actual.sorted"

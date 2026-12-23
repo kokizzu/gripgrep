@@ -3282,3 +3282,52 @@ unversioned Goose binaries before measuring. Its private scratch was removed
 on exit. Subsequent iterations should build `build/gg` once with the existing
 `build-main` target and pass it through `BENCH_BINARY` to avoid repeating the
 unneeded helper builds.
+
+## Mmap fixed-pair scan for high-collision input (2026-12-23)
+
+A test-first candidate enables the existing fixed-pair candidate scan for
+plain fixed searches with `--mmap`. Context searches retain the prior path.
+When the mmap scan encounters NUL bytes or candidate overflow, it falls back
+to the existing chunk handling so binary detection and selected-line output
+keep their established behavior. An internal dispatch assertion and a CLI
+false-prefix-overflow case cover the new route; existing late-NUL boundary
+cases remain in the same CLI suite.
+
+The high-collision comparison used 24 files × 250,000 lines (113,000,001
+bytes), with 5,999,999 `dldldl` false-prefix rows and one final `needle`
+match. `--mmap` was enabled for grip/gg and ripgrep. Three pinned rounds used
+seven warm-cache samples per tool and mode. Outputs matched byte-for-byte and
+all commands returned status 0: one fixed line, one regex line, and two
+context lines. At four workers, throughput was:
+
+| Mode | grip/gg | ripgrep | GNU grep |
+| --- | ---: | ---: | ---: |
+| Fixed | 4572.8 MiB/s | 6709.4 MiB/s | 4666.0 MiB/s |
+| Regex | 4659.6 MiB/s | 6642.3 MiB/s | 4926.9 MiB/s |
+| Context (`-C 1`) | 2299.1 MiB/s | 6636.5 MiB/s | 2213.1 MiB/s |
+
+Against the pinned Goose baseline `16613c2`, paired medians improved 53.3%
+for fixed search, 6.8% for regex, and 2.5% for context. Against ripgrep,
+candidate throughput was 31.8% lower for fixed, 29.8% lower for regex, and
+65.4% lower for context. It was 2.0% and 5.4% below GNU grep for fixed and
+regex, and 3.9% above GNU grep for context. The remaining high-collision
+gap is therefore largest for context and remains material for fixed and
+regex versus ripgrep; this focused workload does not imply general parity.
+
+Dense and no-match mmap controls found no correctness gaps or repeatable
+regressions. The 119,000,001-byte dense input matched byte-for-byte with
+status 0 (3,000,000 fixed and regex lines; 6,000,023 context lines); paired
+candidate changes versus `16613c2` were -0.3% fixed, -0.3% regex, and +1.4%
+context, with context varying from -5.5% to +4.2% across rounds. The
+125,000,001-byte no-match input produced identical empty output and status 1
+for all tools; paired changes were -1.6% fixed, -0.2% regex, and -2.4%
+context. Treat these small control movements as noise, not attributable gains.
+
+Internal tests, mmap chunk-boundary parity, format checks, and full 64-bit
+tests passed. The full 32-bit suite also passed after correcting an existing
+parallel-search assertion that hardcoded two workers even though the 32-bit
+runtime selects one worker. Detailed measurements and raw samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-highcollision-113mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-dense-119mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-candidate-nomatch-125mb-20261223.md`

@@ -328,6 +328,26 @@ diff -u "$TASK_TMP/rg-false-prefix-overflow.out" \
     exit 1
 }
 
+if rg --mmap --no-heading -F -- needle "$false_prefix_overflow_fixture" \
+    > "$TASK_TMP/rg-mmap-false-prefix-overflow.out"; then
+    rg_mmap_false_prefix_overflow_status=0
+else
+    rg_mmap_false_prefix_overflow_status=$?
+fi
+if "$binary" --mmap --no-heading -F -- needle "$false_prefix_overflow_fixture" \
+    > "$TASK_TMP/gg-mmap-false-prefix-overflow.out"; then
+    gg_mmap_false_prefix_overflow_status=0
+else
+    gg_mmap_false_prefix_overflow_status=$?
+fi
+[[ "$gg_mmap_false_prefix_overflow_status" -eq "$rg_mmap_false_prefix_overflow_status" ]] || {
+    printf 'mmap fixed false-prefix overflow status mismatch: rg=%s gg=%s\n' \
+        "$rg_mmap_false_prefix_overflow_status" "$gg_mmap_false_prefix_overflow_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-mmap-false-prefix-overflow.out" \
+    "$TASK_TMP/gg-mmap-false-prefix-overflow.out"
+
 # Plain fixed count can cross multiple reader chunks, including a carried
 # record split at the boundary and a final unterminated matching record.
 multichunk_count_fixture="$TASK_TMP/fixed-multichunk-count.txt"

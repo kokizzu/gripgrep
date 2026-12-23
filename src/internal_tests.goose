@@ -3841,6 +3841,16 @@ fn test_fused_pair_nul_dispatch() {
         || fused_fixed_binary_scan_enabled(options, true, 127) {
         fail_line_test(ID, "selected the fused scan without a full binary-checked chunk");
     }
+    options.Mmap = true;
+    if !fused_fixed_binary_scan_enabled(options, false, 4096) {
+        fail_line_test(ID, "mmap plain fixed search did not select candidate scanning");
+    }
+    options.BeforeContext = 1;
+    if fused_fixed_binary_scan_enabled(options, false, 4096) {
+        fail_line_test(ID, "mmap context search selected the plain candidate scan");
+    }
+    options.Mmap = false;
+    options.BeforeContext = 0;
     options.Count = true;
     if !simple_search_fast_path(options, false)
         || !sparse_candidate_scan_enabled(options)

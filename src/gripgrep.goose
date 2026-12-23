@@ -12903,11 +12903,12 @@ fn sparse_context_candidate_scan_enabled(options: const SearchOptions&) -> bool 
 fn fused_fixed_binary_scan_enabled(
     options: const SearchOptions&, binary_check_required: bool, chunk_length: i64,
 ) -> bool {
-    return binary_check_required && chunk_length >= 128
-        && options.FixedStrings && !options.IgnoreCase
-        && options.Pattern.len >= 2
-        && (sparse_candidate_scan_enabled(options)
-            || sparse_context_candidate_scan_enabled(options));
+    if chunk_length < 128 || !options.FixedStrings || options.IgnoreCase
+        || options.Pattern.len < 2 || (!binary_check_required && !options.Mmap) {
+        return false;
+    }
+    return sparse_candidate_scan_enabled(options)
+        || (binary_check_required && sparse_context_candidate_scan_enabled(options));
 }
 
 fn fixed_candidate_hint_from_pair(pair_offset: i64, pair_first_index: i64) -> i64 {
@@ -14515,7 +14516,7 @@ fn search_file(
                     fixed_candidate_offsets.len, fused_nul_offset,
                 );
                 if all_candidates == FUSED_SCAN_UNAVAILABLE {
-                    relative_nul = find_any(chunk, BINARY_BYTE_SET);
+                    if binary_check_required { relative_nul = find_any(chunk, BINARY_BYTE_SET); }
                 } else if all_candidates == FUSED_SCAN_OVERFLOW {
                     relative_nul = fused_nul_offset;
                     let first_primary_pair_offset = fixed_candidate_offsets[0] as i64;
@@ -14570,7 +14571,10 @@ fn search_file(
                         }
                     }
                 } else if all_candidates < 0 {
-                    relative_nul = fused_nul_offset;
+                    // On mmap, a NUL probe only decides whether the candidate
+                    // list is complete. Keep existing selected-line binary
+                    // handling by falling back to the ordinary chunk path.
+                    if binary_check_required { relative_nul = fused_nul_offset; }
                 } else {
                     relative_nul = fused_nul_offset;
                     fixed_candidate_count = all_candidates;
