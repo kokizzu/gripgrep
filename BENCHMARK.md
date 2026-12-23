@@ -3399,3 +3399,39 @@ samples, ranges, and per-run reference throughput:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-highcollision-113mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads16-highcollision-113mb-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads24-highcollision-113mb-20261223.md`
+
+## Matched high-collision context worker comparison
+
+The separate unpinned worker screens suggested that context might benefit from
+eight workers. A three-round follow-up pinned both variants to CPUs 8–15 and
+used seven warm-cache samples per round on the same 113,000,001-byte mmap
+corpus. The baseline and candidate used identical search source: baseline
+`3c34cef` and the candidate binary from `d09873e` have the same `src` tree.
+Only the context worker request changed, from four to eight. Fixed, regex, and
+context output matched byte-for-byte and every tool returned status 0 in every
+round (one fixed line, one regex line, and two context lines).
+
+| Round | Context `-j4` (ms) | Context `-j8` (ms) | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 50.820 | 52.717 | +3.7% |
+| 2 | 51.026 | 50.382 | -1.3% |
+| 3 | 47.924 | 49.894 | +4.1% |
+| Median of rounds | 50.820 | 50.382 | -0.9% |
+
+The median-of-rounds corresponds to 2120.5 MiB/s at four workers and 2139.0
+MiB/s at eight (+0.9%). Eight workers were faster in only one of three rounds.
+The fixed `-j4` control moved +3.1%, regex `-j4` -0.2%, default fixed +0.4%,
+default regex -3.4%, and ignore walking +5.4%. The small context median shift
+does not establish a repeatable gain, so the worker-count change was rejected
+and the default remains unchanged.
+
+This comparison exposed a benchmark-runner defect: `BENCH_CONTEXT_THREADS`
+was checked against the observed count but the context command still used
+`BENCH_THREADS`. `scripts/benchmark.sh` now applies the independent context
+count, and `scripts/test_benchmark_density.sh` covers four search workers with
+two context workers. The regression test first failed on the expected
+four-versus-two mismatch; `make -s -f /home/kyz/.local/opt/agent-tools/Makefile
+heavy TARGET=test-benchmark-density` then passed in 19.24s. The search engine
+was not changed. Full paired samples and reference throughput:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-workers4-vs8-highcollision-113mb-20261223.md`

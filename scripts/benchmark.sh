@@ -17,6 +17,10 @@ NEAR_PREFIX_TEXT=${GRIPGREP_BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
+CONTEXT_THREADS_ARG=$THREADS
+if [[ "$EXPECTED_CONTEXT_THREADS" != auto ]]; then
+    CONTEXT_THREADS_ARG=$EXPECTED_CONTEXT_THREADS
+fi
 RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
@@ -237,7 +241,7 @@ run_search_to_file 'context gg single-thread' "$TASK_TMP/gg.context_single.out" 
     "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
 gg_context_single_status=$SEARCH_STATUS
 run_search_to_file 'context gg parallel' "$TASK_TMP/gg.context.out" \
-    "${GG_COMMAND[@]}" --threads "$THREADS" --debug "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" \
+    "${GG_COMMAND[@]}" --threads "$CONTEXT_THREADS_ARG" --debug "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" \
     2> "$TASK_TMP/context-threads.debug"
 gg_context_parallel_status=$SEARCH_STATUS
 CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' "$TASK_TMP/context-threads.debug" | head -n 1)
