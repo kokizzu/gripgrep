@@ -3435,3 +3435,25 @@ heavy TARGET=test-benchmark-density` then passed in 19.24s. The search engine
 was not changed. Full paired samples and reference throughput:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-workers4-vs8-highcollision-113mb-20261223.md`
+
+## High-collision equal-worker ripgrep screen
+
+To separate the default worker-pool difference from search throughput, the
+same current binary and 113,000,001-byte mmap high-collision input were
+screened with grip/gg `-j4` and `rg --threads 4`; GNU grep used its default.
+The benchmark used one warm-up and seven warm-cache samples. Sorted output
+matched byte-for-byte, and all tools returned status 0 in every mode (one fixed
+line, one regex line, and two context lines).
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep `--threads 4` (MiB/s) | GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Fixed | 4640.9 | 5863.1 | 4464.9 |
+| Regex | 4632.7 | 6225.9 | 4589.3 |
+| Context (`-C 1`) | 2374.8 | 6084.6 | 2085.7 |
+
+Even at equal four-worker settings, grip/gg measured 20.8% below ripgrep for
+fixed search, 25.6% below for regex, and 61.0% below for context. It measured
+3.9%, 1.0%, and 13.9% above GNU grep in those modes. This single unpinned
+screen still leaves the largest measured gap in context; it does not by itself
+identify which context implementation stage causes that gap. Full ranges and
+samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-highcollision-rg4-equal4-113mb-20261223.md`.
