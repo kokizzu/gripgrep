@@ -3775,3 +3775,26 @@ comparison 221.13s. Full method, samples, ranges, and per-round results:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-dense-compare-7d1d847-868926f-20261224.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-nomatch-compare-7d1d847-868926f-20261224.md`
+
+## Current dense CPU profile (`fae2567`, 2026-12-24)
+
+The current-source diagnostic used 24 warm-cache files, 6,000,000 rows and
+114,000,000 bytes, with `needle` on every second row. It collected 20
+single-thread instrumented runs per fixed, regex and context mode; the
+instrumented build took 150s. The runs took 9.376s, 10.194s and 22.943s,
+respectively, but those durations are not comparable with uninstrumented
+throughput measurements.
+
+The flat profile attributes 47.49% of sampled context time to
+`print_context_line`, followed by `process_alive` at 20.24% and `gs_memcpy` at
+7.61%. Fixed and regex profiles also attribute substantial time to context
+printing. However, the profiles report tens of millions of calls to helpers
+whose source call sites do not support those counts, including
+`process_alive` and the regex canonical-path helper. Treat these samples as
+diagnostic only: they do not establish a trustworthy hot-path ranking or a
+performance improvement. Choose future changes from source inspection and
+un-instrumented paired benchmarks with correctness checks.
+
+Full gprof output:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-dense-868926f-20261224.md`
