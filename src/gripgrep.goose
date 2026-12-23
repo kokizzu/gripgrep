@@ -12437,6 +12437,7 @@ fn simple_search_fast_path(options: const SearchOptions&, with_context: bool) ->
         && !options.Heading && !options.HyperlinkActive
         && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet
         && options.Preprocessor.len == 0 && !options.SearchZip
+        && !options.Mmap
         && options.Pcre2Handle == 0 && options.Pcre2GooseHandle == 0
         && context_enabled(options) == with_context && !stdout_line_buffered;
 }
@@ -14453,7 +14454,7 @@ fn search_file(
         let chunk_start = offset;
         offset += chunk.len;
         if options.Json { state.JsonFileBytesSearched = offset; }
-        let binary_check_required = !options.Text && !options.NullData;
+        let binary_check_required = !options.Text && !options.NullData && !options.Mmap;
         var relative_nul = -1;
         var fixed_candidate_hint = FIXED_SCAN_NO_HINT;
         var fixed_candidate_count = -1;

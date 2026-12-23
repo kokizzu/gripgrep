@@ -1468,12 +1468,12 @@ The `Coverage: <key>` note on every Rust unit/doc row is checked by `make check-
 | `PCRE2::tests/binary.rs::before_match2_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/binary.rs::before_match2_implicit_text` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/binary.rs::matching_files_inconsistent_with_count` | Optional PCRE2 integration | ported | pass | pass |  |
-| `PCRE2::tests/binary.rs::mmap_after_nul_match` | Optional PCRE2 integration | ported | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log |
-| `PCRE2::tests/binary.rs::mmap_binary_flag` | Optional PCRE2 integration | ported | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log |
+| `PCRE2::tests/binary.rs::mmap_after_nul_match` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_binary_flag` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/binary.rs::mmap_match_count` | Optional PCRE2 integration | ported | pass | pass |  |
-| `PCRE2::tests/binary.rs::mmap_match_explicit` | Optional PCRE2 integration | ported | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log |
-| `PCRE2::tests/binary.rs::mmap_match_implicit` | Optional PCRE2 integration | ported | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log |
-| `PCRE2::tests/binary.rs::mmap_match_multiple` | Optional PCRE2 integration | ported | pass | fail | See /home/kyz/.local/state/codex/gripgrep/upstream-pcre2-integration-gg-gg.log |
+| `PCRE2::tests/binary.rs::mmap_match_explicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_implicit` | Optional PCRE2 integration | ported | pass | pass |  |
+| `PCRE2::tests/binary.rs::mmap_match_multiple` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/binary.rs::mmap_match_near_nul` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/binary.rs::mmap_text_flag` | Optional PCRE2 integration | ported | pass | pass |  |
 | `PCRE2::tests/feature.rs::color_background_cleanup` | Optional PCRE2 integration | ported | pass | pass |  |
