@@ -3106,3 +3106,50 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify2-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify3-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-alternate-pair-dense-12mb-verify4-20261223.md`
+
+## Overflow-only alternate pair with a short density probe
+
+A later test-first version runs only after the existing 32,768-candidate
+buffer overflows and the fused scan finds no NUL. It chooses a distinct pair
+from the fixed literal, probes the first 4 KiB with a 16-offset buffer, and
+keeps the original hint path if that probe overflows. Otherwise it scans the
+full chunk for the alternate pair and normalizes offsets for the existing
+full-literal verification. If the second scan also overflows, the original
+hint path remains in effect. The common non-overflow path is unchanged.
+
+Internal tests cover fallback-pair selection, the no-distinct-pair case, and
+offset normalization. A CLI fixture forces 40,000 `dldldl` false-prefix rows
+before one final `needle`; `make -s test-internals`,
+`make -s test-search-chunk-boundary`, `make -s format-check`, and
+`git diff --check` passed. The three-round high-collision comparison checked
+fixed, regex, and context output and status against the baseline, ripgrep, and
+GNU grep on 24 files × 250,000 rows (113 MB); the final-row match was retained.
+
+Against baseline `7a16039`, pinned three-round single-thread fixed medians
+improved from 130.576 to 39.965 ms (-69.4%); default fixed improved from
+51.674 to 26.898 ms (-47.9%). In the final candidate run, fixed `gg -j1`
+measured 2,507.4 MiB/s, ripgrep `--threads 1` 2,286.6 MiB/s, and GNU grep
+4,086.5 MiB/s. Default four-worker `gg` measured 3,939.5 MiB/s, near GNU
+grep's result for this high-collision input.
+
+The initial 64 KiB / 256-candidate probe showed a 5.2% slower default fixed
+dense median, while regex also moved 5.5% slower; its sparse default fixed
+result was 5.9% slower with larger control shifts. Reducing the probe to 4 KiB
+and 16 candidates limited dense probe work. The final dense fixed `-j4`
+median improved 6.0%, and default fixed was 1.4% slower with regex and context
+controls moving as well.
+
+The 12 MB dense comparison passed output/status parity. Regex and context
+controls moved as well, so the small default fixed difference is not an
+attributable dense regression. The sparse 12 MB comparison passed parity with
+5,940 fixed matches, below candidate capacity, so the overflow path was not
+entered; its result remains applicable after the later probe-size reduction
+because that path is unreachable on this input.
+
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-highcollision-113mb-probe4k-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-dense-12mb-probe4k-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-sparse-12mb-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-highcollision-113mb-20261223.md` (initial 64 KiB probe)
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-overflow-alt-pair-dense-12mb-20261223.md` (initial 64 KiB probe)

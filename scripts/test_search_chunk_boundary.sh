@@ -275,6 +275,35 @@ rg --no-heading --count --no-filename -F -- needle "$overflow_fixture" \
     > "$TASK_TMP/gg-overflow-count.out"
 diff -u "$TASK_TMP/rg-overflow-count.out" "$TASK_TMP/gg-overflow-count.out"
 
+# Many false d/l pairs overflow the primary candidate buffer before a real
+# match. The fallback must retain that final match and its success status.
+false_prefix_overflow_fixture="$TASK_TMP/fixed-pair-false-prefix-overflow.txt"
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "dldldl"; print "needle" }' \
+    > "$false_prefix_overflow_fixture"
+if rg --no-heading -F -- needle "$false_prefix_overflow_fixture" \
+    > "$TASK_TMP/rg-false-prefix-overflow.out"; then
+    rg_false_prefix_overflow_status=0
+else
+    rg_false_prefix_overflow_status=$?
+fi
+if "$binary" --no-heading -F -- needle "$false_prefix_overflow_fixture" \
+    > "$TASK_TMP/gg-false-prefix-overflow.out"; then
+    gg_false_prefix_overflow_status=0
+else
+    gg_false_prefix_overflow_status=$?
+fi
+[[ "$gg_false_prefix_overflow_status" -eq "$rg_false_prefix_overflow_status" ]] || {
+    printf 'fixed false-prefix overflow status mismatch: rg=%s gg=%s\n' \
+        "$rg_false_prefix_overflow_status" "$gg_false_prefix_overflow_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-false-prefix-overflow.out" \
+    "$TASK_TMP/gg-false-prefix-overflow.out"
+[[ "$(wc -l < "$TASK_TMP/gg-false-prefix-overflow.out")" -eq 1 ]] || {
+    printf '%s\n' 'fixed false-prefix overflow lost or duplicated the final match' >&2
+    exit 1
+}
+
 # Plain fixed count can cross multiple reader chunks, including a carried
 # record split at the boundary and a final unterminated matching record.
 multichunk_count_fixture="$TASK_TMP/fixed-multichunk-count.txt"

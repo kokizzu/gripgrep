@@ -482,6 +482,31 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": did not choose the rare d/l pair\n"));
         exit(1);
     }
+    var fallback_first = -1;
+    var fallback_second = -1;
+    if !fixed_pair_overflow_fallback_indices(options.Pattern,
+        options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+        fallback_first, fallback_second)
+        || fallback_first != 0 || fallback_second != 1 {
+        print(str("FIXEDTEST ", ID, ": did not choose a distinct fallback pair\n"));
+        exit(1);
+    }
+    var no_fallback_first = -1;
+    var no_fallback_second = -1;
+    if fixed_pair_overflow_fallback_indices("aaaaab", 4, 5,
+        no_fallback_first, no_fallback_second) {
+        print(str("FIXEDTEST ", ID, ": selected a fallback with no distinct byte pair\n"));
+        exit(1);
+    }
+    if fixed_pair_overflow_normalized_offset(0, fallback_first,
+        options.FixedPairFirstIndex) != options.FixedPairFirstIndex
+        || fixed_pair_overflow_normalized_offset(0, 1,
+            options.FixedPairFirstIndex) != -1
+        || fixed_pair_overflow_normalized_offset(10, 1,
+            options.FixedPairFirstIndex) != 12 {
+        print(str("FIXEDTEST ", ID, ": fallback pair offsets were not mapped to pattern starts\n"));
+        exit(1);
+    }
     if fixed_find("x needle? needle", 0, options) != 2
         || fixed_find("x needle? needle", 3, options) != 10
         || fixed_find("x needle? needle", 11, options) != -1 {

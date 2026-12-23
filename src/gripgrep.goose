@@ -31,6 +31,9 @@ const FIXED_SCAN_NO_PAIR = -1;
 const FUSED_SCAN_UNAVAILABLE = -2;
 const FUSED_SCAN_OVERFLOW = -3;
 const FIXED_PAIR_CANDIDATE_CAPACITY = 32768;
+// Stop the alternate full-chunk scan when this small prefix already looks dense.
+const FIXED_PAIR_OVERFLOW_PROBE_BYTES = 4096;
+const FIXED_PAIR_OVERFLOW_PROBE_CAPACITY = 16;
 
 fn gripgrep_pcre2_available() -> i64 { return pcre2::available(); }
 fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64 { return pcre2::version(output, capacity); }
@@ -12865,6 +12868,45 @@ fn fixed_candidate_hint_from_pair(pair_offset: i64, pair_first_index: i64) -> i6
     return pair_offset - pair_first_index;
 }
 
+fn fixed_pair_overflow_fallback_indices(
+    pattern:              const u8[:], primary_first_index: i64, primary_second_index: i64,
+    fallback_first_index: i64&, fallback_second_index: i64&,
+) -> bool {
+    fallback_first_index = -1;
+    fallback_second_index = -1;
+    if pattern.len < 2 || primary_first_index < 0 || primary_second_index < 0
+        || primary_first_index >= pattern.len || primary_second_index >= pattern.len {
+        return false;
+    }
+    let primary_first = pattern[primary_first_index];
+    let primary_second = pattern[primary_second_index];
+    var first_index = 0;
+    while first_index + 1 < pattern.len {
+        var second_index = first_index + 1;
+        while second_index < pattern.len {
+            let first = pattern[first_index];
+            let second = pattern[second_index];
+            let same_primary_pair = (first == primary_first && second == primary_second)
+                || (first == primary_second && second == primary_first);
+            if first != second && !same_primary_pair {
+                fallback_first_index = first_index;
+                fallback_second_index = second_index;
+                return true;
+            }
+            second_index += 1;
+        }
+        first_index += 1;
+    }
+    return false;
+}
+
+fn fixed_pair_overflow_normalized_offset(
+    pair_offset: i64, pair_first_index: i64, primary_first_index: i64,
+) -> i64 {
+    if pair_offset < pair_first_index { return -1; }
+    return pair_offset - pair_first_index + primary_first_index;
+}
+
 fn sparse_context_counters_may_saturate(options: const SearchOptions&) -> bool {
     return options.BeforeContext == 1 && !options.LineNumber && !options.Column && !options.ByteOffset;
 }
@@ -14427,9 +14469,57 @@ fn search_file(
                     relative_nul = find_any(chunk, BINARY_BYTE_SET);
                 } else if all_candidates == FUSED_SCAN_OVERFLOW {
                     relative_nul = fused_nul_offset;
+                    let first_primary_pair_offset = fixed_candidate_offsets[0] as i64;
                     fixed_candidate_hint = fixed_candidate_hint_from_pair(
-                        fixed_candidate_offsets[0], options.FixedPairFirstIndex,
+                        first_primary_pair_offset, options.FixedPairFirstIndex,
                     );
+                    if relative_nul < 0 {
+                        var fallback_first_index = -1;
+                        var fallback_second_index = -1;
+                        if fixed_pair_overflow_fallback_indices(options.Pattern,
+                            options.FixedPairFirstIndex, options.FixedPairSecondIndex,
+                            fallback_first_index, fallback_second_index) {
+                            let probe_length = min(chunk.len, FIXED_PAIR_OVERFLOW_PROBE_BYTES);
+                            var probe_offsets: u32[FIXED_PAIR_OVERFLOW_PROBE_CAPACITY] =
+                                [0; FIXED_PAIR_OVERFLOW_PROBE_CAPACITY];
+                            var probe_nul_offset = -1;
+                            let probe_count = gripgrep_scan_pair_and_nul_all(
+                                chunk[0], probe_length,
+                                options.Pattern[fallback_first_index],
+                                fallback_second_index - fallback_first_index,
+                                options.Pattern[fallback_second_index], probe_offsets[0],
+                                probe_offsets.len, probe_nul_offset,
+                            );
+                            if probe_count >= 0 {
+                                var fallback_nul_offset = -1;
+                                let fallback_count = gripgrep_scan_pair_and_nul_all(
+                                    chunk[0], chunk.len,
+                                    options.Pattern[fallback_first_index],
+                                    fallback_second_index - fallback_first_index,
+                                    options.Pattern[fallback_second_index],
+                                    fixed_candidate_offsets[0], fixed_candidate_offsets.len,
+                                    fallback_nul_offset,
+                                );
+                                if fallback_count >= 0 && fallback_nul_offset < 0 {
+                                    var normalized_count = 0;
+                                    for candidate_index in fallback_count {
+                                        let normalized_offset = fixed_pair_overflow_normalized_offset(
+                                            fixed_candidate_offsets[candidate_index],
+                                            fallback_first_index, options.FixedPairFirstIndex,
+                                        );
+                                        if normalized_offset < 0 { continue; }
+                                        fixed_candidate_offsets[normalized_count] =
+                                            normalized_offset as u32;
+                                        normalized_count += 1;
+                                    }
+                                    fixed_candidate_count = normalized_count;
+                                    fixed_candidate_hint = FIXED_SCAN_NO_HINT;
+                                } else {
+                                    fixed_candidate_offsets[0] = first_primary_pair_offset as u32;
+                                }
+                            }
+                        }
+                    }
                 } else if all_candidates < 0 {
                     relative_nul = fused_nul_offset;
                 } else {
