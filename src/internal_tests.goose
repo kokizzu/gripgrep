@@ -3665,8 +3665,9 @@ fn test_fused_pair_nul_scan() {
             for _ in length { sample.push('x'); }
             if distance < length {
                 for candidate in [
-                    0, 15, 16, 31, 32, 63, 127, 128, 255, 256, 383, 384,
-                    511, 512, 767, 768, 1023, length - distance - 1,
+                    0, 15, 16, 31, 32, 63, 64, 95, 96, 127, 128, 159, 160,
+                    191, 192, 255, 256, 383, 384, 511, 512, 767, 768, 1023,
+                    length - distance - 1,
                 ] {
                     if candidate + distance < length {
                         sample[candidate] = 'n';
@@ -3677,9 +3678,14 @@ fn test_fused_pair_nul_scan() {
             if !check_fused_pair_nul_all(sample, 'n', distance, 'l', 32) {
                 fail_line_test(ID, "AVX2 candidate scan was unexpectedly unavailable after the probe");
             }
-            if sample.len > 64 { sample[64] = 0; }
-            if !check_fused_pair_nul_all(sample, 'n', distance, 'l', 32) {
-                fail_line_test(ID, "AVX2 candidate scan became unavailable in NUL checks");
+            for nul_position in [0, 31, 32, 63, 64, 95, 96, 127, 128, length - 1] {
+                if nul_position < sample.len {
+                    var with_nul = copy(sample);
+                    with_nul[nul_position] = 0;
+                    if !check_fused_pair_nul_all(with_nul, 'n', distance, 'l', 32) {
+                        fail_line_test(ID, "AVX2 candidate scan became unavailable in NUL checks");
+                    }
+                }
             }
         }
     }
