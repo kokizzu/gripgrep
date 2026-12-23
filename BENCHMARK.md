@@ -3129,6 +3129,20 @@ inputs; it remains a single-host warm-cache measurement.
 Full ranges, throughput, and raw samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-post-pcre2-20261223.md`.
 
+A current-source rerun on published commit `6da5376` used the same 24-file,
+113,000,001-byte final-row corpus, with mmap disabled. Fixed and regex output
+each contained one line, context contained two, and all three tools returned
+status 0 with byte-identical sorted output. At `-j4`, fixed search measured
+4,985.4 MiB/s for grip/gg, 2,564.8 MiB/s for ripgrep, and 4,514.6 MiB/s for
+GNU grep. Regex measured 4,378.4 / 3,284.4 / 4,584.2 MiB/s respectively;
+context measured 2,318.3 / 2,380.0 / 2,033.2 MiB/s. Thus grip/gg led both
+references on fixed search and ripgrep on regex, while GNU grep led regex and
+ripgrep was slightly faster on context. No correctness gap appeared in these
+tested modes. This is a fresh single-host warm-cache sample set, not an
+attribution of timing changes to the mmap fix. Full medians, ranges, default
+thread results, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-post-mmap-fix-20261223.md`.
+
 ## Alternate fixed pair after candidate overflow (rejected)
 
 A test-first experiment selected a different byte pair from the fixed literal
