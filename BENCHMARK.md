@@ -3798,3 +3798,35 @@ un-instrumented paired benchmarks with correctness checks.
 Full gprof output:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-dense-868926f-20261224.md`
+
+## Near-prefix collision screen (`5ba99ad`, 2026-12-24)
+
+Compared fixed `needle`, regex `needle|target-[0-9]{2}`, and fixed `-C 1`
+search on 24 files × 250,000 rows (124,999,999 bytes). The corpus placed the
+nonmatching `nexxxxxx` near-prefix on 5,999,999 rows and one true `needle`
+match at the end. This exercises frequent regex-prefix candidates separately
+from the `dldldl` fixed-pair collision screen above. The runner checked sorted
+output bytes and exit status across grip/gg, ripgrep and GNU grep: fixed and
+regex each emitted one line; context emitted two; every status was 0.
+
+Median throughput for grip/gg `-j4`, ripgrep with four threads and GNU grep:
+
+| Mode | grip/gg (MiB/s) | ripgrep (MiB/s) | GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Fixed | 3221.4 | 4843.6 | 934.6 |
+| Regex | 2742.9 | 4712.1 | 748.6 |
+| Context (`-C 1`) | 2954.0 | 4510.0 | 790.5 |
+
+The grip/gg medians were 1.50×/1.72×/1.53× the ripgrep times for
+fixed/regex/context. The run was unpinned and the sample ranges overlap, so
+these medians identify a follow-up workload but do not establish a repeatable
+regression or select a code change. Compare again with CPU affinity and
+interleaved paired rounds before attributing the gap. Full samples and method:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-near-prefix-highcollision-113mb-5ba99ad-20261224.md`
+
+The benchmark target took 333.07s because it built the main binary and both
+PCRE2 variants even though this screen only measured the default engine. The
+exact scratch `/tmp/gripgrep-bench.PYvZXi` was removed by the target. Reuse a
+current main binary for future default-engine screens to avoid those unused
+builds.
