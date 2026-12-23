@@ -3457,3 +3457,28 @@ fixed search, 25.6% below for regex, and 61.0% below for context. It measured
 screen still leaves the largest measured gap in context; it does not by itself
 identify which context implementation stage causes that gap. Full ranges and
 samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-highcollision-rg4-equal4-113mb-20261223.md`.
+
+## mmap context fused-candidate scan (rejected)
+
+The large context gap prompted a test-first trial that enabled the existing
+AVX2 pair/NUL candidate scan for fixed mmap-context searches. The new internal
+dispatch assertion failed at the expected baseline check. After the change,
+`make -s format-check`, `make -s -f /home/kyz/.local/opt/agent-tools/Makefile
+heavy TARGET=test-internals`, and the chunk-boundary suite passed. The latter
+includes mmap late-NUL context comparisons.
+
+Three pinned, alternating rounds compared the candidate against `7cfe456` on
+the same 113,000,001-byte high-collision mmap corpus, CPUs 8–15, with fixed,
+regex, and `-C 1` context controls. All output and exit statuses matched across
+baseline, candidate, ripgrep, and GNU grep. Candidate context was slower in all
+three rounds: +0.2%, +1.4%, and +1.1%; the median-of-round medians changed from
+51.169 to 51.862 ms (+1.4%). Fixed and regex controls also moved faster by
+4.9% and 9.5% at their median-of-round medians, so those movements do not
+support an attributable gain. The candidate was removed and the existing mmap
+context dispatch retained.
+
+The pinned comparison took 168.55s. Its private scratch directory
+`/tmp/gripgrep-bench-compare.2NMcDl` was absent after the target's cleanup trap;
+no benchmark process remained. Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-context-fused-candidate-highcollision-113mb-20261223.md`
