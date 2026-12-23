@@ -3570,3 +3570,31 @@ trap. The reusable `build/gg` binary remains (2,703,200 bytes). Full samples,
 ranges, and per-round results:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-context-fused-highcollision-113mb-nonmmap-20261223.md`
+
+## Published-source high-collision cross-tool rerun
+
+After publishing `0eac73e`, a fresh single-host screen compared that committed
+binary with ripgrep 16.0.0 and GNU grep 3.11 on the same generated, plain-text
+113,000,001-byte corpus. It contained 24 files with 250,000 rows each; 5,999,999
+rows were near-prefix false positives (`dldldl`), and the exact fixed needle
+occurred once. The mmap option was disabled. grip/gg and ripgrep both used four
+workers; GNU grep used its default. The run was unpinned and completed in 9.71s.
+
+Before timing, normalized output matched byte-for-byte and every tool returned
+status 0: one fixed line, one regex line, and two context lines. Median
+throughput was:
+
+| Mode | grip/gg `-j4` (MiB/s) | ripgrep `--threads 4` (MiB/s) | GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: |
+| Fixed | 4815.3 | 5964.8 | 4636.9 |
+| Regex | 4463.1 | 6967.8 | 4720.0 |
+| Context (`-C 1`) | 2999.7 | 5754.9 | 2080.6 |
+
+On this screen, grip/gg was 19.3%/35.9%/47.9% slower than ripgrep for
+fixed/regex/context, and 3.8% faster/5.4% slower/44.2% faster than GNU grep.
+The plain-text no-mmap input showed no correctness gap. The separate late-NUL
+mmap-context mismatch remains unresolved and is not exercised by this run.
+This one unpinned screen is a current cross-tool measurement, not a broad
+workload or repeatability claim. Full ranges and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-0eac73e-20261223.md`
