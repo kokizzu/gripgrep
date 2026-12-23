@@ -3029,3 +3029,25 @@ Detailed samples and parity results:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dldldl-12mb-equal4-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dldldl-108mb-equal1-20261223.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-dense-12mb-equal4-20261223.md`
+
+## Lower fixed-pair capacity trial (rejected)
+
+A follow-up lowered the fixed-pair candidate capacity from 32,768 to 16,384
+and added a 64 KiB alternating-pair overflow test. On the same 113 MB
+high-collision corpus, three pinned rounds of seven warm samples compared
+`63ade37` with the candidate on CPUs 8, 25, 28, and 29. Fixed, regex, and
+context outputs matched byte-for-byte against the baseline, ripgrep, and GNU
+grep; all tools returned the expected exit status 1 for zero matches. Fixed
+`-j1` changed only -0.6% by median of round medians (126.660 to 125.945 ms).
+The default fixed path regressed 4.3% (43.292 to 45.160 ms); regex and context
+changes are controls, as is the 4.8% ignore-walk improvement. The candidate
+therefore does not deliver a meaningful high-collision gain and slows the
+default fixed mode. The 16,384 setting was removed. The retained scanner test
+now exercises overflow and late-NUL detection at the production capacity of
+32,768. No dense follow-up was needed after the high-collision result.
+
+On the measured candidate, single-worker fixed throughput was 873.2 MiB/s,
+versus 2,646.1 MiB/s for ripgrep and 5,292.9 MiB/s for GNU grep. Full samples
+and the output/status-checked report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pair-overflow-cap16384-108mb-equal1-20261223.md`

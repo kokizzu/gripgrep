@@ -3716,6 +3716,18 @@ fn test_fused_pair_nul_scan() {
         fail_line_test(ID, "late NUL after long candidate overflow was not detected");
     }
 
+    var capacity_overflow: u8[>..] = [];
+    for index in 131072 {
+        capacity_overflow.push(if index % 2 == 0 { 'n' } else { 'l' });
+    }
+    if !check_fused_pair_nul_all(capacity_overflow, 'n', 1, 'l', 32768) {
+        fail_line_test(ID, "production-capacity pair overflow was not reported");
+    }
+    capacity_overflow[131071] = 0;
+    if !check_fused_pair_nul_all(capacity_overflow, 'n', 1, 'l', 32768) {
+        fail_line_test(ID, "late NUL after production-capacity overflow was not detected");
+    }
+
     for length in [
         128, 129, 159, 160, 191, 192, 255, 256, 257, 383, 384, 385,
         511, 512, 513, 767, 768, 769, 1023, 1024, 1025,
