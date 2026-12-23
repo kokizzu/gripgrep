@@ -3958,3 +3958,46 @@ slot. Its exact scratch `/tmp/gripgrep-bench-compare.LscwjB` was removed by
 the target. Full samples and raw round comparisons:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-byte-count-simd-125mb-4fd1f72-20261224.md`
+
+## Clang C backend comparison (rejected, 2026-12-24)
+
+The Goose source was held constant at `a64f0c0`; only the C compiler passed
+through Goose's `GOOSE_CC` wrapper changed. The baseline used the default
+`/usr/bin/cc` backend and the candidate used Clang 18.1.3. The Clang-backed
+`make test-internals` suite passed. No project source or default compiler
+setting was changed.
+
+The pinned comparison used CPUs 0–7 and three alternating paired rounds of
+seven warm-cache samples on 24 files × 250,000 rows (124,999,999 bytes). The
+corpus contained 5,999,999 false `nexxxxxx` prefixes and one final `needle`;
+the `target-42` token was disabled. Fixed, regex, and line-numbered `-C 1`
+outputs matched byte-for-byte and statuses matched for the default-compiler
+build, Clang build, ripgrep, and GNU grep (1/1/2 output lines, status 0).
+Mmap was disabled. This is one high-collision workload, not a broad compiler
+suite.
+
+| Round | Default fixed (ms) | Clang fixed (ms) | Change | Default regex (ms) | Clang regex (ms) | Change | Default context (ms) | Clang context (ms) | Change |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 22.662 | 24.341 | +7.4% | 24.671 | 25.589 | +3.7% | 23.255 | 24.737 | +6.4% |
+| 2 | 22.167 | 21.588 | -2.6% | 24.473 | 25.242 | +3.1% | 21.820 | 22.707 | +4.1% |
+| 3 | 22.015 | 22.012 | -0.0% | 25.138 | 25.165 | +0.1% | 23.828 | 23.908 | +0.3% |
+| Median of rounds | 22.167 | 22.012 | -0.7% | 24.671 | 25.242 | +2.3% | 23.255 | 23.908 | +2.8% |
+
+Clang was slower in every paired regex and context round. Fixed search was
+mixed and effectively flat by the median. Default-thread fixed changed +2.5%
+and default-thread regex -0.1%. The 5,000-file ignore-walk control changed
+-9.4%, but its sample ranges overlap (13.126–15.835 ms default compiler;
+11.257–15.190 ms Clang), so that isolated result does not establish a
+repeatable traversal gain. The Clang backend is rejected as a general search
+throughput fix; the project keeps its current compiler setting.
+
+The Clang candidate's explicit `-j4` medians were 1.54×/1.69×/1.64× ripgrep's
+and 0.22×/0.20×/0.19× GNU grep's for fixed/regex/context. The candidate
+therefore remains slower than ripgrep on all three measured search modes.
+
+The internal suite waited 355.73s for a shared job slot and ran for 178.68s;
+the Clang build took 165.68s. The pinned comparison waited 13.61s and ran for
+164.05s. Its benchmark scratch and the exact private candidate scratch were
+reviewed and removed after the report was saved. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-clang-backend-near-prefix-125mb-20261224.md`
