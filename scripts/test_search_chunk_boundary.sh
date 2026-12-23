@@ -535,6 +535,64 @@ done
 
 # An unmatched middle chunk should still refresh the before-context window so
 # a later match emits the final preceding line and its after-context line.
+context_seven_digit_dir="$TASK_TMP/context-seven-digit-rows"
+mkdir -p "$context_seven_digit_dir"
+for file_number in 1 2 3 4 5; do
+    printf -v context_seven_digit_name 'file-%02d.txt' "$file_number"
+    context_seven_digit_start=$(((file_number - 1) * 250000))
+    awk -v rows=250000 -v start_row="$context_seven_digit_start" 'BEGIN {
+        for (i = 1; i <= rows; i++) {
+            row = start_row + i
+            if (row % 101 == 0) value = "needle"
+            else if (row % 251 == 0) value = "target-42"
+            else value = "haystack"
+            printf "row-%06d %s\n", row, value
+        }
+    }' > "$context_seven_digit_dir/$context_seven_digit_name"
+done
+context_seven_digit_args=(--no-heading --line-number -C 1 -F)
+rg --threads 4 "${context_seven_digit_args[@]}" -- needle "$context_seven_digit_dir" \
+    > "$TASK_TMP/rg-context-seven-digit.out"
+"$binary" --threads 1 "${context_seven_digit_args[@]}" -- needle "$context_seven_digit_dir" \
+    > "$TASK_TMP/gg-context-seven-digit-single.out"
+"$binary" --threads 4 "${context_seven_digit_args[@]}" -- needle "$context_seven_digit_dir" \
+    > "$TASK_TMP/gg-context-seven-digit.out"
+"$binary" --line-buffered --threads 4 "${context_seven_digit_args[@]}" -- needle \
+    "$context_seven_digit_dir" > "$TASK_TMP/gg-context-seven-digit-buffered.out"
+LC_ALL=C sort "$TASK_TMP/rg-context-seven-digit.out" \
+    > "$TASK_TMP/rg-context-seven-digit.sorted"
+LC_ALL=C sort "$TASK_TMP/gg-context-seven-digit-single.out" \
+    > "$TASK_TMP/gg-context-seven-digit-single.sorted"
+LC_ALL=C sort "$TASK_TMP/gg-context-seven-digit.out" \
+    > "$TASK_TMP/gg-context-seven-digit.sorted"
+LC_ALL=C sort "$TASK_TMP/gg-context-seven-digit-buffered.out" \
+    > "$TASK_TMP/gg-context-seven-digit-buffered.sorted"
+if ! diff -u "$TASK_TMP/rg-context-seven-digit.sorted" \
+    "$TASK_TMP/gg-context-seven-digit-buffered.sorted" | head -n 120; then
+    printf 'line-buffered seven-digit context output differs from ripgrep\n' >&2
+    exit 1
+fi
+if ! diff -u "$TASK_TMP/gg-context-seven-digit-buffered.sorted" \
+    "$TASK_TMP/gg-context-seven-digit-single.sorted" | head -n 120; then
+    printf 'single-thread optimized seven-digit context differs from line-buffered gg\n' >&2
+    exit 1
+fi
+if ! diff -u "$TASK_TMP/rg-context-seven-digit.sorted" \
+    "$TASK_TMP/gg-context-seven-digit-single.sorted" | head -n 120; then
+    printf 'single-thread seven-digit context output differs from ripgrep\n' >&2
+    exit 1
+fi
+if ! diff -u "$TASK_TMP/rg-context-seven-digit.sorted" \
+    "$TASK_TMP/gg-context-seven-digit.sorted" | head -n 120; then
+    printf 'multi-file seven-digit context output differs from ripgrep\n' >&2
+    exit 1
+fi
+if ! diff -u "$TASK_TMP/gg-context-seven-digit-buffered.sorted" \
+    "$TASK_TMP/gg-context-seven-digit.sorted" | head -n 120; then
+    printf 'multi-file seven-digit context output differs from line-buffered gg\n' >&2
+    exit 1
+fi
+
 context_no_match="$TASK_TMP/context-no-match-late.txt"
 awk 'BEGIN { for (i = 0; i < 131072; i++) print "miss123" }' > "$context_no_match"
 awk 'BEGIN { for (i = 0; i < 131071; i++) print "miss123"; print "lastmis" }' \

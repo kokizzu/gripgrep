@@ -13419,10 +13419,16 @@ fn process_sparse_context_candidate_chunk(
                     if !options.FixedStrings
                         && (candidate_end <= candidate || candidate_end > candidate_terminator) {
                         candidates_enabled = false;
-                    } else if skip_sparse_context_prefix_to_candidate(chunk, start,
-                        candidate_line_start, next_line, next_offset, options, context,
-                        candidate_preceding_lines) {
-                        start = candidate_line_start;
+                    } else {
+                        // Recount after processing a carried first record; the fused hint can
+                        // shift later context line numbers at this chunk boundary.
+                        let known_skipped_lines = if start > 0 { -1 }
+                            else { candidate_preceding_lines };
+                        if skip_sparse_context_prefix_to_candidate(chunk, start,
+                            candidate_line_start, next_line, next_offset, options, context,
+                            known_skipped_lines) {
+                            start = candidate_line_start;
+                        }
                     }
                 }
             }
