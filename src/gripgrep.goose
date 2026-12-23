@@ -12309,6 +12309,31 @@ fn ensure_heading(
     state.PreviousHeadingOutput = true;
 }
 
+fn stop_for_mmap_binary_match(
+    path:            const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64,
+    absolute_offset: i64, options: const SearchOptions&, expression: regex::Regex&,
+    state:           SearchState&, context: ContextState&, output: u8[>..]&,
+) -> bool {
+    if !options.Mmap || options.Text || options.NullData || options.InvertMatch
+        || options.Count || options.FilesWithMatches || options.FilesWithoutMatch || options.Json {
+        return false;
+    }
+    let nul_relative = find_any(raw_line, BINARY_BYTE_SET);
+    if nul_relative < 0 { return false; }
+    if context_enabled(options) {
+        if !options.Heading && !context.PrintedAny && state.PreviousContextOutput {
+            append_context_separator(options, output);
+        }
+        emit_before_context(path, show_filename, options, expression, state, context, output);
+        if !options.Heading { separate_context_group(context, line_number, options, output); }
+        context.LastPrinted = line_number;
+        context.PrintedAny = true;
+    }
+    print_binary_notice(path, show_filename, options, absolute_offset + nul_relative, false, output);
+    context.Stopped = true;
+    return true;
+}
+
 fn process_line(
     path:            const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64, absolute_offset: i64,
     crlf_terminated: bool, options: const SearchOptions&, expression: regex::Regex&, file_matches: i64&,
@@ -12343,14 +12368,9 @@ fn process_line(
             state.MatchCount += if options.InvertMatch { 1 } else { count_line_matches(text, options, expression) };
         }
         if options.Quiet && !options.Json && !options.FilesWithoutMatch && !options.Stats { exit(0); }
-        if options.Mmap && !options.Text && !options.NullData && !options.InvertMatch
-            && !options.Count && !options.FilesWithMatches && !options.FilesWithoutMatch && !options.Json {
-            let nul_relative = find_any(raw_line, BINARY_BYTE_SET);
-            if nul_relative >= 0 {
-                print_binary_notice(path, show_filename, options, absolute_offset + nul_relative, false, output);
-                context.Stopped = true;
-                return;
-            }
+        if stop_for_mmap_binary_match(path, show_filename, raw_line, line_number,
+            absolute_offset, options, expression, state, context, output) {
+            return;
         }
         if options.FilesWithMatches { context.Stopped = true; return; }
         if !summaries_only && !options.Quiet {
@@ -12437,7 +12457,6 @@ fn simple_search_fast_path(options: const SearchOptions&, with_context: bool) ->
         && !options.Heading && !options.HyperlinkActive
         && !options.FieldMatchSeparatorSet && !options.FieldContextSeparatorSet
         && options.Preprocessor.len == 0 && !options.SearchZip
-        && !options.Mmap
         && options.Pcre2Handle == 0 && options.Pcre2GooseHandle == 0
         && context_enabled(options) == with_context && !stdout_line_buffered;
 }
@@ -12501,12 +12520,17 @@ fn print_plain_search_line(
 fn process_plain_search_line(
     path:            const u8[:], show_filename: bool, raw_line: const u8[:], line_number: i64,
     absolute_offset: i64, options: const SearchOptions&, expression: regex::Regex&,
-    match_start:     i64, file_matches: i64&, state: SearchState&, output: u8[>..]&,
+    match_start:     i64, file_matches: i64&, state: SearchState&,
+    context:         ContextState&, output: u8[>..]&,
 ) {
     if match_start < 0 { return; }
     file_matches += 1;
     if options.Count { return; }
     state.AnyMatch = true;
+    if stop_for_mmap_binary_match(path, show_filename, raw_line, line_number,
+        absolute_offset, options, expression, state, context, output) {
+        return;
+    }
     print_plain_search_line(path, show_filename, line_number, absolute_offset, raw_line,
         false, match_start + 1, options, output);
 }
@@ -12526,6 +12550,10 @@ fn process_plain_context_line(
     if selected {
         state.AnyMatch = true;
         file_matches += 1;
+        if stop_for_mmap_binary_match(path, show_filename, raw_line, line_number,
+            absolute_offset, options, expression, state, context, output) {
+            return;
+        }
         if !context.PrintedAny && state.PreviousContextOutput {
             append_context_separator(options, output);
         }
@@ -12633,7 +12661,7 @@ fn process_regex_candidate_chunk(
             let match_start = plain_search_line_match_start(line, options, expression);
             if match_start >= 0 {
                 process_plain_search_line(path, show_filename, line, next_line, next_offset,
-                    options, expression, match_start, file_matches, state, output);
+                    options, expression, match_start, file_matches, state, context, output);
             }
             regex_candidate, regex_candidate_end = next_regex_chunk_candidate(
                 expression, chunk, newline + 1,
@@ -12656,7 +12684,7 @@ fn process_regex_candidate_chunk(
             }
             if match_start >= 0 {
                 process_plain_search_line(path, show_filename, raw_line, next_line, next_offset,
-                    options, expression, match_start, file_matches, state, output);
+                    options, expression, match_start, file_matches, state, context, output);
             }
             next_offset += raw_line.len;
         }
@@ -12741,6 +12769,7 @@ fn process_sparse_candidate_chunk(
     fixed_candidate_count:   i64,
 ) {
     var start = 0;
+    let chunk_absolute_offset = next_offset + line.len;
     if line.len > 0 {
         let relative_terminator = find_record_terminator(chunk, 0, options);
         if relative_terminator < 0 {
@@ -12752,8 +12781,10 @@ fn process_sparse_candidate_chunk(
         let match_start = plain_search_line_match_start(line, options, expression);
         if match_start >= 0 {
             process_plain_search_line(path, show_filename, line, next_line, next_offset,
-                options, expression, match_start, file_matches, state, output);
+                options, expression, match_start, file_matches, state, context, output);
         }
+        if context.Stopped { return; }
+        next_offset += line.len;
         line = [];
         start = terminator + 1;
     }
@@ -12773,6 +12804,7 @@ fn process_sparse_candidate_chunk(
             file_matches += count_fixed_candidate_lines(chunk, start, tail_start,
                 options, fixed_candidate_offsets, fixed_candidate_count);
             if tail_start < chunk.len { line.append(chunk[tail_start..]); }
+            next_offset = chunk_absolute_offset + tail_start;
             return;
         }
         var search_from = start;
@@ -12794,11 +12826,14 @@ fn process_sparse_candidate_chunk(
                 line_start -= 1;
             }
             process_plain_search_line(path, show_filename, chunk[line_start..terminator + 1],
-                next_line, next_offset, options, expression, candidate - line_start,
-                file_matches, state, output);
+                next_line, chunk_absolute_offset + line_start,
+                options, expression, candidate - line_start,
+                file_matches, state, context, output);
+            if context.Stopped { return; }
             search_from = terminator + 1;
         }
         if tail_start < chunk.len { line.append(chunk[tail_start..]); }
+        next_offset = chunk_absolute_offset + tail_start;
         return;
     }
 
@@ -12829,6 +12864,7 @@ fn process_sparse_candidate_chunk(
         if relative_terminator < 0 { break; }
         let terminator = candidate + relative_terminator;
         if !options.FixedStrings && (candidate_end <= candidate || candidate_end > terminator) {
+            next_offset = chunk_absolute_offset + search_from;
             process_regex_candidate_chunk(path, show_filename, chunk[search_from..], line,
                 next_line, next_offset, options, expression, file_matches, state, context, output);
             return;
@@ -12839,12 +12875,15 @@ fn process_sparse_candidate_chunk(
             line_start -= 1;
         }
         process_plain_search_line(path, show_filename, chunk[line_start..terminator + 1],
-            next_line, next_offset, options, expression, candidate - line_start,
-            file_matches, state, output);
+            next_line, chunk_absolute_offset + line_start,
+            options, expression, candidate - line_start,
+            file_matches, state, context, output);
+        if context.Stopped { return; }
         search_from = terminator + 1;
     }
 
     if tail_start < chunk.len { line.append(chunk[tail_start..]); }
+    next_offset = chunk_absolute_offset + tail_start;
 }
 
 fn sparse_context_candidate_scan_enabled(options: const SearchOptions&) -> bool {
@@ -13172,6 +13211,7 @@ fn process_sparse_context_candidate_chunk(
             options, expression, match_start, file_matches, state, context, output);
         next_offset += line.len;
         next_line += 1;
+        if context.Stopped { return; }
         line = [];
         start = terminator + 1;
     }
@@ -13334,7 +13374,7 @@ fn process_chunk_with_fixed_hint(
                         options, expression, match_start, file_matches, state, context, output);
                 } else if match_start >= 0 {
                     process_plain_search_line(path, show_filename, line, next_line, next_offset,
-                        options, expression, match_start, file_matches, state, output);
+                        options, expression, match_start, file_matches, state, context, output);
                 }
                 if use_fixed_candidate_scan {
                     fixed_candidates_ready = true;
@@ -13364,7 +13404,7 @@ fn process_chunk_with_fixed_hint(
                         options, expression, match_start, file_matches, state, context, output);
                 } else if match_start >= 0 {
                     process_plain_search_line(path, show_filename, raw_line, next_line, next_offset,
-                        options, expression, match_start, file_matches, state, output);
+                        options, expression, match_start, file_matches, state, context, output);
                 }
             } else {
                 process_line(path, show_filename, raw_line, next_line, next_offset, crlf_terminated,

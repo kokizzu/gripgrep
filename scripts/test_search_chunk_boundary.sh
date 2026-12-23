@@ -98,10 +98,9 @@ if ! cmp -s "$TASK_TMP/rg-nul-records.out" "$TASK_TMP/gg-nul-records.out"; then
 fi
 
 # mmap chunk scanning must still find a NUL after its initial 64 KiB probe and
-# preserve binary-file output for fixed and regex searches. Context output for
-# binary files remains on the existing generic path below.
+# across a reader chunk boundary, preserving fixed, regex, and context output.
 mmap_binary_fixture="$TASK_TMP/mmap-binary-late-nul.txt"
-awk 'BEGIN { for (i = 0; i < 10000; i++) print "no-match"; printf "needle-before\0needle-after\n"; }' \
+awk 'BEGIN { for (i = 0; i < 150000; i++) print "no-match"; printf "needle-before\0needle-after\n"; }' \
     > "$mmap_binary_fixture"
 for engine in fixed regex; do
     mode=()
@@ -125,6 +124,31 @@ for engine in fixed regex; do
     }
     if ! diff -u "$TASK_TMP/rg-mmap-binary.out" "$TASK_TMP/gg-mmap-binary.out"; then
         printf 'mmap late-NUL %s output mismatch\n' "$engine" >&2
+        exit 1
+    fi
+
+    if [[ "$engine" == fixed ]]; then
+        mode=(-F)
+    fi
+    if rg --mmap --no-heading --before-context=1 --after-context=1 "${mode[@]}" \
+        -- needle "$mmap_binary_fixture" > "$TASK_TMP/rg-mmap-binary-context.out"; then
+        rg_context_status=0
+    else
+        rg_context_status=$?
+    fi
+    if "$binary" --mmap --no-heading --before-context=1 --after-context=1 \
+        "${mode[@]}" -- needle "$mmap_binary_fixture" > "$TASK_TMP/gg-mmap-binary-context.out"; then
+        gg_context_status=0
+    else
+        gg_context_status=$?
+    fi
+    [[ "$gg_context_status" -eq "$rg_context_status" ]] || {
+        printf 'mmap late-NUL %s context status mismatch: rg=%s gg=%s\n' \
+            "$engine" "$rg_context_status" "$gg_context_status" >&2
+        exit 1
+    }
+    if ! diff -u "$TASK_TMP/rg-mmap-binary-context.out" "$TASK_TMP/gg-mmap-binary-context.out"; then
+        printf 'mmap late-NUL %s context output mismatch\n' "$engine" >&2
         exit 1
     fi
 done

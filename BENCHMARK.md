@@ -1813,16 +1813,19 @@ small single-worker shifts inconclusive. The candidate was removed. Report:
 ## mmap chunk fast path
 
 `simple_search_fast_path` previously rejected `--mmap`, leaving fixed, regex,
-and context search on the generic per-line path. Raw mmap input now checks each
-read chunk for NUL bytes before dispatching to the existing optimized chunk
-scanners. This keeps late binary detection while enabling fixed pair scanning,
-regex candidate scanning, and context candidate scanning.
+and context search on the generic per-line path. The fast path now accepts
+mmap input and enables fixed pair scanning, regex candidate scanning, and
+context candidate scanning. The initial 64 KiB binary probe remains. For later
+NUL bytes, the current path checks selected lines before printing them; a NUL
+on a selected line emits the binary notice and stops that file. This avoids a
+full chunk-wide NUL scan before optimized candidate dispatch.
 
 Test-first coverage first failed because mmap fixed, regex, and context options
 did not select the simple chunk path. The new internal dispatch check passes.
 The chunk-boundary suite compares mmap fixed, regex, and context output with
-ripgrep and checks a NUL after the initial 64 KiB binary probe for fixed and
-regex modes. `make test-internals`, `make test-search-chunk-boundary`,
+ripgrep and checks a NUL after the initial 64 KiB binary probe for fixed,
+regex, and context modes, including its file-relative binary notice offset.
+`make test-internals`, `make test-search-chunk-boundary`,
 `make format-check`, `make test`, and `git diff --check` passed. All tested
 outputs matched byte-for-byte.
 
@@ -1836,6 +1839,37 @@ Grip/gg remains 1.59x, 1.63x, and 1.47x slower than ripgrep in fixed, regex,
 and context modes on this mmap workload; this narrows that mode's gap but does
 not close the broader throughput gaps. Full report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-mmap-fastpath-120mb-20261222.md`.
+
+### Current mmap candidate: high-collision and dense matches
+
+The current candidate was compared with published baseline `f13877f`, ripgrep
+16.0.0, and GNU grep 3.11. Both workloads used `--mmap`, CPUs 8,10,12,13,
+seven warm samples per tool and mode, and three alternating baseline/candidate
+rounds. Every fixed, regex, and context output and exit status matched across
+the tools; no correctness gap appeared in these tested cases.
+
+The 113 MB high-collision corpus had 5,999,999 false-prefix rows and one final
+match. Output contained one fixed line, one regex line, and two context lines;
+all statuses were 0. Candidate `-j4` throughput was 2241.1/4326.8/2180.8
+MiB/s for fixed/regex/context, versus 5979.8/6348.5/5904.0 MiB/s for ripgrep
+and 4406.5/4516.9/2201.0 MiB/s for GNU grep. Candidate medians improved over
+the baseline by 62.0% fixed, 81.0% regex, and 63.8% context. It remains slower
+than ripgrep in all three modes, slower than GNU grep for fixed and regex, and
+effectively tied with GNU grep for context.
+
+The 119 MB dense corpus matched every other row. Output contained 3,000,000
+fixed lines, 3,000,000 regex lines, and 6,000,023 context lines; all statuses
+were 0. Candidate `-j4` throughput was 1495.7/1310.9/528.8 MiB/s, versus
+1128.8/854.7/459.8 MiB/s for ripgrep and 29339.8/31037.1/31616.5 MiB/s for
+GNU grep. Candidate medians improved over the baseline by 62.4% fixed, 63.1%
+regex, and 29.9% context. It beat ripgrep in each dense mode, while GNU grep
+was much faster on this all-lines-hit workload. These are synthetic,
+single-host warm-cache measurements.
+
+Full ranges, samples, statuses, and paired results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-mmap-fastpath-f13877f-20261223.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-dense-113mb-mmap-fastpath-f13877f-20261223.md`
 
 ## Fused fixed scan for per-file counts
 
