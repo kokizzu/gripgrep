@@ -3066,6 +3066,21 @@ high-collision workload, not a general throughput comparison.
 
 Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-20261223.md`.
 
+A fresh repeat on the same published source `ee17ff5` used the same 24-file,
+113 MB corpus. Fixed and regex output each contained one line and context
+output contained two; output matched ripgrep and GNU grep byte-for-byte after
+sorting, and every tested command returned status 0. In fixed mode, grip/gg
+`-j1` measured 140.435 and 144.648 ms across the two harness slots (both slots
+are `-j1` because the requested worker count was one), with default four-worker
+throughput at 2,021.5 MiB/s. Ripgrep `--threads 1` measured 42.001 ms
+(2,565.8 MiB/s); GNU grep measured 27.593 ms (3,905.6 MiB/s). The repeat
+confirms the high-collision fixed-search gap: default grip/gg took 1.27x the
+ripgrep median and 1.93x the GNU grep median. Full fixed, regex, context,
+status, and raw-sample results are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-113mb-finalrow-rerun-20261223.md`.
+This is one fresh warm-cache sample set on one host, not evidence of a source
+regression; ranges vary between tools and overlap at the margins.
+
 ## Alternate fixed pair after candidate overflow (rejected)
 
 A test-first experiment selected a different byte pair from the fixed literal
