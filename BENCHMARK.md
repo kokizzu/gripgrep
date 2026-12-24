@@ -4087,3 +4087,29 @@ its default threading. The full report includes all medians, ranges, raw
 samples, tool versions, and exact corpus settings:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-120mb-3d6351f-20261224.md`
+
+## High-collision CPU profile (2026-12-24)
+
+GCC `gprof` profiled search source unchanged since `3d6351f` on the same
+24-file, 6,000,000-row, 124,999,999-byte high-collision corpus above. It had a
+single final `needle`, 5,999,999 false `nexxxxxx` prefixes, and no `target-42`.
+Each fixed, regex, and line-numbered context mode ran 20 instrumented times
+with one search thread. Instrumented elapsed time was 1,543 ms fixed, 919 ms
+regex, and 858 ms context; these are profile-run costs, not throughput results.
+
+| Mode | Sampled functions | Samples |
+| --- | --- | ---: |
+| Fixed | `gripgrep_scan_pair_and_nul_all_avx2` 100% | 5 |
+| Regex | `gs_scan_pair` 60.87%; `gs_scan_any` 39.13% | 23 |
+| Context | `gripgrep_scan_fixed_and_line_count_avx2` 100% | 19 |
+
+The sample counts are coarse, especially for fixed search; use this as
+directional evidence that the search scanners dominate this workload, not as
+precise cycle attribution. The next test-first candidate is sample-aware
+selection of a rarer first byte for the fixed pair scan. Keep it only if
+correctness parity holds and equivalent high-collision, sparse, and dense
+benchmarks show a repeatable gain without regressions.
+
+Full gprof output and exact fixture settings:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-highcollision-125mb-7ca15ca-20261224.md`
