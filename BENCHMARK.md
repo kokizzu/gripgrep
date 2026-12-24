@@ -4257,3 +4257,18 @@ paired rounds, while regex remains within a small mixed change.
 Full samples and commands:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-threshold-highcollision-125mb-daecfeb-20261225.md`
+
+#### Skip shifted pair loads without a first-byte hit (rejected)
+
+A test-first candidate guarded the shifted AVX2 load in the fused fixed/context
+scanner when the current vector has no first-byte matches. `test-internals`,
+the chunk-boundary CLI suite (including the line-numbered false-prefix context
+case), and `format-check` passed. The 125 MB, three-round, seven-sample
+comparison against `0dfc30c` preserved output and status across both Goose
+builds, ripgrep, and GNU grep. Context `-j4` median-of-round medians changed
+from 23.821 ms to 24.701 ms (+3.7%); the candidate lost in two rounds and won
+in one. Other controls also moved, so this did not establish an attributable
+gain. The code change was removed. The run waited 126.60s and ran 158.11s; its
+scratch directory was removed. Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-first-byte-125mb-0dfc30c-20261225.md`
