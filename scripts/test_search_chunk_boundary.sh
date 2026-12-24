@@ -388,6 +388,33 @@ diff -u "$TASK_TMP/rg-mixed-false-prefix-overflow.out" \
     exit 1
 }
 
+# The fused fixed/context scanner must count skipped lines after selecting a
+# sparse fallback pair across a full reader chunk, not just preserve the hit.
+context_false_prefix_fixture="$TASK_TMP/fixed-context-false-prefix-overflow.txt"
+awk 'BEGIN {
+    for (i = 1; i <= 65000; i++) printf "row-%06d dldldlne\n", i
+    print "needle"
+}' > "$context_false_prefix_fixture"
+context_args=(--no-heading --line-number --color=never --before-context=1 --after-context=1 -F)
+if rg "${context_args[@]}" -- needle "$context_false_prefix_fixture" \
+    > "$TASK_TMP/rg-context-false-prefix.out"; then
+    rg_context_false_prefix_status=0
+else
+    rg_context_false_prefix_status=$?
+fi
+if "$binary" "${context_args[@]}" -- needle "$context_false_prefix_fixture" \
+    > "$TASK_TMP/gg-context-false-prefix.out"; then
+    gg_context_false_prefix_status=0
+else
+    gg_context_false_prefix_status=$?
+fi
+[[ "$gg_context_false_prefix_status" -eq "$rg_context_false_prefix_status" ]] || {
+    printf 'fixed context false-prefix status mismatch: rg=%s gg=%s\n' \
+        "$rg_context_false_prefix_status" "$gg_context_false_prefix_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-context-false-prefix.out" "$TASK_TMP/gg-context-false-prefix.out"
+
 if rg --mmap --no-heading -F -- needle "$false_prefix_overflow_fixture" \
     > "$TASK_TMP/rg-mmap-false-prefix-overflow.out"; then
     rg_mmap_false_prefix_overflow_status=0
