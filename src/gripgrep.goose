@@ -36,11 +36,11 @@ const FIXED_SCAN_NO_PAIR = -1;
 const FUSED_SCAN_UNAVAILABLE = -2;
 const FUSED_SCAN_OVERFLOW = -3;
 const FIXED_PAIR_CANDIDATE_CAPACITY = 32768;
-// Stop the alternate full-chunk scan when this small prefix already looks dense.
-const FIXED_PAIR_OVERFLOW_PROBE_BYTES = 4096;
+// Limit selector sampling so non-pathological chunks pay a small preflight cost.
+const FIXED_PAIR_OVERFLOW_PROBE_BYTES = 1024;
 const FIXED_PAIR_OVERFLOW_PROBE_CAPACITY = 16;
-// Sample only pathological primary-pair collisions, not ordinary dense text.
-const FIXED_PAIR_OVERFLOW_SAMPLE_CAPACITY = 768;
+// Sample pathological collisions while leaving the profiled 100-hit control alone.
+const FIXED_PAIR_OVERFLOW_SAMPLE_CAPACITY = 128;
 // Cap pair probes so unusually long fixed patterns cannot multiply scan work.
 const FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES = 8;
 

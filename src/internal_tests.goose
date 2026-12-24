@@ -530,6 +530,20 @@ fn test_fixed_first_byte_scan_heuristic() {
             ": sample-aware selection did not avoid the dense first fallback pair\n"));
         exit(1);
     }
+    var profiled_false_prefix_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    let profiled_false_prefix_row = "row-000001 dldldlne\n";
+    for index in profiled_false_prefix_probe.len {
+        profiled_false_prefix_probe[index] =
+            profiled_false_prefix_row[index % profiled_false_prefix_row.len];
+    }
+    if !fixed_pair_overflow_probe_fallback_indices(profiled_false_prefix_probe, options,
+        probe_fallback_first, probe_fallback_second)
+        || probe_fallback_first != 0 || probe_fallback_second != 3 {
+        print(str("FIXEDTEST ", ID,
+            ": profiled false-prefix sample did not select a lower-collision pair\n"));
+        exit(1);
+    }
     var moderate_collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
         [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
     for index in moderate_collision_probe.len { moderate_collision_probe[index] = 'x'; }

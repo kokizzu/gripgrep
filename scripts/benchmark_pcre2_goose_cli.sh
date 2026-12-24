@@ -7,6 +7,7 @@ if [[ "$#" -ne 1 ]]; then
 fi
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+source "$ROOT/scripts/pcre2_benchmark_runner.sh"
 CURRENT_BINARY="$1"
 BASELINE_REF=HEAD
 if env | rg -q '^BENCH_BASELINE_REF='; then
@@ -71,21 +72,33 @@ run_allow_no_match() {
     return "$status"
 }
 
-run_baseline() { run_allow_no_match env -u RIPGREP_THREADS "$BASELINE_BINARY" -P "$PATTERN" "$1"; }
-run_current() { run_allow_no_match env RIPGREP_THREADS="$CURRENT_THREADS" "$CURRENT_BINARY" -P "$PATTERN" "$1"; }
+run_baseline() {
+    run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
+        "$BASELINE_BINARY" -P "$PATTERN" "$1"
+}
+run_current() {
+    run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
+        "$CURRENT_BINARY" -P "$PATTERN" "$1"
+}
 run_rg() { run_allow_no_match rg --threads 1 --no-heading -P -- "$PATTERN" "$1"; }
 run_grep() { run_allow_no_match grep -r -H -P -- "$PATTERN" "$1"; }
 
 scenario() {
-    local name="$1" needle_every="$2"
+    local name="$1" needle_every="$2" false_prefix_text="${3:-}"
     local fixture="$TASK_TMP/$name/corpus"
     mkdir -p "$fixture"
     for ((file_number = 1; file_number <= FILES; file_number++)); do
         printf -v filename 'file-%02d.txt' "$file_number"
-        awk -v rows="$ROWS_PER_FILE" -v needle_every="$needle_every" 'BEGIN {
+        awk -v rows="$ROWS_PER_FILE" -v needle_every="$needle_every" \
+            -v false_prefix_text="$false_prefix_text" \
+            -v file_number="$file_number" -v file_count="$FILES" 'BEGIN {
             for (i = 1; i <= rows; i++) {
                 value = "haystack"
                 if (needle_every > 0 && i % needle_every == 0) value = "needle"
+                if (false_prefix_text != "") {
+                    value = false_prefix_text
+                    if (file_number == file_count && i == rows) value = "needle"
+                }
                 printf "row-%06d %s\n", i, value
             }
         }' > "$fixture/$filename"
@@ -100,12 +113,14 @@ scenario() {
     local rg_sorted="$TASK_TMP/$name-rg.sorted"
     local grep_sorted="$TASK_TMP/$name-grep.sorted"
     local baseline_status current_status rg_status grep_status
-    if env -u RIPGREP_THREADS "$BASELINE_BINARY" -P "$PATTERN" "$fixture" > "$baseline_output"; then
+    if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$BASELINE_BINARY" \
+        -P "$PATTERN" "$fixture" > "$baseline_output"; then
         baseline_status=0
     else
         baseline_status=$?
     fi
-    if env RIPGREP_THREADS="$CURRENT_THREADS" "$CURRENT_BINARY" -P "$PATTERN" "$fixture" > "$current_output"; then
+    if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$CURRENT_BINARY" \
+        -P "$PATTERN" "$fixture" > "$current_output"; then
         current_status=0
     else
         current_status=$?
@@ -214,9 +229,10 @@ scenario() {
         "$(samples_ns "$name-rg")" "$(samples_ns "$name-grep")"
 }
 
-printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
-    "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS"
+printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
+    "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS" "$CURRENT_THREADS"
 printf 'baseline source build: %s ms\n' "$baseline_build_ms"
 scenario no-match 0
 scenario sparse 101
 scenario dense 2
+scenario false-prefix 0 dldldlne

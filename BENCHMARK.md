@@ -4120,10 +4120,10 @@ primary pair saturates its probe. The selector regression first failed on a
 mixed false-prefix probe because it chose the dense `n/e` pair; the CLI test
 uses 40,000 `dldldlne` lines and a final `needle`, and compares output and exit
 status with ripgrep. A second selector regression exposed extra work on
-moderate collisions with the first 16-hit sample cap. The selector now uses a
-768-hit sample cap; the separate full-chunk fallback keeps its existing
-16-entry cap. This makes the repeated-`needle` dense probe exit before scanning
-alternate pairs while the profiled false-prefix probe still triggers selection.
+moderate collisions with the first 16-hit sample cap. At this checkpoint the
+selector used a 768-hit sample cap; the separate full-chunk fallback kept its
+existing 16-entry cap. The 2026-12-25 threshold follow-up below changes that
+selector sample.
 
 The internal suite passed with both selector regressions, and the focused
 chunk-boundary CLI target passed. Both pinned comparisons below used the same
@@ -4161,3 +4161,74 @@ Full paired samples and command details:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-highcollision-adjusted-12mb-1a3809f-20261224.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-dense-adjusted-12mb-1a3809f-20261224.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-sparse-repeat-12mb-1a3809f-20261224.md`
+
+### Selector threshold and raw `-P` follow-up (2026-12-25)
+
+The selector threshold changed from a 4 KiB / 768-candidate sample to a 1 KiB
+/ 128-candidate sample. The internal regression uses the profiled
+`row-000001 dldldlne` false-prefix input and fails with the old threshold. The
+focused raw `-P needle` CLI parity case and internal dense, moderate-collision,
+and ordinary-input selector guards pass. The benchmark runner now sets one
+explicit worker count for both Goose builds; the runner regression verifies
+that an inherited `RIPGREP_THREADS` value is overridden.
+
+#### Raw `-P` against the pre-selector baseline
+
+Both Goose binaries used one worker. Each scenario used 24 files × 25,000
+rows and seven warm-cache samples. Output and exit status matched baseline
+grip/gg, ripgrep, and GNU grep in all four scenarios.
+
+| `-P needle` scenario | Baseline median ms (range) | Candidate median ms (range) | ripgrep ms | GNU grep ms | Candidate change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No match | 9.984 (8.783–10.169) | 9.651 (8.847–10.562) | 25.699 | 30.590 | -3.3% |
+| Sparse, every 101 rows | 10.233 (9.220–10.687) | 10.493 (9.591–13.045) | 26.392 | 4.203 | +2.5% |
+| Dense, every 2 rows | 25.874 (24.184–27.111) | 24.741 (21.677–27.130) | 54.426 | 3.800 | -4.4% |
+| False prefix, every row | 18.560 (16.858–20.918) | 8.775 (8.179–9.526) | 23.897 | 28.704 | -52.7% |
+
+#### Direct comparison of the threshold change
+
+The candidate with the 1 KiB / 128 threshold was compared with its published
+`daecfeb` predecessor (4 KiB / 768), again with one worker for both builds.
+Output and status matched the predecessor, ripgrep, and GNU grep. The first
+three scenarios have overlapping seven-sample ranges; the false-prefix ranges
+do not overlap.
+
+| `-P needle` scenario | `daecfeb` median ms (range) | Candidate median ms (range) | Candidate change |
+| --- | ---: | ---: | ---: |
+| No match | 9.328 (8.582–10.507) | 9.753 (8.690–10.547) | +4.6% |
+| Sparse, every 101 rows | 9.692 (9.254–9.890) | 10.013 (9.611–11.096) | +3.3% |
+| Dense, every 2 rows | 23.929 (23.150–28.766) | 24.864 (22.535–30.690) | +3.9% |
+| False prefix, every row | 20.252 (18.835–22.758) | 10.474 (9.096–11.585) | -48.3% |
+
+#### Fixed, regex, context, and traversal controls
+
+Against `1a3809f`, three paired rounds of seven samples on the same 12 MB
+corpus preserved output and status for baseline grip/gg, the candidate,
+ripgrep, and GNU grep. These `-j4` medians show the false-prefix and dense
+controls; positive changes are slower.
+
+| Workload | Fixed baseline → candidate (change) | Regex baseline → candidate (change) | Context baseline → candidate (change) |
+| --- | ---: | ---: | ---: |
+| False prefix, `dldldlne` every row and one final match | 16.104 → 13.164 ms (-18.3%) | 14.650 → 15.094 ms (+3.0%, mixed rounds) | 15.011 → 13.423 ms (-10.6%) |
+| Dense, `needle` every two rows | 18.148 → 17.213 ms (-5.2%) | 19.624 → 19.274 ms (-1.8%) | 29.576 → 28.950 ms (-2.1%) |
+
+The 5,000-file ignore-walk control changed +0.9% on the false-prefix run and
+-0.6% on the dense run. File traversal code did not change; these are controls.
+The small direct-predecessor `-P` movements for no-match, sparse, and dense
+overlap their sample ranges, while the false-prefix improvement is large and
+has non-overlapping ranges. No dense regression appeared in the broader
+fixed/regex/context controls.
+
+Full matched-worker reports and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-matched-12mb-daecfeb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-vs-daecfeb-matched-12mb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-threshold-highcollision-12mb-1a3809f-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-threshold-dense-12mb-1a3809f-20261225.md`
+
+Earlier `-P` diagnostic reports used different worker counts. Their parity
+checks remain valid, but their rates are superseded by these matched-worker
+runs:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-12mb-daecfeb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-vs-daecfeb-12mb-20261225.md`

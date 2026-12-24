@@ -9,6 +9,15 @@ fi
 binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-goose-cli.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/pcre2_benchmark_runner.sh"
+
+thread_policy_output=$(RIPGREP_THREADS=8 \
+    pcre2_benchmark_run_with_threads 1 /usr/bin/printenv RIPGREP_THREADS)
+if [[ "$thread_policy_output" != 1 ]]; then
+    printf 'PCRE2 benchmark runner did not pin both Goose binaries to the requested thread count\n' >&2
+    exit 1
+fi
 
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\n' > "$TASK_TMP/valid.txt"
@@ -59,6 +68,11 @@ compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
 compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
+
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "dldldlne"; print "needle" }' \
+    > "$TASK_TMP/mixed-false-prefix.txt"
+compare_with_ripgrep 'raw -P literal after mixed false-prefix overflow' \
+    'needle' mixed-false-prefix.txt -P needle
 
 assert_uses_fallback() {
     local description="$1"
