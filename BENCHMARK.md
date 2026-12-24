@@ -4272,3 +4272,28 @@ gain. The code change was removed. The run waited 126.60s and ran 158.11s; its
 scratch directory was removed. Full samples and commands:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-first-byte-125mb-0dfc30c-20261225.md`
+
+## Eight-worker high-collision and dense controls (no win; 2026-12-25)
+
+After the sample-aware selector change, the current source was screened at
+`-j8` on the 124,999,999-byte false-prefix corpus and the 11,400,000-byte
+dense corpus. The default remained `-j4`; ripgrep was held at four threads.
+Output and exit status matched across fixed, full-regex, and context modes.
+
+| Workload | Mode | grip/gg `-j8` median | Automatic `-j4` median | `-j8` change |
+| --- | --- | ---: | ---: | ---: |
+| 125 MB false prefix | Fixed | 26.603 ms | 24.624 ms | +8.0% |
+| 125 MB false prefix | Regex | 30.393 ms | 27.085 ms | +12.2% |
+| 12 MB dense | Fixed | 21.201 ms | 20.957 ms | +1.2% |
+| 12 MB dense | Regex | 23.778 ms | 22.794 ms | +4.3% |
+
+The fixed and regex timing ranges overlap in both screens, so these medians do
+not establish a significant worker-count difference. Context `-j8` measured
+27.737 ms on the high-collision corpus and 34.635 ms on the dense corpus; the
+respective four-thread references were not captured in the same run. A separate
+CPU benchmark was active around these measurements, so the results are a
+scouting check only. Keep the automatic four-worker cap; do not change the
+thread policy based on these runs. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-highcollision-125mb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-dense-12mb-20261225.md`
