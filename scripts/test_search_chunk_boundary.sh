@@ -359,6 +359,35 @@ diff -u "$TASK_TMP/rg-false-prefix-overflow.out" \
     exit 1
 }
 
+# Both the primary d/l pair and the legacy n/e fallback collide here; the
+# sample-aware selector must choose a rarer pattern pair and retain the hit.
+mixed_false_prefix_fixture="$TASK_TMP/fixed-pair-mixed-false-prefix-overflow.txt"
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "dldldlne"; print "needle" }' \
+    > "$mixed_false_prefix_fixture"
+if rg --no-heading -F -- needle "$mixed_false_prefix_fixture" \
+    > "$TASK_TMP/rg-mixed-false-prefix-overflow.out"; then
+    rg_mixed_false_prefix_status=0
+else
+    rg_mixed_false_prefix_status=$?
+fi
+if "$binary" --no-heading -F -- needle "$mixed_false_prefix_fixture" \
+    > "$TASK_TMP/gg-mixed-false-prefix-overflow.out"; then
+    gg_mixed_false_prefix_status=0
+else
+    gg_mixed_false_prefix_status=$?
+fi
+[[ "$gg_mixed_false_prefix_status" -eq "$rg_mixed_false_prefix_status" ]] || {
+    printf 'mixed fixed false-prefix overflow status mismatch: rg=%s gg=%s\n' \
+        "$rg_mixed_false_prefix_status" "$gg_mixed_false_prefix_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-mixed-false-prefix-overflow.out" \
+    "$TASK_TMP/gg-mixed-false-prefix-overflow.out"
+[[ "$(wc -l < "$TASK_TMP/gg-mixed-false-prefix-overflow.out")" -eq 1 ]] || {
+    printf '%s\n' 'mixed fixed false-prefix overflow lost or duplicated the final match' >&2
+    exit 1
+}
+
 if rg --mmap --no-heading -F -- needle "$false_prefix_overflow_fixture" \
     > "$TASK_TMP/rg-mmap-false-prefix-overflow.out"; then
     rg_mmap_false_prefix_overflow_status=0

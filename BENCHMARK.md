@@ -4105,11 +4105,59 @@ regex, and 858 ms context; these are profile-run costs, not throughput results.
 
 The sample counts are coarse, especially for fixed search; use this as
 directional evidence that the search scanners dominate this workload, not as
-precise cycle attribution. The next test-first candidate is sample-aware
-selection of a rarer first byte for the fixed pair scan. Keep it only if
-correctness parity holds and equivalent high-collision, sparse, and dense
-benchmarks show a repeatable gain without regressions.
+precise cycle attribution. The profile suggested sample-aware selection of a
+rarer first byte for the fixed pair scan. Its test-first evaluation and
+parity-gated workload comparisons follow.
 
 Full gprof output and exact fixture settings:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-highcollision-125mb-7ca15ca-20261224.md`
+
+## Sample-aware fixed-pair selection (2026-12-24)
+
+The profile-led change samples alternative fixed-pattern byte pairs when the
+primary pair saturates its probe. The selector regression first failed on a
+mixed false-prefix probe because it chose the dense `n/e` pair; the CLI test
+uses 40,000 `dldldlne` lines and a final `needle`, and compares output and exit
+status with ripgrep. A second selector regression exposed extra work on
+moderate collisions with the first 16-hit sample cap. The selector now uses a
+768-hit sample cap; the separate full-chunk fallback keeps its existing
+16-entry cap. This makes the repeated-`needle` dense probe exit before scanning
+alternate pairs while the profiled false-prefix probe still triggers selection.
+
+The internal suite passed with both selector regressions, and the focused
+chunk-boundary CLI target passed. Both pinned comparisons below used the same
+baseline source `1a3809f`, 24 files × 25,000 rows, warm cache, and three paired
+rounds of seven measured samples. Every round verified sorted output and exit
+status against baseline grip/gg, ripgrep, and GNU grep. The candidate remained
+slower than the references on these 12 MB workloads; its high-collision fixed
+search improved against its own baseline without the prior dense fixed-search
+regression.
+
+| Workload / mode | grip/gg `-j4` (MiB/s) | ripgrep (MiB/s) | GNU grep (MiB/s) | candidate vs baseline `-j4` median |
+| --- | ---: | ---: | ---: | ---: |
+| False-prefix fixed | 641.7 | 1,520.5 | 839.8 | 7.7% faster |
+| False-prefix regex | 675.1 | 1,455.8 | 676.0 | 2.5% slower control |
+| False-prefix context (`-C 1`) | 675.3 | 1,436.0 | 676.3 | 1.8% faster control |
+| Dense fixed | 589.3 | 864.6 | 2,385.1 | 0.4% faster |
+| Dense regex | 525.6 | 717.5 | 2,588.3 | 3.4% faster control |
+| Dense context (`-C 1`) | 336.7 | 440.2 | 2,682.8 | 3.6% faster control |
+
+The false-prefix fixture had one final `needle`, `dldldlne` on every
+nonmatching record, and no target tokens. The dense fixture matched `needle`
+every two records. Both produced byte-identical output and matching statuses;
+the fixed and regex modes each emitted 1 line on the false-prefix corpus, and
+its context mode emitted 2 lines. Dense fixed and regex each emitted 300,000
+matches; dense context emitted 600,023 lines. The ordinary sparse control was
+already measured in the sample-aware run: its fixed search was about 1.5%
+faster by median-of-round
+medians with mixed per-round movement. Its primary pair stays below the old
+16-hit cap, so changing the selector-only cap does not change that path.
+Regex and context movements in the tables are controls, not claimed effects of
+the fixed-only selector.
+
+Full paired samples and command details:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-highcollision-adjusted-12mb-1a3809f-20261224.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-dense-adjusted-12mb-1a3809f-20261224.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-sample-pair-sparse-repeat-12mb-1a3809f-20261224.md`

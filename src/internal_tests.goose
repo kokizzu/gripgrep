@@ -518,6 +518,32 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": dense primary pair did not select the sparse alternate\n"));
         exit(1);
     }
+    var mixed_collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    for index in mixed_collision_probe.len {
+        mixed_collision_probe[index] = "dldldlnexxxxxx"[index % 14];
+    }
+    if !fixed_pair_overflow_probe_fallback_indices(mixed_collision_probe, options,
+        probe_fallback_first, probe_fallback_second)
+        || probe_fallback_first != 0 || probe_fallback_second != 3 {
+        print(str("FIXEDTEST ", ID,
+            ": sample-aware selection did not avoid the dense first fallback pair\n"));
+        exit(1);
+    }
+    var moderate_collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    for index in moderate_collision_probe.len { moderate_collision_probe[index] = 'x'; }
+    for pair_index in 100 {
+        let offset = pair_index * 2;
+        moderate_collision_probe[offset] = 'd';
+        moderate_collision_probe[offset + 1] = 'l';
+    }
+    if fixed_pair_overflow_probe_fallback_indices(moderate_collision_probe, options,
+        probe_fallback_first, probe_fallback_second) {
+        print(str("FIXEDTEST ", ID,
+            ": moderate collision entered the expensive sample-aware fallback\n"));
+        exit(1);
+    }
     var ordinary_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
         [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
     for index in ordinary_probe.len { ordinary_probe[index] = 'x'; }
@@ -529,7 +555,7 @@ fn test_fixed_first_byte_scan_heuristic() {
     var dense_alternate_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
         [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
     for index in dense_alternate_probe.len {
-        dense_alternate_probe[index] = "nedl"[index % 4];
+        dense_alternate_probe[index] = "needle"[index % 6];
     }
     if fixed_pair_overflow_probe_fallback_indices(dense_alternate_probe, options,
         probe_fallback_first, probe_fallback_second) {

@@ -39,6 +39,10 @@ const FIXED_PAIR_CANDIDATE_CAPACITY = 32768;
 // Stop the alternate full-chunk scan when this small prefix already looks dense.
 const FIXED_PAIR_OVERFLOW_PROBE_BYTES = 4096;
 const FIXED_PAIR_OVERFLOW_PROBE_CAPACITY = 16;
+// Sample only pathological primary-pair collisions, not ordinary dense text.
+const FIXED_PAIR_OVERFLOW_SAMPLE_CAPACITY = 768;
+// Cap pair probes so unusually long fixed patterns cannot multiply scan work.
+const FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES = 8;
 
 fn gripgrep_pcre2_available() -> i64 { return pcre2::available(); }
 fn gripgrep_pcre2_version(output: u8[512]&, capacity: i64) -> i64 { return pcre2::version(output, capacity); }
@@ -13032,15 +13036,14 @@ fn fixed_pair_overflow_probe_fallback_indices(
     fallback_first_index = -1;
     fallback_second_index = -1;
     if !options.FixedStrings || options.IgnoreCase || options.Pattern.len < 2
-        || chunk.len < 128
-        || !fixed_pair_overflow_fallback_indices(options.Pattern,
-            options.FixedPairFirstIndex, options.FixedPairSecondIndex,
-            fallback_first_index, fallback_second_index) {
-            return false;
-        }
+        || chunk.len < 128 || options.FixedPairFirstIndex < 0
+        || options.FixedPairSecondIndex <= options.FixedPairFirstIndex
+        || options.FixedPairSecondIndex >= options.Pattern.len {
+        return false;
+    }
     let probe_length = min(chunk.len, FIXED_PAIR_OVERFLOW_PROBE_BYTES);
-    var probe_offsets: u32[FIXED_PAIR_OVERFLOW_PROBE_CAPACITY] =
-        [0; FIXED_PAIR_OVERFLOW_PROBE_CAPACITY];
+    var probe_offsets: u32[FIXED_PAIR_OVERFLOW_SAMPLE_CAPACITY] =
+        [0; FIXED_PAIR_OVERFLOW_SAMPLE_CAPACITY];
     var primary_nul_offset = -1;
     let primary_count = gripgrep_scan_pair_and_nul_all(
         chunk[0], probe_length,
@@ -13050,24 +13053,62 @@ fn fixed_pair_overflow_probe_fallback_indices(
         probe_offsets.len, primary_nul_offset,
     );
     if primary_count != FUSED_SCAN_OVERFLOW || primary_nul_offset >= 0 {
-        fallback_first_index = -1;
-        fallback_second_index = -1;
         return false;
     }
-    var fallback_nul_offset = -1;
-    let fallback_count = gripgrep_scan_pair_and_nul_all(
-        chunk[0], probe_length,
-        options.Pattern[fallback_first_index],
-        fallback_second_index - fallback_first_index,
-        options.Pattern[fallback_second_index], probe_offsets[0],
-        probe_offsets.len, fallback_nul_offset,
-    );
-    if fallback_count < 0 || fallback_nul_offset >= 0 {
-        fallback_first_index = -1;
-        fallback_second_index = -1;
-        return false;
+
+    var candidate_bytes: u8[FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES];
+    var candidate_indices: i64[FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_SAMPLE_UNIQUE_BYTES];
+    var candidate_byte_count = 0;
+    for pattern_index in options.Pattern.len {
+        if candidate_byte_count == candidate_bytes.len { break; }
+        let byte = options.Pattern[pattern_index];
+        var already_added = false;
+        for candidate_index in candidate_byte_count {
+            if candidate_bytes[candidate_index] == byte {
+                already_added = true;
+                break;
+            }
+        }
+        if !already_added {
+            candidate_bytes[candidate_byte_count] = byte;
+            candidate_indices[candidate_byte_count] = pattern_index;
+            candidate_byte_count += 1;
+        }
     }
-    return true;
+
+    var best_count = FUSED_SCAN_OVERFLOW;
+    for first_candidate in candidate_byte_count {
+        for second_candidate in first_candidate + 1..candidate_byte_count {
+            let first_index = candidate_indices[first_candidate];
+            let second_index = candidate_indices[second_candidate];
+            let first_byte = candidate_bytes[first_candidate];
+            let second_byte = candidate_bytes[second_candidate];
+            let same_primary_pair = (first_byte == options.Pattern[options.FixedPairFirstIndex]
+                && second_byte == options.Pattern[options.FixedPairSecondIndex])
+                || (first_byte == options.Pattern[options.FixedPairSecondIndex]
+                    && second_byte == options.Pattern[options.FixedPairFirstIndex]);
+            if same_primary_pair { continue; }
+
+            var candidate_nul_offset = -1;
+            let candidate_count = gripgrep_scan_pair_and_nul_all(
+                chunk[0], probe_length, first_byte, second_index - first_index,
+                second_byte, probe_offsets[0], probe_offsets.len, candidate_nul_offset,
+            );
+            if candidate_count < 0 || candidate_nul_offset >= 0 { continue; }
+            if best_count < 0 || candidate_count < best_count {
+                best_count = candidate_count;
+                fallback_first_index = first_index;
+                fallback_second_index = second_index;
+                if best_count == 0 { return true; }
+            }
+        }
+    }
+    if best_count >= 0 { return true; }
+    fallback_first_index = -1;
+    fallback_second_index = -1;
+    return false;
 }
 
 fn fixed_pair_overflow_normalized_offset(
