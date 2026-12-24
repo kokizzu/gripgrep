@@ -4322,3 +4322,27 @@ The profile took 33.39 seconds with the reusable instrumented build; the
 profile script removed its exact temporary corpus and run files. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-dense-125mb-f212418-20261225.md`
+
+## Adaptive regex candidate-density fallback (rejected; 2026-12-25)
+
+A test-first candidate switched from chunk candidate scans to line-wise regex
+matching after at least 16 candidate lines covered at least half of the lines
+scanned so far. The internal threshold test first failed before the helper was
+implemented; internal, chunk-boundary, and parallel-search suites passed with
+the candidate. On the 11.4 MB dense corpus (24 × 25,000 rows, `needle` every
+other row), fixed, regex, and context output and exit status matched the prior
+Goose build, ripgrep, and GNU grep. Three pinned paired rounds used seven warm
+samples per mode on CPUs 20–27.
+
+The `-j4` median-of-round medians changed from 18.434 to 18.924 ms for fixed
+search (+2.7%), 20.131 to 27.263 ms for regex (+35.4%), and 31.496 to 34.099
+ms for context (+8.3%). Automatic-thread regex changed from 23.155 to 31.779
+ms (+37.2%). Regex was slower in all three paired rounds, so the candidate
+implementation and its threshold test were removed. The ignore-walk control
+changed by -7.1%; traversal code was unchanged. This candidate affected the
+default regex path; `-P` was not part of this comparison. No correctness gap
+appeared in the tested modes.
+
+Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-density-fallback-dense-12mb-c0347c1-20261225.md`
