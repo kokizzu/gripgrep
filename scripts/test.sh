@@ -3038,6 +3038,9 @@ done
 expect_printer_output printer-context-break \
     $'For the Doctor Watsons of this world, as opposed to the Sherlock\nHolmeses, success in the province of detective work must always\n--abc--\ncan extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\nand exhibited clearly, with a label attached.\n' \
     --before-context=1 --after-context=1 --context-separator=--abc-- Watson
+expect_printer_output printer-context-line-numbered \
+    $'1:For the Doctor Watsons of this world, as opposed to the Sherlock\n2-Holmeses, success in the province of detective work must always\n--\n4-can extract a clew from a wisp of straw or a flake of cigar ash;\n5:but Doctor Watson has to have it taken out for him and dusted,\n6-and exhibited clearly, with a label attached.\n' \
+    --line-number --before-context=1 --after-context=1 Watson
 expect_printer_path_output printer-separator-field \
     $'sherlock!!For the Doctor Watsons of this world, as opposed to the Sherlock\nsherlock^^Holmeses, success in the province of detective work must always\n--\nsherlock^^can extract a clew from a wisp of straw or a flake of cigar ash;\nsherlock!!but Doctor Watson has to have it taken out for him and dusted,\nsherlock^^and exhibited clearly, with a label attached.\n' \
     --with-filename --no-line-number --before-context=1 --after-context=1 \

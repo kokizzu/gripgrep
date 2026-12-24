@@ -4377,3 +4377,29 @@ implementation. The nonzero-start characterization case remains in
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-highcollision-125mb-4cfd955-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-dense-12mb-4cfd955-20261225.md` (overlapped build; not used for decision)
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-dense-12mb-4cfd955-idle-20261225.md`
+
+## Reusable rendered-row buffer (rejected; 2026-12-25)
+
+A test-first candidate reused one rendered-row buffer per file in the marked
+printer. The full suite passed with the candidate. Because ordinary plain-text
+benchmarks use a separate fast printer, the comparison harness gained
+`BENCH_COLOR=always` to exercise the marked path. It confirms colored output is
+present, strips ANSI CSI controls for cross-tool semantic parity, and checks
+raw baseline/candidate ANSI bytes for line-numbered context output.
+
+The pinned dense run used 24 files × 25,000 rows (11.4 MB), `needle` every
+other row, one worker for Goose and ripgrep, and seven warm samples per mode
+across three alternating rounds on CPUs 8–15. All fixed, regex, and context
+output and exit statuses matched after CSI normalization; raw colored context
+output also matched baseline and candidate. Median-of-round medians changed
+-1.1% fixed (112.518→111.248 ms), +8.7% regex (135.232→147.057 ms), and +6.4%
+context (157.658→167.780 ms). Default-thread fixed and regex changed +4.2% and
++15.6%; ignore walking changed +3.0%. Round-to-round timings varied, and no
+useful improvement repeated across modes, so the source candidate was removed.
+The line-numbered context-output regression remains as ordinary printer
+coverage. The benchmark test suite covers forced-color mode and rejects an
+invalid color setting.
+
+The comparison took 367.22 seconds. Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-row-buffer-reuse-color-dense-12mb-c90c213-20261225.md`

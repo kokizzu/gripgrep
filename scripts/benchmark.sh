@@ -27,6 +27,7 @@ CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
 COUNT_ONLY=${GRIPGREP_BENCH_COUNT_ONLY:-0}
+COLOR_MODE=${GRIPGREP_BENCH_COLOR:-never}
 for value in "$FILES" "$ROWS_PER_FILE"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || {
         printf 'invalid benchmark corpus size: %s\n' "$value" >&2
@@ -65,6 +66,10 @@ done
     printf 'invalid count-only benchmark setting: %s\n' "$COUNT_ONLY" >&2
     exit 2
 }
+[[ "$COLOR_MODE" == never || "$COLOR_MODE" == always ]] || {
+    printf 'invalid benchmark color setting: %s\n' "$COLOR_MODE" >&2
+    exit 2
+}
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
         printf 'invalid benchmark match interval: %s\n' "$value" >&2
@@ -88,6 +93,12 @@ fi
 GG_COMMAND=("$BIN")
 RG_COMMAND=(rg)
 GREP_COMMAND=(grep)
+if [[ "$COLOR_MODE" == always ]]; then
+    GG_COMMAND+=(--color=always)
+    RG_COMMAND+=(--color=always)
+    GREP_COMMAND+=(--color=always)
+    GREP_CONTEXT_ARGS+=(--color=always)
+fi
 if [[ "$MMAP" == 1 ]]; then
     GG_COMMAND+=(--mmap)
     RG_COMMAND+=(--mmap)
@@ -149,6 +160,17 @@ assert_search_statuses() {
     done
 }
 
+normalize_color_output() {
+    local path="$1" normalized="$1.normalized"
+    if [[ "$COLOR_MODE" != always || ! -s "$path" ]]; then return 0; fi
+    if ! rg -a -F -q $'\033[' "$path"; then
+        printf 'benchmark expected ANSI color output in %s\n' "$path" >&2
+        return 1
+    fi
+    sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' "$path" > "$normalized"
+    mv -- "$normalized" "$path"
+}
+
 mkdir -p "$FIXTURE"
 for ((file_number = 1; file_number <= FILES; file_number++)); do
     printf -v filename 'file-%02d.txt' "$file_number"
@@ -194,6 +216,11 @@ run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" "${RG_COMMAND[@]}" --no-he
 rg_fixed_status=$SEARCH_STATUS
 run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE"
 grep_fixed_status=$SEARCH_STATUS
+normalize_color_output "$TASK_TMP/gg_single.out"
+normalize_color_output "$TASK_TMP/gg_parallel.out"
+normalize_color_output "$TASK_TMP/gg_default.out"
+normalize_color_output "$TASK_TMP/rg.out"
+normalize_color_output "$TASK_TMP/grep.out"
 LC_ALL=C sort "$TASK_TMP/gg_single.out" > "$TASK_TMP/gg_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.out" > "$TASK_TMP/gg_parallel.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_default.out" > "$TASK_TMP/gg_default.sorted"
@@ -222,6 +249,11 @@ run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" "${RG_COMMAND[@]}" -
 rg_regex_status=$SEARCH_STATUS
 run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
 grep_regex_status=$SEARCH_STATUS
+normalize_color_output "$TASK_TMP/gg_single.regex.out"
+normalize_color_output "$TASK_TMP/gg_parallel.regex.out"
+normalize_color_output "$TASK_TMP/gg_default.regex.out"
+normalize_color_output "$TASK_TMP/rg.regex.out"
+normalize_color_output "$TASK_TMP/grep.regex.out"
 LC_ALL=C sort "$TASK_TMP/gg_single.regex.out" > "$TASK_TMP/gg_single.regex.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_parallel.regex.out" > "$TASK_TMP/gg_parallel.regex.sorted"
 LC_ALL=C sort "$TASK_TMP/gg_default.regex.out" > "$TASK_TMP/gg_default.regex.sorted"
@@ -262,6 +294,10 @@ rg_context_status=$SEARCH_STATUS
 run_search_to_file 'context grep' "$TASK_TMP/grep.context.out" \
     grep "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
 grep_context_status=$SEARCH_STATUS
+normalize_color_output "$TASK_TMP/gg.context_single.out"
+normalize_color_output "$TASK_TMP/gg.context.out"
+normalize_color_output "$TASK_TMP/rg.context.out"
+normalize_color_output "$TASK_TMP/grep.context.out"
 LC_ALL=C sort "$TASK_TMP/gg.context_single.out" > "$TASK_TMP/gg.context_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg.context.out" > "$TASK_TMP/gg.context.sorted"
 LC_ALL=C sort "$TASK_TMP/rg.context.out" > "$TASK_TMP/rg.context.sorted"
@@ -626,6 +662,7 @@ Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers wer
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
 Binary handling mode: $binary_handling_description.
+Color mode: $COLOR_MODE. $(if [[ "$COLOR_MODE" == always ]]; then printf 'ANSI CSI sequences were removed before cross-tool output comparisons; timed runs retained colored output.'; else printf 'Colored output was disabled.'; fi)
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode
 requested both Goose thread counts, and debug output confirmed that its
@@ -634,7 +671,7 @@ The corpus has $FILES files, each with $ROWS_PER_FILE lines
 ($((FILES * ROWS_PER_FILE)) lines total), and $fixture_bytes bytes on disk.
 Fixed search matched $match_lines lines; regex search matched $regex_match_lines
 lines; context output contained $context_output_lines lines, including group
-separators. Outputs were sorted and compared byte-for-byte before timing. One
+separators. Outputs were sorted and compared byte-for-byte after the color normalization above before timing. One
 warm-up run preceded $RUNS measured runs per tool/mode combination. Timings use wall-clock nanoseconds
 with the file cache warm; output was discarded during timing. The median and
 range are reported. This is a single-host CLI comparison, not a broad workload

@@ -35,16 +35,18 @@ run_case() {
     local text_mode="${13:-0}"
     local near_prefix_text="${14:-nexxxxxx}"
     local context_threads="${15:-4}"
+    local color_mode="${16:-never}"
+    local threads="${17:-4}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
-        BENCH_THREADS=4 BENCH_CONTEXT_THREADS="$context_threads" \
+        BENCH_THREADS="$threads" BENCH_CONTEXT_THREADS="$context_threads" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
         BENCH_NEEDLE_EVERY="$needle_every" BENCH_TARGET_EVERY="$target_every" \
         BENCH_NEAR_PREFIX_EVERY="$near_prefix_every" BENCH_RIPGREP_THREADS="$ripgrep_threads" \
         BENCH_NEAR_PREFIX_TEXT="$near_prefix_text" \
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
-        BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" \
+        BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" BENCH_COLOR="$color_mode" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -102,6 +104,11 @@ run_case() {
         rg -n 'Binary handling mode' "$report" >&2 || true
         return 1
     fi
+    if [[ "$color_mode" == always ]] && ! rg -F -q 'Color mode: always.' "$report"; then
+        printf 'benchmark %s did not report forced color mode:\n' "$label" >&2
+        rg -n 'Color mode' "$report" >&2 || true
+        return 1
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -117,6 +124,7 @@ run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
 run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
 run_case pair-overflow 0 0 0 0 2 30000 1 "" 1 0 1 0 dldldl
 run_case separate-context-workers 101 251 4 5 2 202 0 "" 1 0 1 0 nexxxxxx 2
+run_case forced-color 2 0 202 202 2 202 0 1 1 0 1 0 nexxxxxx 1 always 1
 
 count_report="$TASK_TMP/count-only.md"
 if ! make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$count_report" \
@@ -190,4 +198,11 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid count-only benchmark setting: yes' "$TASK_TMP/invalid-count-only.log"
-printf 'Benchmark density, count-only parity, context metadata and worker overrides, mmap, and text-mode settings passed (sparse, dense, every-line, no matches, false-prefix collisions including pair-overflow density, fixed/regex counts, single- and multi-line context, context line-number modes, independent context worker selection, mmap worker parity, text-mode output parity).\n'
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-color.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_COLOR=maybe \
+    > "$TASK_TMP/invalid-color.log" 2>&1; then
+    printf 'benchmark accepted an invalid color setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid benchmark color setting: maybe' "$TASK_TMP/invalid-color.log"
+printf 'Benchmark density, count-only parity, context metadata and worker overrides, mmap, text mode, and forced-color output passed (sparse, dense, every-line, no matches, false-prefix collisions including pair-overflow density, fixed/regex counts, single- and multi-line context, context line-number modes, independent context worker selection, mmap worker parity, text-mode output parity).\n'

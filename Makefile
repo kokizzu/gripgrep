@@ -18,6 +18,7 @@ help:
 	@printf '%s\n' '  make benchmark BENCH_MMAP=1  Compare explicit mmap-mode search throughput'
 	@printf '%s\n' '  make benchmark BENCH_TEXT=1  Compare text-mode throughput with binary detection disabled'
 	@printf '%s\n' '  make benchmark BENCH_COUNT_ONLY=1  Add count-only fixed/regex runs to separate scanning from per-match output cost'
+	@printf '%s\n' '  make benchmark BENCH_COLOR=always  Compare forced-color output through the rendered-line printer'
 	@printf '%s\n' '  make benchmark BENCH_REGEX="needle"  Measure a selected regex expression'
 	@printf '%s\n' '  make benchmark-compare-pinned BENCH_BASELINE_REF=<commit> BENCH_CURRENT_REF=<commit> BENCH_CPUS=0-7  Compare exact source commits, or omit BENCH_CURRENT_REF to compare the working tree'
 	@printf '%s\n' '  make benchmark-compare-native-pinned BENCH_CPUS=0-7  Compare a native-target GCC build with the default GCC build'

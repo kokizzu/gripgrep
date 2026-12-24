@@ -19,6 +19,7 @@ BENCH_NEAR_PREFIX_TEXT=${BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}
 BENCH_REGEX=${BENCH_REGEX:-'needle|target-[0-9]{2}'}
 BENCH_MMAP=${BENCH_MMAP:-0}
 BENCH_COUNT_ONLY=${BENCH_COUNT_ONLY:-0}
+BENCH_COLOR=${BENCH_COLOR:-never}
 BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 [[ -z "$BENCH_RIPGREP_THREADS" || "$BENCH_RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid ripgrep benchmark thread count: %s\n' "$BENCH_RIPGREP_THREADS" >&2
@@ -26,6 +27,10 @@ BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 }
 [[ "$BENCH_COUNT_ONLY" =~ ^[01]$ ]] || {
     printf 'invalid count-only benchmark setting: %s\n' "$BENCH_COUNT_ONLY" >&2
+    exit 2
+}
+[[ "$BENCH_COLOR" == never || "$BENCH_COLOR" == always ]] || {
+    printf 'invalid benchmark color setting: %s\n' "$BENCH_COLOR" >&2
     exit 2
 }
 [[ -z "$BENCH_CURRENT_REF" || -z "$BENCH_CURRENT_BINARY" ]] || {
@@ -79,6 +84,33 @@ if [[ -n "$BENCH_CURRENT_REF" ]]; then
     CURRENT_BINARY="$TASK_TMP/gg-current"
 fi
 [[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
+if [[ "$BENCH_COLOR" == always ]]; then
+    printf 'before\nneedle alpha\nmiddle\nneedle beta\nafter\n' > "$TASK_TMP/color-parity.txt"
+    if "$TASK_TMP/gg-baseline" --color=always -n -C 1 -F needle "$TASK_TMP/color-parity.txt" > "$TASK_TMP/baseline.color"; then
+        baseline_color_status=0
+    else
+        baseline_color_status=$?
+    fi
+    if "$CURRENT_BINARY" --color=always -n -C 1 -F needle "$TASK_TMP/color-parity.txt" > "$TASK_TMP/current.color"; then
+        current_color_status=0
+    else
+        current_color_status=$?
+    fi
+    [[ "$baseline_color_status" == 0 && "$current_color_status" == 0 ]] || {
+        printf 'forced-color parity check returned statuses %s and %s\n' \
+            "$baseline_color_status" "$current_color_status" >&2
+        exit 1
+    }
+    cmp -s "$TASK_TMP/baseline.color" "$TASK_TMP/current.color" || {
+        printf 'forced-color baseline/current output differs\n' >&2
+        diff -u "$TASK_TMP/baseline.color" "$TASK_TMP/current.color" | head -n 80 || true
+        exit 1
+    }
+    rg -a -F -q $'\033[' "$TASK_TMP/current.color" || {
+        printf 'forced-color parity check did not emit ANSI output\n' >&2
+        exit 1
+    }
+fi
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
 IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
@@ -157,7 +189,7 @@ run_benchmark() {
     local label="$1" binary="$2" source="$3" report="$4"
     local log="$TASK_TMP/$label.log"
     local context_threads="$BENCH_CONTEXT_THREADS"
-    if [[ "$label" == *baseline ]]; then context_threads=auto; fi
+    if [[ "$label" == *baseline && "$BENCH_COLOR" != always ]]; then context_threads=auto; fi
     if ! make -C "$ROOT" benchmark BENCH_BINARY="$binary" BENCH_REPORT="$report" \
         BENCH_SOURCE_COMMIT="$source" BENCH_THREADS="$BENCH_THREADS" \
         BENCH_CONTEXT_THREADS="$context_threads" \
@@ -169,7 +201,7 @@ run_benchmark() {
         BENCH_NEAR_PREFIX_EVERY="$BENCH_NEAR_PREFIX_EVERY" \
         BENCH_NEAR_PREFIX_TEXT="$BENCH_NEAR_PREFIX_TEXT" \
         BENCH_REGEX="$BENCH_REGEX" \
-        BENCH_MMAP="$BENCH_MMAP" BENCH_COUNT_ONLY="$BENCH_COUNT_ONLY" \
+        BENCH_MMAP="$BENCH_MMAP" BENCH_COUNT_ONLY="$BENCH_COUNT_ONLY" BENCH_COLOR="$BENCH_COLOR" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -297,9 +329,10 @@ fi
         }'
     printf '\nAcross the three-round medians, current-vs-baseline changes were %s fixed, %s regex, and %s context; positive values are slower and remain optimization targets. Ignore walking changed %s.\n' \
         "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
-    printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context line numbers were %s. ' \
+    printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context line numbers were %s and color mode was %s. ' \
         "$BENCH_CONTEXT_LINES" \
-        "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)"
+        "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)" \
+        "$BENCH_COLOR"
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
     printf 'or binary-input performance.\n'
     printf '\nComparison CPU affinity: %s.\n' "$BENCH_CPU_AFFINITY"
