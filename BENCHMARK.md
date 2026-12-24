@@ -4297,3 +4297,28 @@ thread policy based on these runs. Full reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-highcollision-125mb-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-threads8-dense-12mb-20261225.md`
+
+## Current-source dense CPU profile (diagnostic; 2026-12-25)
+
+GCC `gprof` profiled `f212418` on 24 files × 250,000 rows, 119,000,001
+bytes, with `needle` on every other row. Fixed, full-regex, and line-numbered
+`-C 1` modes each ran 20 times with one search thread. This is instrumentation
+data, not an uninstrumented throughput comparison.
+
+The flat profile attributed 48.92% of fixed-search samples and 44.59% of
+context samples to `print_context_line`; the AVX2 fixed pair/NUL scan accounted
+for 3.90% of fixed samples and the fused context scan 1.19% of context samples.
+The regex profile attributed 20.33% to `print_context_line` and 12.64% combined
+to `gs_scan_pair` / `gs_scan_any`. It also attributed 39.56% to
+`goose_hyperlink_canonical_path_g.constprop.0`, with 60,019,100 calls. The run
+redirected plain output to `/dev/null`, did not request color or hyperlinks,
+and the profile source calls this helper only for hyperlink formatting. Treat
+that regex attribution as suspect; it is not used to pick an optimization.
+The dense fixed/context profiles suggest output handling is a separate target
+from the high-collision scanner paths; no source change was selected from this
+profile alone.
+
+The profile took 33.39 seconds with the reusable instrumented build; the
+profile script removed its exact temporary corpus and run files. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-dense-125mb-f212418-20261225.md`
