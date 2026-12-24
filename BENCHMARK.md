@@ -4232,3 +4232,28 @@ runs:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-12mb-daecfeb-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-sample-1kb128-vs-daecfeb-12mb-20261225.md`
+
+#### 125 MB false-prefix scale check
+
+The published 1 KiB / 128 selector was compared with `daecfeb` on the same
+24-file, 124,999,999-byte corpus used by the current CPU profile. Each file had
+250,000 rows, `dldldlne` on every nonmatching row, and one final `needle`.
+Across three paired rounds of seven warm samples, all fixed, regex, and
+line-numbered context output and exit statuses matched both Goose builds,
+ripgrep, and GNU grep. The threshold change reduced median `-j4` time by
+52.5% for fixed search and 40.6% for context. Regex changed by -0.8%, with
+mixed per-round results. Default fixed changed -50.7%; default regex changed
+-2.1%. The 5,000-file ignore-walk control changed -4.5%.
+
+At the current source, throughput was 5,335 MiB/s fixed, 4,814 MiB/s regex,
+and 5,311 MiB/s for context. On this host, ripgrep measured 8,217, 8,524, and
+8,066 MiB/s respectively, so grip/gg remained 1.54×, 1.77×, and 1.52× slower.
+GNU grep measured 1,300, 1,020, and 1,000 MiB/s, respectively. The ignore-walk
+candidate median was 13.499 ms versus 14.136 ms for `daecfeb` and 19.134 ms
+for ripgrep. These are single-host results with concurrent CPU work present;
+the fixed and context improvement directions were consistent in all three
+paired rounds, while regex remains within a small mixed change.
+
+Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-threshold-highcollision-125mb-daecfeb-20261225.md`
