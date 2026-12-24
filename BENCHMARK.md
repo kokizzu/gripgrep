@@ -4346,3 +4346,34 @@ appeared in the tested modes.
 Full samples and commands:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-density-fallback-dense-12mb-c0347c1-20261225.md`
+
+## Two-vector fixed/context scan unroll (rejected; 2026-12-25)
+
+A behavior-preserving candidate unrolled the AVX2 fixed-pair and newline-count
+scanner from one 32-byte vector to two vectors per loop. The new internal case
+starts scanning at byte 37 and checks a match at byte 190 across multiple
+vectors. Internal tests passed on both the published implementation and the
+candidate; the candidate also passed the chunk-boundary CLI comparison. The
+three-round, seven-sample pinned high-collision comparison preserved output
+and exit status against the baseline, ripgrep, and GNU grep (one fixed hit, one
+regex hit, two context lines).
+
+On the 125 MB false-prefix corpus, median-of-round medians changed -0.2% fixed,
+-3.3% regex, and -3.1% context. Context improved in two of three paired rounds.
+The first 12 MB dense run overlapped an unrelated multifx Emscripten build, so
+it is retained as contaminated evidence and not used for the decision. A
+repeat started after that build exited and passed dense output/status parity
+(300,000 fixed hits, 300,000 regex hits, 600,023 context lines). Its
+median-of-round medians changed +6.8% fixed, -4.7% regex, and +2.0% context;
+context improved in two rounds and lost 9.4% in the third. The automatic-thread
+fixed/regex controls were +0.2%/+0.9%, which points to round-to-round host
+variation as well as a possible dense-context cost.
+
+The small high-collision context gain did not repeat on the dense control, so
+the unroll was removed; `src/context_count.c` is restored to the published
+implementation. The nonzero-start characterization case remains in
+`src/internal_tests.goose`. Exact reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-highcollision-125mb-4cfd955-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-dense-12mb-4cfd955-20261225.md` (overlapped build; not used for decision)
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-scan-unroll2-dense-12mb-4cfd955-idle-20261225.md`

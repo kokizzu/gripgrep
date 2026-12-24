@@ -3961,6 +3961,25 @@ fn test_fused_fixed_pair_line_count() {
         record_line_test(ID);
         return;
     }
+    var resumed_search: u8[>..] = [];
+    for position in 320 {
+        resumed_search.push(if position % 17 == 16 { '\n' } else { 'x' });
+    }
+    for index in options.Pattern.len {
+        resumed_search[190 + index] = options.Pattern[index];
+    }
+    const resumed_from = 37;
+    let resumed_candidate = fixed_find(resumed_search, resumed_from, options);
+    var resumed_lines = 0;
+    for position in resumed_from..resumed_candidate {
+        if resumed_search[position] == '\n' { resumed_lines += 1; }
+    }
+    if !check_fused_fixed_pair_line_count(resumed_search, options, resumed_from,
+        resumed_candidate, resumed_lines, -1) {
+        fail_line_test(ID, "fused scan miscounted lines across two-vector blocks after a nonzero start");
+        record_line_test(ID);
+        return;
+    }
     var binary_after_match: u8[>..] = [];
     binary_after_match.append(text);
     binary_after_match[25] = 0;
