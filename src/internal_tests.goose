@@ -6,6 +6,11 @@ import .regex_literals;
 import .regex_matcher_internals;
 import .line_buffer_internals;
 
+extern fn gripgrep_filter_fixed_tail_candidates(
+    text: const u8&, length: i64, block_start: i64,
+    tail_offset: i64, tail_byte: u8, candidates: u32,
+) -> i64;
+
 fn gripgrep_test_write_file(path: const u8[:], contents: const u8[:]) -> i32 {
     const PREFIX = "fixtures/";
     if path.len <= PREFIX.len || path.len > 4095 || path[..PREFIX.len] != PREFIX { return 0; }
@@ -4115,6 +4120,32 @@ fn test_fused_fixed_pair_line_count() {
     record_line_test(ID);
 }
 
+fn test_fixed_tail_candidate_lane_mask() {
+    const ID = "search::fixed_tail_candidate_lane_mask";
+    var vector_text: u8[64] = [0; 64];
+    vector_text[6] = 'e';
+    vector_text[8] = 'x';
+    vector_text[36] = 'e';
+    let vector_result = gripgrep_filter_fixed_tail_candidates(
+        vector_text[0], vector_text.len, 0, 5, 'e', 0x8000000a,
+    );
+    if vector_result != 0x80000002 {
+        fail_line_test(ID, "vector tail mask retained a false candidate or dropped a true lane");
+        record_line_test(ID);
+        return;
+    }
+
+    var short_tail: u8[35] = [0; 35];
+    short_tail[33] = 'x';
+    let short_result = gripgrep_filter_fixed_tail_candidates(
+        short_tail[0], short_tail.len, 0, 5, 'e', 0x50000000,
+    );
+    if short_result != 0x40000000 {
+        fail_line_test(ID, "scalar tail fallback did not filter an in-range lane and preserve a cross-end lane");
+    }
+    record_line_test(ID);
+}
+
 fn test_fused_pair_nul_dispatch() {
     const ID = "search::fused_pair_nul_dispatch";
     var options = SearchOptions { .. };
@@ -4869,6 +4900,7 @@ fn main() {
     test_fused_pair_nul_scan();
     test_fused_fixed_pair_tail_candidates();
     test_fused_fixed_pair_line_count();
+    test_fixed_tail_candidate_lane_mask();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
     test_regex_candidate_prefix_skip();

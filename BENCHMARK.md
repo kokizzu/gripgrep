@@ -4905,3 +4905,45 @@ after 137.94s; after the harness fix it waited 0.00s and ran 312.37s. The
 dense run waited 128.94s for the shared bench slot and ran 301.59s. The density
 regression passed in 20.55s; format and diff checks passed. The exact task
 scratch paths were removed by the benchmark scripts and verified absent.
+
+## Multi-candidate terminal-byte mask in fused context scan (kept; 2026-12-25)
+
+The fused fixed/context AVX2 scan now applies a vector terminal-byte mask when
+at least two pair candidates are present in a vector. A single candidate keeps
+the scalar terminal-byte check, avoiding overhead on dense input. The scalar
+fallback filters only in-range candidates and retains candidates whose tail
+crosses the current chunk boundary. An expected-red internal test first failed
+to link because the candidate helper was missing; after implementation, its
+vector-mask and cross-chunk fallback cases passed. The full internal suite,
+fixed/regex chunk-boundary parity, the 32-bit suite, format check, and diff
+check passed.
+
+Pinned comparisons used CPUs 8–15, three alternating paired rounds, and seven
+warm-cache samples per mode and round. On the 107,000,001-byte high-collision
+workload (`needl` on every row, no true hits), fixed, regex, and context output
+and exit status matched the published baseline, ripgrep, and GNU grep. Context
+`-j4` median-of-round medians improved in all three rounds, from 29.058 ms to
+27.404 ms (-5.7%). On the 11,400,000-byte dense control (`needle` every other
+row; 300,000 fixed/regex lines and 600,023 context lines), output and status
+also matched; context improved in all three rounds, from 39.062 ms to 36.200
+ms (-7.3%).
+
+| Workload | Context baseline (ms) | Context candidate (ms) | Change | Fixed / regex controls | Ignore-walk control |
+| --- | ---: | ---: | ---: | --- | ---: |
+| High-collision, 107 MB | 29.058 | 27.404 | -5.7% | -2.1% / -3.6% | +0.8% |
+| Dense, 11.4 MB | 39.062 | 36.200 | -7.3% | -3.6% / -0.4% | +1.4% |
+
+The measured change is in the fused context scanner; the fixed/regex and
+ignore-walk movements are controls, and traversal code is unchanged. The raw
+`-P` implementation is also untouched, so its previously verified results
+remain applicable. Keep this narrowly measured context candidate; it does not
+close the broader throughput gap. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-context-tail-mask-gated-highcollision-107mb-c4aec54-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-context-tail-mask-gated-dense-12mb-c4aec54-20261225.md`
+
+The final high-collision comparison waited 0.00s and ran 300.62s; the dense
+control waited 280.56s and ran 156.54s. Final internal tests ran 100.95s with
+no queue wait, chunk-boundary parity ran 2.73s, and the 32-bit suite ran
+388.48s. Benchmark and test scripts removed their exact private scratch paths;
+the path audit found them absent.

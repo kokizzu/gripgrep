@@ -31,6 +31,63 @@ int64_t gripgrep_count_byte_avx2(const uint8_t *text, int64_t length, uint8_t ta
     return -1;
 }
 
+static unsigned gripgrep_filter_fixed_tail_candidates_scalar(
+    const uint8_t *text, int64_t length, int64_t block_start,
+    int64_t tail_offset, uint8_t tail_byte, unsigned candidates) {
+    unsigned filtered = 0;
+    while (candidates) {
+        const unsigned bit = (unsigned)__builtin_ctz(candidates);
+        const int64_t pair_offset = block_start + (int64_t)bit;
+        if (pair_offset < block_start || pair_offset >= length
+            || tail_offset >= length - pair_offset
+            || text[pair_offset + tail_offset] == tail_byte) {
+            filtered |= 1U << bit;
+        }
+        candidates &= candidates - 1;
+    }
+    return filtered;
+}
+
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+__attribute__((target("avx2")))
+static inline unsigned gripgrep_filter_fixed_tail_candidates_avx2(
+    const uint8_t *text, int64_t length, int64_t block_start,
+    int64_t tail_offset, uint8_t tail_byte, unsigned candidates) {
+    if (!candidates) return 0;
+    if (tail_offset < 32 && length >= 32 + tail_offset
+        && block_start <= length - 32 - tail_offset) {
+        const __m256i tails = _mm256_loadu_si256(
+            (const __m256i *)(text + block_start + tail_offset));
+        const __m256i expected_tail = _mm256_set1_epi8((char)tail_byte);
+        return candidates & (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(tails, expected_tail));
+    }
+    return gripgrep_filter_fixed_tail_candidates_scalar(
+        text, length, block_start, tail_offset, tail_byte, candidates);
+}
+#endif
+
+int64_t gripgrep_filter_fixed_tail_candidates(
+    const uint8_t *text, int64_t length, int64_t block_start,
+    int64_t tail_offset, uint8_t tail_byte, uint32_t candidates) {
+    if (length < 0 || block_start < 0 || block_start > length
+        || tail_offset < 0 || (candidates && !text)) {
+        return -1;
+    }
+    if (!candidates) return 0;
+#if (defined(__x86_64__) || defined(__i386__)) && \
+    (defined(__GNUC__) || defined(__clang__))
+    __builtin_cpu_init();
+    if (__builtin_cpu_supports("avx2")) {
+        return (int64_t)gripgrep_filter_fixed_tail_candidates_avx2(
+            text, length, block_start, tail_offset, tail_byte, candidates);
+    }
+#endif
+    return (int64_t)gripgrep_filter_fixed_tail_candidates_scalar(
+        text, length, block_start, tail_offset, tail_byte, candidates);
+}
+
 /* Search for the first occurrence of a byte pair while also checking the
    complete input for NUL. A -2 result means AVX2 is unavailable; otherwise
    the return value is the first pair offset or -1, and nul_offset is either
@@ -151,6 +208,14 @@ static int64_t gripgrep_scan_fixed_and_line_count_avx2(
             unsigned pairs = (unsigned)_mm256_movemask_epi8(
                 _mm256_cmpeq_epi8(bytes, first_byte))
                 & (unsigned)_mm256_movemask_epi8(_mm256_cmpeq_epi8(shifted, second_byte));
+            int tail_vector_filtered = 0;
+            if ((pairs & (pairs - 1)) != 0 && last_pattern_index != first_index
+                && last_pattern_index != second_index) {
+                pairs = gripgrep_filter_fixed_tail_candidates_avx2(
+                    text, length, index, last_pattern_index - first_index,
+                    pattern[last_pattern_index], pairs);
+                tail_vector_filtered = 1;
+            }
             while (pairs) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs);
                 const int64_t pair_position = index + bit;
@@ -158,6 +223,7 @@ static int64_t gripgrep_scan_fixed_and_line_count_avx2(
                 if (match_start >= search_from
                     && match_start <= last_start
                     && (last_pattern_index == first_index || last_pattern_index == second_index
+                        || tail_vector_filtered
                         || text[match_start + last_pattern_index] == pattern[last_pattern_index])
                     && memcmp(text + match_start, pattern, (size_t)last_pattern_index) == 0) {
                     if (match_start >= index) {
