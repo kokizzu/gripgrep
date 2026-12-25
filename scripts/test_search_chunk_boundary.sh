@@ -534,6 +534,35 @@ fi
 }
 diff -u "$TASK_TMP/rg-context-false-prefix.out" "$TASK_TMP/gg-context-false-prefix.out"
 
+# Characterize after-context output with line numbers, byte offsets, trimming,
+# and max-columns against ripgrep and line-buffered grip/gg output.
+after_context_plain_fixture="$TASK_TMP/context-after-plain-printer.txt"
+printf 'lead\nneedle\n   this context line is too long\nmiss\nneedle\n tail\n' \
+    > "$after_context_plain_fixture"
+after_context_plain_args=(--no-heading --no-filename --line-number --byte-offset \
+    --max-columns 24 --trim --after-context=1 -F)
+if rg "${after_context_plain_args[@]}" -- needle "$after_context_plain_fixture" \
+    > "$TASK_TMP/rg-after-context-plain.out"; then
+    rg_after_context_plain_status=0
+else
+    rg_after_context_plain_status=$?
+fi
+if "$binary" "${after_context_plain_args[@]}" -- needle "$after_context_plain_fixture" \
+    > "$TASK_TMP/gg-after-context-plain.out"; then
+    gg_after_context_plain_status=0
+else
+    gg_after_context_plain_status=$?
+fi
+[[ "$gg_after_context_plain_status" -eq "$rg_after_context_plain_status" ]] || {
+    printf 'after-context plain status mismatch: rg=%s gg=%s\n' \
+        "$rg_after_context_plain_status" "$gg_after_context_plain_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-after-context-plain.out" "$TASK_TMP/gg-after-context-plain.out"
+"$binary" --line-buffered "${after_context_plain_args[@]}" -- needle \
+    "$after_context_plain_fixture" > "$TASK_TMP/gg-after-context-buffered.out"
+diff -u "$TASK_TMP/gg-after-context-buffered.out" "$TASK_TMP/gg-after-context-plain.out"
+
 if rg --mmap --no-heading -F -- needle "$false_prefix_overflow_fixture" \
     > "$TASK_TMP/rg-mmap-false-prefix-overflow.out"; then
     rg_mmap_false_prefix_overflow_status=0

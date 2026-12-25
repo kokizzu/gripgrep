@@ -5091,3 +5091,36 @@ verified absent. Full samples and commands:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-before-pair-highcollision-107mb-66b81f3-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-before-pair-dense-12mb-66b81f3-20261225.md`
+
+## Plain printer for unmatched after-context rows (rejected; 2026-12-25)
+
+The latest dense profile attributed 44.59% of context samples to
+`print_context_line`, while the fused scanner accounted for 1.19%. A test-first
+candidate routed unmatched after-context rows through `print_plain_search_line`
+when the simple-search fast path applied. The CLI characterization covers
+line numbers, byte offsets, trimming, max-columns, context output, and
+line-buffered parity. It passed on the unchanged source and on the candidate;
+`format-check` passed.
+
+The pinned comparison used baseline `c79c2f5` and the working candidate on
+CPUs 0–7, with three alternating rounds of seven warm-cache samples over the
+same 11,400,000-byte corpus (24 files × 25,000 rows; `needle` every other
+row). Fixed and regex each produced 300,000 lines; context produced 600,023.
+Baseline, candidate, ripgrep, and GNU grep output bytes and exit statuses
+matched in all three modes. Context `-j4` round medians changed from 39.740 /
+42.493 / 37.117 ms to 38.930 / 41.321 / 39.427 ms. The median of round
+medians moved only -0.8%, with the third round 6.2% slower. This is not a
+stable gain, so the dispatch change was removed. The resulting context median
+was still 1.17× ripgrep's 33.814 ms.
+
+Fixed and regex controls moved by +8.1% and -2.5% across the median-of-round
+medians; automatic-thread controls moved -0.5% fixed and -4.0% regex. Ignore
+walking changed -2.4%. Those unrelated movements reinforce that this run does
+not establish a broad improvement. The raw `-P` route was not changed by this
+candidate.
+
+The comparison waited 1,261.94s for the shared benchmark slot and ran 184.97s.
+The focused chunk-boundary suite passed on baseline and candidate, and the
+candidate report preserves all samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-dense-12mb-c79c2f5-20261225.md`
