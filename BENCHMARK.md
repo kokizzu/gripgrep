@@ -4565,3 +4565,33 @@ samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-byte-filter-c-only-final-highcollision-125mb-c1b7e5e-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-byte-filter-c-only-final-dense-12mb-c1b7e5e-20261225.md`
+
+## Rejection-count-gated tail check in ordinary fixed search (rejected; 2026-12-25)
+
+A follow-up enabled the fixed scanner's final-byte rejection only after eight
+failed pair candidates. This was intended to avoid the cost on dense exact
+matches while filtering repeated `needl` false prefixes. The existing CLI
+false-prefix fixture, internal threshold checks, and chunk-boundary suite
+passed; high-collision and dense output/status also matched the baseline,
+ripgrep, and GNU grep. The candidate was removed after the dense control
+showed a repeatable fixed-search regression.
+
+On the pinned 125 MB repeated-`needl` workload, fixed `-j4` changed from
+33.550 to 31.816 ms by median of three paired round medians (-5.2%), but the
+round changes were -7.4%, +11.7%, and -11.3%. Default fixed changed -5.3%,
+while default regex and ignore-walk controls also changed -6.2% and -6.7%;
+these broad control movements do not establish an attributable fixed gain.
+On the pinned 12 MB dense workload, fixed `-j4` changed from 20.437 to 21.715
+ms (+6.3%) and lost all three paired rounds; default fixed changed +5.1%.
+Reject the candidate and its threshold test. The previous published fixed
+scanner remains, and the existing end-to-end false-prefix CLI coverage stays.
+
+Both comparisons used 24 files, three paired rounds of seven warm samples,
+and CPUs 8–15. A long-running HakuNeko cleanup was active across the runs, so
+the paired control movement is retained as a caveat. The high-collision and
+dense runs took 203.27s and 188.89s. After restoring the published source,
+`format-check` and chunk-boundary parity passed; the exact benchmark scratch
+directories were removed by the targets. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-gate-highcollision-125mb-8a7fbaa-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-gate-dense-12mb-8a7fbaa-20261225.md`
