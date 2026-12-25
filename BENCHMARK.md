@@ -5052,3 +5052,42 @@ run. Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-highcollision-113mb-25be238-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-dense-12mb-25be238-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-pcre2-12mb-25be238-20261225.txt`
+
+## Pre-pair terminal-byte mask in fused context scan (rejected; 2026-12-25)
+
+The high-collision context profile sampled the fused fixed/line-count AVX2
+scanner in all 31 context samples. A candidate moved the existing terminal-byte
+lane filter ahead of the shifted-pair load when multiple first-byte lanes were
+present and the terminal-byte vector was fully in bounds. Long tails, vector
+edges, and single-lane cases retained their existing checks. The existing
+internal false-prefix and line-count cases and the line-numbered 65,000-row
+context CLI parity regression cover this path. `test-internals` and
+`test-search-chunk-boundary` passed on the candidate; `format-check` passed.
+
+Pinned comparisons used the exact published baseline `66b81f3` and the working
+tree candidate, CPUs 0–7, three alternating rounds, and seven warm-cache
+samples. On the 107,000,002-byte high-collision corpus (`needl` on every row
+except the final `needle`), fixed, regex, and context output and status matched
+the baseline, ripgrep, and GNU grep (1, 1, and 2 output lines). Context
+median-of-round medians changed from 27.615 to 27.561 ms (-0.2%); its paired
+round changes were -0.2%, -4.5%, and +31.0%. The fixed and regex controls
+changed -1.3% and +2.7%, with large third-round movement across unrelated
+controls. This does not establish a context gain.
+
+The 11,400,000-byte dense control also preserved output and status (300,000
+fixed and regex hits, 600,023 context lines). Context median-of-round medians
+changed from 36.443 to 39.306 ms (+7.9%); paired round changes were +7.9%,
+-0.4%, and -26.0%. Baseline fixed, regex, and context all had large third-round
+outliers, so the dense result is noisy, but its median does not support keeping
+the candidate. The implementation was removed. The raw `-P` scanner and file
+traversal code are unchanged; the benchmark's ignore-walk control changed
+-4.2% on high-collision and -1.9% on dense.
+
+The high-collision and dense comparisons took 203.61s and 205.09s. Candidate
+internal tests took 104.27s; candidate chunk-boundary parity took 148.41s. After
+restoring the published scanner, chunk-boundary parity passed again in 127.35s
+and rebuilt `build/gg` from `66b81f3`. Exact benchmark scratch directories were
+verified absent. Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-before-pair-highcollision-107mb-66b81f3-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-tail-before-pair-dense-12mb-66b81f3-20261225.md`
