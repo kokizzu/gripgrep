@@ -1425,8 +1425,25 @@ fn test_printer_custom_decimal_format() {
     require_colorized_integer_decimal(ID, -9223372036854775807, "-9223372036854775807");
     require_colorized_integer_decimal(ID, -1, "-1");
     require_colorized_integer_decimal(ID, 0, "0");
+    require_colorized_integer_decimal(ID, 1, "1");
+    require_colorized_integer_decimal(ID, 9, "9");
+    require_colorized_integer_decimal(ID, 10, "10");
+    require_colorized_integer_decimal(ID, 99, "99");
+    require_colorized_integer_decimal(ID, 100, "100");
+    require_colorized_integer_decimal(ID, 999, "999");
+    require_colorized_integer_decimal(ID, 1000, "1000");
     require_colorized_integer_decimal(ID, 10000, "10000");
+    require_colorized_integer_decimal(ID, 1234567890, "1234567890");
     require_colorized_integer_decimal(ID, 9223372036854775807, "9223372036854775807");
+
+    var colored_options = SearchOptions { ColorEnabled: true, .. };
+    var colored_spec = TerminalColorSpec { .. };
+    colored_spec.Bold = true;
+    var colored: u8[>..] = [];
+    append_colorized_integer(colored, 42, colored_options, colored_spec);
+    if colored != "\x1b[0m\x1b[1m42\x1b[0m" {
+        fail_printer_number_test(ID, "colored integer bytes differed");
+    }
     record_printer_number_test(ID);
 }
 
