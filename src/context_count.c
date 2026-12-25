@@ -252,10 +252,18 @@ int64_t gripgrep_scan_fixed_and_line_count(
 #if (defined(__x86_64__) || defined(__i386__)) && \
     (defined(__GNUC__) || defined(__clang__))
 __attribute__((target("avx2")))
+static inline int gripgrep_pair_tail_matches(
+    const uint8_t *text, int64_t length, int64_t pair_offset,
+    int64_t tail_offset, uint8_t tail_byte) {
+    if (tail_offset < 0 || tail_offset >= length - pair_offset) return 1;
+    return text[pair_offset + tail_offset] == tail_byte;
+}
+
+__attribute__((target("avx2")))
 static int64_t gripgrep_scan_pair_and_nul_all_avx2(
     const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
-    uint8_t second, uint32_t *pair_offsets, int64_t pair_capacity,
-    int64_t *nul_offset) {
+    uint8_t second, int64_t tail_offset, uint8_t tail_byte,
+    uint32_t *pair_offsets, int64_t pair_capacity, int64_t *nul_offset) {
     const __m256i zeroes = _mm256_setzero_si256();
     const __m256i first_byte = _mm256_set1_epi8((char)first);
     const __m256i second_byte = _mm256_set1_epi8((char)second);
@@ -292,8 +300,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 _mm256_cmpeq_epi8(shifted0, second_byte));
             while (pairs0) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs0);
+                const int64_t pair_offset = index + bit;
+                if (!gripgrep_pair_tail_matches(
+                        text, length, pair_offset, tail_offset, tail_byte)) {
+                    pairs0 &= pairs0 - 1;
+                    continue;
+                }
                 if (pair_count < pair_capacity) {
-                    pair_offsets[pair_count++] = (uint32_t)(index + bit);
+                    pair_offsets[pair_count++] = (uint32_t)pair_offset;
                 } else {
                     overflow = 1;
                     break;
@@ -315,8 +329,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 _mm256_cmpeq_epi8(shifted1, second_byte));
             while (pairs1) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs1);
+                const int64_t pair_offset = index + 32 + bit;
+                if (!gripgrep_pair_tail_matches(
+                        text, length, pair_offset, tail_offset, tail_byte)) {
+                    pairs1 &= pairs1 - 1;
+                    continue;
+                }
                 if (pair_count < pair_capacity) {
-                    pair_offsets[pair_count++] = (uint32_t)(index + 32 + bit);
+                    pair_offsets[pair_count++] = (uint32_t)pair_offset;
                 } else {
                     overflow = 1;
                     break;
@@ -346,8 +366,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 _mm256_cmpeq_epi8(shifted, second_byte));
             while (pairs) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs);
+                const int64_t pair_offset = index + bit;
+                if (!gripgrep_pair_tail_matches(
+                        text, length, pair_offset, tail_offset, tail_byte)) {
+                    pairs &= pairs - 1;
+                    continue;
+                }
                 if (pair_count < pair_capacity) {
-                    pair_offsets[pair_count++] = (uint32_t)(index + bit);
+                    pair_offsets[pair_count++] = (uint32_t)pair_offset;
                 } else {
                     overflow = 1;
                     break;
@@ -368,6 +394,10 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
         }
         if (!overflow && index < pair_positions && text[index] == first
             && text[index + distance] == second) {
+            if (!gripgrep_pair_tail_matches(
+                    text, length, index, tail_offset, tail_byte)) {
+                continue;
+            }
             if (pair_count < pair_capacity) {
                 pair_offsets[pair_count++] = (uint32_t)index;
             } else {
@@ -399,13 +429,18 @@ scan_nul_only:
 }
 #endif
 
-int64_t gripgrep_scan_pair_and_nul_all(
+static int64_t gripgrep_scan_pair_and_nul_all_impl(
     const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
-    uint8_t second, uint32_t *pair_offsets, int64_t pair_capacity,
-    int64_t *nul_offset) {
-    if (!nul_offset || length < 0 || distance < 0 || pair_capacity < 0
+    uint8_t second, int64_t tail_offset, uint8_t tail_byte,
+    uint32_t *pair_offsets, int64_t pair_capacity, int64_t *nul_offset) {
+    if (!nul_offset || length < 0 || distance < 0 || tail_offset < -1
+        || pair_capacity < 0
         || (pair_capacity > 0 && !pair_offsets)) {
         return -2;
+    }
+    if ((tail_offset == 0 && tail_byte == first)
+        || (tail_offset == distance && tail_byte == second)) {
+        tail_offset = -1;
     }
     *nul_offset = -1;
     if (length == 0) return 0;
@@ -414,9 +449,31 @@ int64_t gripgrep_scan_pair_and_nul_all(
     __builtin_cpu_init();
     if (__builtin_cpu_supports("avx2")) {
         return gripgrep_scan_pair_and_nul_all_avx2(
-            text, length, first, distance, second, pair_offsets,
+            text, length, first, distance, second, tail_offset, tail_byte, pair_offsets,
             pair_capacity, nul_offset);
     }
 #endif
     return -2;
+}
+
+int64_t gripgrep_scan_pair_and_nul_all(
+    const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
+    uint8_t second, uint32_t *pair_offsets, int64_t pair_capacity,
+    int64_t *nul_offset) {
+    return gripgrep_scan_pair_and_nul_all_impl(
+        text, length, first, distance, second, -1, 0,
+        pair_offsets, pair_capacity, nul_offset);
+}
+
+/* Filter pair candidates by a later terminal byte before consuming candidate
+   buffer capacity. Keep candidates whose terminal byte is beyond this chunk;
+   the caller may have a cross-chunk match to finish. */
+int64_t gripgrep_scan_pair_tail_and_nul_all(
+    const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
+    uint8_t second, int64_t tail_offset, uint8_t tail_byte,
+    uint32_t *pair_offsets, int64_t pair_capacity, int64_t *nul_offset) {
+    if (tail_offset < 0) return -2;
+    return gripgrep_scan_pair_and_nul_all_impl(
+        text, length, first, distance, second, tail_offset, tail_byte,
+        pair_offsets, pair_capacity, nul_offset);
 }

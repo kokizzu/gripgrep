@@ -4595,3 +4595,63 @@ directories were removed by the targets. Full reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-gate-highcollision-125mb-8a7fbaa-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-gate-dense-12mb-8a7fbaa-20261225.md`
+
+## Terminal-byte filter in ordinary fixed search (kept; 2026-12-25)
+
+The ordinary fixed-string candidate scan now checks the pattern's final byte
+after a selected AVX2 pair and before adding that candidate to the bounded
+buffer. It retains a pair when the final byte lies past the current chunk so
+cross-chunk matches can still complete. The public pair/NUL helper remains
+unfiltered; Goose calls the new filtered helper only for its fixed scan. Raw
+`-P` printable-ASCII literals also route through this fixed path.
+
+Internal coverage checks repeated false-prefix rejection, all-false input,
+cross-chunk tail retention, candidate-capacity overflow after filtering, and
+NUL detection. The CLI suite checks a final exact match after 40,000 `needl`
+rows, including count-only output. `test-internals`,
+`test-search-chunk-boundary`, `test-pcre2-goose-cli`, `format-check`, and
+`git diff --check` passed on the candidate.
+
+The pinned 125 MB high-collision comparison used 24 × 250,000 rows, with
+`needl` on every row and one final `needle`. Output and exit status matched
+the published Goose baseline `d4b4820`, ripgrep 16.0.0, and GNU grep 3.11.
+Across three paired rounds of seven warm samples on CPUs 24–31, fixed `-j4`
+median-of-round medians changed from 30.869 to 25.901 ms (-16.1%); default
+fixed changed -15.0%. The fixed round changes were -18.2%, -20.5%, and +0.9%.
+
+The 12 MB dense control had 300,000 fixed hits, 300,000 regex hits, and
+600,023 context output lines; parity passed for every tool. Fixed `-j4`
+changed +1.5% by median of round medians (21.203 to 21.513 ms) with mixed
+rounds; default fixed changed +0.1%. Regex and context controls changed
++4.0% and +2.2%, and ignore-walk +8.5%. On the high-collision run the regex,
+context, and ignore-walk controls changed -0.4%, +2.1%, and -7.4%. Those modes
+do not establish candidate-path effects. The dense fixed movement is small
+and does not show a material regression that invalidates the repeatable
+high-collision gain.
+
+The five-scenario raw `-P` comparison used one thread for both Goose binaries
+and seven warm samples per scenario, with output/status parity against
+`d4b4820`, ripgrep, and GNU grep:
+
+| Scenario | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| No match | 14.713 | 14.344 | -2.5% |
+| Sparse | 18.291 | 17.843 | -2.4% |
+| Dense | 32.743 | 33.370 | +1.9% |
+| False prefix | 24.783 | 22.574 | -8.9% |
+| Repeated suffix | 15.042 | 13.656 | -9.2% |
+
+The dense raw `-P` ranges overlap (baseline 30.152–35.444 ms, candidate
+30.697–42.075 ms); treat its +1.9% median movement as inconclusive. The
+false-prefix and repeated-suffix cases exercise the targeted filtered-pair
+path and improved. Keep the candidate; no measured dense control shows a
+material regression.
+
+The high-collision benchmark ran 189.56s with no queue wait. The dense run
+waited 29.89s and ran 178.94s. The raw `-P` run waited 955.88s for a shared
+benchmark slot, then ran 133.13s including a 123.49s baseline build. All
+target-owned scratch directories are absent. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-highcollision-125mb-d4b4820-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-dense-12mb-d4b4820-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-pcre2-12mb-d4b4820-20261225.txt`

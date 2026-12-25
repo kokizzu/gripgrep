@@ -25,6 +25,11 @@ extern fn gripgrep_scan_pair_and_nul_all(
     text:   const u8&, length: i64, first: u8, distance: i64,
     second: u8, pair_offsets: u32&, pair_capacity: i64, nul_offset: i64&,
 ) -> i64;
+extern fn gripgrep_scan_pair_tail_and_nul_all(
+    text:         const u8&, length: i64, first: u8, distance: i64,
+    second:       u8, tail_offset: i64, tail_byte: u8,
+    pair_offsets: u32&, pair_capacity: i64, nul_offset: i64&,
+) -> i64;
 extern fn gripgrep_scan_fixed_and_line_count(
     text:            const u8&, length: i64, pattern: const u8&, pattern_length: i64,
     first_index:     i64, second_index: i64, search_from: i64,
@@ -14739,11 +14744,14 @@ fn search_file(
                 if fixed_candidate_offsets.len == 0 {
                     fixed_candidate_offsets.resize(FIXED_PAIR_CANDIDATE_CAPACITY, 0);
                 }
-                let all_candidates = gripgrep_scan_pair_and_nul_all(
+                let all_candidates = gripgrep_scan_pair_tail_and_nul_all(
                     chunk[0], chunk.len,
                     options.Pattern[fixed_pair_first_index],
                     fixed_pair_second_index - fixed_pair_first_index,
-                    options.Pattern[fixed_pair_second_index], fixed_candidate_offsets[0],
+                    options.Pattern[fixed_pair_second_index],
+                    options.Pattern.len - 1 - fixed_pair_first_index,
+                    options.Pattern[options.Pattern.len - 1],
+                    fixed_candidate_offsets[0],
                     fixed_candidate_offsets.len, fused_nul_offset,
                 );
                 if all_candidates == FUSED_SCAN_UNAVAILABLE {
@@ -14764,20 +14772,25 @@ fn search_file(
                             var probe_offsets: u32[FIXED_PAIR_OVERFLOW_PROBE_CAPACITY] =
                                 [0; FIXED_PAIR_OVERFLOW_PROBE_CAPACITY];
                             var probe_nul_offset = -1;
-                            let probe_count = gripgrep_scan_pair_and_nul_all(
+                            let probe_count = gripgrep_scan_pair_tail_and_nul_all(
                                 chunk[0], probe_length,
                                 options.Pattern[fallback_first_index],
                                 fallback_second_index - fallback_first_index,
-                                options.Pattern[fallback_second_index], probe_offsets[0],
+                                options.Pattern[fallback_second_index],
+                                options.Pattern.len - 1 - fallback_first_index,
+                                options.Pattern[options.Pattern.len - 1],
+                                probe_offsets[0],
                                 probe_offsets.len, probe_nul_offset,
                             );
                             if probe_count >= 0 {
                                 var fallback_nul_offset = -1;
-                                let fallback_count = gripgrep_scan_pair_and_nul_all(
+                                let fallback_count = gripgrep_scan_pair_tail_and_nul_all(
                                     chunk[0], chunk.len,
                                     options.Pattern[fallback_first_index],
                                     fallback_second_index - fallback_first_index,
                                     options.Pattern[fallback_second_index],
+                                    options.Pattern.len - 1 - fallback_first_index,
+                                    options.Pattern[options.Pattern.len - 1],
                                     fixed_candidate_offsets[0], fixed_candidate_offsets.len,
                                     fallback_nul_offset,
                                 );

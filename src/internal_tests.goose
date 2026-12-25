@@ -4485,6 +4485,93 @@ fn require_regex_ban(pattern: const u8[:], expected: bool) {
     }
 }
 
+fn test_fused_fixed_pair_tail_candidates() {
+    const ID = "search::fused_fixed_pair_tail_candidates";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.Pattern = "needle";
+    prepare_fixed_search_tables(options);
+
+    const text = "needl\nneedl\nneedle\nneedl\n";
+    var candidates: u32[8] = [0; 8];
+    var nul_offset = -1;
+    let tail_offset = options.Pattern.len - 1 - options.FixedPairFirstIndex;
+    let tail_byte = options.Pattern[options.Pattern.len - 1];
+    let count = gripgrep_scan_pair_tail_and_nul_all(
+        text[0], text.len,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], tail_offset, tail_byte,
+        candidates[0],
+        candidates.len, nul_offset,
+    );
+    if count == -2 {
+        record_line_test(ID);
+        return;
+    }
+    if count != 1 || nul_offset != -1
+        || candidates[0] != 12 + options.FixedPairFirstIndex as u32 {
+        fail_line_test(ID,
+            "pair candidate scan retained terminal-byte false prefixes or lost the exact match");
+    }
+
+    const all_false = "needl\nneedl\n";
+    let false_count = gripgrep_scan_pair_tail_and_nul_all(
+        all_false[0], all_false.len,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], tail_offset, tail_byte,
+        candidates[0], candidates.len, nul_offset,
+    );
+    if false_count != 0 || nul_offset != -1 {
+        fail_line_test(ID, "all terminal-byte false prefixes were not filtered");
+    }
+
+    const partial_prefix = "needl";
+    let partial_count = gripgrep_scan_pair_tail_and_nul_all(
+        partial_prefix[0], partial_prefix.len,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], tail_offset, tail_byte,
+        candidates[0], candidates.len, nul_offset,
+    );
+    if partial_count != 1 || candidates[0] != options.FixedPairFirstIndex as u32 {
+        fail_line_test(ID, "candidate whose tail crosses the chunk boundary was dropped");
+    }
+
+    var repeated_false_prefixes: u8[>..] = [];
+    for _ in 64 { repeated_false_prefixes.append("needl\n"); }
+    let exact_start = repeated_false_prefixes.len;
+    repeated_false_prefixes.append("needle\n");
+    var one_candidate: u32[1] = [0; 1];
+    let filtered_overflow_count = gripgrep_scan_pair_tail_and_nul_all(
+        repeated_false_prefixes[0], repeated_false_prefixes.len,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], tail_offset, tail_byte,
+        one_candidate[0], one_candidate.len, nul_offset,
+    );
+    if filtered_overflow_count != 1 || nul_offset != -1
+        || one_candidate[0] != exact_start as u32 + options.FixedPairFirstIndex as u32 {
+        fail_line_test(ID, "false-prefix candidates overflowed a buffer sized for exact matches");
+    }
+
+    var with_nul: u8[>..] = [];
+    with_nul.append("needl");
+    with_nul.push(0);
+    with_nul.append("needle");
+    let nul_count = gripgrep_scan_pair_tail_and_nul_all(
+        with_nul[0], with_nul.len,
+        options.Pattern[options.FixedPairFirstIndex],
+        options.FixedPairSecondIndex - options.FixedPairFirstIndex,
+        options.Pattern[options.FixedPairSecondIndex], tail_offset, tail_byte,
+        candidates[0], candidates.len, nul_offset,
+    );
+    if nul_count != -1 || nul_offset != 5 {
+        fail_line_test(ID, "filtered candidate scan changed NUL detection");
+    }
+}
+
 fn record_regex_ban_test(id: const u8[:], assertions: i64) {
     print(str("REGEXBANTEST ", id, " ", assertions, "\n"));
 }
@@ -4626,6 +4713,7 @@ fn main() {
     test_ignore_root_precondition();
     test_line_count();
     test_fused_pair_nul_scan();
+    test_fused_fixed_pair_tail_candidates();
     test_fused_fixed_pair_line_count();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();

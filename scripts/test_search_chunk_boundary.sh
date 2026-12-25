@@ -416,6 +416,29 @@ diff -u "$TASK_TMP/rg-later-pair.out" "$TASK_TMP/gg-later-pair.out"
     exit 1
 }
 
+if rg --no-heading --no-filename --count -F -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/rg-later-pair-count.out"; then
+    rg_later_pair_count_status=0
+else
+    rg_later_pair_count_status=$?
+fi
+if "$binary" --no-heading --no-filename --count -F -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/gg-later-pair-count.out"; then
+    gg_later_pair_count_status=0
+else
+    gg_later_pair_count_status=$?
+fi
+[[ "$gg_later_pair_count_status" -eq "$rg_later_pair_count_status" ]] || {
+    printf 'fixed later-pair count status mismatch: rg=%s gg=%s\n' \
+        "$rg_later_pair_count_status" "$gg_later_pair_count_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-later-pair-count.out" "$TASK_TMP/gg-later-pair-count.out"
+[[ "$(cat "$TASK_TMP/gg-later-pair-count.out")" == 1 ]] || {
+    printf '%s\n' 'fixed later-pair count did not report one exact match' >&2
+    exit 1
+}
+
 # Reuse the same terminal-byte false-prefix corpus through the fused context
 # path. Skipped-line counts, byte offsets, and rendered context must match both
 # ripgrep and grip/gg's line-buffered reference.
