@@ -4520,3 +4520,48 @@ Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-highcollision-125mb-2b50e25-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-dense-12mb-12400bf-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-pcre2-12mb-12400bf-20261225.txt`
+
+## Terminal-byte guard in fused fixed/context scan (kept; 2026-12-25)
+
+After choosing a rare fixed-pair candidate, the fused AVX2 fixed/context scan
+now checks the pattern's last byte before comparing the remaining bytes. This
+rejects the profiled repeated `needl` false prefixes without changing output.
+The guard is confined to the C fixed/context helper; ordinary fixed search,
+regex, raw `-P`, and traversal use separate paths. Internal tests cover 64
+repeated false prefixes followed by the first exact match, plus an all-false
+input. `test-internals` and `test-search-chunk-boundary` passed on the exact
+final source.
+
+Pinned comparisons used 24 files and three paired rounds of seven warm samples
+on CPUs 20–27. Each run checked fixed, regex, and line-numbered `-C 1` output
+and exit status against the published Goose baseline, ripgrep, and GNU grep.
+The 125 MB high-collision corpus contained one final exact match and six
+million `needl` false-prefix rows. Median-of-round medians changed:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 31.274 | 29.921 | -4.3% |
+| Regex `-j4` control | 46.565 | 45.145 | -3.0% |
+| Context `-j4` | 32.336 | 28.597 | -11.6% |
+| Default fixed | 30.803 | 30.269 | -1.7% |
+| Default regex | 48.671 | 46.116 | -5.2% |
+| Ignore walk control | 17.329 | 18.201 | +5.0% |
+
+Context improved in all three paired rounds. The fixed and regex changes are
+controls because this helper does not serve those modes; ignore walking also
+moved slower and is unrelated. On the 12 MB dense control (300,000 fixed hits,
+300,000 regex hits, and 600,023 context lines), output/status parity also
+passed. Context changed +1.0% by median of round medians (37.260→37.644 ms),
+with two rounds slightly slower and one slightly faster. Fixed changed -1.2%,
+regex -1.1%, default fixed -0.2%, and default regex +5.0%; these are separate
+controls. The dense context change stayed within -0.6% to +1.2% across the
+three paired rounds. Keep the C-only change for the repeatable high-collision
+context gain; the dense control does not show a material regression.
+
+The high-collision and dense runs took 297.77s and 144.77s. `format-check`,
+`git diff --check`, `test-internals` (115.77s), and
+`test-search-chunk-boundary` (5.47s) passed. Exact reports and per-round
+samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-byte-filter-c-only-final-highcollision-125mb-c1b7e5e-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-byte-filter-c-only-final-dense-12mb-c1b7e5e-20261225.md`

@@ -496,6 +496,16 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": did not choose the rare d/l pair\n"));
         exit(1);
     }
+    var fixed_false_prefixes: u8[>..] = [];
+    for _ in 64 { fixed_false_prefixes.append("needl\n"); }
+    const first_exact_fixed = fixed_false_prefixes.len;
+    fixed_false_prefixes.append("needle\n");
+    if fixed_find(fixed_false_prefixes, 0, options) != first_exact_fixed
+        || fixed_find("needl\nneedl\n", 0, options) >= 0 {
+        print(str("FIXEDTEST ", ID,
+            ": repeated terminal-byte false prefixes changed the first exact match\n"));
+        exit(1);
+    }
     var fallback_first = -1;
     var fallback_second = -1;
     if !fixed_pair_overflow_fallback_indices(options.Pattern,
@@ -3948,6 +3958,17 @@ fn test_fused_fixed_pair_line_count() {
     if !check_fused_fixed_pair_line_count(text, options, 0, 7, 1, -1)
         || !check_fused_fixed_pair_line_count(text, options, 14, 20, 1, -1)
         || !check_fused_fixed_pair_line_count("dldldl\nfalse\n", options, 0, -1, 2, -1) {
+        record_line_test(ID);
+        return;
+    }
+    var repeated_false_prefixes: u8[>..] = [];
+    for _ in 64 { repeated_false_prefixes.append("needl\n"); }
+    const first_exact_match = repeated_false_prefixes.len;
+    repeated_false_prefixes.append("needle\n");
+    if !check_fused_fixed_pair_line_count(
+        repeated_false_prefixes, options, 0, first_exact_match, 64, -1,
+    ) || !check_fused_fixed_pair_line_count("needl\nneedl\n", options, 0, -1, 2, -1) {
+        fail_line_test(ID, "terminal-byte false-prefix filtering changed candidate or line counts");
         record_line_test(ID);
         return;
     }

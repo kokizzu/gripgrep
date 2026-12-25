@@ -122,6 +122,7 @@ static int64_t gripgrep_scan_fixed_and_line_count_avx2(
     *nul_offset = -1;
 
     const int64_t last_start = length - pattern_length;
+    const int64_t last_pattern_index = pattern_length - 1;
     const int64_t last_pair = last_start + first_index;
     const int64_t distance = second_index - first_index;
     const __m256i zeroes = _mm256_setzero_si256();
@@ -156,7 +157,9 @@ static int64_t gripgrep_scan_fixed_and_line_count_avx2(
                 const int64_t match_start = pair_position - first_index;
                 if (match_start >= search_from
                     && match_start <= last_start
-                    && memcmp(text + match_start, pattern, (size_t)pattern_length) == 0) {
+                    && (last_pattern_index == first_index || last_pattern_index == second_index
+                        || text[match_start + last_pattern_index] == pattern[last_pattern_index])
+                    && memcmp(text + match_start, pattern, (size_t)last_pattern_index) == 0) {
                     if (match_start >= index) {
                         const unsigned before = (unsigned)(match_start - index) == 0
                             ? 0U : ((1U << (unsigned)(match_start - index)) - 1U);
@@ -201,7 +204,9 @@ static int64_t gripgrep_scan_fixed_and_line_count_avx2(
         if (match_start >= search_from && match_start <= last_start
             && byte == pattern[first_index]
             && text[pair_position + distance] == pattern[second_index]
-            && memcmp(text + match_start, pattern, (size_t)pattern_length) == 0) {
+            && (last_pattern_index == first_index || last_pattern_index == second_index
+                || text[match_start + last_pattern_index] == pattern[last_pattern_index])
+            && memcmp(text + match_start, pattern, (size_t)last_pattern_index) == 0) {
             candidate = match_start;
             int64_t prefix_lines = 0;
             for (int64_t prefix = search_from; prefix < match_start; prefix++) {
