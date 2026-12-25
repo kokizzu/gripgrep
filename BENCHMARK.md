@@ -4680,3 +4680,68 @@ target-owned scratch directories are absent. Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-highcollision-125mb-d4b4820-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-dense-12mb-d4b4820-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-filter-pcre2-12mb-d4b4820-20261225.txt`
+
+## Vector terminal-byte mask in ordinary fixed search (kept; 2026-12-25)
+
+The ordinary fixed pair scanner now compares the final pattern byte across
+32 AVX2 lanes before extracting pair candidates when the tail offset is within
+one vector and all tail bytes are in the current chunk. Long offsets and
+vectors near a chunk end retain the scalar check. Internal coverage exercises
+the long-offset fallback, an end-crossing second vector, false-prefix
+filtering, filtered capacity, NUL detection, and chunk-edge retention.
+`format-check`, `test-internals`, `test-search-chunk-boundary`, and
+`test-pcre2-goose-cli` passed; the boundary tests were published separately in
+`e2a8241`.
+
+The pinned comparisons used the published `e2a8241` source as baseline and the
+working-tree scanner on CPUs 0–7. Output and exit status matched ripgrep and
+GNU grep in all fixed, regex, and context runs. Each value below is the median
+of seven warm samples, paired in three rounds. The 125 MB corpus contained
+six million `needl` false-prefix rows followed by one `needle` match:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 25.727 | 24.728 | -3.9% |
+| Regex `-j4` control | 45.450 | 44.497 | -2.1% |
+| Context `-j4` | 27.044 | 26.213 | -3.1% |
+| Default fixed | 26.239 | 24.665 | -6.0% |
+| Default regex | 45.021 | 44.512 | -1.1% |
+| Ignore-walk control | 15.735 | 14.958 | -4.9% |
+
+Fixed `-j4` was faster in each paired round (-0.2%, -4.9%, and -3.4%), though
+the regex, context, and traversal controls also improved. On the 12 MB dense
+control (300,000 fixed and regex hits, 600,023 context lines), fixed `-j4`
+changed +2.1% (21.298→21.750 ms) with one faster and two slower rounds;
+default fixed changed -1.2%. Regex changed +4.0%, context -2.8%, and ignore
+walking -12.8%, so the dense fixed movement is inconclusive rather than a
+repeatable regression.
+
+The five-scenario raw `-P` comparison used one thread for both Goose binaries,
+24 files × 25,000 rows, and seven warm samples per scenario. Output/status
+parity passed against the baseline, ripgrep, and GNU grep. This run was
+unpinned:
+
+| Scenario | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| No match | 11.391 | 11.256 | -1.2% |
+| Sparse | 11.228 | 12.021 | +7.1% |
+| Dense | 28.046 | 28.205 | +0.6% |
+| False prefix | 12.487 | 12.245 | -1.9% |
+| Repeated suffix | 11.609 | 10.591 | -8.8% |
+
+The sparse ranges overlap (baseline 9.685–12.164 ms; candidate
+11.003–12.208 ms), as do the dense and repeated-suffix ranges. Keep the mask
+as a targeted improvement: the high-collision fixed path improved in every
+paired round and raw `-P` repeated-suffix median improved, while dense fixed
+showed no material regression. The controls do not support a broad throughput
+claim, and the remaining fixed, regex, and context gaps against ripgrep are
+still present.
+
+The high-collision run waited 566.50s and ran 293.93s; the dense control had
+no queue wait and ran 154.18s. Raw `-P` waited 211.34s and ran 113.10s,
+including a 106.080s baseline build. Benchmark targets removed their private
+scratch on exit. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-highcollision-125mb-e2a8241-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-dense-12mb-e2a8241-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-pcre2-12mb-e2a8241-20261225.txt`

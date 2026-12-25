@@ -260,6 +260,24 @@ static inline int gripgrep_pair_tail_matches(
 }
 
 __attribute__((target("avx2")))
+static inline unsigned gripgrep_filter_pair_tail_avx2(
+    const uint8_t *text, int64_t length, int64_t index,
+    int64_t tail_offset, uint8_t tail_byte, unsigned pairs,
+    int *tail_filtered) {
+    *tail_filtered = 0;
+    if (pairs && tail_offset >= 0 && tail_offset < 32
+        && index <= length - 32 - tail_offset) {
+        const __m256i tails = _mm256_loadu_si256(
+            (const __m256i *)(text + index + tail_offset));
+        const __m256i expected_tail = _mm256_set1_epi8((char)tail_byte);
+        pairs &= (unsigned)_mm256_movemask_epi8(
+            _mm256_cmpeq_epi8(tails, expected_tail));
+        *tail_filtered = 1;
+    }
+    return pairs;
+}
+
+__attribute__((target("avx2")))
 static int64_t gripgrep_scan_pair_and_nul_all_avx2(
     const uint8_t *text, int64_t length, uint8_t first, int64_t distance,
     uint8_t second, int64_t tail_offset, uint8_t tail_byte,
@@ -298,10 +316,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 (const __m256i *)(text + index + distance));
             unsigned pairs0 = first_matches0 & (unsigned)_mm256_movemask_epi8(
                 _mm256_cmpeq_epi8(shifted0, second_byte));
+            int tail_filtered0 = 0;
+            pairs0 = gripgrep_filter_pair_tail_avx2(
+                text, length, index, tail_offset, tail_byte, pairs0,
+                &tail_filtered0);
             while (pairs0) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs0);
                 const int64_t pair_offset = index + bit;
-                if (!gripgrep_pair_tail_matches(
+                if (!tail_filtered0 && !gripgrep_pair_tail_matches(
                         text, length, pair_offset, tail_offset, tail_byte)) {
                     pairs0 &= pairs0 - 1;
                     continue;
@@ -327,10 +349,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 (const __m256i *)(text + index + 32 + distance));
             unsigned pairs1 = first_matches1 & (unsigned)_mm256_movemask_epi8(
                 _mm256_cmpeq_epi8(shifted1, second_byte));
+            int tail_filtered1 = 0;
+            pairs1 = gripgrep_filter_pair_tail_avx2(
+                text, length, index + 32, tail_offset, tail_byte, pairs1,
+                &tail_filtered1);
             while (pairs1) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs1);
                 const int64_t pair_offset = index + 32 + bit;
-                if (!gripgrep_pair_tail_matches(
+                if (!tail_filtered1 && !gripgrep_pair_tail_matches(
                         text, length, pair_offset, tail_offset, tail_byte)) {
                     pairs1 &= pairs1 - 1;
                     continue;
@@ -364,10 +390,14 @@ static int64_t gripgrep_scan_pair_and_nul_all_avx2(
                 (const __m256i *)(text + index + distance));
             unsigned pairs = first_matches & (unsigned)_mm256_movemask_epi8(
                 _mm256_cmpeq_epi8(shifted, second_byte));
+            int tail_filtered = 0;
+            pairs = gripgrep_filter_pair_tail_avx2(
+                text, length, index, tail_offset, tail_byte, pairs,
+                &tail_filtered);
             while (pairs) {
                 const unsigned bit = (unsigned)__builtin_ctz(pairs);
                 const int64_t pair_offset = index + bit;
-                if (!gripgrep_pair_tail_matches(
+                if (!tail_filtered && !gripgrep_pair_tail_matches(
                         text, length, pair_offset, tail_offset, tail_byte)) {
                     pairs &= pairs - 1;
                     continue;
