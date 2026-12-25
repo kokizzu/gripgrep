@@ -5094,33 +5094,53 @@ verified absent. Full samples and commands:
 
 ## Plain printer for unmatched after-context rows (rejected; 2026-12-25)
 
-The latest dense profile attributed 44.59% of context samples to
+The dense CPU profile attributed 44.59% of context samples to
 `print_context_line`, while the fused scanner accounted for 1.19%. A test-first
-candidate routed unmatched after-context rows through `print_plain_search_line`
-when the simple-search fast path applied. The CLI characterization covers
-line numbers, byte offsets, trimming, max-columns, context output, and
-line-buffered parity. It passed on the unchanged source and on the candidate;
-`format-check` passed.
+CLI characterization covers after-context line numbers, byte offsets, trim,
+max-columns, and line-buffered parity.
 
-The pinned comparison used baseline `c79c2f5` and the working candidate on
-CPUs 0–7, with three alternating rounds of seven warm-cache samples over the
-same 11,400,000-byte corpus (24 files × 25,000 rows; `needle` every other
-row). Fixed and regex each produced 300,000 lines; context produced 600,023.
-Baseline, candidate, ripgrep, and GNU grep output bytes and exit statuses
-matched in all three modes. Context `-j4` round medians changed from 39.740 /
-42.493 / 37.117 ms to 38.930 / 41.321 / 39.427 ms. The median of round
-medians moved only -0.8%, with the third round 6.2% slower. This is not a
-stable gain, so the dispatch change was removed. The resulting context median
-was still 1.17× ripgrep's 33.814 ms.
-
-Fixed and regex controls moved by +8.1% and -2.5% across the median-of-round
-medians; automatic-thread controls moved -0.5% fixed and -4.0% regex. Ignore
-walking changed -2.4%. Those unrelated movements reinforce that this run does
-not establish a broad improvement. The raw `-P` route was not changed by this
-candidate.
-
-The comparison waited 1,261.94s for the shared benchmark slot and ran 184.97s.
-The focused chunk-boundary suite passed on baseline and candidate, and the
-candidate report preserves all samples and commands:
+An initial candidate put the plain-printer dispatch in `process_line`. Source
+routing review showed the ordinary regular-file benchmark bypasses that
+function when the simple context path is eligible; it reaches
+`process_plain_context_line` instead. The first 11.4 MB screen therefore did
+not exercise the changed branch. Its -0.8% context result is a no-op/noise
+measurement, not evidence for or against the optimization. The exact run and
+samples are retained in:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-dense-12mb-c79c2f5-20261225.md`
+
+The candidate was retargeted to the unmatched-context branch in
+`search_multiline_standard`, which the dense regular-file search uses. The
+focused chunk-boundary suite passed on this candidate; `format-check` passed.
+Comparisons used baseline `5c265f0` and three alternating rounds of seven
+warm-cache samples on CPUs 0–7. Fixed and regex each produced 300,000 lines;
+context produced 600,023. Output bytes and exit statuses matched for baseline,
+candidate, ripgrep, and GNU grep.
+
+The first actual-path version checked fast-path eligibility for each context
+row. Context round medians changed from 36.155 / 37.931 / 35.241 ms to 38.990 /
+39.686 / 39.099 ms (+8.1% by median-of-rounds; slower in all three rounds).
+The check was hoisted once per search. On the same 11,400,000-byte dense
+corpus, context round medians changed from 41.157 / 38.857 / 34.042 ms to
+36.296 / 37.575 / 34.947 ms. The median-of-rounds improved 6.6%, but paired
+changes were -11.8%, -3.3%, and +2.7%. Fixed and regex controls also improved,
+while ignore-walk slowed 6.3%, so this small-corpus result was inconclusive.
+
+A profile-sized dense control used 24 files × 250,000 rows (119,000,001
+bytes), with 3,000,000 fixed/regex matches and 6,000,023 context output lines.
+Parity held across all tools. Context round medians changed from 285.027 /
+248.193 / 272.456 ms to 273.930 / 309.842 / 285.616 ms (+4.8% by
+median-of-rounds; two rounds slower). Default fixed and regex were +7.7% and
+2.5%, and ignore-walk changed -7.5%. The control movement and opposing round
+results show no repeatable context gain; remove the dispatch. Keep the
+characterization test. The raw `-P` route was not changed.
+
+Durations: the no-op screen waited 1,261.94s and ran 184.97s; the first
+actual-path 11.4 MB run waited 10.82s and ran 207.89s; the hoisted 11.4 MB
+run waited 99.66s and ran 303.32s; the 119 MB run waited 355.05s and ran
+620.82s. The exact benchmark scratch directories were absent after each run.
+Full actual-path reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-dense-12mb-5c265f0-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-hoisted-dense-12mb-5c265f0-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-hoisted-dense-120mb-5c265f0-20261225.md`
