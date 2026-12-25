@@ -74,6 +74,11 @@ awk 'BEGIN { for (i = 0; i < 40000; i++) print "dldldlne"; print "needle" }' \
 compare_with_ripgrep 'raw -P literal after mixed false-prefix overflow' \
     'needle' mixed-false-prefix.txt -P needle
 
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "needl"; print "needle" }' \
+    > "$TASK_TMP/repeated-suffix-false-prefix.txt"
+compare_with_ripgrep 'raw -P literal after repeated-suffix false-prefix overflow' \
+    'needle' repeated-suffix-false-prefix.txt -P needle
+
 assert_uses_fallback() {
     local description="$1"
     shift

@@ -4403,3 +4403,47 @@ invalid color setting.
 The comparison took 367.22 seconds. Full samples and commands:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-row-buffer-reuse-color-dense-12mb-c90c213-20261225.md`
+
+## Later-position fixed-pair sampling (rejected; 2026-12-25)
+
+After first-occurrence-per-byte sampling, a follow-up candidate also probed
+selected later positions in repeated-byte patterns. New fixed and raw `-P`
+CLI cases use 40,000 `needl` records followed by `needle`, comparing output
+and exit status with ripgrep. The candidate passed its internal and CLI tests,
+but the multi-mode screens did not show a repeatable throughput gain. The
+position-aware selector and its expected-red internal assertion were removed;
+the end-to-end parity cases and raw `-P` benchmark scenario remain.
+
+The pinned 125 MB high-collision comparison used 24 × 250,000 rows, seven
+warm samples in three paired rounds, and baseline `66630cd`. Output and status
+matched baseline grip/gg, ripgrep, and GNU grep for fixed, regex, and
+line-numbered `-C 1` context searches. Candidate `-j4` throughput was
+3205/2047/3006 MiB/s for fixed/regex/context. Median-of-round medians changed
+-2.3% fixed, +8.1% regex, and -2.5% context; round movements were mixed, so
+these results do not establish a selector win.
+
+The pinned dense control used the same tool versions and three paired rounds
+on 24 × 25,000 rows with a match every other row. Parity passed for 300,000
+fixed hits, 300,000 regex hits, and 600,023 context lines. Candidate `-j4`
+throughput was 459.7/384.7/270.8 MiB/s for fixed/regex/context. Median-of-round
+medians were 6.1% slower for fixed and 1.7% slower for context, with the
+candidate losing all three paired rounds in both modes. Regex was 9.6% slower;
+the unchanged ignore-walk control was 6.0% slower. These controls reinforce
+that the high-collision movement is noise rather than a general benefit.
+
+The one-worker raw `-P` comparison covered no-match, sparse, dense, the
+existing `dldldlne` false-prefix, and repeated-suffix scenarios, with seven
+samples per tool. Output and status matched baseline grip/gg, ripgrep, and GNU
+grep throughout. Repeated-suffix changed from 12.483 to 12.559 ms (+0.6%); the
+dense control changed from 27.662 to 27.714 ms (+0.2%). The other scenarios
+also moved in both directions, so there is no meaningful raw `-P` improvement.
+
+These single-host screens justify rejecting the added selector work, not a
+general performance claim. On the restored source, `format-check`,
+`test-internals`, `test-search-chunk-boundary`, and `test-pcre2-goose-cli` pass;
+the chunk-boundary target rebuilt `build/gg` from the restored implementation.
+Exact paired samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-highcollision-125mb-66630cd-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-dense-12mb-66630cd-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-pcre2-12mb-66630cd-20261225.txt`

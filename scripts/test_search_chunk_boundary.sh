@@ -388,6 +388,34 @@ diff -u "$TASK_TMP/rg-mixed-false-prefix-overflow.out" \
     exit 1
 }
 
+# A later occurrence of a repeated pattern byte can form a rarer pair than
+# every pair made from the first occurrence of each distinct byte.
+later_pair_fixture="$TASK_TMP/fixed-later-repeated-pair.txt"
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "needl"; print "needle" }' \
+    > "$later_pair_fixture"
+if rg --no-heading --line-number --byte-offset -F -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/rg-later-pair.out"; then
+    rg_later_pair_status=0
+else
+    rg_later_pair_status=$?
+fi
+if "$binary" --no-heading --line-number --byte-offset -F -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/gg-later-pair.out"; then
+    gg_later_pair_status=0
+else
+    gg_later_pair_status=$?
+fi
+[[ "$gg_later_pair_status" -eq "$rg_later_pair_status" ]] || {
+    printf 'fixed later-pair status mismatch: rg=%s gg=%s\n' \
+        "$rg_later_pair_status" "$gg_later_pair_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-later-pair.out" "$TASK_TMP/gg-later-pair.out"
+[[ "$(wc -l < "$TASK_TMP/gg-later-pair.out")" -eq 1 ]] || {
+    printf '%s\n' 'fixed later-pair overflow lost or duplicated the final match' >&2
+    exit 1
+}
+
 # The fused fixed/context scanner must count skipped lines after selecting a
 # sparse fallback pair across a full reader chunk, not just preserve the hit.
 context_false_prefix_fixture="$TASK_TMP/fixed-context-false-prefix-overflow.txt"

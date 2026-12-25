@@ -236,3 +236,4 @@ scenario no-match 0
 scenario sparse 101
 scenario dense 2
 scenario false-prefix 0 dldldlne
+scenario repeated-suffix 0 needl
