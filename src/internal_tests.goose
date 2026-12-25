@@ -4570,6 +4570,37 @@ fn test_fused_fixed_pair_tail_candidates() {
     if nul_count != -1 || nul_offset != 5 {
         fail_line_test(ID, "filtered candidate scan changed NUL detection");
     }
+
+    var end_crossing_tail: u8[>..] = [];
+    for _ in 65 { end_crossing_tail.push('a'); }
+    end_crossing_tail[0] = 'x';
+    end_crossing_tail[1] = 'y';
+    end_crossing_tail[32] = 'x';
+    end_crossing_tail[33] = 'y';
+    end_crossing_tail[37] = 'Z';
+    let end_crossing_count = gripgrep_scan_pair_tail_and_nul_all(
+        end_crossing_tail[0], end_crossing_tail.len, 'x', 1, 'y', 5, 'Z',
+        candidates[0], candidates.len, nul_offset,
+    );
+    if end_crossing_count != 1 || nul_offset != -1 || candidates[0] != 32 {
+        fail_line_test(ID, "end-crossing vector tail fallback dropped an in-range candidate");
+    }
+
+    var long_tail: u8[>..] = [];
+    for _ in 128 { long_tail.push('a'); }
+    long_tail[0] = 'x';
+    long_tail[1] = 'y';
+    long_tail[40] = 'Z';
+    long_tail[64] = 'x';
+    long_tail[65] = 'y';
+    long_tail[104] = 'z';
+    let long_tail_count = gripgrep_scan_pair_tail_and_nul_all(
+        long_tail[0], long_tail.len, 'x', 1, 'y', 40, 'Z',
+        candidates[0], candidates.len, nul_offset,
+    );
+    if long_tail_count != 1 || nul_offset != -1 || candidates[0] != 0 {
+        fail_line_test(ID, "long terminal-byte offsets did not retain the scalar fallback");
+    }
 }
 
 fn record_regex_ban_test(id: const u8[:], assertions: i64) {
