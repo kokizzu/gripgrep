@@ -4986,3 +4986,69 @@ Full reports:
 The high-collision benchmark waited 661.93s and ran 314.14s; the dense
 control waited 1.11s and ran 155.27s. Both exact benchmark scratch directories
 were absent after exit.
+
+## Fixed scanner tail-byte gate before shifted-pair load (2026-12-25)
+
+The fixed pair/NUL scan already uses the pattern's terminal byte to reject
+candidate lanes. This candidate applies that mask to the first-byte lanes
+before loading the shifted second-byte vector, when the entire terminal-byte
+vector is in bounds. Long tails and chunk-edge candidates retain the existing
+later or scalar checks. The raw `-P` printable-ASCII literal route can fall
+back to ordinary fixed search, so it was included as a separate control.
+
+Existing internal coverage for false prefixes, NUL detection, candidate-buffer
+overflow, and tails beyond the current chunk passed, as did the CLI
+chunk-boundary suite. `test-internals` took 111.47s, the chunk-boundary target
+104.82s, and the 32-bit suite 405.19s after 71.12s in the shared queue;
+`format-check` passed. This was a behavior-preserving scan-order change, so no
+additional test-only dispatch path was added.
+
+The fixed-mode comparison used exact baseline source `25be238`, candidate
+source `25be238` plus this working-tree change, CPUs 0–7, and three alternating
+rounds of seven warm samples. The high-collision corpus was 107,000,001 bytes
+(24 × 250,000 `needl` false-prefix rows); fixed, regex, and context output was
+empty and all four tools returned status 1. The dense control was 11,400,000
+bytes, with 300,000 fixed and regex output lines and 600,023 context lines.
+Baseline, candidate, ripgrep, and GNU grep had matching output and status in
+both workloads.
+
+| Workload / mode | Baseline (ms) | Candidate (ms) | Change | Throughput baseline → candidate (MiB/s) |
+| --- | ---: | ---: | ---: | ---: |
+| High-collision fixed `-j4` | 27.642 | 25.442 | -8.0% | 3691.6 → 4010.8 |
+| High-collision regex `-j4` control | 45.243 | 45.724 | +1.1% | — |
+| High-collision context `-j4` control | 25.898 | 27.535 | +6.3% | — |
+| Dense fixed `-j4` | 21.404 | 21.395 | -0.0% | 507.9 → 508.2 |
+| Dense regex `-j4` control | 23.644 | 23.705 | +0.3% | — |
+| Dense context `-j4` control | 36.294 | 36.241 | -0.1% | — |
+
+The fixed scanner improves materially on the targeted no-match input and is
+flat on the dense control. Regex and context are controls and their changes
+are not attributed to this fixed path. The candidate's fixed `-j4` medians
+remain 1.39× ripgrep on high-collision and 1.36× ripgrep on dense; the change
+does not close the broader throughput gap.
+
+The raw `-P` comparison used one worker per Goose binary, seven samples, and
+five generated cases. Output and status matched across baseline, candidate,
+ripgrep, and GNU grep. The change versus baseline is mixed; all candidate and
+baseline sample ranges overlap.
+
+| Raw `-P` case | Baseline (ms) | Candidate (ms) | Change | Candidate / ripgrep / GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: | ---: |
+| No-match (12,000,000 bytes) | 10.727 | 10.555 | -1.6% | 1084.3 / 419.9 / 352.6 |
+| Sparse (11,988,144 bytes) | 12.240 | 12.669 | +3.5% | 902.4 / 416.5 / 2091.7 |
+| Dense (11,400,000 bytes) | 27.298 | 28.163 | +3.2% | 386.0 / 187.0 / 2322.0 |
+| False-prefix (11,999,998 bytes) | 11.704 | 12.114 | +3.5% | 944.7 / 390.8 / 327.9 |
+| Repeated suffix (10,200,001 bytes) | 11.679 | 10.977 | -6.0% | 886.2 / 332.0 / 277.9 |
+
+Keep the candidate for the measured fixed high-collision gain and neutral dense
+control; do not claim a broad raw `-P` speedup. These plain-text workloads do
+not revisit the previously recorded late-NUL mmap context discrepancy.
+
+The high-collision benchmark waited 5.07s and ran 193.03s; dense waited 0.00s
+and ran 204.05s. The raw `-P` target waited 0.00s and ran 112.09s, including a
+104.893s baseline build. Exact benchmark scratch paths were absent after each
+run. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-highcollision-113mb-25be238-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-dense-12mb-25be238-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-tail-prefilter-before-pair-pcre2-12mb-25be238-20261225.txt`
