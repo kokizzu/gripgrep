@@ -30,6 +30,12 @@ extern fn gripgrep_scan_pair_tail_and_nul_all(
     second:       u8, tail_offset: i64, tail_byte: u8,
     pair_offsets: u32&, pair_capacity: i64, nul_offset: i64&,
 ) -> i64;
+extern fn gripgrep_scan_pair_tail_position_and_nul_all(
+    text:            const u8&, length: i64, first: u8, distance: i64,
+    second:          u8, tail_offset: i64, tail_byte: u8,
+    position_offset: i64, position_byte: u8,
+    pair_offsets:    u32&, pair_capacity: i64, nul_offset: i64&,
+) -> i64;
 extern fn gripgrep_scan_fixed_and_line_count(
     text:            const u8&, length: i64, pattern: const u8&, pattern_length: i64,
     first_index:     i64, second_index: i64, search_from: i64,
@@ -13116,6 +13122,45 @@ fn fixed_pair_overflow_probe_fallback_indices(
     return false;
 }
 
+fn fixed_pair_overflow_probe_extra_filter_index(
+    chunk:            const u8[:], options: const SearchOptions&,
+    pair_first_index: i64, pair_second_index: i64,
+) -> i64 {
+    if !options.FixedStrings || options.IgnoreCase || options.Pattern.len < 3
+        || chunk.len < 128 || pair_first_index < 0
+        || pair_second_index <= pair_first_index || pair_second_index >= options.Pattern.len {
+        return -1;
+    }
+    let tail_offset = options.Pattern.len - 1 - pair_first_index;
+    let probe_length = min(chunk.len, FIXED_PAIR_OVERFLOW_PROBE_BYTES);
+    var probe_offsets: u32[FIXED_PAIR_OVERFLOW_PROBE_CAPACITY] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_CAPACITY];
+    for pattern_index in pair_second_index + 1..options.Pattern.len - 1 {
+        let position_offset = pattern_index - pair_first_index;
+        if position_offset < 0 || position_offset >= 32 { continue; }
+        var repeated_byte = false;
+        for other_index in options.Pattern.len {
+            if other_index != pattern_index
+                && options.Pattern[other_index] == options.Pattern[pattern_index] {
+                repeated_byte = true;
+                break;
+            }
+        }
+        if !repeated_byte { continue; }
+        var nul_offset = -1;
+        let candidate_count = gripgrep_scan_pair_tail_position_and_nul_all(
+            chunk[0], probe_length,
+            options.Pattern[pair_first_index], pair_second_index - pair_first_index,
+            options.Pattern[pair_second_index], tail_offset,
+            options.Pattern[options.Pattern.len - 1],
+            position_offset, options.Pattern[pattern_index],
+            probe_offsets[0], probe_offsets.len, nul_offset,
+        );
+        if candidate_count == 0 && nul_offset < 0 { return pattern_index; }
+    }
+    return -1;
+}
+
 fn fixed_pair_overflow_normalized_offset(
     pair_offset: i64, pair_first_index: i64, primary_first_index: i64,
 ) -> i64 {
@@ -14725,6 +14770,8 @@ fn search_file(
         var fixed_pair_first_index = options.FixedPairFirstIndex;
         var fixed_pair_second_index = options.FixedPairSecondIndex;
         var fixed_pair_probe_fallback_selected = false;
+        var fixed_pair_extra_filter_offset = -1;
+        var fixed_pair_extra_filter_byte: u8 = 0;
         let fuse_fixed_binary_scan = fused_fixed_binary_scan_enabled(
             options, binary_check_required, chunk.len,
         );
@@ -14737,6 +14784,14 @@ fn search_file(
                     fixed_pair_first_index = fallback_first_index;
                     fixed_pair_second_index = fallback_second_index;
                     fixed_pair_probe_fallback_selected = true;
+                    let extra_filter_index = fixed_pair_overflow_probe_extra_filter_index(
+                        chunk, options, fallback_first_index, fallback_second_index,
+                    );
+                    if extra_filter_index >= 0 {
+                        fixed_pair_extra_filter_offset =
+                            extra_filter_index - fallback_first_index;
+                        fixed_pair_extra_filter_byte = options.Pattern[extra_filter_index];
+                    }
                 }
             }
             var fused_nul_offset = -1;
@@ -14744,16 +14799,31 @@ fn search_file(
                 if fixed_candidate_offsets.len == 0 {
                     fixed_candidate_offsets.resize(FIXED_PAIR_CANDIDATE_CAPACITY, 0);
                 }
-                let all_candidates = gripgrep_scan_pair_tail_and_nul_all(
-                    chunk[0], chunk.len,
-                    options.Pattern[fixed_pair_first_index],
-                    fixed_pair_second_index - fixed_pair_first_index,
-                    options.Pattern[fixed_pair_second_index],
-                    options.Pattern.len - 1 - fixed_pair_first_index,
-                    options.Pattern[options.Pattern.len - 1],
-                    fixed_candidate_offsets[0],
-                    fixed_candidate_offsets.len, fused_nul_offset,
-                );
+                var all_candidates: i64 = FUSED_SCAN_UNAVAILABLE;
+                if fixed_pair_extra_filter_offset >= 0 {
+                    all_candidates = gripgrep_scan_pair_tail_position_and_nul_all(
+                        chunk[0], chunk.len,
+                        options.Pattern[fixed_pair_first_index],
+                        fixed_pair_second_index - fixed_pair_first_index,
+                        options.Pattern[fixed_pair_second_index],
+                        options.Pattern.len - 1 - fixed_pair_first_index,
+                        options.Pattern[options.Pattern.len - 1],
+                        fixed_pair_extra_filter_offset, fixed_pair_extra_filter_byte,
+                        fixed_candidate_offsets[0], fixed_candidate_offsets.len,
+                        fused_nul_offset,
+                    );
+                } else {
+                    all_candidates = gripgrep_scan_pair_tail_and_nul_all(
+                        chunk[0], chunk.len,
+                        options.Pattern[fixed_pair_first_index],
+                        fixed_pair_second_index - fixed_pair_first_index,
+                        options.Pattern[fixed_pair_second_index],
+                        options.Pattern.len - 1 - fixed_pair_first_index,
+                        options.Pattern[options.Pattern.len - 1],
+                        fixed_candidate_offsets[0],
+                        fixed_candidate_offsets.len, fused_nul_offset,
+                    );
+                }
                 if all_candidates == FUSED_SCAN_UNAVAILABLE {
                     if binary_check_required { relative_nul = find_any(chunk, BINARY_BYTE_SET); }
                 } else if all_candidates == FUSED_SCAN_OVERFLOW {
@@ -14782,18 +14852,42 @@ fn search_file(
                                 probe_offsets[0],
                                 probe_offsets.len, probe_nul_offset,
                             );
-                            if probe_count >= 0 {
+                            var fallback_extra_filter_index = -1;
+                            if probe_count == FUSED_SCAN_OVERFLOW && probe_nul_offset < 0 {
+                                fallback_extra_filter_index =
+                                    fixed_pair_overflow_probe_extra_filter_index(
+                                        chunk, options, fallback_first_index,
+                                        fallback_second_index,
+                                    );
+                            }
+                            if probe_count >= 0 || fallback_extra_filter_index >= 0 {
                                 var fallback_nul_offset = -1;
-                                let fallback_count = gripgrep_scan_pair_tail_and_nul_all(
-                                    chunk[0], chunk.len,
-                                    options.Pattern[fallback_first_index],
-                                    fallback_second_index - fallback_first_index,
-                                    options.Pattern[fallback_second_index],
-                                    options.Pattern.len - 1 - fallback_first_index,
-                                    options.Pattern[options.Pattern.len - 1],
-                                    fixed_candidate_offsets[0], fixed_candidate_offsets.len,
-                                    fallback_nul_offset,
-                                );
+                                var fallback_count: i64 = FUSED_SCAN_UNAVAILABLE;
+                                if fallback_extra_filter_index >= 0 {
+                                    fallback_count = gripgrep_scan_pair_tail_position_and_nul_all(
+                                        chunk[0], chunk.len,
+                                        options.Pattern[fallback_first_index],
+                                        fallback_second_index - fallback_first_index,
+                                        options.Pattern[fallback_second_index],
+                                        options.Pattern.len - 1 - fallback_first_index,
+                                        options.Pattern[options.Pattern.len - 1],
+                                        fallback_extra_filter_index - fallback_first_index,
+                                        options.Pattern[fallback_extra_filter_index],
+                                        fixed_candidate_offsets[0],
+                                        fixed_candidate_offsets.len, fallback_nul_offset,
+                                    );
+                                } else {
+                                    fallback_count = gripgrep_scan_pair_tail_and_nul_all(
+                                        chunk[0], chunk.len,
+                                        options.Pattern[fallback_first_index],
+                                        fallback_second_index - fallback_first_index,
+                                        options.Pattern[fallback_second_index],
+                                        options.Pattern.len - 1 - fallback_first_index,
+                                        options.Pattern[options.Pattern.len - 1],
+                                        fixed_candidate_offsets[0],
+                                        fixed_candidate_offsets.len, fallback_nul_offset,
+                                    );
+                                }
                                 if fallback_count >= 0 && fallback_nul_offset < 0 {
                                     var normalized_count = 0;
                                     for candidate_index in fallback_count {

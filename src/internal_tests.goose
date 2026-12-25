@@ -554,6 +554,19 @@ fn test_fixed_first_byte_scan_heuristic() {
             ": profiled false-prefix sample did not select a lower-collision pair\n"));
         exit(1);
     }
+    var repeated_byte_collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
+        [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
+    const repeated_byte_collision_row = "row-000001 nexdle\n";
+    for index in repeated_byte_collision_probe.len {
+        repeated_byte_collision_probe[index] =
+            repeated_byte_collision_row[index % repeated_byte_collision_row.len];
+    }
+    if fixed_pair_overflow_probe_extra_filter_index(repeated_byte_collision_probe,
+        options, 0, 1) != 2 {
+        print(str("FIXEDTEST ", ID,
+            ": repeated middle byte did not select pattern offset two as an extra filter\n"));
+        exit(1);
+    }
     var moderate_collision_probe: u8[FIXED_PAIR_OVERFLOW_PROBE_BYTES] =
         [0; FIXED_PAIR_OVERFLOW_PROBE_BYTES];
     for index in moderate_collision_probe.len { moderate_collision_probe[index] = 'x'; }
@@ -584,6 +597,12 @@ fn test_fixed_first_byte_scan_heuristic() {
     if fixed_pair_overflow_probe_fallback_indices(dense_alternate_probe, options,
         probe_fallback_first, probe_fallback_second) {
         print(str("FIXEDTEST ", ID, ": dense alternate pair was selected\n"));
+        exit(1);
+    }
+    if fixed_pair_overflow_probe_extra_filter_index(dense_alternate_probe,
+        options, 0, 1) >= 0 {
+        print(str("FIXEDTEST ", ID,
+            ": exact dense matches selected a redundant extra-position filter\n"));
         exit(1);
     }
     collision_probe[128] = 0;
@@ -4614,6 +4633,65 @@ fn test_fused_fixed_pair_tail_candidates() {
     );
     if nul_count != -1 || nul_offset != 5 {
         fail_line_test(ID, "filtered candidate scan changed NUL detection");
+    }
+
+    var repeated_byte_rows: u8[>..] = [];
+    for _ in 64 { repeated_byte_rows.append("nexdle\n"); }
+    let repeated_byte_exact_start = repeated_byte_rows.len;
+    repeated_byte_rows.append("needle\n");
+    let repeated_byte_count = gripgrep_scan_pair_tail_position_and_nul_all(
+        repeated_byte_rows[0], repeated_byte_rows.len, 'n', 1, 'e', 5, 'e', 2, 'e',
+        one_candidate[0], one_candidate.len, nul_offset,
+    );
+    if repeated_byte_count != 1 || nul_offset != -1
+        || one_candidate[0] != repeated_byte_exact_start as u32 {
+        fail_line_test(ID,
+            "repeated-byte position filter retained false hits or lost the exact match");
+    }
+
+    const partial_position_prefix = "ne";
+    let partial_position_count = gripgrep_scan_pair_tail_position_and_nul_all(
+        partial_position_prefix[0], partial_position_prefix.len,
+        'n', 1, 'e', 5, 'e', 2, 'e', candidates[0], candidates.len, nul_offset,
+    );
+    if partial_position_count != 1 || nul_offset != -1 || candidates[0] != 0 {
+        fail_line_test(ID, "extra position filter dropped a candidate crossing the chunk end");
+    }
+
+    var end_crossing_position: u8[65] = [0; 65];
+    for index in end_crossing_position.len { end_crossing_position[index] = 'a'; }
+    end_crossing_position[0] = 'x';
+    end_crossing_position[1] = 'y';
+    end_crossing_position[3] = 'R';
+    end_crossing_position[5] = 'Z';
+    end_crossing_position[32] = 'x';
+    end_crossing_position[33] = 'y';
+    end_crossing_position[35] = 'Q';
+    end_crossing_position[37] = 'Z';
+    let end_crossing_position_count = gripgrep_scan_pair_tail_position_and_nul_all(
+        end_crossing_position[0], end_crossing_position.len,
+        'x', 1, 'y', 5, 'Z', 3, 'Q', candidates[0], candidates.len, nul_offset,
+    );
+    if end_crossing_position_count != 1 || nul_offset != -1 || candidates[0] != 32 {
+        fail_line_test(ID, "end-crossing extra position filter dropped an in-range candidate");
+    }
+
+    var long_position: u8[128] = [0; 128];
+    for index in long_position.len { long_position[index] = 'a'; }
+    long_position[0] = 'x';
+    long_position[1] = 'y';
+    long_position[40] = 'Q';
+    long_position[50] = 'Z';
+    long_position[64] = 'x';
+    long_position[65] = 'y';
+    long_position[104] = 'z';
+    long_position[114] = 'Z';
+    let long_position_count = gripgrep_scan_pair_tail_position_and_nul_all(
+        long_position[0], long_position.len, 'x', 1, 'y', 50, 'Z', 40, 'Q',
+        candidates[0], candidates.len, nul_offset,
+    );
+    if long_position_count != 1 || nul_offset != -1 || candidates[0] != 0 {
+        fail_line_test(ID, "long extra position did not use a safe scalar fallback");
     }
 
     var end_crossing_tail: u8[>..] = [];

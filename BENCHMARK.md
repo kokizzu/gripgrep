@@ -4786,3 +4786,81 @@ characterization tests. Full samples and ranges:
 The comparison waited 0.00s and ran 161.99s. Candidate internal tests took
 90.20s after 21.03s queued, and chunk-boundary parity took 103.29s. The exact
 benchmark scratch was removed by the script and verified absent.
+
+## Repeated-byte position filter in ordinary fixed search (kept; 2026-12-25)
+
+The sample-aware fixed-pair overflow fallback can still collide on every
+distinct pattern-byte pair and its terminal byte. The `nexdle` row preserves
+the `d/l` pair and terminal `e` for the `needle` pattern, while differing at
+the repeated interior `e`. After the fallback probe overflows, the selector
+checks whether a repeated interior pattern byte has zero candidates in its
+1 KiB sample. If so, an added AVX2 position mask filters candidate offsets
+before they consume the result buffer. Scalar checks preserve candidates whose
+extra position crosses a chunk boundary. This is gated to case-sensitive
+ordinary fixed search; the regex, context, raw `-P`, and traversal paths do
+not use the added filter.
+
+Test-first coverage checks selector choice and dense-match rejection, AVX2
+filtered candidates, NUL handling, scalar long-offset fallback, vector and
+chunk-end boundaries, and a 40,000-row CLI false-prefix input. The internal
+suite and chunk-boundary parity passed; the CLI matched ripgrep for output,
+status, line/byte offsets, context, and line-buffered output. Raw `-P` parity
+passed its 12 supported literals and 12 unsupported-form fallback checks.
+Directory enumeration parity passed byte-safe sorting, reverse sorting,
+symlink-follow behavior, and recursive search discovery.
+
+The high-collision comparison used 24 files × 250,000 rows (113,000,001
+bytes), with `nexdle` on every row and a single final `needle`. Two pinned
+comparisons against `0a3eedb` ran on CPUs 8–15 with four Goose search workers,
+three alternating rounds, and seven warm samples per mode and round. Fixed,
+regex, and context output/status matched grip/gg, ripgrep, and GNU grep.
+Explicit fixed `-j4` medians across all six paired rounds were:
+
+| Paired round | Baseline (ms) | Candidate (ms) | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 26.295 | 25.508 | -3.0% |
+| 2 | 25.487 | 26.812 | +5.2% |
+| 3 | 26.551 | 23.649 | -10.9% |
+| 4 | 25.739 | 26.557 | +3.2% |
+| 5 | 25.611 | 24.248 | -5.3% |
+| 6 | 25.104 | 24.616 | -1.9% |
+| Median of six | 25.675 | 25.062 | -2.4% |
+
+The candidate was faster in four of six paired rounds. The improvement is
+small and the per-round values are noisy; this is a targeted collision-path
+gain, not a general throughput claim. On the 11.4 MB dense control (`needle`
+every other row, 300,000 fixed/regex hits, and 600,023 context lines), fixed
+`-j4` was 16.962 ms baseline versus 16.969 ms candidate (+0.0% by the median
+of round medians). Default fixed and regex controls moved +5.3% and +5.9%,
+and context moved +3.4%; treat those movements as host noise. The two
+high-collision ignore-walk controls moved -1.3% and -0.9%, while the dense
+ignore-walk control moved -2.0%; traversal code was not changed.
+
+The raw `-P` throughput control used five scenarios, 24 files × 25,000 rows,
+one worker for each Goose build, and seven samples. All output/status parity
+passed against baseline, ripgrep, and GNU grep. The changed scanner is not
+called by this path, and every sample range overlapped:
+
+| Scenario | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| No match | 9.909 | 9.696 | -2.1% |
+| Sparse | 8.924 | 10.084 | +13.0% |
+| Dense | 24.378 | 24.880 | +2.1% |
+| False prefix | 9.853 | 9.394 | -4.7% |
+| Repeated suffix | 9.471 | 8.934 | -5.7% |
+
+Keep this candidate for the measured high-collision fixed improvement and
+flat dense fixed control. Grip/gg remains roughly 1.8–1.9× slower than
+ripgrep on the high-collision corpus, so the broader throughput work remains
+open. Full benchmark reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-nexdle-extra-position-125mb-0a3eedb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-nexdle-extra-position-rerun-125mb-0a3eedb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-nexdle-extra-position-dense-12mb-0a3eedb-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-nexdle-extra-position-pcre2-12mb-0a3eedb-20261225.txt`
+
+The high-collision runs waited 11.40s and 79.84s and ran 160.10s and
+160.33s. The dense control waited 290.29s for the exclusive slot and ran
+155.93s. The raw `-P` control waited 41.56s and ran 98.45s, including a
+92.372s baseline build. Benchmark scripts removed their exact private scratch
+directories on exit; each absence was verified.

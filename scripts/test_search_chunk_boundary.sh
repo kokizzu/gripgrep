@@ -388,6 +388,43 @@ diff -u "$TASK_TMP/rg-mixed-false-prefix-overflow.out" \
     exit 1
 }
 
+# Every distinct pattern-byte pair still collides, but the repeated middle
+# e differs. The selector must use that extra position to discard false hits.
+repeated_byte_false_prefix_fixture="$TASK_TMP/fixed-repeated-byte-false-prefix.txt"
+awk 'BEGIN { for (i = 0; i < 40000; i++) print "nexdle"; print "needle" }' \
+    > "$repeated_byte_false_prefix_fixture"
+if rg --no-heading --no-filename --line-number --byte-offset -F -- needle \
+    "$repeated_byte_false_prefix_fixture" > "$TASK_TMP/rg-repeated-byte.out"; then
+    rg_repeated_byte_status=0
+else
+    rg_repeated_byte_status=$?
+fi
+if "$binary" --no-heading --no-filename --line-number --byte-offset -F -- needle \
+    "$repeated_byte_false_prefix_fixture" > "$TASK_TMP/gg-repeated-byte.out"; then
+    gg_repeated_byte_status=0
+else
+    gg_repeated_byte_status=$?
+fi
+[[ "$gg_repeated_byte_status" -eq "$rg_repeated_byte_status" ]] || {
+    printf 'repeated-byte false-prefix status mismatch: rg=%s gg=%s\n' \
+        "$rg_repeated_byte_status" "$gg_repeated_byte_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-repeated-byte.out" "$TASK_TMP/gg-repeated-byte.out"
+[[ "$(wc -l < "$TASK_TMP/gg-repeated-byte.out")" -eq 1 ]] || {
+    printf '%s\n' 'repeated-byte false-prefix overflow lost or duplicated the exact match' >&2
+    exit 1
+}
+rg --no-heading --line-number --before-context=1 --after-context=1 -F -- needle \
+    "$repeated_byte_false_prefix_fixture" > "$TASK_TMP/rg-repeated-byte-context.out"
+"$binary" --no-heading --line-number --before-context=1 --after-context=1 -F -- needle \
+    "$repeated_byte_false_prefix_fixture" > "$TASK_TMP/gg-repeated-byte-context.out"
+diff -u "$TASK_TMP/rg-repeated-byte-context.out" \
+    "$TASK_TMP/gg-repeated-byte-context.out"
+"$binary" --line-buffered --no-heading --no-filename --line-number --byte-offset -F -- needle \
+    "$repeated_byte_false_prefix_fixture" > "$TASK_TMP/gg-repeated-byte-buffered.out"
+diff -u "$TASK_TMP/gg-repeated-byte.out" "$TASK_TMP/gg-repeated-byte-buffered.out"
+
 # A later occurrence of a repeated pattern byte can form a rarer pair than
 # every pair made from the first occurrence of each distinct byte.
 later_pair_fixture="$TASK_TMP/fixed-later-repeated-pair.txt"
