@@ -416,6 +416,37 @@ diff -u "$TASK_TMP/rg-later-pair.out" "$TASK_TMP/gg-later-pair.out"
     exit 1
 }
 
+# Reuse the same terminal-byte false-prefix corpus through the fused context
+# path. Skipped-line counts, byte offsets, and rendered context must match both
+# ripgrep and grip/gg's line-buffered reference.
+later_pair_context_args=(--no-heading --line-number --byte-offset --color=never -C 1 -F)
+if rg "${later_pair_context_args[@]}" -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/rg-later-pair-context.out"; then
+    rg_later_pair_context_status=0
+else
+    rg_later_pair_context_status=$?
+fi
+if "$binary" "${later_pair_context_args[@]}" -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/gg-later-pair-context.out"; then
+    gg_later_pair_context_status=0
+else
+    gg_later_pair_context_status=$?
+fi
+[[ "$gg_later_pair_context_status" -eq "$rg_later_pair_context_status" ]] || {
+    printf 'fixed later-pair context status mismatch: rg=%s gg=%s\n' \
+        "$rg_later_pair_context_status" "$gg_later_pair_context_status" >&2
+    exit 1
+}
+diff -u "$TASK_TMP/rg-later-pair-context.out" "$TASK_TMP/gg-later-pair-context.out"
+"$binary" --line-buffered "${later_pair_context_args[@]}" -- needle "$later_pair_fixture" \
+    > "$TASK_TMP/gg-later-pair-context-buffered.out"
+diff -u "$TASK_TMP/gg-later-pair-context-buffered.out" \
+    "$TASK_TMP/gg-later-pair-context.out"
+[[ "$(wc -l < "$TASK_TMP/gg-later-pair-context.out")" -eq 2 ]] || {
+    printf '%s\n' 'fixed later-pair context lost skipped lines or the final match' >&2
+    exit 1
+}
+
 # The fused fixed/context scanner must count skipped lines after selecting a
 # sparse fallback pair across a full reader chunk, not just preserve the hit.
 context_false_prefix_fixture="$TASK_TMP/fixed-context-false-prefix-overflow.txt"
