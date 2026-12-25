@@ -4338,6 +4338,31 @@ profile script removed its exact temporary corpus and run files. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-dense-125mb-f212418-20261225.md`
 
+## Current-source high-collision CPU profile (diagnostic; 2026-12-25)
+
+GCC `gprof` profiled published source `76dcee8` on 24 files × 250,000 rows
+(107,000,002 bytes), with `needl` on every row and one final `needle`. Fixed,
+full-regex, and line-numbered `-C 1` modes each ran 20 times with one search
+thread and explicit file paths. This is instrumentation data, not an
+uninstrumented throughput comparison.
+
+The fixed profile had only five samples; all five landed in
+`gripgrep_scan_pair_and_nul_all_avx2`. Treat it as directional evidence that
+the pair/NUL scanner family still dominates this high-collision fixed path,
+not precise attribution within that function. The context profile recorded
+31 samples, all in `gripgrep_scan_fixed_and_line_count_avx2`. The regex profile
+sampled `gs_scan_pair` at 23.27% and `gs_scan_any` at 5.03%; its largest
+attribution (71.70%) was `goose_hyperlink_canonical_path_g.constprop.0`, even
+though the run did not request hyperlinks. Treat that regex attribution as
+suspect and do not use it to select an optimization.
+
+The instrumented build took 115s. Each mode ran 20 times with measured costs
+of 999ms fixed, 2,432ms regex, and 1,125ms context. The profile target waited
+86.95s for a shared heavy slot and ran 126.09s; its temporary corpus and run
+files were removed by the script. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-highcollision-125mb-76dcee8-20261225.md`
+
 ## Adaptive regex candidate-density fallback (rejected; 2026-12-25)
 
 A test-first candidate switched from chunk candidate scans to line-wise regex
