@@ -1430,6 +1430,51 @@ fn test_plain_search_line_default_output() {
     if unterminated != "final line\n" {
         fail_printer_api_test(ID, "unterminated final line did not receive LF");
     }
+
+    var context_options = SearchOptions { .. };
+    context_options.LineNumber = true;
+    var context_output: u8[>..] = [];
+    print_plain_search_line("", false, 9, 77, "context row\n", true, 0,
+        context_options, context_output);
+    if context_output != "9-context row\n" {
+        fail_printer_api_test(ID, "terminated context record or line prefix differed");
+    }
+
+    var crlf_options = SearchOptions { .. };
+    crlf_options.Crlf = true;
+    var crlf_output: u8[>..] = [];
+    print_plain_search_line("", false, 10, 88, "crlf row\r\n", false, 0,
+        crlf_options, crlf_output);
+    if crlf_output != "crlf row\r\n" {
+        fail_printer_api_test(ID, "terminated CRLF record bytes differed");
+    }
+
+    var nul_options = SearchOptions { .. };
+    nul_options.NullData = true;
+    var nul_output: u8[>..] = [];
+    print_plain_search_line("", false, 11, 99, "nul row\0", false, 0,
+        nul_options, nul_output);
+    if nul_output != "nul row\0" {
+        fail_printer_api_test(ID, "terminated NUL record bytes differed");
+    }
+
+    var trim_options = SearchOptions { .. };
+    trim_options.Trim = true;
+    var trim_output: u8[>..] = [];
+    print_plain_search_line("", false, 12, 100, "  trimmed row\n", false, 0,
+        trim_options, trim_output);
+    if trim_output != "trimmed row\n" {
+        fail_printer_api_test(ID, "trimmed record bytes differed");
+    }
+
+    var limited_options = SearchOptions { .. };
+    limited_options.MaxColumns = 5;
+    var limited_output: u8[>..] = [];
+    print_plain_search_line("", false, 13, 101, "long row\n", false, 0,
+        limited_options, limited_output);
+    if limited_output != "[Omitted long matching line]\n" {
+        fail_printer_api_test(ID, "max-columns fallback bytes differed");
+    }
     record_printer_api_test(ID);
 }
 

@@ -4745,3 +4745,40 @@ scratch on exit. Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-highcollision-125mb-e2a8241-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-dense-12mb-e2a8241-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-pcre2-12mb-e2a8241-20261225.txt`
+
+## Direct append of terminated plain records (rejected; 2026-12-25)
+
+A printer candidate appended the original record in one slice when the record
+already contained its terminator and neither trimming nor max-column
+truncation could transform it. The fallback continued to handle unterminated
+records and transformed output. Characterization covers terminated and
+unterminated LF, context prefixes, CRLF, NUL records, trimming, and
+max-columns. Internal and chunk-boundary tests passed with the candidate;
+the same characterization passed against the unchanged published printer.
+
+The pinned comparison used exact source `d1d7ea5` as baseline and 24 files ×
+25,000 rows (11.4 MB) with a match every other row. Fixed, regex, and
+line-numbered `-C 1` context output/status matched the baseline, ripgrep, and
+GNU grep (300,000 fixed lines, 300,000 regex lines, and 600,023 context lines).
+Median-of-round medians changed:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 18.426 | 18.825 | +2.2% |
+| Regex `-j4` | 19.568 | 21.077 | +7.7% |
+| Context `-j4` | 29.953 | 33.403 | +11.5% |
+| Default fixed | 19.999 | 21.400 | +7.0% |
+| Default regex | 22.081 | 23.616 | +7.0% |
+
+The seven-sample round changes varied: fixed was -0.9%, +11.3%, and +19.0%;
+regex +0.7%, +10.1%, and +20.2%; context -4.7%, +11.5%, and +30.4%. Ignore
+walking changed -3.0%, and ripgrep also moved across rounds. Those controls
+make attribution noisy, but the candidate shows no repeatable improvement and
+the regex/context medians are materially slower. Reject the printer change;
+retain its output characterization tests. Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-line-direct-append-dense-12mb-d1d7ea5-20261225.md`
+
+The comparison waited 0.00s and ran 161.99s. Candidate internal tests took
+90.20s after 21.03s queued, and chunk-boundary parity took 103.29s. The exact
+benchmark scratch was removed by the script and verified absent.
