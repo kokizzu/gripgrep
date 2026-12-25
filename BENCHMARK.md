@@ -4947,3 +4947,42 @@ control waited 280.56s and ran 156.54s. Final internal tests ran 100.95s with
 no queue wait, chunk-boundary parity ran 2.73s, and the 32-bit suite ran
 388.48s. Benchmark and test scripts removed their exact private scratch paths;
 the path audit found them absent.
+
+## Repeated-interior-byte mask in fused context scan (rejected; 2026-12-25)
+
+After the terminal-byte mask, a test-first candidate added a second vector
+position mask for a repeated interior pattern byte. The `nexdle` false-prefix
+rows preserve the selected pair and final byte for `needle`, but differ at a
+repeated interior `e`. The candidate passed internal lane-mask tests and
+fixed/regex/context chunk-boundary output and status parity.
+
+Pinned comparisons used published baseline `5d4976a`, CPUs 0–7, three
+alternating rounds, and seven warm-cache samples per mode and round. The
+113,000,001-byte high-collision input had `nexdle` on all 6,000,000 rows and no
+matches. The 11,400,000-byte dense control had `needle` every other row,
+300,000 fixed and regex matches, and 600,023 context output lines. Baseline,
+candidate, ripgrep, and GNU grep produced matching output and exit status in
+fixed, regex, and context modes.
+
+The context `-j4` median-of-round medians did not improve:
+
+| Workload | Baseline context (ms) | Candidate context (ms) | Change |
+| --- | ---: | ---: | ---: |
+| High-collision, 113 MB | 33.919 | 34.768 | +2.5% slower |
+| Dense, 11.4 MB | 38.547 | 38.870 | +0.8% slower |
+
+Round-to-round context changes varied from +2.5% slower to 10.9% faster on
+high-collision and from 4.5% faster to 0.8% slower on dense. Fixed and regex
+controls also moved substantially, while ignore-walk was -5.8% on
+high-collision and -0.1% on dense. The results show no stable context gain;
+remove this candidate and do not repeat it. Previously measured raw `-P` and
+traversal results remain applicable because those paths are unchanged.
+
+Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-context-tail-position-nexdle-highcollision-113mb-5d4976a-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fused-context-tail-position-dense-12mb-5d4976a-20261225.md`
+
+The high-collision benchmark waited 661.93s and ran 314.14s; the dense
+control waited 1.11s and ran 155.27s. Both exact benchmark scratch directories
+were absent after exit.
