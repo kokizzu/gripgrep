@@ -4746,14 +4746,18 @@ scratch on exit. Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-dense-12mb-e2a8241-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-tail-mask-pcre2-12mb-e2a8241-20261225.txt`
 
-## Direct append of terminated plain records (rejected; 2026-12-25)
+## Recheck of rejected whole-record output append (redundant repeat; 2026-12-25)
 
-A printer candidate appended the original record in one slice when the record
-already contained its terminator and neither trimming nor max-column
-truncation could transform it. The fallback continued to handle unterminated
-records and transformed output. Characterization covers terminated and
-unterminated LF, context prefixes, CRLF, NUL records, trimming, and
-max-columns. Internal and chunk-boundary tests passed with the candidate;
+The whole-record append strategy was already rejected in the earlier section
+`Whole-record output append (rejected; CRLF parity fixed)` on a 120 MiB dense
+workload. This 12 MB current-source rerun repeated that same strategy after
+failing to consult the earlier rejection. It is retained as an audit of the
+newer source, not as a new optimization candidate. Do not repeat or reopen
+this strategy. The one-append condition was that the record already contain
+its terminator with trimming and max-column truncation disabled; the fallback
+handled transformed and unterminated records. Characterization covers
+terminated and unterminated LF, context prefixes, CRLF, NUL records, trimming,
+and max-columns. Internal and chunk-boundary tests passed with the candidate;
 the same characterization passed against the unchanged published printer.
 
 The pinned comparison used exact source `d1d7ea5` as baseline and 24 files ×
@@ -4773,9 +4777,9 @@ Median-of-round medians changed:
 The seven-sample round changes varied: fixed was -0.9%, +11.3%, and +19.0%;
 regex +0.7%, +10.1%, and +20.2%; context -4.7%, +11.5%, and +30.4%. Ignore
 walking changed -3.0%, and ripgrep also moved across rounds. Those controls
-make attribution noisy, but the candidate shows no repeatable improvement and
-the regex/context medians are materially slower. Reject the printer change;
-retain its output characterization tests. Full samples and ranges:
+make attribution noisy. This rerun shows no new benefit, consistent with the
+earlier larger workload; reject the printer change and retain its output
+characterization tests. Full samples and ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-plain-line-direct-append-dense-12mb-d1d7ea5-20261225.md`
 
