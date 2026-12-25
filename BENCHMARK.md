@@ -2073,6 +2073,21 @@ search gains to the inlining level, so the default remains `-O2`. Revisit on a
 quieter host before changing build settings. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-cross-120mb-equal4-20261222.md`.
 
+The current-source dense screen used source `2b50e25` for both binaries and
+compared the normal `-O2` build with a Goose `-O1` candidate on 24 × 25,000
+rows (11.4 MB), with `needle` every other row. Three pinned paired rounds used
+seven warm samples per tool and mode. Fixed, regex, and line-numbered `-C 1`
+context output and exit status matched across both Goose builds, ripgrep, and
+GNU grep (300,000 fixed hits, 300,000 regex hits, and 600,023 context lines).
+
+Median-of-round medians for `-O1` versus `-O2` were +2.5% fixed, +3.7% regex,
+and -0.8% context; the default-thread fixed and regex controls were each
+0.5% slower. Ignore walking was 16.4% slower. These small, mixed changes do
+not support changing the compiler setting, so retain `-O2`. The pinned run
+took 305.36 seconds with no scheduler wait. Full samples and commands:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-inline-o1-current-dense-12mb-2b50e25-20261225.md`
+
 ## Single before-context plain-printer fast path (rejected)
 
 A candidate routed the one-line before-context case through the plain search
