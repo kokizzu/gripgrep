@@ -4462,3 +4462,61 @@ Exact paired samples and commands:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-highcollision-125mb-66630cd-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-dense-12mb-66630cd-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-later-pair-pcre2-12mb-66630cd-20261225.txt`
+
+## Terminal-only suffix-pair fallback (rejected; 2026-12-25)
+
+A narrower test-first follow-up checked just the final adjacent pattern pair
+when the existing unique-byte pairs all overflowed and a suffix byte repeated
+earlier in the pattern. The new internal regression first failed on the
+published source with `terminal-pair fallback did not select the rare suffix
+pair`; it passed with the candidate. Chunk-boundary and raw `-P` CLI parity
+also passed. The candidate added at most one bounded suffix-pair scan in this
+case; it did not produce a consistent speedup, so both the implementation and
+its internal assertion were removed. The fixed and raw `-P` end-to-end parity
+cases and the `-P` benchmark scenario remain.
+
+Three pinned seven-sample rounds on the 125 MB repeated-`needl` high-collision
+corpus preserved output and status against the baseline, ripgrep, and GNU
+grep. Median-of-round medians (`-O2` baseline `12400bf` versus the candidate)
+were:
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 28.407 | 29.132 | +2.6% |
+| Regex `-j4` control | 43.877 | 46.786 | +6.6% |
+| Context `-j4` | 31.026 | 30.169 | -2.8% |
+| Default fixed | 28.772 | 30.512 | +6.0% |
+| Default regex | 46.456 | 46.944 | +1.1% |
+| Ignore-walk control | 16.988 | 16.118 | -5.1% |
+
+Context was faster in all three paired rounds, but fixed, regex, and the
+default fixed path did not improve. The pinned dense 12 MB control also
+preserved output and status (300,000 fixed hits, 300,000 regex hits, and
+600,023 context lines):
+
+| Mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| Fixed `-j4` | 21.530 | 20.989 | -2.5% |
+| Regex `-j4` control | 23.167 | 23.478 | +1.3% |
+| Context `-j4` | 35.817 | 34.122 | -4.7% |
+| Default fixed | 23.397 | 23.292 | -0.4% |
+| Default regex | 26.968 | 26.688 | -1.0% |
+| Ignore-walk control | 15.980 | 15.689 | -1.8% |
+
+Dense fixed and context rounds were mixed. A seven-sample, one-worker raw
+`-P` comparison also preserved output and status against all references; the
+repeated-suffix median regressed from 12.026 to 12.664 ms (+5.3%). No-match
+was +4.6%, sparse -7.8%, dense -6.2%, and the existing false-prefix case
+-0.8%. These raw `-P` samples were unpinned and their ranges overlap; they do
+not establish a benefit for the targeted suffix case.
+
+The high-collision and dense comparisons took 173.11s and 171.04s with no
+queue wait; raw `-P` took 104.34s including a 97.49s baseline build. After
+removing the candidate, `format-check`, internal tests (100.60s),
+chunk-boundary parity (101.69s), and raw `-P` parity (0.22s after 57.09s queue
+wait) passed, and the chunk target rebuilt `build/gg` from restored source.
+Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-highcollision-125mb-2b50e25-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-dense-12mb-12400bf-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-terminal-pair-pcre2-12mb-12400bf-20261225.txt`
