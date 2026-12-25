@@ -4864,3 +4864,44 @@ The high-collision runs waited 11.40s and 79.84s and ran 160.10s and
 155.93s. The raw `-P` control waited 41.56s and ran 98.45s, including a
 92.372s baseline build. Benchmark scripts removed their exact private scratch
 directories on exit; each absence was verified.
+
+## Plain-regex match-only path (rejected; 2026-12-25)
+
+Test-first work explored using the regex engine's boolean `matches` call in
+line-buffered plain-regex output, where grip/gg does not need exact match
+spans. Internal and large-regex CLI parity passed with the candidate, including
+column and line-buffered output. The candidate was compared with the published
+`782eea3` source using the same pinned commands and line-buffered mode across
+grip/gg, ripgrep, and GNU grep. The new `BENCH_LINE_BUFFERED=1` setting reaches
+all three tools and is recorded in each benchmark report. Line-buffered
+context output uses one Goose worker.
+
+The 125,000,001-byte false-prefix workload had 24 files × 250,000 rows, with
+`nexxxxxx` on every row and no true matches. All three tools produced empty
+fixed/regex/context outputs with matching exit status. On the 11.4 MB dense
+control (24 × 25,000 rows, `needle` every other row), output and status matched
+with 300,000 fixed lines, 300,000 regex lines, and 600,023 context lines.
+Three paired rounds of seven warm-cache samples gave these median-of-round
+results:
+
+| Workload and mode | Baseline (ms) | Candidate (ms) | Change |
+| --- | ---: | ---: | ---: |
+| False-prefix regex `-j4` | 385.242 | 397.340 | +3.1% |
+| False-prefix default regex | 398.391 | 402.365 | +1.0% |
+| Dense regex `-j4` | 270.793 | 276.676 | +2.2% |
+| Dense default regex | 269.753 | 271.981 | +0.8% |
+
+The boolean path did not improve either regex workload and was slower in both;
+remove it. Fixed/context controls moved between -7.5% and +2.5% across the two
+comparisons, so small movements are within host noise. Keep the benchmark
+harness support because future fallback-mode comparisons need equivalent
+line-buffering across tools. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-match-only-line-buffered-highcollision-120mb-782eea3-20261225.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-match-only-line-buffered-dense-12mb-782eea3-20261225.md`
+
+The high-collision benchmark first stopped at its context-worker assertion
+after 137.94s; after the harness fix it waited 0.00s and ran 312.37s. The
+dense run waited 128.94s for the shared bench slot and ran 301.59s. The density
+regression passed in 20.55s; format and diff checks passed. The exact task
+scratch paths were removed by the benchmark scripts and verified absent.

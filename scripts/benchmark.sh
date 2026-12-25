@@ -16,9 +16,13 @@ NEAR_PREFIX_EVERY=${GRIPGREP_BENCH_NEAR_PREFIX_EVERY:-0}
 NEAR_PREFIX_TEXT=${GRIPGREP_BENCH_NEAR_PREFIX_TEXT:-nexxxxxx}
 RUNS=7
 THREADS=${GRIPGREP_BENCH_THREADS:-4}
+LINE_BUFFERED=${GRIPGREP_BENCH_LINE_BUFFERED:-0}
 EXPECTED_CONTEXT_THREADS=${GRIPGREP_BENCH_CONTEXT_THREADS:-$THREADS}
 CONTEXT_THREADS_ARG=$THREADS
-if [[ "$EXPECTED_CONTEXT_THREADS" != auto ]]; then
+if [[ "$LINE_BUFFERED" == 1 ]]; then
+    EXPECTED_CONTEXT_THREADS=1
+    CONTEXT_THREADS_ARG=1
+elif [[ "$EXPECTED_CONTEXT_THREADS" != auto ]]; then
     CONTEXT_THREADS_ARG=$EXPECTED_CONTEXT_THREADS
 fi
 RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
@@ -70,6 +74,10 @@ done
     printf 'invalid benchmark color setting: %s\n' "$COLOR_MODE" >&2
     exit 2
 }
+[[ "$LINE_BUFFERED" =~ ^[01]$ ]] || {
+    printf 'invalid benchmark line-buffered setting: %s\n' "$LINE_BUFFERED" >&2
+    exit 2
+}
 for value in "$NEEDLE_EVERY" "$TARGET_EVERY" "$NEAR_PREFIX_EVERY"; do
     [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || {
         printf 'invalid benchmark match interval: %s\n' "$value" >&2
@@ -93,6 +101,12 @@ fi
 GG_COMMAND=("$BIN")
 RG_COMMAND=(rg)
 GREP_COMMAND=(grep)
+if [[ "$LINE_BUFFERED" == 1 ]]; then
+    GG_COMMAND+=(--line-buffered)
+    RG_COMMAND+=(--line-buffered)
+    GREP_COMMAND+=(--line-buffered)
+    GREP_CONTEXT_ARGS+=(--line-buffered)
+fi
 if [[ "$COLOR_MODE" == always ]]; then
     GG_COMMAND+=(--color=always)
     RG_COMMAND+=(--color=always)
@@ -662,6 +676,7 @@ Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers wer
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
 Binary handling mode: $binary_handling_description.
+Line-buffered mode: $([[ "$LINE_BUFFERED" == 1 ]] && printf enabled || printf disabled).
 Color mode: $COLOR_MODE. $(if [[ "$COLOR_MODE" == always ]]; then printf 'ANSI CSI sequences were removed before cross-tool output comparisons; timed runs retained colored output.'; else printf 'Colored output was disabled.'; fi)
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
 ($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode

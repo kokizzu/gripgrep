@@ -579,6 +579,17 @@ rg --no-heading -- "$regex_large_pattern" "$regex_large_fixture" > "$TASK_TMP/rg
 "$binary" --no-heading -- "$regex_large_pattern" "$regex_large_fixture" \
     > "$TASK_TMP/gg-regex-large.out"
 diff -u "$TASK_TMP/rg-regex-large.out" "$TASK_TMP/gg-regex-large.out"
+rg --line-buffered --no-heading -- "$regex_large_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/rg-regex-large-line-buffered.out"
+"$binary" --line-buffered --no-heading -- "$regex_large_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/gg-regex-large-line-buffered.out"
+diff -u "$TASK_TMP/rg-regex-large-line-buffered.out" \
+    "$TASK_TMP/gg-regex-large-line-buffered.out"
+rg --no-heading --column -- "$regex_large_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/rg-regex-large-column.out"
+"$binary" --no-heading --column -- "$regex_large_pattern" "$regex_large_fixture" \
+    > "$TASK_TMP/gg-regex-large-column.out"
+diff -u "$TASK_TMP/rg-regex-large-column.out" "$TASK_TMP/gg-regex-large-column.out"
 regex_offset_pattern='.{5}needle'
 rg --no-heading -- "$regex_offset_pattern" "$regex_large_fixture" \
     > "$TASK_TMP/rg-regex-offset.out"

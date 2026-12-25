@@ -22,6 +22,18 @@ if ! rg -F -q 'set BENCH_CURRENT_REF or BENCH_CURRENT_BINARY, not both' <<< "$co
         "$conflicting_ref" >&2
     exit 1
 fi
+line_buffered_plan=$(make -s -n -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_LINE_BUFFERED=1)
+if ! rg -F -q 'GRIPGREP_BENCH_LINE_BUFFERED="1"' <<< "$line_buffered_plan"; then
+    printf 'benchmark target dropped the line-buffered setting:\n%s\n' "$line_buffered_plan" >&2
+    exit 1
+fi
+line_buffered_compare_plan=$(make -s -n -C "$ROOT" benchmark-compare \
+    BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD BENCH_LINE_BUFFERED=1)
+if ! rg -F -q 'BENCH_LINE_BUFFERED="1"' <<< "$line_buffered_compare_plan"; then
+    printf 'benchmark-compare target dropped the line-buffered setting:\n%s\n' \
+        "$line_buffered_compare_plan" >&2
+    exit 1
+fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
@@ -37,6 +49,7 @@ run_case() {
     local context_threads="${15:-4}"
     local color_mode="${16:-never}"
     local threads="${17:-4}"
+    local line_buffered="${18:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     if ! make -C "$ROOT" benchmark \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
@@ -47,6 +60,7 @@ run_case() {
         BENCH_NEAR_PREFIX_TEXT="$near_prefix_text" \
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
         BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" BENCH_COLOR="$color_mode" \
+        BENCH_LINE_BUFFERED="$line_buffered" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -65,8 +79,10 @@ run_case() {
         rg -n 'Context mode used' "$report" >&2 || true
         return 1
     fi
-    if ! rg -F -q "multi-file search used $context_threads threads." "$report"; then
-        printf 'benchmark %s did not report %s context workers:\n' "$label" "$context_threads" >&2
+    local expected_context_threads="$context_threads"
+    if [[ "$line_buffered" == 1 ]]; then expected_context_threads=1; fi
+    if ! rg -F -q "multi-file search used $expected_context_threads threads." "$report"; then
+        printf 'benchmark %s did not report %s context workers:\n' "$label" "$expected_context_threads" >&2
         rg -n 'multi-file search used' "$report" >&2 || true
         return 1
     fi
@@ -109,6 +125,14 @@ run_case() {
         rg -n 'Color mode' "$report" >&2 || true
         return 1
     fi
+    local expected_line_buffering=disabled
+    if [[ "$line_buffered" == 1 ]]; then expected_line_buffering=enabled; fi
+    if ! rg -F -q "Line-buffered mode: $expected_line_buffering." "$report"; then
+        printf 'benchmark %s did not report line-buffered mode %s:\n' \
+            "$label" "$expected_line_buffering" >&2
+        rg -n 'Line-buffered mode' "$report" >&2 || true
+        return 1
+    fi
 }
 
 run_case sparse 101 251 4 5
@@ -121,6 +145,7 @@ run_case equal-ripgrep-threads 3 7 20 26 2 30 0 1
 run_case metadata-free-context 101 251 4 5 2 202 0 1 0
 run_case multi-line-context 101 251 4 5 2 202 0 "" 1 0 5
 run_case mmap-enabled 101 251 4 5 2 202 0 "" 1 1
+run_case line-buffered 3 7 20 26 2 30 0 "" 1 0 1 0 nexxxxxx 4 never 4 1
 run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
 run_case pair-overflow 0 0 0 0 2 30000 1 "" 1 0 1 0 dldldl
 run_case separate-context-workers 101 251 4 5 2 202 0 "" 1 0 1 0 nexxxxxx 2

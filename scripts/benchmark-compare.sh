@@ -20,6 +20,7 @@ BENCH_REGEX=${BENCH_REGEX:-'needle|target-[0-9]{2}'}
 BENCH_MMAP=${BENCH_MMAP:-0}
 BENCH_COUNT_ONLY=${BENCH_COUNT_ONLY:-0}
 BENCH_COLOR=${BENCH_COLOR:-never}
+BENCH_LINE_BUFFERED=${BENCH_LINE_BUFFERED:-0}
 BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 [[ -z "$BENCH_RIPGREP_THREADS" || "$BENCH_RIPGREP_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid ripgrep benchmark thread count: %s\n' "$BENCH_RIPGREP_THREADS" >&2
@@ -31,6 +32,10 @@ BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 }
 [[ "$BENCH_COLOR" == never || "$BENCH_COLOR" == always ]] || {
     printf 'invalid benchmark color setting: %s\n' "$BENCH_COLOR" >&2
+    exit 2
+}
+[[ "$BENCH_LINE_BUFFERED" =~ ^[01]$ ]] || {
+    printf 'invalid benchmark line-buffered setting: %s\n' "$BENCH_LINE_BUFFERED" >&2
     exit 2
 }
 [[ -z "$BENCH_CURRENT_REF" || -z "$BENCH_CURRENT_BINARY" ]] || {
@@ -202,6 +207,7 @@ run_benchmark() {
         BENCH_NEAR_PREFIX_TEXT="$BENCH_NEAR_PREFIX_TEXT" \
         BENCH_REGEX="$BENCH_REGEX" \
         BENCH_MMAP="$BENCH_MMAP" BENCH_COUNT_ONLY="$BENCH_COUNT_ONLY" BENCH_COLOR="$BENCH_COLOR" \
+        BENCH_LINE_BUFFERED="$BENCH_LINE_BUFFERED" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
