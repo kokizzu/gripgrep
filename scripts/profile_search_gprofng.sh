@@ -10,6 +10,7 @@ PROFILE_BINARY=${GRIPGREP_PROFILE_BINARY:-$ROOT/build/gg}
 GPROFNG_BIN=${GRIPGREP_GPROFNG_BIN:-$(command -v gprofng || true)}
 PROFILE_FILES=${GRIPGREP_PROFILE_FILES:-24}
 PROFILE_ROWS_PER_FILE=${GRIPGREP_PROFILE_ROWS_PER_FILE:-250000}
+PROFILE_INPUT_REPEATS=${GRIPGREP_PROFILE_INPUT_REPEATS:-1}
 PROFILE_NEEDLE_EVERY=${GRIPGREP_PROFILE_NEEDLE_EVERY:-0}
 PROFILE_TARGET_EVERY=${GRIPGREP_PROFILE_TARGET_EVERY:-0}
 PROFILE_NEAR_PREFIX_EVERY=${GRIPGREP_PROFILE_NEAR_PREFIX_EVERY:-1}
@@ -21,7 +22,7 @@ PROFILE_PCRE_PATTERN=${GRIPGREP_PROFILE_PCRE_PATTERN:-'needle|target-[0-9]{2}'}
 [[ -x "$PROFILE_BINARY" ]] || { printf 'profile binary is not executable: %s\n' "$PROFILE_BINARY" >&2; exit 2; }
 [[ -n "$GPROFNG_BIN" && -x "$GPROFNG_BIN" ]] || { printf '%s\n' 'gprofng is required for sampling profiles' >&2; exit 2; }
 [[ ! -e "$REPORT" ]] || { printf 'profile report already exists: %s\n' "$REPORT" >&2; exit 2; }
-for value in "$PROFILE_FILES" "$PROFILE_ROWS_PER_FILE"; do
+for value in "$PROFILE_FILES" "$PROFILE_ROWS_PER_FILE" "$PROFILE_INPUT_REPEATS"; do
     [[ "$value" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng profile count: %s\n' "$value" >&2; exit 2; }
 done
 for value in "$PROFILE_NEEDLE_EVERY" "$PROFILE_TARGET_EVERY" "$PROFILE_NEAR_PREFIX_EVERY"; do
@@ -71,6 +72,11 @@ profile_bytes=$(wc -c "$FIXTURE"/* | awk 'END { print $1 }')
 profile_lines=$((PROFILE_FILES * PROFILE_ROWS_PER_FILE))
 false_prefix_rows=$(awk -v near_prefix_text="$PROFILE_NEAR_PREFIX_TEXT" \
     'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' "$FIXTURE"/*)
+search_paths=("$FIXTURE"/*)
+repeated_search_paths=()
+for ((input_repeat = 1; input_repeat <= PROFILE_INPUT_REPEATS; input_repeat++)); do
+    repeated_search_paths+=("${search_paths[@]}")
+done
 profile_started=$(date +%s%N)
 {
     printf '# grip/gg gprofng CPU profile\n\n'
@@ -80,6 +86,8 @@ profile_started=$(date +%s%N)
     printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
         "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
+    printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
+        "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     if [[ " $valid_modes " == *' pcre2 '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' traversal '* ]]; then printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"; fi
     printf '\nInstrumented sampling is diagnostic only; these runs are not throughput measurements.\n'
@@ -90,10 +98,10 @@ for mode in $valid_modes; do
     profile_output="$TASK_TMP/$mode-profile.txt"
     collect_log="$TASK_TMP/$mode-collect.log"
     case "$mode" in
-        fixed) set -- --threads 1 -F needle "$FIXTURE"/* ;;
-        regex) set -- --threads 1 'needle|target-[0-9]{2}' "$FIXTURE"/* ;;
-        context) set -- --threads 1 -n -C 1 -F needle "$FIXTURE"/* ;;
-        pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "$FIXTURE"/* ;;
+        fixed) set -- --threads 1 -F needle "${repeated_search_paths[@]}" ;;
+        regex) set -- --threads 1 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
+        context) set -- --threads 1 -n -C 1 -F needle "${repeated_search_paths[@]}" ;;
+        pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
         traversal) set -- --files "$WALK_FIXTURE" ;;
     esac
     started=$(date +%s%N)

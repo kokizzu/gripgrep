@@ -53,6 +53,7 @@ chmod 700 "$FAKE_GPROFNG"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
 GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed regex context pcre2 traversal' \
+GRIPGREP_PROFILE_INPUT_REPEATS=3 \
 GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
 GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
 bash "$ROOT/scripts/profile_search_gprofng.sh"
@@ -63,6 +64,12 @@ rg -q '^## regex gg -j1 high-collision$' "$REPORT"
 rg -q '^## context gg -j1 high-collision$' "$REPORT"
 rg -q '^## pcre2 gg -j1 high-collision$' "$REPORT"
 rg -q '^## traversal gg -j1 high-collision$' "$REPORT"
+rg -q '^Search inputs: 1 unique files x 3 path repeats = 3 file arguments per non-traversal mode$' "$REPORT"
+path_occurrences=$(rg -F -o -- '/corpus/file-01.txt' "$LOG" | wc -l)
+if [[ "$path_occurrences" -ne 12 ]]; then
+    printf 'gprofng received %s repeated corpus paths, expected 12 across four search modes\n' "$path_occurrences" >&2
+    exit 1
+fi
 rg -q '`nexdle` false-prefix token on 3 rows' "$REPORT"
 rg -q '0\.001 100\.00  0\.001 100\.00   gs_scan_pair' "$REPORT"
 if ! rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F needle ' "$LOG"; then
