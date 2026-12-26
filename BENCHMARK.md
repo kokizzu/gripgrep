@@ -5223,6 +5223,28 @@ These call-graph anomalies leave no trustworthy new traversal candidate.
 Do not optimize from these attributions; use an equivalent-workload benchmark
 with byte/status parity for throughput decisions.
 
+## Dense native-PCRE2 offset profile (2026-12-26)
+
+To evaluate the `read_offset` ABI-width candidate, GCC `gprof` profiled the
+working tree at `41af85a` on 24 files × 25,000 rows (11,400,000 bytes), with
+`needle|target-[0-9]{2}` and `needle` on every other row. Twenty instrumented
+single-thread native-PCRE2 searches took 5.358s total. `pcre2_read_offset`
+accounted for 16.67% of samples and 24,000,000 calls. This is profile evidence
+that offset decoding is exercised and merits a paired benchmark; it is not
+evidence that replacing `sysconf` improves end-to-end throughput. As in the
+other current PCRE2 profile, gprof attributed 18,000,000 calls to
+`encoding_label_kind` although the command did not pass `--encoding`; treat
+the sample as directional and do not rely on that call graph for accounting.
+The profile reused the instrumented builds, waited 0s for the shared slot, ran
+in 6.54s, and removed its exact scratch directory. Full samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-pcre2-dense-regex-41af85a-20261226.md`.
+
+A separate dense profile with the pattern `needle` took the Goose literal
+fast path instead of native PCRE2, so it does not exercise `read_offset` and
+is excluded from this candidate's evidence. Its exact scratch was removed;
+full samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-pcre2-dense-literal-41af85a-20261226.md`.
+
 ## Full-PCRE2 CLI throughput (2026-12-26)
 
 Measured on Goose v2026.5 and Linux x86_64 with `needle|target-[0-9]{2}`,
