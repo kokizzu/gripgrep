@@ -27,6 +27,9 @@ dirent_names=(omega alpha 'under_score' $'line\nbreak' $'tab\tname' 'backslash\\
 for name in "${dirent_names[@]}"; do
     : > "$dirent_tree/$name"
 done
+for name in 'prefix-123456789' 'prefix-123456789-a' 'prefix-123456789-a-long' 'prefix-123456789-b'; do
+    : > "$dirent_tree/$name"
+done
 for index in {1..512}; do
     printf -v name 'generated-%04d' "$index"
     if (( index % 3 == 0 )); then name="$name-longer"; fi
@@ -46,6 +49,23 @@ if ! cmp -s "$TASK_TMP/rg" "$TASK_TMP/gg"; then
     while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/rg"
     printf '%s\n' 'gg directory entries:' >&2
     while IFS= read -r -d '' entry; do printf '  %q\n' "$entry" >&2; done < "$TASK_TMP/gg"
+    exit 1
+fi
+
+run_isolated_gg --null --files "$dirent_tree" > "$TASK_TMP/gg-default-order"
+if ! LC_ALL=C sort -z -c "$TASK_TMP/gg-default-order"; then
+    printf '%s\n' 'gg default directory listing was not sorted by raw path bytes' >&2
+    exit 1
+fi
+
+small_dir="$TASK_TMP/dirent-small"
+mkdir -p "$small_dir"
+for name in 'small-prefix-123456789' 'small-prefix-123456789-a' 'small-prefix-123456789-a-long' 'small-prefix-123456789-b'; do
+    : > "$small_dir/$name"
+done
+run_isolated_gg --null --files "$small_dir" > "$TASK_TMP/gg-small-default-order"
+if ! LC_ALL=C sort -z -c "$TASK_TMP/gg-small-default-order"; then
+    printf '%s\n' 'gg small-directory listing was not sorted by raw path bytes' >&2
     exit 1
 fi
 

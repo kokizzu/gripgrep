@@ -5878,3 +5878,39 @@ material regression signal. Their report is
 The paired PCRE2 run waited 0s and took 113.21s, including a 100.841s baseline
 build. The full PCRE2 measurements and sample ranges are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-auto-threshold-20261227.md`.
+
+## Directory-name prefix keys (rejected; 2026-12-27)
+
+The repeat-500 traversal profile sampled `directory_names_heap_sort` at 38.4%
+on the existing 25,000-file fixture. Ordering checks cover
+common-prefix names in both a four-entry directory and a 500-plus-entry
+directory. The paired listing workload uses 12,500 ignored and 12,500 visible
+names sharing the `file-` prefix; Goose output and status matched its baseline,
+and its visible path set matched ripgrep after byte sorting.
+
+The first candidate stored two 64-bit prefix keys on each directory entry and
+used them to skip common byte comparisons. It improved the seven-sample
+default listing median from 29.537 ms to 24.908 ms (-15.7%), but the dense
+search controls regressed: explicit fixed/regex/context changed +7.9%/+1.7%/
++7.4%, and automatic fixed/regex changed +1.5%/+7.2%. Ignore walking changed
+-1.2%. The full measurements are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-directory-prefixkey-ba2f9c6-dense-20261227.md`.
+
+A corrected fanout-gated candidate populated keys only for directories with
+at least 64 entries. Its listing median was 25.610 ms versus 27.179 ms for the
+baseline (-5.8%), but the ranges overlapped (24.429–32.009 ms candidate,
+26.450–31.145 ms baseline). Dense explicit fixed/regex/context changed
+-3.1%/+6.2%/+4.2%; default fixed/regex were effectively flat (-0.0%/-0.6%),
+while ignore walking changed +4.5%. The full comparison is in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-directory-prefixkey-fanout64-corrected-ba2f9c6-dense-20261227.md`.
+
+Reject both source variants: the listing gain did not survive fanout gating
+with clear evidence, and the explicit regex/context controls regressed. The
+original byte comparator is restored. Keep the small/large raw-byte ordering
+regressions and the benchmark's default-listing parity and timing checks for a
+future traversal candidate. The first two-key run took 190.84s; the corrected
+fanout-gated comparison took 185.09s, both with zero slot wait. The focused
+ordering test on the corrected candidate took 95.07s, also with zero wait.
+Exact private benchmark scratch was removed by the scripts' exit traps. One
+intermediate fanout trial was invalid because it initialized keys on every
+entry and recomputed them for large directories; its results were excluded.

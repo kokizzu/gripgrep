@@ -119,13 +119,13 @@ fi
 # Exercise ignore matching too: the default text corpus below has no ignore
 # files and cannot reveal costs in the file-walking path.
 IGNORE_FIXTURE="$TASK_TMP/ignore-corpus"
-IGNORE_FILES=5000
+IGNORE_FILES=12500
 mkdir -p "$IGNORE_FIXTURE/.git" "$IGNORE_FIXTURE/data/deep"
 printf '*.tmp\n' > "$IGNORE_FIXTURE/.gitignore"
 for ((index = 1; index <= IGNORE_FILES; index++)); do
-    printf -v filename 'ignored-%05d.tmp' "$index"
+    printf -v filename 'file-%05d.tmp' "$index"
     : > "$IGNORE_FIXTURE/data/deep/$filename"
-    printf -v filename 'visible-%05d.txt' "$index"
+    printf -v filename 'file-%05d.txt' "$index"
     : > "$IGNORE_FIXTURE/data/deep/$filename"
 done
 
@@ -142,6 +142,47 @@ ignore_listed_files=$(wc -l < "$TASK_TMP/current.files")
 [[ "$ignore_listed_files" -eq "$IGNORE_FILES" ]] || {
     printf 'ignore benchmark listed %s files; expected %s\n' "$ignore_listed_files" "$IGNORE_FILES" >&2
     exit 2
+}
+
+list_default_directory_entries() {
+    local label="$1" status=0
+    shift
+    if (cd "$IGNORE_FIXTURE" && RIPGREP_CONFIG_PATH=/dev/null \
+        HOME="$TASK_TMP/home" XDG_CONFIG_HOME="$TASK_TMP/xdg" \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
+        "$@" --files data) > "$TASK_TMP/$label.default-files" \
+        2> "$TASK_TMP/$label.default-files.err"; then
+        status=0
+    else
+        status=$?
+    fi
+    printf '%s\n' "$status" > "$TASK_TMP/$label.default-files.status"
+}
+list_default_directory_entries baseline "$TASK_TMP/gg-baseline"
+list_default_directory_entries current "$CURRENT_BINARY"
+list_default_directory_entries rg "${RG_COMMAND[@]}"
+cmp -s "$TASK_TMP/baseline.default-files.status" "$TASK_TMP/current.default-files.status"
+cmp -s "$TASK_TMP/baseline.default-files.status" "$TASK_TMP/rg.default-files.status"
+[[ "$(cat "$TASK_TMP/baseline.default-files.status")" == 0 ]] || {
+    printf 'default directory listing returned status %s\n' \
+        "$(cat "$TASK_TMP/baseline.default-files.status")" >&2
+    exit 1
+}
+cmp -s "$TASK_TMP/baseline.default-files" "$TASK_TMP/current.default-files" || {
+    printf '%s\n' 'baseline and candidate default directory-list output differ' >&2
+    exit 1
+}
+LC_ALL=C sort "$TASK_TMP/baseline.default-files" > "$TASK_TMP/baseline.default-files.sorted"
+LC_ALL=C sort "$TASK_TMP/rg.default-files" > "$TASK_TMP/rg.default-files.sorted"
+cmp -s "$TASK_TMP/baseline.default-files.sorted" "$TASK_TMP/rg.default-files.sorted" || {
+    printf '%s\n' 'default directory-list path sets differ between Goose and ripgrep' >&2
+    exit 1
+}
+default_directory_listed_files=$(wc -l < "$TASK_TMP/baseline.default-files")
+[[ "$default_directory_listed_files" -eq "$IGNORE_FILES" ]] || {
+    printf 'default directory listing returned %s paths; expected %s\n' \
+        "$default_directory_listed_files" "$IGNORE_FILES" >&2
+    exit 1
 }
 
 measure_ignore_walk() {
@@ -188,6 +229,62 @@ baseline_ignore_range="$(format_ignore_ms "$(ignore_min_ns baseline)")–$(forma
 current_ignore_range="$(format_ignore_ms "$(ignore_min_ns current)")–$(format_ignore_ms "$(ignore_max_ns current)")"
 rg_ignore_range="$(format_ignore_ms "$(ignore_min_ns rg)")–$(format_ignore_ms "$(ignore_max_ns rg)")"
 ignore_delta_pct=$(awk -v baseline="$baseline_ignore_median" -v current="$current_ignore_median" \
+    'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
+
+measure_default_directory_list() {
+    local label="$1" started finished status=0
+    shift
+    started=$(date +%s%N)
+    if (cd "$IGNORE_FIXTURE" && RIPGREP_CONFIG_PATH=/dev/null \
+        HOME="$TASK_TMP/home" XDG_CONFIG_HOME="$TASK_TMP/xdg" \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
+        "$@" --files data) > /dev/null 2>&1; then
+        status=0
+    else
+        status=$?
+    fi
+    finished=$(date +%s%N)
+    [[ "$status" -eq 0 ]] || {
+        printf '%s default directory-list run returned status %s\n' "$label" "$status" >&2
+        exit 1
+    }
+    printf '%s\n' "$((finished - started))" >> "$TASK_TMP/default-list-$label.times"
+}
+measure_default_directory_list baseline "$TASK_TMP/gg-baseline"
+measure_default_directory_list current "$CURRENT_BINARY"
+measure_default_directory_list rg "${RG_COMMAND[@]}"
+for round in 1 2 3 4 5 6 7; do
+    case $((round % 3)) in
+        1)
+            measure_default_directory_list baseline "$TASK_TMP/gg-baseline"
+            measure_default_directory_list rg "${RG_COMMAND[@]}"
+            measure_default_directory_list current "$CURRENT_BINARY"
+            ;;
+        2)
+            measure_default_directory_list rg "${RG_COMMAND[@]}"
+            measure_default_directory_list current "$CURRENT_BINARY"
+            measure_default_directory_list baseline "$TASK_TMP/gg-baseline"
+            ;;
+        0)
+            measure_default_directory_list current "$CURRENT_BINARY"
+            measure_default_directory_list baseline "$TASK_TMP/gg-baseline"
+            measure_default_directory_list rg "${RG_COMMAND[@]}"
+            ;;
+    esac
+done
+default_list_median_ns() { LC_ALL=C sort -n "$TASK_TMP/default-list-$1.times" | sed -n '4p'; }
+default_list_min_ns() { LC_ALL=C sort -n "$TASK_TMP/default-list-$1.times" | sed -n '1p'; }
+default_list_max_ns() { LC_ALL=C sort -n "$TASK_TMP/default-list-$1.times" | sed -n '7p'; }
+baseline_default_list_median=$(default_list_median_ns baseline)
+current_default_list_median=$(default_list_median_ns current)
+rg_default_list_median=$(default_list_median_ns rg)
+baseline_default_list_ms=$(format_ignore_ms "$baseline_default_list_median")
+current_default_list_ms=$(format_ignore_ms "$current_default_list_median")
+rg_default_list_ms=$(format_ignore_ms "$rg_default_list_median")
+baseline_default_list_range="$(format_ignore_ms "$(default_list_min_ns baseline)")–$(format_ignore_ms "$(default_list_max_ns baseline)")"
+current_default_list_range="$(format_ignore_ms "$(default_list_min_ns current)")–$(format_ignore_ms "$(default_list_max_ns current)")"
+rg_default_list_range="$(format_ignore_ms "$(default_list_min_ns rg)")–$(format_ignore_ms "$(default_list_max_ns rg)")"
+default_list_delta_pct=$(awk -v baseline="$baseline_default_list_median" -v current="$current_default_list_median" \
     'BEGIN { printf "%+.1f%%", (current / baseline - 1) * 100 }')
 
 run_benchmark() {
@@ -389,6 +486,17 @@ fi
     printf '| ripgrep | %s | %s |\n' "$rg_ignore_ms" "$rg_ignore_range"
     printf '\nThe Goose candidate `%s` change versus baseline was %s. GNU grep is omitted here because its recursive file listing does not apply `.gitignore`; it remains covered by the fixed-string, regex, and context search comparisons above.\n' \
         "$CURRENT_SOURCE" "$ignore_delta_pct"
+    printf '\n## Default directory enumeration comparison\n\n'
+    printf 'The same fixture contains %s ignored and %s visible entries in `data/deep`. Baseline and candidate output and statuses matched exactly; the visible path set also matched ripgrep after byte-sorting because default traversal order differs. Each timing is the median of seven warm-cache runs after one warm-up.\n\n' \
+        "$IGNORE_FILES" "$IGNORE_FILES"
+    printf '| Tool | Median (ms) | Range (ms) |\n| --- | ---: | ---: |\n'
+    printf '| Goose baseline `%s` | %s | %s |\n' \
+        "$BASELINE_LABEL" "$baseline_default_list_ms" "$baseline_default_list_range"
+    printf '| Goose candidate `%s` | %s | %s |\n' \
+        "$CURRENT_SOURCE" "$current_default_list_ms" "$current_default_list_range"
+    printf '| ripgrep | %s | %s |\n' "$rg_default_list_ms" "$rg_default_list_range"
+    printf '\nThe Goose candidate `%s` change versus baseline was %s. GNU grep has no equivalent `--files` listing mode.\n' \
+        "$CURRENT_SOURCE" "$default_list_delta_pct"
 } >> "$REPORT"
 
 if [[ -s "$TASK_TMP/earlier-performance.md" ]]; then
@@ -422,4 +530,7 @@ if [[ "$BENCH_COUNT_ONLY" == 1 ]]; then
 fi
 printf '  ignore walk: Goose baseline %s ms; candidate %s %s ms (%s); rg %s ms\n' \
     "$baseline_ignore_ms" "$CURRENT_SOURCE" "$current_ignore_ms" "$ignore_delta_pct" "$rg_ignore_ms"
+printf '  default directory enumeration: baseline %s ms; candidate %s %s ms (%s); rg %s ms\n' \
+    "$baseline_default_list_ms" "$CURRENT_SOURCE" "$current_default_list_ms" \
+    "$default_list_delta_pct" "$rg_default_list_ms"
 printf 'Benchmark report written to %s\n' "$REPORT"
