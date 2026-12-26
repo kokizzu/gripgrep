@@ -188,6 +188,31 @@ gain. The source optimization was removed. Tests covering zero, digit-pair
 boundaries, `u64` maximum, and signed printer values remain. Full per-round
 samples and environment details: `/home/kyz/.local/state/codex/benchmarks/gripgrep-decimal-format-dense-120mb-20261222.md`.
 
+A test-first colorized-integer candidate routed nonnegative line, column, and
+byte numbers through the existing fixed-array decimal formatter. Its
+decimal-boundary, negative-value, zero, maximum-signed-value, and ANSI tests
+passed. A pinned, forced-color comparison against `7c26161` used 24 files ×
+250,000 rows (119,011,953 bytes), with `needle` every 2 lines, `target-42`
+every 251 lines, and line-numbered `-C 1` context. In all three rounds, fixed,
+regex, and context output matched ripgrep and GNU grep after ANSI color
+normalization, and exit statuses matched. The context request used one worker
+on both revisions; color mode forces that path despite the four-thread request.
+
+| Mode | Baseline median (ms) | Candidate median (ms) | Change | Candidate throughput; `rg`; GNU grep (MiB/s) |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed `-j4` | 967.110 | 954.573 | -1.3% | 109.9; 819.6; 24,755.2 |
+| Regex `-j4` | 1,238.425 | 1,279.247 | +3.3% | 88.9; 567.3; 22,984.0 |
+| Context `-C 1` (`-j4` request, one worker) | 1,469.846 | 1,468.836 | -0.1% | 76.6; 434.3; 21,056.9 |
+
+Fixed rounds changed +1.7%, -2.6%, and +6.8%; regex changed +3.3%, +8.8%,
+and +2.6%; context changed -1.5%, -1.0%, and +5.8%. Default-thread fixed
+changed +0.4%, default regex +4.2%, and ignore walking +3.6%. The small fixed
+median change was inconsistent, context was flat, and regex regressed, so the
+two-line source candidate was removed. Keep its characterization tests.
+The comparison waited 272.45s for the exclusive benchmark slot and ran
+2446.63s. Full samples, ranges, commands, and method:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-colorized-integer-120mb-7c26161-20261226.md`.
+
 For ordinary case-sensitive fixed searches, an AVX2 helper can find the
 configured rare byte-pair candidate while checking the whole raw chunk for
 NULs. This replaces separate binary-detection and sparse-candidate passes for
