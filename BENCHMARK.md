@@ -5742,3 +5742,34 @@ ranges:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-sparse-25k-2242b2a-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-dense-25k-2242b2a-20261226.md`
+
+## Dense context without line numbers (2026-12-27)
+
+A current-source cross-tool screen used 24 files × 25,000 rows (11,401,195
+bytes), with `needle` on every other row and `-C 1` context. Context line
+numbers were disabled. Fixed, regex, and context output and exit status matched
+byte-for-byte across grip/gg, ripgrep 16.0.0, and GNU grep 3.11: 300,000 fixed
+matches, 301,195 regex matches, and 600,023 context output lines.
+
+| Context `-C 1` | Median (ms) | Range (ms) |
+| --- | ---: | ---: |
+| grip/gg `-j1` | 52.294 | 51.006–59.823 |
+| grip/gg `-j4` (four workers) | 30.417 | 26.686–31.059 |
+| grip/gg default (one worker) | 53.353 | 51.710–59.022 |
+| ripgrep | 16.356 | 15.262–18.877 |
+| GNU grep | 3.776 | 2.856–3.891 |
+
+Explicit four-worker context was 1.72× faster than one worker on this dense
+output, but still 1.86× slower than ripgrep and 8.06× slower than GNU grep.
+Disabling line numbers did not close the output-path gap. The automatic
+selector chose one worker for this 24-file / 11.4 MB case. The fixed and regex
+controls also lagged: `-j4` medians were 17.234 ms versus 11.013 ms for ripgrep
+and 3.816 ms for GNU grep on fixed search, and 19.666 ms versus 12.415 ms and
+3.641 ms on regex search.
+
+This establishes a dense-output worker-selection signal, not a source-change
+result. Compare a same-size high-collision no-match control before changing the
+selector; output density cannot be inferred from file count alone. The benchmark
+waited 10.13s for the shared slot and ran 97.99s. Full ranges and samples are
+in `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-context-no-line-numbers-120mb-20261227.md`;
+the filename suffix says `120mb`, but the corpus was 11.4 MB.
