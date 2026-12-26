@@ -8,7 +8,7 @@ fi
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/scripts/pcre2_benchmark_runner.sh"
-CURRENT_BINARY="$1"
+CURRENT_BINARY=$(pcre2_benchmark_helper_binary "$1")
 BASELINE_REF=HEAD
 if env | rg -q '^BENCH_BASELINE_REF='; then
     BASELINE_REF=$(printenv BENCH_BASELINE_REF)
@@ -19,14 +19,16 @@ CURRENT_SOURCE=$(git -C "$ROOT" rev-parse --short HEAD)
 if ! git -C "$ROOT" diff --quiet HEAD -- src; then
     CURRENT_SOURCE="$CURRENT_SOURCE plus uncommitted source changes"
 fi
-[[ -x "$CURRENT_BINARY" ]] || { printf 'benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
+[[ -x "$CURRENT_BINARY" ]] || { printf 'PCRE2 benchmark helper is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
 
 TASK_TMP=$(mktemp -d /tmp/gripgrep-pcre2-goose-bench.XXXXXX)
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 mkdir -p "$TASK_TMP/baseline-source"
-BASELINE_BINARY="$TASK_TMP/gg-baseline"
+BASELINE_BINARY="$TASK_TMP/gg-baseline-pcre2"
+BASELINE_PCRE2_SOURCE="$TASK_TMP/baseline-source/src/pcre2.goose"
 build_started=$(date +%s%N)
 git -C "$ROOT" archive "$BASELINE_COMMIT" src | tar -x -C "$TASK_TMP/baseline-source"
+pcre2_benchmark_enable_helper_source "$BASELINE_PCRE2_SOURCE"
 if ! GRIPGREP_REAL_CC=/usr/bin/cc \
     GRIPGREP_CONTEXT_COUNT_SOURCE="$TASK_TMP/baseline-source/src/context_count.c" \
     make -C "$ROOT" goose \

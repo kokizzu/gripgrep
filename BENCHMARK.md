@@ -5222,3 +5222,34 @@ does not compare output/status or throughput against ripgrep and GNU grep.
 These call-graph anomalies leave no trustworthy new traversal candidate.
 Do not optimize from these attributions; use an equivalent-workload benchmark
 with byte/status parity for throughput decisions.
+
+## Full-PCRE2 CLI throughput (2026-12-26)
+
+Measured on Goose v2026.5 and Linux x86_64 with `needle|target-[0-9]{2}`,
+which exercises the native PCRE2 route. The corpus has 24 files × 25,000 rows;
+each tool ran single-threaded with seven alternating samples. ripgrep was
+16.0.0 and GNU grep was 3.11. Sorted output and exit status matched for
+grip/gg, ripgrep, and GNU grep in all five scenarios.
+
+| Scenario | grip/gg MiB/s (median ms) | ripgrep MiB/s (median ms) | GNU grep MiB/s (median ms) | gg/ripgrep time | gg/GNU grep time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No match | 142.2 (80.492) | 345.8 (33.094) | 328.6 (34.827) | 2.43× | 2.31× |
+| Sparse | 150.0 (76.242) | 344.6 (33.179) | 2574.1 (4.441) | 2.30× | 17.17× |
+| Dense, 50% matches | 68.9 (157.695) | 195.6 (55.582) | 2313.5 (4.699) | 2.84× | 33.56× |
+| False prefix | 152.5 (75.039) | 404.2 (28.310) | 342.1 (33.455) | 2.65× | 2.24× |
+| Repeated suffix | 129.2 (75.319) | 335.1 (29.029) | 288.0 (33.775) | 2.59× | 2.23× |
+
+The baseline and candidate both used source commit `cc7ba23`. Their measured
+median times differed by 1–8% across scenarios, so this same-source comparison
+does not demonstrate a source-level gain or regression. grip/gg was slower
+than ripgrep in every scenario and substantially slower than GNU grep on the
+sparse and dense cases. This run establishes the full-PCRE2 CLI gap; it does
+not isolate a safe optimization candidate. Do not change the PCRE2 matcher or
+scanner based only on this end-to-end result.
+
+The benchmark target now builds current PCRE2 helpers and compiles the baseline
+snapshot with `PCRE2_HELPER=true` before measuring. This fixes the earlier
+attempt, which stopped at the no-match parity gate because the baseline binary
+had no adjacent PCRE2 helper. The slot wait was 0.00s, the target ran 461.01s,
+and the baseline build took 111.056s. Exact scratch was removed by the target.
+Full ranges and raw samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-full-regex-12mb-cc7ba23-helperfix-20261226.md`.
