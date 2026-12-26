@@ -25,6 +25,7 @@ help:
 	@printf '%s\n' '  make benchmark-inline-level-pinned BENCH_INLINE_LEVEL=1 BENCH_CPUS=0-7 BENCH_REPORT=/absolute/report.md  Compare a supplied Goose inlining level with the default build'
 	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
+	@printf '%s\n' '    GRIPGREP_PROFILE_MODES="pcre2 traversal" GRIPGREP_PROFILE_TRAVERSAL_FILES=5000  Select PCRE2 and high-fanout traversal profiles'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'

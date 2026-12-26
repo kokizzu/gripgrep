@@ -12,11 +12,19 @@ PROFILE_NEEDLE_EVERY=${GRIPGREP_PROFILE_NEEDLE_EVERY:-101}
 PROFILE_TARGET_EVERY=${GRIPGREP_PROFILE_TARGET_EVERY:-251}
 PROFILE_NEAR_PREFIX_EVERY=${GRIPGREP_PROFILE_NEAR_PREFIX_EVERY:-0}
 PROFILE_NEAR_PREFIX_TEXT=${GRIPGREP_PROFILE_NEAR_PREFIX_TEXT:-nexxxxxx}
+PROFILE_MODES=${GRIPGREP_PROFILE_MODES:-fixed regex context}
+PROFILE_REPETITIONS=${GRIPGREP_PROFILE_REPETITIONS:-20}
+PROFILE_TRAVERSAL_FILES=${GRIPGREP_PROFILE_TRAVERSAL_FILES:-5000}
+PROFILE_PCRE_PATTERN=${GRIPGREP_PROFILE_PCRE_PATTERN:-'needle|target-[0-9]{2}'}
 FIXTURE="$TASK_TMP/corpus"
+WALK_FIXTURE="$TASK_TMP/walk-corpus"
 BIN="$ROOT/build/gg-gprof"
 GOOSE_CC_PROFILED="$ROOT/build/gcc-with-gprof"
 PROFILE_SOURCE_DIR="$ROOT/build/gprof-src"
 PROFILE_SOURCE="$PROFILE_SOURCE_DIR/gripgrep.goose"
+PCRE2_PROFILE_SOURCE_DIR="$ROOT/build/gprof-pcre2-src"
+PCRE2_PROFILE_SOURCE="$PCRE2_PROFILE_SOURCE_DIR/gripgrep.goose"
+PCRE2_PROFILE_BIN="$ROOT/build/gg-gprof-pcre2"
 
 [[ -x /usr/bin/gcc ]] || { printf 'gcc is required for gprof profiling\n' >&2; exit 2; }
 [[ -x /usr/bin/gprof ]] || { printf 'gprof is required for CPU profiling\n' >&2; exit 2; }
@@ -36,7 +44,29 @@ done
     printf 'invalid gprof false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2
     exit 2
 }
+source "$ROOT/scripts/profile_search_modes.sh"
+profile_modes_valid "$PROFILE_MODES" || {
+    printf 'invalid gprof mode list: %s\n' "$PROFILE_MODES" >&2
+    exit 2
+}
+[[ "$PROFILE_REPETITIONS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid gprof repetition count: %s\n' "$PROFILE_REPETITIONS" >&2
+    exit 2
+}
+if profile_mode_selected "$PROFILE_MODES" traversal; then
+    [[ "$PROFILE_TRAVERSAL_FILES" =~ ^[1-9][0-9]*$ ]] || {
+        printf 'invalid gprof traversal file count: %s\n' "$PROFILE_TRAVERSAL_FILES" >&2
+        exit 2
+    }
+fi
 mkdir -p "$FIXTURE" "$(dirname "$REPORT")" "$ROOT/build"
+if profile_mode_selected "$PROFILE_MODES" traversal; then
+    mkdir -p "$WALK_FIXTURE"
+    for ((file_number = 1; file_number <= PROFILE_TRAVERSAL_FILES; file_number++)); do
+        printf -v filename 'file-%05d.txt' "$file_number"
+        : > "$WALK_FIXTURE/$filename"
+    done
+fi
 mkdir -p "$PROFILE_SOURCE_DIR"
 if [[ ! -x "$GOOSE_CC_PROFILED" ]]; then
     cat > "$GOOSE_CC_PROFILED" <<'EOF'
@@ -122,6 +152,39 @@ else
     printf 'Instrumented build is current: %s\n' "$BIN"
 fi
 
+pcre2_build_seconds=0
+if profile_mode_selected "$PROFILE_MODES" pcre2; then
+    mkdir -p "$PCRE2_PROFILE_SOURCE_DIR"
+    for source in "$ROOT"/src/*.goose; do
+        name="${source##*/}"
+        [[ "$name" == gripgrep.goose || "$name" == pcre2.goose ]] || ln -sfn -- "$source" "$PCRE2_PROFILE_SOURCE_DIR/$name"
+    done
+    if ! cmp -s "$PROFILE_SOURCE" "$PCRE2_PROFILE_SOURCE"; then
+        cp -- "$PROFILE_SOURCE" "$PCRE2_PROFILE_SOURCE"
+    fi
+    profile_prepare_pcre2_source "$ROOT/src/pcre2.goose" "$TASK_TMP/pcre2-profile.goose"
+    if ! cmp -s "$TASK_TMP/pcre2-profile.goose" "$PCRE2_PROFILE_SOURCE_DIR/pcre2.goose"; then
+        mv -- "$TASK_TMP/pcre2-profile.goose" "$PCRE2_PROFILE_SOURCE_DIR/pcre2.goose"
+    fi
+    pcre2_rebuild=false
+    if [[ ! -x "$PCRE2_PROFILE_BIN" ]]; then pcre2_rebuild=true; fi
+    for source in "$ROOT"/src/*.goose "$ROOT"/src/*.build "$ROOT"/src/*.c \
+        "$ROOT/scripts/gripgrep.sh" "$ROOT/scripts/gcc-context-count.sh" \
+        "$GOOSE_CC_PROFILED" "$PROFILE_SOURCE" "$PCRE2_PROFILE_SOURCE_DIR/pcre2.goose"; do
+        if [[ -e "$source" && "$source" -nt "$PCRE2_PROFILE_BIN" ]]; then pcre2_rebuild=true; fi
+    done
+    if [[ "$pcre2_rebuild" == true ]]; then
+        pcre2_build_started=$SECONDS
+        chmod 755 "$ROOT/scripts/gcc-context-count.sh"
+        GRIPGREP_REAL_CC="$GOOSE_CC_PROFILED" GOOSE_CC="$ROOT/scripts/gcc-context-count.sh" \
+            bash "$ROOT/scripts/gripgrep.sh" goose build "$PCRE2_PROFILE_SOURCE" -o "$TASK_TMP/gg-pcre2"
+        mv -- "$TASK_TMP/gg-pcre2" "$PCRE2_PROFILE_BIN"
+        pcre2_build_seconds=$((SECONDS - pcre2_build_started))
+    else
+        printf 'Instrumented PCRE2 build is current: %s\n' "$PCRE2_PROFILE_BIN"
+    fi
+fi
+
 SOURCE_COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
 if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
     SOURCE_COMMIT="$SOURCE_COMMIT (dirty worktree)"
@@ -136,12 +199,23 @@ fi
         "$PROFILE_NEEDLE_EVERY" "$PROFILE_TARGET_EVERY" "$PROFILE_NEAR_PREFIX_TEXT" \
         "$PROFILE_NEAR_PREFIX_EVERY" "$FALSE_PREFIX_ROWS"
     printf 'Build: GCC gprof instrumentation; build took %s seconds.\n' "$build_seconds"
-    printf 'Profiled each mode 20 times with one search thread and explicit file paths; instrumentation changes elapsed time.\n'
+    if profile_mode_selected "$PROFILE_MODES" pcre2; then
+        printf 'PCRE2 helper-enabled instrumented build took %s seconds and is profiled directly.\n' "$pcre2_build_seconds"
+    fi
+    printf 'Profiled modes: %s; %s instrumented runs per mode. Search modes use one thread and explicit file paths; instrumentation changes elapsed time.\n' \
+        "$PROFILE_MODES" "$PROFILE_REPETITIONS"
+    if profile_mode_selected "$PROFILE_MODES" pcre2; then
+        printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"
+    fi
+    if profile_mode_selected "$PROFILE_MODES" traversal; then
+        printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"
+    fi
 } > "$REPORT"
 
 profile() {
     local label="$1"
-    shift
+    local binary="$2"
+    shift 2
     local run_dir="$TASK_TMP/${label//[^a-zA-Z0-9_-]/_}"
     local profile_file="$run_dir/gprof.txt"
     local profile_store="$run_dir/profiles"
@@ -149,8 +223,8 @@ profile() {
     local started_ns finished_ns elapsed_ms
     mkdir -p "$run_dir" "$profile_store"
     started_ns=$(date +%s%N)
-    for ((iteration = 1; iteration <= 20; iteration++)); do
-        (cd "$run_dir" && GMON_OUT_PREFIX="$run_dir/gmon.out" "$BIN" "$@") > /dev/null
+    for ((iteration = 1; iteration <= PROFILE_REPETITIONS; iteration++)); do
+        (cd "$run_dir" && GMON_OUT_PREFIX="$run_dir/gmon.out" "$binary" "$@") > /dev/null
         profile_data=""
         for candidate in "$run_dir"/gmon.out* "$TASK_TMP"/gmon.out* "$FIXTURE"/gmon.out*; do
             if [[ -s "$candidate" ]]; then profile_data="$candidate"; break; fi
@@ -165,16 +239,29 @@ profile() {
     done
     finished_ns=$(date +%s%N)
     elapsed_ms=$(((finished_ns - started_ns) / 1000000))
-    gprof -b "$BIN" "$profile_store"/*.data > "$profile_file"
+    gprof -b "$binary" "$profile_store"/*.data > "$profile_file"
     {
-        printf '\n## %s\n\n20 instrumented runs: %s ms total.\n\n```text\n' "$label" "$elapsed_ms"
+        printf '\n## %s\n\n%s instrumented runs: %s ms total.\n\n```text\n' \
+            "$label" "$PROFILE_REPETITIONS" "$elapsed_ms"
         sed -n '1,100p' "$profile_file"
         printf '```\n'
     } >> "$REPORT"
 }
 
-profile 'fixed gg -j1' --threads 1 -F needle "$FIXTURE"/file-*.txt
-profile 'regex gg -j1' --threads 1 'needle|target-[0-9]{2}' "$FIXTURE"/file-*.txt
-profile 'context gg -j1' --threads 1 -n -C 1 -F needle "$FIXTURE"/file-*.txt
+if profile_mode_selected "$PROFILE_MODES" fixed; then
+    profile 'fixed gg -j1' "$BIN" --threads 1 -F needle "$FIXTURE"/file-*.txt
+fi
+if profile_mode_selected "$PROFILE_MODES" regex; then
+    profile 'regex gg -j1' "$BIN" --threads 1 'needle|target-[0-9]{2}' "$FIXTURE"/file-*.txt
+fi
+if profile_mode_selected "$PROFILE_MODES" context; then
+    profile 'context gg -j1' "$BIN" --threads 1 -n -C 1 -F needle "$FIXTURE"/file-*.txt
+fi
+if profile_mode_selected "$PROFILE_MODES" pcre2; then
+    profile 'PCRE2 regex gg -j1' "$PCRE2_PROFILE_BIN" --threads 1 -P "$PROFILE_PCRE_PATTERN" "$FIXTURE"/file-*.txt
+fi
+if profile_mode_selected "$PROFILE_MODES" traversal; then
+    profile 'traversal gg --files' "$BIN" --files "$WALK_FIXTURE"
+fi
 
 printf 'CPU profile written to %s\n' "$REPORT"
