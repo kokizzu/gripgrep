@@ -5631,3 +5631,51 @@ exclusive slot and ran in 115.25s, including a 103.951s baseline build. Exact
 benchmark scratch was removed. Full samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-parallel-12mb-310a6a5-candidate-20261226.md`
+
+## Rejected automatic eight-worker high-fanout selector (2026-12-26)
+
+A test-first selector candidate raised automatic workers from four to eight for
+flat single-directory searches after the file estimate crossed 8,192, then
+25,000 files. The 8,192-file threshold was slower than source `81e6109` in all
+three modes on both sparse and 50%-dense corpora. At 25,000 files, the
+automatic-default result was mixed and showed no consistent gain:
+
+| Corpus | Automatic fixed change | Automatic regex change | Automatic context change |
+| --- | ---: | ---: | ---: |
+| 8,192 files, sparse | +13.2% | +12.7% | +8.6% |
+| 8,192 files, 50% hits | +14.0% | +11.7% | +8.1% |
+| 25,000 files, sparse | +6.8% | -0.0% | +2.0% |
+| 25,000 files, 50% hits | +3.0% | -4.0% | +5.8% |
+
+Each value is the change in the median of three rounds; positive is slower.
+Comparisons used seven warm samples per tool and round on CPUs 8–15.
+Sorted output and exit status passed against the baseline, candidate, ripgrep
+16.0.0, and GNU grep 3.11. The candidate selected eight workers, while the
+baseline selected four. At 25,000 sparse files explicit `-j8` improved the
+fixed/regex/context medians by 10.9%/7.3%/5.6%, but that did not carry over to
+the automatic path. In the dense run, the third candidate round and reference
+tools all slowed together, so that round is treated as host drift; the median
+results still show no consistent default benefit. Ignore-walk controls moved
+-4.2%/-3.3% for the 8,192-file sparse/dense screens and -2.2%/+1.2% for the
+25,000-file sparse/dense screens.
+
+Reject both automatic thresholds and keep the existing four-worker default.
+The CLI regression for 25,000 files failed on the unchanged source because it
+selected four workers, then passed on the candidate; the 8,192-file checks
+confirmed the lower threshold stayed at four after the candidate moved to
+25,000. `make format-check` and the focused parallel-search test passed. The
+candidate source and test edits were removed, `build/gg` was rebuilt from the
+baseline, and the original focused test passed.
+
+The test-first red run took 7.11s; the candidate build and focused test took
+100.03s and 9.44s. The pinned 25,000-file sparse and dense comparisons took
+627.24s and 601.81s. Rebuilding the restored baseline and rerunning the
+original focused test took 115.62s and 2.37s. Their exact `/tmp` comparison
+scratch directories were removed.
+
+Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-8192-sparse-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-8192-dense-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-25k-sparse-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-25k-dense-20261226.md`
