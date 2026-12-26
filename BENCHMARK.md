@@ -5245,7 +5245,7 @@ is excluded from this candidate's evidence. Its exact scratch was removed;
 full samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-pcre2-dense-literal-41af85a-20261226.md`.
 
-## PCRE2 offset-width candidate CLI screens (inconclusive; 2026-12-26)
+## PCRE2 offset-width candidate CLI screens and rejection (2026-12-26)
 
 The uncommitted `read_offset` ABI-width candidate was compared with baseline
 `0b44393` at four threads on the same five native-PCRE2 CLI scenarios. All
@@ -5257,9 +5257,7 @@ same-index rounds instead gave median time changes of +7.2%, +2.5%, +0.6%,
 also moved despite not reaching `read_offset`. Around the run, aggregate CPU
 idle ranged from 54.60% to 59.54%, with ffmpeg and multiple gopls processes
 active. The mixed medians, moving control, and round spread do not establish
-a repeatable gain or regression; keep this screen as parity evidence only and
-do not accept or reject the candidate from it. Repeat under a stable quiet
-window using the exclusive benchmark slot before deciding.
+a repeatable gain or regression; keep this screen as parity evidence only.
 
 Elapsed target time was 107.82s, including a 99.067s baseline build. Full
 raw samples and paired-round calculations:
@@ -5275,9 +5273,28 @@ The four selected CPUs averaged 70.30–74.11% idle in the preceding sample,
 with ffmpeg and gopls processes still active. The paired result suggests small
 gains in some modes but is not repeatable enough to accept the candidate;
 the no-match control also shifts. Target time was 109.50s, including a
-100.057s baseline build. Keep the source candidate undecided and rerun after
-the selected CPUs and host reach a stable quiet window. Raw samples for both
-screens are in
+100.057s baseline build. This screen alone remains inconclusive. Raw samples
+for both screens are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-offset-width-screen-20261226.md`.
+
+A third screen used the same baseline and pinned target on CPUs `12,13,20,25`.
+All five parity gates again passed. Unpaired candidate/baseline median time
+ratios were 0.92× no-match, 1.02× sparse, 1.02× dense, 1.02× false-prefix,
+and 1.06× repeated-suffix. Same-index paired median changes were +1.1%,
+-0.9%, +4.2%, +2.8%, and +7.2%, with wide per-scenario ranges of
+-12.1%..+31.4%, -11.7%..+19.9%, -8.8%..+18.9%, -37.4%..+14.2%, and
+-12.6%..+68.0%. The unpaired no-match median looked 8% faster while its
+paired median was 1.1% slower, confirming substantial order/host noise. The
+selected CPUs started at 68.93–76.02% idle, but CPU 25 later reached 17.21%
+iowait and aggregate host idle was 58.60% with 4.46% iowait. Target time was
+105.43s, including a 96.191s baseline build.
+
+Across three screens this source change has no repeatable benefit on the
+native-PCRE2 scenarios; dense, false-prefix, and repeated-suffix paired medians
+were slower in this latest run. Keep the parity evidence, reject the
+offset-width performance candidate, and restore the original runtime width
+lookup. Do not rerun this candidate absent new profile or compiler evidence.
+Full samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-offset-width-screen-20261226.md`.
 
 ## Full-PCRE2 CLI throughput (2026-12-26)
