@@ -253,6 +253,46 @@ rg -Fq "using $EXPECTED_PCRE2_DEFAULT_WORKERS thread(s)" \
 [[ $(wc -l < "$TASK_TMP/parallel-pcre2-auto-actual") -eq 2048 ]] \
     || fail "Goose helper automatic PCRE2 search returned an unexpected match count"
 
+mkdir -p "$TASK_TMP/parallel-pcre2-auto-12mb"
+for ((file_number = 1; file_number <= 24; file_number++)); do
+    printf -v filename 'file-%02d.txt' "$file_number"
+    awk 'BEGIN { for (row = 1; row <= 25000; row++) {
+        if (row % 101 == 1) print "needle"
+        else print "ordinary sample row"
+    } }' > "$TASK_TMP/parallel-pcre2-auto-12mb/$filename"
+done
+if env -u RIPGREP_THREADS "$TASK_TMP/real/gg-pcre2" --debug --no-heading -n -P \
+    'needle|target-[0-9]{2}' "$TASK_TMP/parallel-pcre2-auto-12mb" \
+    > "$TASK_TMP/parallel-pcre2-auto-12mb-actual" \
+    2> "$TASK_TMP/parallel-pcre2-auto-12mb-debug"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || {
+    cat "$TASK_TMP/parallel-pcre2-auto-12mb-debug" >&2
+    fail "Goose helper automatic PCRE2 search on the measured-size corpus returned status $status"
+}
+rg --threads 1 --no-heading -n -P -- 'needle|target-[0-9]{2}' \
+    "$TASK_TMP/parallel-pcre2-auto-12mb" > "$TASK_TMP/parallel-pcre2-auto-12mb-rg"
+grep -r -H -n -P -- 'needle|target-[0-9]{2}' \
+    "$TASK_TMP/parallel-pcre2-auto-12mb" > "$TASK_TMP/parallel-pcre2-auto-12mb-grep"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-12mb-actual" \
+    > "$TASK_TMP/parallel-pcre2-auto-12mb-actual.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-12mb-rg" \
+    > "$TASK_TMP/parallel-pcre2-auto-12mb-rg.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-12mb-grep" \
+    > "$TASK_TMP/parallel-pcre2-auto-12mb-grep.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-auto-12mb-rg.sorted" \
+    "$TASK_TMP/parallel-pcre2-auto-12mb-actual.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-auto-12mb-grep.sorted" \
+    "$TASK_TMP/parallel-pcre2-auto-12mb-actual.sorted"
+rg -Fq "using $EXPECTED_PCRE2_DEFAULT_WORKERS thread(s)" \
+    "$TASK_TMP/parallel-pcre2-auto-12mb-debug" \
+    || fail "Goose helper did not parallelize the measured-size automatic PCRE2 workload"
+[[ $(wc -l < "$TASK_TMP/parallel-pcre2-auto-12mb-actual") -eq 5952 ]] \
+    || fail "Goose helper automatic PCRE2 measured-size search returned an unexpected match count"
+
 if "$TASK_TMP/real/gg" -P --only-matching '(?<=foo )bar' "$TASK_TMP/input with spaces.txt" \
     > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
     status=0

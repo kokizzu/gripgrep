@@ -18,5 +18,9 @@ pcre2_benchmark_enable_helper_source() {
 pcre2_benchmark_run_with_threads() {
     local thread_count="$1"
     shift
+    if [[ "$thread_count" == auto ]]; then
+        env -u RIPGREP_THREADS "$@"
+        return
+    fi
     env "RIPGREP_THREADS=$thread_count" "$@"
 }

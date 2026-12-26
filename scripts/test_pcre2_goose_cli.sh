@@ -18,6 +18,18 @@ if [[ "$thread_policy_output" != 1 ]]; then
     printf 'PCRE2 benchmark runner did not pin both Goose binaries to the requested thread count\n' >&2
     exit 1
 fi
+if thread_policy_output=$(RIPGREP_THREADS=8 \
+    pcre2_benchmark_run_with_threads auto /usr/bin/printenv RIPGREP_THREADS); then
+    printf 'PCRE2 benchmark runner did not clear the thread override for automatic mode\n' >&2
+    exit 1
+else
+    thread_policy_status=$?
+fi
+if [[ "$thread_policy_status" -ne 1 || -n "$thread_policy_output" ]]; then
+    printf 'PCRE2 benchmark runner automatic mode kept RIPGREP_THREADS=%s (status %s)\n' \
+        "$thread_policy_output" "$thread_policy_status" >&2
+    exit 1
+fi
 
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\n' > "$TASK_TMP/valid.txt"

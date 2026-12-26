@@ -2933,24 +2933,34 @@ thread_fn parallel_failure_join_test_worker(config: ParallelSearchConfig) {
 fn test_auto_parallel_sample_projection() {
     const ID = "walk::automatic_thread_sample_projection";
     if !auto_parallel_sample_predicts_large_workload(
-        1600000, 8, 192, 200000, 200000,
+        1600000, 8, 192, 200000, 200000, AUTO_PARALLEL_ESTIMATE_BYTES,
     ) {
         fail_ignore_test(ID, "a uniform large aggregate was not projected above the worker threshold");
     }
     if auto_parallel_sample_predicts_large_workload(
-        500000, 8, 192, 62500, 62500,
+        500000, 8, 192, 62500, 62500, AUTO_PARALLEL_ESTIMATE_BYTES,
     ) {
         fail_ignore_test(ID, "a uniform small aggregate was projected above the worker threshold");
     }
     if auto_parallel_sample_predicts_large_workload(
-        3200000, 8, 192, 100000, 400000,
+        3200000, 8, 192, 100000, 400000, AUTO_PARALLEL_ESTIMATE_BYTES,
     ) {
         fail_ignore_test(ID, "a nonuniform sample was treated as a reliable projection");
     }
     if auto_parallel_sample_predicts_large_workload(
-        700000, 7, 192, 100000, 100000,
+        700000, 7, 192, 100000, 100000, AUTO_PARALLEL_ESTIMATE_BYTES,
     ) {
         fail_ignore_test(ID, "a sample smaller than the required count was accepted");
+    }
+    var pcre2_options = SearchOptions { .. };
+    pcre2_options.RegexEngine = REGEX_ENGINE_PCRE2;
+    pcre2_options.Pcre2Handle = 1;
+    if auto_parallel_estimate_bytes(pcre2_options) != AUTO_PARALLEL_PCRE2_ESTIMATE_BYTES
+        || !auto_parallel_sample_predicts_large_workload(
+            4000000, 8, 24, 500000, 500000,
+            auto_parallel_estimate_bytes(pcre2_options),
+        ) {
+        fail_ignore_test(ID, "measured-size PCRE2 work did not project above its worker threshold");
     }
     if !auto_parallel_dense_output_sample_predicts_large_workload(
         400000, 800000, 2, 24, 400000, 400000,

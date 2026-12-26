@@ -4562,6 +4562,7 @@ let FIXED_SEARCH_CHUNK_BYTES = 524288;
 let AUTO_PARALLEL_FILE_BYTES:           u64 = 1048576;
 let AUTO_PARALLEL_TOTAL_BYTES:          u64 = 16777216;
 let AUTO_PARALLEL_ESTIMATE_BYTES:       u64 = 33554432;
+let AUTO_PARALLEL_PCRE2_ESTIMATE_BYTES: u64 = 8388608;
 let AUTO_PARALLEL_MIN_FILE_COUNT:       u64 = 1024;
 let AUTO_PARALLEL_SAMPLE_FILES:         u64 = 8;
 let AUTO_PARALLEL_DENSE_SAMPLE_FILES:   u64 = 2;
@@ -15570,7 +15571,7 @@ fn log_thread_count(options: const SearchOptions&, count: i64) {
 
 fn auto_parallel_sample_predicts_large_workload(
     sample_bytes:   u64, sample_count: u64, total_files: u64,
-    min_file_bytes: u64, max_file_bytes: u64,
+    min_file_bytes: u64, max_file_bytes: u64, projected_bytes: u64,
 ) -> bool {
     if sample_count < AUTO_PARALLEL_SAMPLE_FILES || total_files < sample_count
         || total_files == 0 || min_file_bytes == 0 {
@@ -15582,9 +15583,16 @@ fn auto_parallel_sample_predicts_large_workload(
     }
     // Require a 2x margin over the observed threshold to keep projection conservative.
     let average_file_bytes = sample_bytes / sample_count;
-    var required_average_bytes = AUTO_PARALLEL_ESTIMATE_BYTES / total_files;
-    if AUTO_PARALLEL_ESTIMATE_BYTES % total_files > 0 { required_average_bytes += 1; }
+    var required_average_bytes = projected_bytes / total_files;
+    if projected_bytes % total_files > 0 { required_average_bytes += 1; }
     return average_file_bytes >= required_average_bytes;
+}
+
+fn auto_parallel_estimate_bytes(options: const SearchOptions&) -> u64 {
+    if options.RegexEngine == REGEX_ENGINE_PCRE2 && options.Pcre2Handle != 0 {
+        return AUTO_PARALLEL_PCRE2_ESTIMATE_BYTES;
+    }
+    return AUTO_PARALLEL_ESTIMATE_BYTES;
 }
 
 fn auto_parallel_dense_output_sample_predicts_large_workload(
@@ -19828,7 +19836,7 @@ fn main() {
                                 && auto_parallel_sample_predicts_large_workload(
                                     auto_parallel_sample_bytes, auto_parallel_sample_count,
                                     estimated_file_count, auto_parallel_sample_min,
-                                    auto_parallel_sample_max,
+                                    auto_parallel_sample_max, auto_parallel_estimate_bytes(options),
                                 ) {
                                     auto_parallel_enabled = true;
                                 }

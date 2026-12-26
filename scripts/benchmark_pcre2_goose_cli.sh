@@ -46,8 +46,8 @@ ROWS_PER_FILE=25000
 RUNS=7
 PATTERN=$(pcre2_benchmark_pattern)
 CURRENT_THREADS=${BENCH_CURRENT_THREADS:-1}
-[[ "$CURRENT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
-    printf 'invalid candidate thread count: %s\n' "$CURRENT_THREADS" >&2
+[[ "$CURRENT_THREADS" == auto || "$CURRENT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'invalid candidate thread count or mode: %s\n' "$CURRENT_THREADS" >&2
     exit 2
 }
 rg --version > /dev/null

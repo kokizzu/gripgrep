@@ -5835,3 +5835,46 @@ three-round median changes were -2.1% default fixed, -7.8% default regex,
 these are not claimed as improvements. The benchmark waited 0s and ran 108.85s.
 Full measurements:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-density-no-match-12mb-baseline-8b4a080-20261227.md`.
+
+## Automatic worker selection for PCRE2 multi-file search (2026-12-27)
+
+The current gprof reports do not support another scanner or traversal change:
+the apparent hot symbols either repeat rejected work or have attribution
+anomalies. A distinct mode-level gap was already measured for native `-P`:
+explicit four-worker search on 24 × 25,000 rows ran 2.1–2.6× faster than the
+single-worker baseline. The automatic projected-work estimate was still 32 MiB,
+so the same roughly 12 MB workload remained at one worker.
+
+Added a failing CLI regression for that 24-file workload. Before the change,
+output/status parity passed but the test failed because default PCRE2 selected
+one worker. The projection now uses an 8 MiB estimate for active native PCRE2
+matchers after the existing eight-file size sample. Other modes retain the
+32 MiB estimate. The regression confirms the capped four-worker default and
+byte/status parity with ripgrep and GNU grep. The internal projection test,
+97-case PCRE2 API probe, helper loading checks, and CLI checks passed.
+
+Seven alternating warm-cache samples per tool compared the published baseline
+`a32e1e7` with the working candidate using the normal automatic selector, on
+CPUs 8–15. The expression was `needle|target-[0-9]{2}`. Output and exit status
+matched for all five PCRE2 scenarios:
+
+| Scenario | Baseline (ms) | Candidate (ms) | Change | Candidate / ripgrep | Candidate / GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No match | 73.908 | 49.585 | -32.9% | 1.66× | 1.36× |
+| Sparse | 71.995 | 45.940 | -36.2% | 1.71× | 10.29× |
+| Dense, 50% matches | 158.655 | 89.457 | -43.6% | 1.58× | 20.27× |
+| False prefix | 75.012 | 47.608 | -36.5% | 1.60× | 1.30× |
+| Repeated suffix | 72.021 | 44.816 | -37.8% | 1.52× | 1.22× |
+
+Candidate PCRE2 throughput increased from 154.8 to 230.8 MiB/s on no-match,
+158.8 to 248.9 MiB/s sparse, 68.5 to 121.5 MiB/s dense, 152.6 to 240.4 MiB/s
+false-prefix, and 135.1 to 217.1 MiB/s repeated-suffix. The candidate remains
+1.52–1.71× slower than ripgrep; GNU grep remains much faster on sparse and
+dense input. The ordinary fixed, regex and dense-context controls showed
+median-of-round changes of +2.2%, -1.5% and +1.9%, respectively, with no
+material regression signal. Their report is
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-auto-threshold-dense-controls-20261227.md`.
+
+The paired PCRE2 run waited 0s and took 113.21s, including a 100.841s baseline
+build. The full PCRE2 measurements and sample ranges are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-auto-threshold-20261227.md`.
