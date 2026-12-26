@@ -82,8 +82,7 @@ for ((index = 1; index <= 24; index++)); do
     awk -v start_row="$start_row" 'BEGIN {
         for (i = 1; i <= 25000; i++) {
             row = start_row + i
-            value = (row % 2 == 0) ? "nexxxxxx" : "haystack"
-            printf "row-%06d %s\n", row, value
+            printf "row-%06d nexdle\n", row
         }
     }' > "$TASK_TMP/high-collision-context-fixture/file-$index.txt"
 done
@@ -340,6 +339,70 @@ if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/high-collision-context-debug"; then
     tail -n 5 "$TASK_TMP/high-collision-context-debug" >&2
     exit 1
 fi
+
+check_profiled_false_prefix_selector() {
+    local label="$1" mode="$2" pattern="$3"
+    local actual_status single_status rg_status grep_status
+    local -a gg_args rg_args grep_args
+    if [[ "$mode" == fixed ]]; then
+        gg_args=(-F "$pattern")
+        rg_args=(-F -- "$pattern")
+        grep_args=(-r -H -F -- "$pattern")
+    else
+        gg_args=("$pattern")
+        rg_args=(-- "$pattern")
+        grep_args=(-r -H -E -- "$pattern")
+    fi
+    if env -u RIPGREP_THREADS "$BIN" --debug --no-heading "${gg_args[@]}" . \
+        > "$TASK_TMP/$label-auto" 2> "$TASK_TMP/$label-debug"; then
+        actual_status=0
+    else
+        actual_status=$?
+    fi
+    if "$BIN" --threads 1 --no-heading "${gg_args[@]}" . \
+        > "$TASK_TMP/$label-single"; then
+        single_status=0
+    else
+        single_status=$?
+    fi
+    if rg --no-heading "${rg_args[@]}" . > "$TASK_TMP/$label-rg"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if grep "${grep_args[@]}" . > "$TASK_TMP/$label-grep"; then
+        grep_status=0
+    else
+        grep_status=$?
+    fi
+    [[ "$actual_status" -eq 1 && "$single_status" -eq 1 \
+        && "$rg_status" -eq 1 && "$grep_status" -eq 1 ]] || {
+        printf '%s profiled false-prefix statuses differed: auto=%s single=%s rg=%s grep=%s\n' \
+            "$label" "$actual_status" "$single_status" "$rg_status" "$grep_status" >&2
+        exit 1
+    }
+    for expected in single rg grep; do
+        if ! cmp -s "$TASK_TMP/$label-$expected" "$TASK_TMP/$label-auto"; then
+            printf '%s profiled false-prefix output differed from %s\n' \
+                "$label" "$expected" >&2
+            exit 1
+        fi
+    done
+    if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/$label-debug"; then
+        printf '%s profiled false-prefix search unexpectedly enabled workers; got:\n' \
+            "$label" >&2
+        tail -n 5 "$TASK_TMP/$label-debug" >&2
+        exit 1
+    fi
+}
+(
+    cd "$TASK_TMP/high-collision-context-fixture"
+    check_profiled_false_prefix_selector profiled-false-prefix-fixed fixed needle
+    check_profiled_false_prefix_selector profiled-false-prefix-literal-regex regex needle
+    check_profiled_false_prefix_selector profiled-false-prefix-full-regex regex \
+        'needle|target-[0-9]{2}'
+)
+
 (
     cd "$TASK_TMP/sparse-auto-fixture"
     env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
