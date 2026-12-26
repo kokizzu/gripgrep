@@ -5253,3 +5253,37 @@ attempt, which stopped at the no-match parity gate because the baseline binary
 had no adjacent PCRE2 helper. The slot wait was 0.00s, the target ran 461.01s,
 and the baseline build took 111.056s. Exact scratch was removed by the target.
 Full ranges and raw samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-full-regex-12mb-cc7ba23-helperfix-20261226.md`.
+
+## PCRE2 JIT candidate (rejected; 2026-12-26)
+
+A test-first trial compiled complete-match PCRE2 JIT code when the native
+library reported JIT support. `pcre2_match` retained its interpreter fallback
+when JIT was unavailable or could not compile a pattern. The internal
+regression was red before the implementation because the JIT status API did
+not exist; afterward `heavy TARGET=test-internals` passed in 105.45s and
+`heavy TARGET=test-pcre2-helper` passed in 328.37s, exercising both supported
+helper library names. `make -s format-check` and `git diff --check` passed.
+
+Two comparisons used baseline `f86cd50` and the same source plus the uncommitted
+JIT candidate: 24 files × 25,000 rows, one thread, seven alternating samples.
+Sorted output and exit status matched baseline grip/gg, ripgrep 16.0.0, and GNU
+grep 3.11 in all five scenarios in both runs.
+
+| Scenario | Run 1 baseline → JIT (ms) | Change | Run 2 baseline → JIT (ms) | Change |
+| --- | ---: | ---: | ---: | ---: |
+| No match | 70.769 → 69.171 | -2.3% | 67.729 → 70.258 | +3.7% |
+| Sparse | 75.121 → 69.800 | -7.1% | 70.383 → 68.533 | -2.6% |
+| Dense, 50% matches | 159.059 → 124.412 | -21.8% | 143.436 → 117.016 | -18.4% |
+| False prefix | 75.323 → 75.456 | +0.2% | 70.437 → 70.508 | +0.1% |
+| Repeated suffix | 69.044 → 71.021 | +2.9% | 64.598 → 72.167 | +11.7% |
+
+The dense workload improved in both runs, but repeated-suffix regressed in both
+and no-match moved in opposite directions. Reject the general JIT change rather
+than trade those modes for the dense-only gain. Reconsider only with new
+evidence for a design that preserves repeated-suffix throughput. The first
+comparison waited 102.27s and ran 124.90s, including a 111.191s baseline build;
+the second waited 37.27s and ran 120.89s, including a 107.151s baseline build.
+Exact benchmark scratch was removed after both runs. Full results:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-jit-full-regex-12mb-f86cd50-20261226.txt`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-jit-full-regex-12mb-f86cd50-run2-20261226.txt`
