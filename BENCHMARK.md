@@ -5287,3 +5287,41 @@ Exact benchmark scratch was removed after both runs. Full results:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-jit-full-regex-12mb-f86cd50-20261226.txt`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-jit-full-regex-12mb-f86cd50-run2-20261226.txt`
+
+## High-fanout tiny-file search (2026-12-26)
+
+The current default-thread selector was compared on 25,000 one-line files
+(499,605 bytes). Both runs used seven alternating warm-cache samples, Goose
+`-j1` and `-j4`, ripgrep `--threads 4`, and GNU grep's default. The sparse
+corpus emitted `needle` every 101 rows and `target-42` every 251 rows; the
+dense control emitted `needle` every two rows. grip/gg's automatic selector
+reported one thread for both corpora. Before timing, the benchmark verified
+sorted output and exit status against both reference tools for fixed, regex,
+and context modes: 247/346/493 output lines on the sparse corpus and
+12,500/12,500/24,999 on the dense control.
+
+| Corpus | Mode | grip/gg -j1 (ms) | grip/gg -j4 (ms) | grip/gg default -j1 (ms) | ripgrep -j4 (ms) | GNU grep (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Sparse | Fixed | 476.238 | 202.380 | 519.953 | 79.915 | 174.662 |
+| Sparse | Regex | 484.485 | 194.437 | 509.974 | 85.054 | 174.578 |
+| Sparse | Context, -C 1 | 495.138 | 192.391 | not measured | 78.510 | 175.486 |
+| Dense, 50% hits | Fixed | 495.018 | 198.902 | 514.081 | 83.547 | 158.134 |
+| Dense, 50% hits | Regex | 481.126 | 192.629 | 535.974 | 81.433 | 164.170 |
+| Dense, 50% hits | Context, -C 1 | 482.024 | 188.546 | not measured | 90.182 | 164.353 |
+
+Across sparse and dense controls, the default's fixed/regex medians were
+2.57–2.78 times slower than explicit `-j4`; the context `-j4` medians were
+2.09–2.45 times slower than ripgrep. The automatic selector's current
+byte-based estimates leave this sub-megabyte, high-file-count workload
+sequential even though parallel search wins consistently. This supports a
+test-first investigation of a file-count-aware default, with low-fanout and
+dense controls retained. It does not establish a general traversal win or a
+safe threshold; the explicit four-worker grip/gg path still trails ripgrep.
+
+The benchmark wrapper reported the reused `build/gg` as current at clean
+`d3c637e` for the sparse run; the dense run recorded `d3c637e` explicitly.
+The runs waited 24.96s/0.00s for the shared benchmark slot and took
+103.33s/103.07s after starting. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-25k-files-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-25k-files-1line-dense-d3c637e-20261226.md`
