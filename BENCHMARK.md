@@ -157,6 +157,45 @@ without a source change. The comparison was pinned to CPUs 8, 10, 11, and 12;
 all raw samples, ranges, controls, and commands are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-paired-e9425e2-20261227.md`.
 
+### 120 MB selector scale controls (2026-12-27)
+
+Two 24-file, six-million-row screens checked the selector on a larger input.
+The false-prefix corpus had `nexdle` on every row and no true matches; the
+dense corpus matched `needle` on every other row. All fixed, regex, and
+context outputs and exit statuses matched across grip/gg, ripgrep, and GNU
+grep. Each file is about 4.5 MB, above the existing 1 MiB per-file threshold,
+so automatic selection chooses four workers before sampling match density.
+That is why the large false-prefix no-match case uses four workers while the
+10.8 MB total / 450 KB-per-file no-match control stays at one.
+
+Median wall times in milliseconds (warm cache):
+
+| False-prefix no-match | Goose `-j1` | Goose `-j4` | Goose automatic | ripgrep | GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 60.757 | 30.217 | 31.764 | 16.614 | 96.716 |
+| Regex | 84.959 | 38.313 | 39.091 | 16.560 | 113.703 |
+| Context `-C 1` | 67.585 | 30.479 | 31.157 | 17.198 | 122.549 |
+
+| 50% dense | Goose `-j1` | Goose `-j4` | Goose automatic | ripgrep | GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed | 184.094 | 74.465 | 76.137 | 95.866 | 3.854 |
+| Regex | 232.644 | 84.989 | 85.402 | 125.872 | 3.692 |
+| Context `-C 1` | 491.654 | 223.461 | 226.294 | 225.110 | 3.944 |
+
+Automatic medians were within 0.5–5.1% of explicit `-j4` across these six
+cases. For the 120 MB no-match input, `-j4` was 2.0–2.2× faster than `-j1`.
+On the dense input, four-worker grip/gg beat ripgrep on fixed and regex, and
+was near ripgrep for context. GNU grep's dense medians were 3.7–3.9 ms while
+writing 194–195 MB of output; this large contrast is recorded as observed and
+needs a quieter repeat before drawing a general throughput conclusion. These
+un-pinned screens diagnose the size threshold and worker choice; they do not
+resolve the smaller dense sampler gap, so no selector source change was made.
+
+Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-profiled-false-prefix-120mb-e9425e2-20261227.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-control-120mb-e9425e2-20261227.md`
+
 ## Earlier sparse-scan comparison
 
 Baseline source commit: `3f0bb8a`; current source: `e2aef94`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
