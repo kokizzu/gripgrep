@@ -462,6 +462,8 @@ fn main() {
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
+    require_ascii_pattern_parity("braced hex", "\\x{41}", "xAy", 0, false);
+    require_ascii_pattern_parity("braced hex and raw literal", "literal\\x{2E}bar", "literal.bar", 0, false);
     require_ascii_pattern_parity("hex caseless", "\\x41", "xay", 0, true);
     require_ascii_pattern_parity("start offset", "\\.", "x.x.", 2, false);
     require_ascii_pattern_parity("no match", "\\.", "xyz", 0, false);
@@ -483,8 +485,14 @@ fn main() {
     require_plain_literal_support("escaped backslash literal", "\\\\", true);
     require_plain_literal_support("ASCII hex escape", "\\x41", true);
     require_plain_literal_support("mixed hex and raw ASCII", "literal\\x2Ebar", true);
+    require_plain_literal_support("braced hex escape", "\\x{41}", true);
+    require_plain_literal_support("braced hex blanks and leading zeroes", "\\x{ 0041 }", true);
+    require_plain_literal_support("mixed braced hex and raw ASCII", "literal\\x{2E}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
-    require_plain_literal_support("braced hex escape", "\\x{41}", false);
+    require_plain_literal_support("braced hex control byte", "\\x{0A}", false);
+    require_plain_literal_support("braced hex non-ASCII byte", "\\x{100}", false);
+    require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
+    require_plain_literal_support("incomplete braced hex", "\\x{41", false);
     require_plain_literal_support("control-byte hex escape", "\\x0A", false);
     require_plain_literal_support("short hex escape", "\\x4", false);
     require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
@@ -516,7 +524,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (97 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (105 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

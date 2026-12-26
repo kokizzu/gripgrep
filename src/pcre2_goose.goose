@@ -32,9 +32,9 @@ fn ascii_hex_value(value: u8) -> i64 {
 }
 
 // Decodes printable ASCII literals from the Rust reference parser's subset:
-// escaped PCRE2 metacharacters, exactly two hexadecimal digits after \x, and
-// quoted text delimited by \Q and \E. Non-ASCII, control-byte, and semantic
-// escapes remain on native PCRE2.
+// escaped PCRE2 metacharacters, two-digit and braced printable-ASCII \x
+// escapes, and quoted text delimited by \Q and \E. Non-ASCII, control-byte,
+// malformed, and semantic escapes remain on native PCRE2.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
@@ -67,6 +67,33 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 continue;
             }
             if escaped == 'x' {
+                if input_index + 2 < pattern.len && pattern[input_index + 2] == '{' {
+                    var brace_index = input_index + 3;
+                    while brace_index < pattern.len
+                        && (pattern[brace_index] == ' ' || pattern[brace_index] == '\t') {
+                        brace_index += 1;
+                    }
+                    var decoded = 0;
+                    var digits = 0;
+                    while brace_index < pattern.len {
+                        let hex = ascii_hex_value(pattern[brace_index]);
+                        if hex < 0 { break; }
+                        decoded = decoded * 16 + hex;
+                        if decoded > 0x7e { return 0; }
+                        digits += 1;
+                        brace_index += 1;
+                    }
+                    while brace_index < pattern.len
+                        && (pattern[brace_index] == ' ' || pattern[brace_index] == '\t') {
+                        brace_index += 1;
+                    }
+                    if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
+                        || decoded < 0x20 || output_length >= MAX_LITERAL_PATTERN { return 0; }
+                    output[output_length] = decoded as u8;
+                    output_length += 1;
+                    input_index = brace_index + 1;
+                    continue;
+                }
                 if input_index + 3 >= pattern.len { return 0; }
                 let high = ascii_hex_value(pattern[input_index + 2]);
                 let low = ascii_hex_value(pattern[input_index + 3]);

@@ -32,7 +32,7 @@ if [[ "$thread_policy_status" -ne 1 || -n "$thread_policy_output" ]]; then
 fi
 
 cp -- "$binary" "$TASK_TMP/gg"
-printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\n' > "$TASK_TMP/valid.txt"
+printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
@@ -80,6 +80,9 @@ compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
 compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*b+\E'
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
+compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal.bar' valid.txt -P 'literal\x{2E}bar'
+compare_with_ripgrep 'braced hexadecimal any-position literal' '\x{2E}' valid.txt -P '\x{2E}'
+compare_with_ripgrep 'braced hexadecimal spaces and leading zeroes' 'foo bar' valid.txt -P 'foo\x{ 0020 }bar'
 compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
@@ -122,8 +125,11 @@ assert_uses_fallback 'multiple patterns' -P -e foo -e bar
 assert_uses_fallback 'character class escape' -P '\d'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
 assert_uses_fallback 'unterminated quote rejected by PCRE2' -P '\Qa*b+'
-assert_uses_fallback 'braced hex escape' -P '\x{41}'
+assert_uses_fallback 'braced hex control byte' -P '\x{0A}'
+assert_uses_fallback 'braced hex non-ASCII byte' -P '\x{100}'
+assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
+assert_uses_fallback 'incomplete braced hex' -P '\x{41'
 assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (15 literal cases; 14 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (18 literal cases; 17 unsupported forms retained helper fallback; no helper copied).'

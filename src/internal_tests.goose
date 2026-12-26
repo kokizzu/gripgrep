@@ -2564,6 +2564,47 @@ fn test_pcre2_quoted_ascii_literal_uses_fixed_search() {
     record_pcre2_test(ID);
 }
 
+fn test_pcre2_braced_hex_ascii_literal_uses_fixed_search() {
+    const ID = "matcher::tests::pcre2_braced_hex_ascii_literal_uses_fixed_search";
+
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "literal\\x{2E}bar");
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "braced hexadecimal ASCII literal did not select the Goose matcher");
+    }
+    let start, end = find_search_match("xxliteral.baryy", 0, options, expression);
+    if start != 2 || end != 13 {
+        fail_pcre2_test(ID, "braced hexadecimal literal returned different match offsets");
+    }
+    pcre2_test_close(options);
+
+    var spaced_options = SearchOptions { .. };
+    pcre2_test_options(spaced_options, "foo\\x{ 0020 }bar");
+    compile_error = [];
+    let spaced_expression = compile_search_expression(spaced_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if spaced_options.Pcre2GooseHandle == 0 || spaced_options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "braced hex blanks and leading zeroes did not select the Goose matcher");
+    }
+    let spaced_start, spaced_end = find_search_match("foo bar", 0, spaced_options, spaced_expression);
+    if spaced_start != 0 || spaced_end != 7 {
+        fail_pcre2_test(ID, "braced hex blanks and leading zeroes returned different offsets");
+    }
+    pcre2_test_close(spaced_options);
+
+    if pcre2_goose::supports_plain_literal("\\x{0A}")
+        || pcre2_goose::supports_plain_literal("\\x{100}")
+        || pcre2_goose::supports_plain_literal("\\x{4z}")
+        || pcre2_goose::supports_plain_literal("\\x{41") {
+        fail_pcre2_test(ID, "unsupported braced hex form selected the Goose literal matcher");
+    }
+
+    record_pcre2_test(ID);
+}
+
 fn test_pcre2_case_smart() {
     const ID = "matcher::tests::case_smart";
     var options = SearchOptions { .. };
@@ -5014,6 +5055,7 @@ fn main() {
     test_pcre2_candidate_lines();
     test_pcre2_ascii_literal_uses_fixed_search();
     test_pcre2_quoted_ascii_literal_uses_fixed_search();
+    test_pcre2_braced_hex_ascii_literal_uses_fixed_search();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
