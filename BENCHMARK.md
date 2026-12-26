@@ -284,6 +284,29 @@ the focused correctness cases remain in `scripts/test_search_chunk_boundary.sh`.
 Reports: `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-sparse-192files-20261220.md`
 and `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-read-buffer-nomatch-120mb-20261220.md`.
 
+A later initial-read reuse experiment (2026-12-27) read the first ordinary-file
+chunk once for both encoding detection and search. Output and exit status
+matched the published `131ad8e` baseline, ripgrep, and GNU grep. On 8,192
+single-line files, the uncapped version improved sparse fixed/regex/context
+`-j4` medians by 22–26%; the dense control also improved, but default behavior
+and the ignore-walk control varied. On 24 files × 50,000 rows with 70,588
+false-prefix collisions and no matches, it regressed fixed/regex/context
+`-j4` by 15.0%/21.7%/15.3%. A 4 KiB file-size gate still regressed those large
+`-j4` modes by 13.4%/15.6%/6.9%; a 4 KiB initial-read cap regressed them by
+roughly 3–13%, including count-only modes. The separate `-P` screen was mixed:
+candidate/baseline median ratios were 1.22× no-match, 1.08× sparse, 1.07× dense,
+0.97× false-prefix, and 1.01× repeated-suffix. The source candidate was
+removed. A large matched-context comparison also exposed an existing parity
+failure between default and explicit-thread output (one extra `--` separator),
+so that case remains blocked until the harness or behavior is resolved.
+Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-final-sparse-8192-collision-20261227.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-final-dense-8192-control-20261227.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-final-multichunk-24x50000-falseprefix-no-match-20261227.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-gated-multichunk-24x50000-falseprefix-no-match-20261227.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-capped4k-multichunk-24x50000-falseprefix-no-match-20261227.md`,
+and `/home/kyz/.local/state/codex/benchmarks/gripgrep-initial-chunk-pcre2-final-20261227.log`.
+
 A 4 MiB ordinary-file chunk was also tested against the published 1 MiB chunk
 on a 24-file, 120 MiB no-match corpus. Boundary, byte-limit, UTF-16 BOM, and
 context parity passed, but paired three-round medians regressed fixed search
