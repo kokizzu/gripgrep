@@ -5169,3 +5169,29 @@ Full actual-path reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-dense-12mb-5c265f0-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-hoisted-dense-12mb-5c265f0-20261225.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-after-plain-multiline-hoisted-dense-120mb-5c265f0-20261225.md`
+
+## Current-source ordinary-sparse CPU profile (diagnostic; 2026-12-26)
+
+GCC `gprof` profiled source `741d09e` on 24 files × 250,000 rows
+(124,904,859 bytes), with `needle` every 101 rows and `target` every 251
+rows. The profile ran 20 instrumented single-thread searches per fixed, regex,
+and context mode. The target took 113.99s after waiting 292.62s for the
+exclusive benchmark slot; instrumented build time was 103s. Wall time includes
+the queue wait.
+
+In the fixed profile, the AVX2 pair/NUL scanner received 55.56% of sampled
+time. Regex samples split between `gs_scan_pair` (37.50%) and `gs_scan_any`
+(20.00%); `goose_hyperlink_canonical_path` was also attributed 20.00%, but
+that remains suspect because this search did not enable hyperlinks. Context
+samples included `gs_scan_pair` (26.92%), `print_context_line` (21.15%),
+`gs_memcpy` (7.69%), byte counting (7.69%), and the fixed/count scanner
+(7.69%). The sampled CPU totals were only 0.18s, 0.40s, and 0.52s across the
+20 runs per mode. Gprof's coarse samples and inflated recursive helper counts
+are diagnostic only; they do not establish exact costs or throughput.
+
+This repeats previously investigated scanner and context-printer areas and
+does not isolate a new actionable bottleneck. Do not rerun a rejected scanner
+or printer candidate based on this profile alone. Continue with a distinct
+measured mode or workload and preserve output/status parity.
+
+Full samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-741d09e-20261226.md`.
