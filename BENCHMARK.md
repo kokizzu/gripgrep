@@ -5679,3 +5679,43 @@ Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-8192-dense-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-25k-sparse-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-highfanout-worker8-selector-candidate-25k-dense-20261226.md`
+
+## Reusing directory-entry name lengths (rejected; 2026-12-26)
+
+Directory enumeration already stores each basename length in its internal
+`DirectoryNameSpan`, but the traversal loop searched the flattened NUL-ended
+name buffer a second time to recover that length. A candidate passed the
+stored lengths alongside entry kinds and used them directly in the loop. The
+existing `test-directory-enumeration` parity cases and an updated internal
+characterization for sorted names, lengths, terminators, and entry-kind count
+passed; `test-internals`, `format-check`, and `git diff --check` also passed.
+
+Pinned source comparisons against `2242b2a` used CPUs 8–15, 25,000 one-line
+files, three alternating rounds, and seven warm samples per tool and round.
+All fixed, regex, and line-numbered `-C 1` outputs and statuses matched the
+baseline, candidate, ripgrep 16.0.0, and GNU grep 3.11. The sparse corpus had
+247 fixed, 346 regex, and 493 context output lines. The 50%-dense control had
+12,500 fixed and regex matches and 24,999 context output lines.
+
+| Corpus | Mode | Baseline round medians (ms) | Candidate round medians (ms) | Median-of-round change |
+| --- | --- | ---: | ---: | ---: |
+| Sparse | Fixed `-j4` | 176.048 / 178.113 / 191.024 | 182.081 / 193.106 / 208.964 | +8.4% |
+| Sparse | Regex `-j4` | 180.758 / 184.792 / 187.337 | 186.950 / 180.802 / 188.811 | +1.2% |
+| Sparse | Context `-j4` | 178.331 / 188.911 / 175.293 | 180.965 / 195.368 / 186.508 | +4.6% |
+| 50%-dense | Fixed `-j4` | 179.011 / 198.714 / 199.805 | 192.673 / 197.285 / 180.415 | -3.0% |
+| 50%-dense | Regex `-j4` | 180.941 / 186.045 / 200.254 | 201.205 / 188.827 / 183.471 | +1.5% |
+| 50%-dense | Context `-j4` | 182.337 / 193.175 / 190.069 | 199.500 / 181.766 / 184.326 | -3.0% |
+
+The sparse run slowed fixed and context, while dense fixed/context improvements
+were mixed by round and regex remained slower. Default-thread and ignore-walk
+controls also moved in both directions. Reject the candidate: the duplicate
+basename scan removal has no consistent end-to-end benefit on these traversal
+workloads. The source and test edits were restored; `build/gg` was rebuilt
+from `2242b2a`, and `test-directory-enumeration` passed again on that source.
+
+The sparse and dense comparisons took 670.95s and 684.24s, respectively.
+Their exact benchmark scratch directories are absent. Full samples and tool
+ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-sparse-25k-2242b2a-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-dense-25k-2242b2a-20261226.md`
