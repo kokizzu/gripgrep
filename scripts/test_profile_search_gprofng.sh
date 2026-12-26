@@ -109,6 +109,9 @@ if [[ "$status" -ne 1 ]]; then
     exit 1
 fi
 rg -q 'no CPU samples collected for mode fixed' "$TASK_TMP/empty.stderr"
+rg -q '^## fixed gg -j1 high-collision$' "$TASK_TMP/empty.md"
+rg -q 'Collection and report took [0-9]+ ms' "$TASK_TMP/empty.md"
+rg -F -q -- '0.      0.    0.      0.     <Total>' "$TASK_TMP/empty.md"
 if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
     printf '%s\n' 'failed gprofng profile scratch was not removed' >&2
     exit 1

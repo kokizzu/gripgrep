@@ -113,10 +113,10 @@ for mode in $valid_modes; do
         printf 'gprofng report failed for mode %s\n' "$mode" >&2
         exit 1
     fi
-    if ! awk '$NF == "<Total>" && $1 + 0 > 0 { sampled = 1 } END { exit !sampled }' "$profile_output"; then
-        printf 'no CPU samples collected for mode %s; increase the corpus size or choose a longer workload\n' \
-            "$mode" >&2
-        exit 1
+    if awk '$NF == "<Total>" && $1 + 0 > 0 { sampled = 1 } END { exit !sampled }' "$profile_output"; then
+        has_samples=1
+    else
+        has_samples=0
     fi
     finished=$(date +%s%N)
     elapsed_ms=$(((finished - started) / 1000000))
@@ -126,6 +126,11 @@ for mode in $valid_modes; do
         sed -n '1,140p' "$profile_output"
         printf '```\n'
     } >> "$REPORT"
+    if [[ "$has_samples" -eq 0 ]]; then
+        printf 'no CPU samples collected for mode %s after %s ms; report preserves the raw table: %s\n' \
+            "$mode" "$elapsed_ms" "$REPORT" >&2
+        exit 1
+    fi
     printf 'Profiled %s in %s ms\n' "$mode" "$elapsed_ms"
 done
 
