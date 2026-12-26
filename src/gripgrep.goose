@@ -17794,6 +17794,7 @@ fn ignored_path_with_candidate(
     original_path: const u8[:], candidate_path: const u8[:], is_directory: bool,
     state:         const SearchState&,
 ) -> bool, bool {
+    if state.IgnoreRules.len == 0 { return false, false; }
     if ignore_path_needs_normalization(candidate_path) {
         let normalized_candidate_path = normalize_ignore_path(candidate_path);
         return ignored_path_with_normalized_candidate(

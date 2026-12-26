@@ -2736,7 +2736,9 @@ fn test_ignore_empty_builder_preserves_root() {
     if state.IgnoreRules.len != 0 || state.IgnoreText.len != 0 || state.IgnoreSequence != 0 {
         fail_ignore_test("gitignore::empty_builder_preserves_root", "empty state contains ignore rules");
     }
-    require_ignore_result("gitignore::empty_builder_preserves_root", state, "anything", false, -1);
+    for path in ["anything", "./anything", "anything//child", "anything/."] {
+        require_ignore_result("gitignore::empty_builder_preserves_root", state, path, false, -1);
+    }
     record_ignore_test("gitignore::empty_builder_preserves_root");
 }
 

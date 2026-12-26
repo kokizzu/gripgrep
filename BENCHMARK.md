@@ -5425,6 +5425,53 @@ Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-adaptive-25000x1-dense-470bdeb-20261226.md`
 - Baselines: `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-24-1line-d3c637e-20261226.md`, `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-1024-1line-d3c637e-20261226.md`, and `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-dense-ef0a2ef-20261226.md`.
 
+## Skip ignore-path normalization when no rules exist (2026-12-26)
+
+The 25,000-empty-file CPU profile recorded 500,000 calls to
+`ignore_path_needs_normalization` over 20 `--files` runs (10.6% of its 0.28s
+sampled traversal time). `path_is_allowed` called the ignore matcher for each
+child even when the active rule list was empty. `ignored_path_with_candidate`
+now returns the existing “not ignored” result before scanning the candidate
+path in that case. Ignore rules, whitelists, and normalization behavior remain
+on the existing path whenever a rule is present.
+
+Expanded the empty-ignore-state characterization to ordinary and noncanonical
+paths (`anything`, `./anything`, `anything//child`, and `anything/.`). The
+internal suite passed both before and after the fast path; `format-check` and
+`git diff --check` passed. Three pinned, alternating source-comparison rounds
+used seven warm-cache samples per run on CPUs 0–7. Sparse input had 25,000
+one-line files (499,605 bytes, 247 fixed matches); the dense control had
+25,000 one-line files (475,000 bytes, 12,500 fixed matches). Fixed, regex, and
+context output and exit status matched the baseline, ripgrep 16.0.0, and GNU
+grep 3.11 in both workloads. Context output counts were 493 sparse and 24,999
+dense.
+
+Candidate change versus source `6b6ec4e`, using the median of each round:
+
+| Corpus | Fixed `-j4` | Regex `-j4` | Context `-j4` | Fixed default | Regex default | Context default |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sparse | -6.6% | -0.4% | -8.2% | -1.1% | -0.8% | +0.5% |
+| Dense, 50% hits | +0.4% | -7.9% | -8.7% | +1.2% | -0.5% | +7.9% |
+
+Positive values are slower. The explicit dense fixed result is effectively
+flat; the default fixed and regex changes are small. Default dense context
+rounds were mixed (+8.3%, +10.2%, and -6.2%), while the same four-worker
+explicit context path improved in all three rounds. Ripgrep's dense context
+timings moved +6.4%, +6.1%, and -0.9% in those paired rounds, so the default
+context shift is treated as host variation and no default-context gain is
+claimed. The separate ignore-walk control contains 5,000 ignored and 5,000
+visible files, so it exercises nonempty ignore rules; its -1.8% sparse and
+-4.2% dense movements are not attributed to this fast path.
+
+The change is retained as a narrow, semantics-preserving traversal reduction.
+It does not close the larger high-fanout gap against ripgrep: candidate `-j4`
+medians remained 3.37×/3.61×/3.34× slower on sparse fixed/regex/context and
+3.46×/3.39×/2.63× slower on the dense control. Full baseline, candidate,
+reference-tool, and raw-sample reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-ignore-empty-fastpath-sparse-25k-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-ignore-empty-fastpath-dense-25k-20261226.md`
+
 ## Parallel PCRE2 multi-file search (2026-12-26)
 
 The native PCRE2 path previously forced `parallel_search_supported` to false,
