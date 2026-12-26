@@ -71,6 +71,14 @@ for ((index = 1; index <= 24; index++)); do
         }
     }' > "$TASK_TMP/sparse-auto-fixture/file-$index.txt"
 done
+mkdir -p "$TASK_TMP/high-fanout-auto-fixture"
+for ((index = 1; index <= 1024; index++)); do
+    value=miss
+    if (( index % 101 == 0 || index % 251 == 0 )); then value=hit; fi
+    printf -v filename 'file-%04d.txt' "$index"
+    printf '%s high-fanout-%04d\n' "$value" "$index" \
+        > "$TASK_TMP/high-fanout-auto-fixture/$filename"
+done
 
 (
     cd "$TASK_TMP/fixture"
@@ -207,6 +215,22 @@ diff -u "$TASK_TMP/sparse-auto-expected.sorted" "$TASK_TMP/sparse-auto-actual.so
 if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/sparse-auto-debug"; then
     printf 'sparse small-file search unexpectedly enabled workers; got:\n' >&2
     cat "$TASK_TMP/sparse-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/high-fanout-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n hit . \
+        > "$TASK_TMP/high-fanout-auto-actual" 2> "$TASK_TMP/high-fanout-auto-debug"
+    rg --no-heading -n hit . > "$TASK_TMP/high-fanout-auto-expected"
+)
+LC_ALL=C sort "$TASK_TMP/high-fanout-auto-expected" > "$TASK_TMP/high-fanout-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/high-fanout-auto-actual" > "$TASK_TMP/high-fanout-auto-actual.sorted"
+diff -u "$TASK_TMP/high-fanout-auto-expected.sorted" "$TASK_TMP/high-fanout-auto-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" \
+    "$TASK_TMP/high-fanout-auto-debug"; then
+    printf 'many-small-file search did not choose the expected worker count %s; got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    tail -n 5 "$TASK_TMP/high-fanout-auto-debug" >&2
     exit 1
 fi
 (

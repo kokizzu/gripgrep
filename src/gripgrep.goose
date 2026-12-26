@@ -4562,6 +4562,7 @@ let FIXED_SEARCH_CHUNK_BYTES = 524288;
 let AUTO_PARALLEL_FILE_BYTES:           u64 = 1048576;
 let AUTO_PARALLEL_TOTAL_BYTES:          u64 = 16777216;
 let AUTO_PARALLEL_ESTIMATE_BYTES:       u64 = 33554432;
+let AUTO_PARALLEL_MIN_FILE_COUNT:       u64 = 1024;
 let AUTO_PARALLEL_SAMPLE_FILES:         u64 = 8;
 let AUTO_PARALLEL_DENSE_SAMPLE_FILES:   u64 = 2;
 let AUTO_PARALLEL_DENSE_MIN_BYTES:      u64 = 8388608;
@@ -19787,6 +19788,11 @@ fn main() {
                 var auto_parallel_density_sample_for_path = false;
                 if path_parallel_requested && adapt_small_file_threads && !auto_parallel_enabled {
                     auto_parallel_files_seen += 1;
+                    if auto_parallel_estimate_supported
+                        && auto_parallel_files_seen + auto_parallel_pending_files
+                            >= AUTO_PARALLEL_MIN_FILE_COUNT {
+                        auto_parallel_enabled = true;
+                    }
                     let size, ok = file_size(path);
                     if !ok || size >= AUTO_PARALLEL_FILE_BYTES {
                         auto_parallel_enabled = true;

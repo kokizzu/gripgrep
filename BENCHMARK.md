@@ -5325,3 +5325,55 @@ The runs waited 24.96s/0.00s for the shared benchmark slot and took
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-25k-files-1line-d3c637e-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-25k-files-1line-dense-d3c637e-20261226.md`
+
+## File-count-aware default threading (2026-12-26)
+
+The expected-red CLI regression added 1,024 one-line files under one directory
+and compared sorted output with ripgrep. On the unchanged source, parity passed
+but automatic search selected one worker instead of four. The focused target
+waited 63.51s and ran 314.13s because its script built three Goose binary
+variants. Its exact scratch was removed by the script trap.
+
+The selector now enables parallel search when its supported single-directory
+estimate reaches 1,024 files, even if aggregate bytes remain below the
+existing byte-based thresholds. A 24-, 128-, and 512-file screen showed that
+four workers still lost at those smaller counts; at 1,024, `-j4` improved fixed,
+regex, and context medians over `-j1`. At 2,048 files the same three modes
+improved further. Candidate runs verified sorted output and exit status against
+ripgrep 16.0.0 and GNU grep 3.11 at every tested size.
+
+| Files / workload | Default workers, baseline → candidate | Fixed default ms, baseline → candidate | Regex default ms, baseline → candidate |
+| --- | ---: | ---: | ---: |
+| 24 one-line files | 1 → 1 | 7.985 → 7.532 | 8.427 → 8.131 |
+| 512 one-line files | 1 → 1 | 18.901 → 17.691 | 18.864 → 18.291 |
+| 1,024 one-line files | 1 → 4 | 28.339 → 24.904 (-12.1%) | 28.847 → 24.543 (-14.9%) |
+| 2,048 one-line files | 1 → 4 | 49.853 → 31.102 (-37.6%) | 50.366 → 29.097 (-42.2%) |
+| 25,000 one-line files, sparse | 1 → 4 | 519.953 → 186.340 (-64.2%) | 509.974 → 186.426 (-63.4%) |
+| 25,000 one-line files, 50% hits | 1 → 4 | 514.081 → 182.431 (-64.5%) | 535.974 → 182.445 (-66.0%) |
+
+The 24- and 512-file cases retained one worker; their small median shifts are
+control movement, not gains from the selector. Context remains outside this
+adaptation path and kept its existing worker behavior. At 25,000 files the
+default now approaches the explicit four-worker result, but grip/gg remains
+about 2.1–2.3 times slower than ripgrep. This is a measured default-selection
+improvement, not a claim that traversal is fully optimized.
+
+`make format-check` passed. The candidate `build-main` waited 308.31s and ran
+105.31s. The focused `test-parallel-search` passed in 2.41s with no scheduler
+wait after reusing that binary; the new 1,024-file case and existing low-file,
+dense, sparse, context, and large-input checks all passed. The 25,000-file
+candidate sparse and dense runs took 109.53s and 96.15s with no slot wait.
+
+Full baseline and candidate reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-24-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-128-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-512-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-1024-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-2048-1line-d3c637e-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-candidate-24-1line-ef0a2ef-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-candidate-512-1line-ef0a2ef-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-candidate-1024-1line-ef0a2ef-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-candidate-2048-1line-ef0a2ef-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-sparse-ef0a2ef-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-dense-ef0a2ef-20261226.md`
