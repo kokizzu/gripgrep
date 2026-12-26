@@ -5223,6 +5223,43 @@ These call-graph anomalies leave no trustworthy new traversal candidate.
 Do not optimize from these attributions; use an equivalent-workload benchmark
 with byte/status parity for throughput decisions.
 
+## Current-source high-collision and traversal profiles (diagnostic; 2026-12-26)
+
+GCC `gprof` profiled clean source `a2e7f37` after the PCRE2 offset-width
+candidate was rejected. The high-collision fixture was 24 files × 250,000
+rows (113,000,001 bytes), with the false-prefix `nexdle` on every row and no
+matches. Fixed, regex, and context modes each ran 20 single-thread iterations.
+The target waited 0s and ran in 10.97s, reusing the current instrumented build.
+
+The fixed profile sampled `gripgrep_scan_pair_and_nul_all_avx2` at 45.21%, but
+also attributed 30.14% to `process_free_argument_pointers_g7` and 24.66% to
+`print_context_line_g_776`; their reported call counts and the fixed-mode
+context-printer attribution do not fit this workload. The regex profile split
+43.09% to `gs_scan_pair` and 6.50% to `gs_scan_any`, while assigning 50.41% to
+`goose_hyperlink_canonical_path_g` despite no hyperlink request. The context
+profile assigned all 0.43s of samples to the fused AVX2 fixed/line-count scan.
+Treat these profiles as diagnostic only. The scanner shares repeat known hot
+paths; no distinct, untested optimization is selected. In particular, this is
+not evidence to repeat the rejected repeated-interior-position mask.
+
+A separate `--files` profile traversed 25,000 empty files in one directory for
+100 instrumented runs (3.188s total). The target ran in 5.12s with the current
+instrumented binary. Gprof assigned 53.66% and 2,500,100 calls to
+`goose_hyperlink_canonical_path_g`, and 16.26% to
+`append_unicode_property_any_suffix_g`. The profile invoked plain `--files`
+without a hyperlink option, and `RIPGREP_CONFIG_PATH` was unset. Source review
+shows the canonical-path helper is called only from hyperlink formatting and
+invalid ignore-glob warning handling, neither exercised by this fixture.
+Treat this attribution as another gprof anomaly, not a traversal candidate.
+
+An initial invocation used unprefixed profile variable names and therefore
+ran the default 1-file fixed/regex/context profile with no accumulated samples;
+it spent 101.69s rebuilding instrumentation. The corrected traversal run
+reused that build. Full corrected samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-traversal-25k-a2e7f37-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-highcollision-120mb-a2e7f37-20261226.md`
+
 ## Dense native-PCRE2 offset profile (2026-12-26)
 
 To evaluate the `read_offset` ABI-width candidate, GCC `gprof` profiled the
