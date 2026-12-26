@@ -5245,6 +5245,26 @@ is excluded from this candidate's evidence. Its exact scratch was removed;
 full samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-pcre2-dense-literal-41af85a-20261226.md`.
 
+## PCRE2 offset-width candidate CLI screen (inconclusive; 2026-12-26)
+
+The uncommitted `read_offset` ABI-width candidate was compared with baseline
+`0b44393` at four threads on the same five native-PCRE2 CLI scenarios. All
+sorted output and exit statuses matched the baseline, ripgrep, and GNU grep.
+Candidate/baseline unpaired median time ratios were 0.99× no-match, 1.07×
+sparse, 0.96× dense, 1.08× false-prefix, and 0.94× repeated-suffix. Pairing
+same-index rounds instead gave median time changes of +7.2%, +2.5%, +0.6%,
++6.5%, and +1.4%, with wide ranges in every scenario. The no-match control
+also moved despite not reaching `read_offset`. Around the run, aggregate CPU
+idle ranged from 54.60% to 59.54%, with ffmpeg and multiple gopls processes
+active. The mixed medians, moving control, and round spread do not establish
+a repeatable gain or regression; keep this screen as parity evidence only and
+do not accept or reject the candidate from it. Repeat under a stable quiet
+window using the exclusive benchmark slot before deciding.
+
+Elapsed target time was 107.82s, including a 99.067s baseline build. Full
+raw samples and paired-round calculations:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-offset-width-screen-20261226.md`.
+
 ## Full-PCRE2 CLI throughput (2026-12-26)
 
 Measured on Goose v2026.5 and Linux x86_64 with `needle|target-[0-9]{2}`,
