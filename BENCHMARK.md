@@ -5195,3 +5195,30 @@ or printer candidate based on this profile alone. Continue with a distinct
 measured mode or workload and preserve output/status parity.
 
 Full samples: `/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-ordinary-sparse-120mb-741d09e-20261226.md`.
+
+## Current-source PCRE2 and traversal CPU profile (diagnostic; 2026-12-26)
+
+GCC `gprof` profiled published source `075c7bd` on the current 24 × 250,000-row
+corpus (124,904,859 bytes), using the non-literal PCRE2 expression
+`needle|target-[0-9]{2}` and a separate traversal fixture with 25,000 empty
+files. Each mode ran 20 instrumented, single-thread iterations. The profile
+target waited 249.56s for the shared exclusive slot and ran in 22.05s; both
+instrumented binaries were reused. The full report is
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-cpu-current-pcre2-traversal-120mb-075c7bd-20261226.md`.
+
+The PCRE2 runs took 14.746s total and accumulated 5.44s of samples. Gprof
+attributed 49.63% to `search_file`, 9.56% to `gs_scan_any`, 6.62% to
+`gripgrep_pcre2_find`, and 4.41% to `pcre2_match_once`. It also attributed
+27.57% and 121,661,460 calls to `encoding_label_kind`, although the source
+calls that function only while parsing an explicit `--encoding` option; this
+profile does not pass that option. Treat that symbol and call count as a
+gprof attribution anomaly, not evidence for an optimization.
+
+The traversal run took 645ms total and accumulated 0.28s of samples. Its
+largest attribution was 60.71% to `goose_hyperlink_canonical_path`, but this
+invocation did not request hyperlinks and the source calls that helper only
+from hyperlink formatting and ignore-parse warning paths. The profile also
+does not compare output/status or throughput against ripgrep and GNU grep.
+These call-graph anomalies leave no trustworthy new traversal candidate.
+Do not optimize from these attributions; use an equivalent-workload benchmark
+with byte/status parity for throughput decisions.
