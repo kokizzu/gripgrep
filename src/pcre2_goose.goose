@@ -31,42 +31,66 @@ fn ascii_hex_value(value: u8) -> i64 {
     return -1;
 }
 
-// Decodes the Rust reference parser's ASCII literal subset: escaped PCRE2
-// metacharacters and exactly two hexadecimal digits after \x. Incomplete,
-// non-ASCII, control-byte, and semantic escapes remain on native PCRE2.
+// Decodes printable ASCII literals from the Rust reference parser's subset:
+// escaped PCRE2 metacharacters, exactly two hexadecimal digits after \x, and
+// quoted text delimited by \Q and \E. Non-ASCII, control-byte, and semantic
+// escapes remain on native PCRE2.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
     var output_length = 0;
+    var quoted = false;
     while input_index < pattern.len {
-        if output_length >= MAX_LITERAL_PATTERN { return 0; }
         let value = pattern[input_index];
+        if quoted {
+            if value == '\\' && input_index + 1 < pattern.len && pattern[input_index + 1] == 'E' {
+                quoted = false;
+                input_index += 2;
+                continue;
+            }
+            if value < 0x20 || value > 0x7e || output_length >= MAX_LITERAL_PATTERN { return 0; }
+            output[output_length] = value;
+            output_length += 1;
+            input_index += 1;
+            continue;
+        }
         if value == '\\' {
             if input_index + 1 >= pattern.len { return 0; }
             let escaped = pattern[input_index + 1];
+            if escaped == 'Q' {
+                quoted = true;
+                input_index += 2;
+                continue;
+            }
+            if escaped == 'E' {
+                input_index += 2;
+                continue;
+            }
             if escaped == 'x' {
                 if input_index + 3 >= pattern.len { return 0; }
                 let high = ascii_hex_value(pattern[input_index + 2]);
                 let low = ascii_hex_value(pattern[input_index + 3]);
                 if high < 0 || low < 0 { return 0; }
                 let decoded = high * 16 + low;
-                if decoded < 0x20 || decoded > 0x7e { return 0; }
+                if decoded < 0x20 || decoded > 0x7e || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
                 input_index += 4;
                 continue;
             }
-            if !regex_metacharacter(escaped) { return 0; }
+            if !regex_metacharacter(escaped) || output_length >= MAX_LITERAL_PATTERN { return 0; }
             output[output_length] = escaped;
             output_length += 1;
             input_index += 2;
         } else {
-            if value < 0x20 || value > 0x7e || regex_metacharacter(value) { return 0; }
+            if value < 0x20 || value > 0x7e || regex_metacharacter(value)
+                || output_length >= MAX_LITERAL_PATTERN { return 0; }
             output[output_length] = value;
             output_length += 1;
             input_index += 1;
         }
     }
+    if quoted { return 0; }
     return output_length;
 }
 

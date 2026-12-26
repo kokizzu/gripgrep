@@ -2508,6 +2508,62 @@ fn test_pcre2_ascii_literal_uses_fixed_search() {
     record_pcre2_test(ID);
 }
 
+fn test_pcre2_quoted_ascii_literal_uses_fixed_search() {
+    const ID = "matcher::tests::pcre2_quoted_ascii_literal_uses_fixed_search";
+
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "\\Qa*b+\\E");
+    var compile_error: u8[>..] = [];
+    var expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if options.FixedStrings || options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "quoted metacharacters did not select the Goose literal matcher");
+    }
+    let start, end = find_search_match("xxa*b+yy", 0, options, expression);
+    if start != 2 || end != 6 {
+        fail_pcre2_test(ID, "quoted metacharacters returned different match offsets");
+    }
+    pcre2_test_close(options);
+
+    var unterminated_options = SearchOptions { .. };
+    pcre2_test_options(unterminated_options, "\\Qa*b+");
+    if pcre2_goose::supports_plain_literal(unterminated_options.Pattern) {
+        fail_pcre2_test(ID, "unterminated quote incorrectly selected the Goose literal matcher");
+    }
+
+    var backslash_options = SearchOptions { .. };
+    pcre2_test_options(backslash_options, "\\Q\\\\E");
+    compile_error = [];
+    let backslash_expression = compile_search_expression(backslash_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if backslash_options.Pcre2GooseHandle == 0 || backslash_options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "quoted backslash did not select the Goose literal matcher");
+    }
+    let backslash_start, backslash_end = find_search_match("x\\y", 0,
+        backslash_options, backslash_expression);
+    if backslash_start != 1 || backslash_end != 2 {
+        fail_pcre2_test(ID, "quoted backslash returned different match offsets");
+    }
+    pcre2_test_close(backslash_options);
+
+    var quantifier_options = SearchOptions { .. };
+    pcre2_test_options(quantifier_options, "\\Qa*b\\E+");
+    compile_error = [];
+    let quantifier_expression = compile_search_expression(quantifier_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if quantifier_options.Pcre2GooseHandle != 0 || quantifier_options.Pcre2Handle == 0 {
+        fail_pcre2_test(ID, "a quantifier outside quoted text did not retain native PCRE2 fallback");
+    }
+    let quantifier_start, quantifier_end = find_search_match("a*bbb", 0,
+        quantifier_options, quantifier_expression);
+    if quantifier_start != 0 || quantifier_end != 5 {
+        fail_pcre2_test(ID, "native quantifier fallback returned different match offsets");
+    }
+    pcre2_test_close(quantifier_options);
+
+    record_pcre2_test(ID);
+}
+
 fn test_pcre2_case_smart() {
     const ID = "matcher::tests::case_smart";
     var options = SearchOptions { .. };
@@ -4957,6 +5013,7 @@ fn main() {
     test_regex_ban_various();
     test_pcre2_candidate_lines();
     test_pcre2_ascii_literal_uses_fixed_search();
+    test_pcre2_quoted_ascii_literal_uses_fixed_search();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
