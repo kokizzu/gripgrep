@@ -135,6 +135,28 @@ Full samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-profiled-false-prefix-49caa4c-20261227.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-control-49caa4c-20261227.md`
 
+### Dense automatic-sampler follow-up (2026-12-27)
+
+A three-round same-source screen compared automatic dense selection with an
+explicit four-worker request on the 24-file, 50%-match workload. Both selected
+four workers. Output bytes and exit status matched for fixed, regex, and
+context modes across grip/gg, ripgrep, and GNU grep. Median-of-seven samples
+were 17.963 ms fixed, 19.658 ms regex, and 31.923 ms context for explicit
+`-j4`; automatic medians were 21.265, 23.886, and 36.654 ms respectively
+(18.4%, 21.5%, and 14.8% slower). The context ranges were especially wide
+(27.811–93.407 ms for explicit `-j4`; 31.548–76.411 ms automatic), and fixed
+and regex ranges overlapped. This screen therefore does not isolate the
+sampler as the cause or justify changing the selector. Keep the profiled
+false-prefix no-match control at one worker while investigating a safer
+startup path.
+
+In the alternating same-source rounds, baseline/current medians moved -2.0%
+fixed, -2.2% regex, and -5.9% context, while automatic fixed/regex moved
+-7.1%/-4.5%. Those shifts show measurable host/run-order variation even
+without a source change. The comparison was pinned to CPUs 8, 10, 11, and 12;
+all raw samples, ranges, controls, and commands are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-paired-e9425e2-20261227.md`.
+
 ## Earlier sparse-scan comparison
 
 Baseline source commit: `3f0bb8a`; current source: `e2aef94`. Each value is the median of seven warm-cache samples; the order alternated across three rounds.
