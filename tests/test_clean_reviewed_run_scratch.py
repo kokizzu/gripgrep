@@ -51,6 +51,38 @@ class ReviewedRunScratchCleanupTests(unittest.TestCase):
         self.assertFalse(self.scratch.exists())
         self.assertFalse(self.plan.exists())
 
+    def test_plan_and_apply_remove_exact_benchmark_tree(self) -> None:
+        scratch = Path(tempfile.mkdtemp(prefix="gripgrep-bench.test."))
+        scratch.chmod(0o700)
+        plan = Path("/tmp") / f"gripgrep-clean-plan.bench-{secrets.token_hex(8)}.json"
+        artifact = scratch / "generated.out"
+        artifact.write_text("benchmark output\n", encoding="utf-8")
+        try:
+            planned = subprocess.run(
+                [sys.executable, str(HELPER), "plan", "--scratch", str(scratch), "--plan", str(plan)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(planned.returncode, 0, planned.stderr)
+            self.assertIn(str(artifact), planned.stdout)
+            self.assertTrue(plan.is_file())
+
+            applied = subprocess.run(
+                [sys.executable, str(HELPER), "apply", "--scratch", str(scratch), "--plan", str(plan)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertFalse(scratch.exists())
+            self.assertFalse(plan.exists())
+        finally:
+            if scratch.exists():
+                shutil.rmtree(scratch)
+            if plan.exists() or plan.is_symlink():
+                plan.unlink()
+
     def test_apply_refuses_tree_changed_after_preview(self) -> None:
         artifact = self.scratch / "artifact.bin"
         artifact.write_bytes(b"before\n")

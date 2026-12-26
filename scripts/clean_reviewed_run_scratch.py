@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and remove one unchanged, private gripgrep run scratch tree."""
+"""Plan and remove one unchanged, private gripgrep run or benchmark scratch tree."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 
-SCRATCH_PATH = re.compile(r"^/tmp/gripgrep-run\.[A-Za-z0-9._-]+$")
+SCRATCH_PATH = re.compile(r"^/tmp/gripgrep-(?:run|bench)\.[A-Za-z0-9._-]+$")
 PLAN_PATH = re.compile(r"^/tmp/gripgrep-clean-plan\.[A-Za-z0-9._-]+\.json$")
 FORMAT_VERSION = 1
 
@@ -26,7 +26,9 @@ class CleanupError(Exception):
 
 def validate_paths(scratch_text: str, plan_text: str) -> tuple[Path, Path]:
     if not SCRATCH_PATH.fullmatch(scratch_text):
-        raise CleanupError(f"unexpected scratch path: {scratch_text}")
+        raise CleanupError(
+            f"unexpected scratch path (expected gripgrep-run or gripgrep-bench): {scratch_text}"
+        )
     if not PLAN_PATH.fullmatch(plan_text):
         raise CleanupError(f"unexpected cleanup plan path: {plan_text}")
     scratch = Path(scratch_text)
