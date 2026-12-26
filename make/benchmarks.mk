@@ -42,7 +42,7 @@ BENCH_PCRE2_PATTERN ?= needle
 BENCH_CURRENT_THREADS ?= 1
 export BENCH_PCRE2_PATTERN
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-pcre2-benchmark-pattern test-benchmark-density clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -54,8 +54,26 @@ profile-search-cpu:
 		GRIPGREP_PROFILE_NEAR_PREFIX_EVERY="$(PROFILE_NEAR_PREFIX_EVERY)" \
 		GRIPGREP_PROFILE_NEAR_PREFIX_TEXT="$(PROFILE_NEAR_PREFIX_TEXT)" bash scripts/profile_search_cpu.sh
 
+profile-search-gprofng: build
+	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" \
+		GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" \
+		GRIPGREP_PROFILE_FILES="$(PROFILE_FILES)" \
+		GRIPGREP_PROFILE_ROWS_PER_FILE="$(PROFILE_ROWS_PER_FILE)" \
+		GRIPGREP_PROFILE_NEEDLE_EVERY="$(PROFILE_NEEDLE_EVERY)" \
+		GRIPGREP_PROFILE_TARGET_EVERY="$(PROFILE_TARGET_EVERY)" \
+		GRIPGREP_PROFILE_NEAR_PREFIX_EVERY="$(PROFILE_NEAR_PREFIX_EVERY)" \
+		GRIPGREP_PROFILE_NEAR_PREFIX_TEXT="$(PROFILE_NEAR_PREFIX_TEXT)" \
+		GRIPGREP_PROFILE_MODES="$(PROFILE_MODES)" \
+		GRIPGREP_PROFILE_REPETITIONS="$(PROFILE_REPETITIONS)" \
+		GRIPGREP_PROFILE_TRAVERSAL_FILES="$(PROFILE_TRAVERSAL_FILES)" \
+		GRIPGREP_PROFILE_PCRE_PATTERN="$(PROFILE_PCRE_PATTERN)" \
+		bash scripts/profile_search_gprofng.sh
+
 test-profile-search-corpus:
 	@bash scripts/test_profile_search_corpus.sh
+
+test-profile-search-gprofng:
+	@bash scripts/test_profile_search_gprofng.sh
 
 test-pcre2-benchmark-pattern:
 	@bash scripts/test_pcre2_benchmark_pattern.sh
