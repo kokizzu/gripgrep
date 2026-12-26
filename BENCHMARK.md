@@ -5800,3 +5800,38 @@ for both output densities. A context output-density sample is a separate
 candidate; this screen makes no source change. The run waited 0s and took
 2.72s. Full ranges and samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-highcollision-no-match-context-12mb-no-lines-20261227.md`.
+
+## Automatic worker selection for dense plain context (2026-12-27)
+
+Added output-density sampling to simple plain `-C 1` searches. The selector
+samples the first two comparable files and enables the configured worker count
+only when printed context reaches the existing 20% threshold and the projected
+input is at least 8 MiB. A CLI regression checks the measured 24 × 25,000-row
+shape and its equally sized every-other-row `nexxxxxx` no-match control. The
+dense case selected four workers; the no-match case stayed at one. Both
+preserved exit status and byte-for-byte output against the single-thread
+baseline, ripgrep, and GNU grep. The first parity run caught one missing `--`
+separator between sequentially sampled files and the first parallel file; the
+parallel context queue now starts with the prior output state, and the
+regression verifies all 23 separators.
+
+Three paired rounds against `8b4a080` used 24 files × 25,000 rows, 50% `needle`
+matches, 600,000 total rows, and line-number-free `-C 1` context. Output and
+status parity passed for fixed, regex, and context modes in all six baseline
+and candidate runs. Default context switched from one to four workers. Its
+median of round medians improved from 53.735 ms to 32.556 ms (-39.4%). The
+candidate default remained 1.13× slower than explicit `-j4` and 1.86× slower
+than ripgrep; the output path still needs work. Default fixed changed -2.0%,
+default regex +3.0%, and explicit `-j4` context -1.7% across the three-round
+medians. Those controls show no consistent broad throughput change. The
+benchmark waited 0s and ran 153.77s. Full measurements:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-density-auto-12mb-baseline-8b4a080-20261227.md`.
+
+The paired no-match control used the same file and row counts with `nexxxxxx`
+on every other row, 12,000,000 input bytes, and zero true matches. All output
+and status comparisons passed, and default context remained at one worker. The
+three-round median changes were -2.1% default fixed, -7.8% default regex,
+-7.2% default context, and -4.3% ignore walking; timings varied by round, so
+these are not claimed as improvements. The benchmark waited 0s and ran 108.85s.
+Full measurements:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-context-density-no-match-12mb-baseline-8b4a080-20261227.md`.

@@ -15610,7 +15610,7 @@ fn auto_parallel_dense_output_sample_predicts_large_workload(
 }
 
 fn auto_parallel_dense_output_sample_supported(options: const SearchOptions&) -> bool {
-    return simple_search_fast_path(options, false) && !options.Count
+    return simple_search_fast_path(options, context_enabled(options)) && !options.Count
         && !options.NullData && options.MaxBytes < 0;
 }
 
@@ -19874,7 +19874,10 @@ fn main() {
                             qlimit<ParallelResult>(64);
                             if context_enabled(options) {
                                 qlimit<ParallelContextOutputState>(1);
-                                qput(ParallelContextOutputState { .. });
+                                qput(ParallelContextOutputState {
+                                    PreviousOutput: state.PreviousContextOutput,
+                                    ..
+                                });
                             }
                             parallel_worker_mode = true;
                             parallel_add_worker(parallel_workers, parallel_config);

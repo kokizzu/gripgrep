@@ -57,6 +57,7 @@ for ((index = 1; index <= 40; index++)); do
         > "$TASK_TMP/aggregate-auto-fixture/file-$index.txt"
 done
 mkdir -p "$TASK_TMP/dense-auto-fixture" "$TASK_TMP/sparse-auto-fixture"
+mkdir -p "$TASK_TMP/dense-context-auto-fixture" "$TASK_TMP/high-collision-context-fixture"
 for ((index = 1; index <= 24; index++)); do
     awk -v file="$index" 'BEGIN {
         for (i = 1; i <= 16000; i++) {
@@ -70,6 +71,21 @@ for ((index = 1; index <= 24; index++)); do
             printf "%s sparse file-%02d row-%05d\n", kind, file, i
         }
     }' > "$TASK_TMP/sparse-auto-fixture/file-$index.txt"
+    start_row=$(((index - 1) * 25000))
+    awk -v start_row="$start_row" 'BEGIN {
+        for (i = 1; i <= 25000; i++) {
+            row = start_row + i
+            value = (row % 2 == 0) ? "needle" : "haystack"
+            printf "row-%06d %s\n", row, value
+        }
+    }' > "$TASK_TMP/dense-context-auto-fixture/file-$index.txt"
+    awk -v start_row="$start_row" 'BEGIN {
+        for (i = 1; i <= 25000; i++) {
+            row = start_row + i
+            value = (row % 2 == 0) ? "nexxxxxx" : "haystack"
+            printf "row-%06d %s\n", row, value
+        }
+    }' > "$TASK_TMP/high-collision-context-fixture/file-$index.txt"
 done
 mkdir -p "$TASK_TMP/high-fanout-auto-fixture"
 mkdir -p "$TASK_TMP/high-fanout-dense-context-fixture"
@@ -211,6 +227,117 @@ if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" "$TASK_TMP/de
     printf 'dense small-file search did not choose the expected worker count %s; got:\n' \
         "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
     cat "$TASK_TMP/dense-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/dense-context-auto-fixture"
+    if env -u RIPGREP_THREADS "$BIN" --debug --no-heading -C 1 -F needle . \
+        > "$TASK_TMP/dense-context-auto-actual" 2> "$TASK_TMP/dense-context-auto-debug"; then
+        dense_context_actual_status=0
+    else
+        dense_context_actual_status=$?
+    fi
+    if rg --no-heading -C 1 -F needle . > "$TASK_TMP/dense-context-auto-expected"; then
+        dense_context_expected_status=0
+    else
+        dense_context_expected_status=$?
+    fi
+    if "$BIN" --threads 1 --no-heading -C 1 -F needle . \
+        > "$TASK_TMP/dense-context-auto-baseline"; then
+        dense_context_baseline_status=0
+    else
+        dense_context_baseline_status=$?
+    fi
+    if grep -r -H -C 1 --group-separator=-- -F needle . \
+        > "$TASK_TMP/dense-context-auto-grep-expected"; then
+        dense_context_grep_status=0
+    else
+        dense_context_grep_status=$?
+    fi
+    [[ "$dense_context_actual_status" -eq "$dense_context_expected_status" ]] || {
+        printf 'dense context exit status differed: gg=%s rg=%s\n' \
+            "$dense_context_actual_status" "$dense_context_expected_status" >&2
+        exit 1
+    }
+    [[ "$dense_context_actual_status" -eq "$dense_context_baseline_status" ]] || {
+        printf 'dense context exit status differed: gg=%s single-thread=%s\n' \
+            "$dense_context_actual_status" "$dense_context_baseline_status" >&2
+        exit 1
+    }
+    [[ "$dense_context_actual_status" -eq "$dense_context_grep_status" ]] || {
+        printf 'dense context exit status differed: gg=%s grep=%s\n' \
+            "$dense_context_actual_status" "$dense_context_grep_status" >&2
+        exit 1
+    }
+)
+LC_ALL=C sort "$TASK_TMP/dense-context-auto-expected" > "$TASK_TMP/dense-context-auto-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/dense-context-auto-actual" > "$TASK_TMP/dense-context-auto-actual.sorted"
+LC_ALL=C sort "$TASK_TMP/dense-context-auto-baseline" > "$TASK_TMP/dense-context-auto-baseline.sorted"
+LC_ALL=C sort "$TASK_TMP/dense-context-auto-grep-expected" \
+    > "$TASK_TMP/dense-context-auto-grep-expected.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" \
+    "$TASK_TMP/dense-context-auto-debug"; then
+    printf 'dense context search did not choose the expected worker count %s; got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    tail -n 5 "$TASK_TMP/dense-context-auto-debug" >&2
+    exit 1
+fi
+if ! diff -u "$TASK_TMP/dense-context-auto-baseline.sorted" "$TASK_TMP/dense-context-auto-actual.sorted"; then
+    printf 'dense context output counts (single-thread, auto, ripgrep, grep):\n' >&2
+    wc -l "$TASK_TMP/dense-context-auto-baseline.sorted" \
+        "$TASK_TMP/dense-context-auto-actual.sorted" \
+        "$TASK_TMP/dense-context-auto-expected.sorted" \
+        "$TASK_TMP/dense-context-auto-grep-expected.sorted" >&2
+    for output in dense-context-auto-baseline dense-context-auto-actual \
+        dense-context-auto-expected dense-context-auto-grep-expected; do
+        printf '%s separators: ' "$output" >&2
+        rg -c '^--$' "$TASK_TMP/$output.sorted" >&2 || true
+    done
+    exit 1
+fi
+diff -u "$TASK_TMP/dense-context-auto-expected.sorted" "$TASK_TMP/dense-context-auto-actual.sorted"
+diff -u "$TASK_TMP/dense-context-auto-grep-expected.sorted" "$TASK_TMP/dense-context-auto-actual.sorted"
+(
+    cd "$TASK_TMP/high-collision-context-fixture"
+    if env -u RIPGREP_THREADS "$BIN" --debug --no-heading -C 1 -F needle . \
+        > "$TASK_TMP/high-collision-context-actual" \
+        2> "$TASK_TMP/high-collision-context-debug"; then
+        high_collision_context_actual_status=0
+    else
+        high_collision_context_actual_status=$?
+    fi
+    if rg --no-heading -C 1 -F needle . > "$TASK_TMP/high-collision-context-expected"; then
+        high_collision_context_expected_status=0
+    else
+        high_collision_context_expected_status=$?
+    fi
+    if grep -r -H -C 1 --group-separator=-- -F needle . \
+        > "$TASK_TMP/high-collision-context-grep-expected"; then
+        high_collision_context_grep_status=0
+    else
+        high_collision_context_grep_status=$?
+    fi
+    [[ "$high_collision_context_actual_status" -eq "$high_collision_context_expected_status" ]] || {
+        printf 'high-collision context exit status differed: gg=%s rg=%s\n' \
+            "$high_collision_context_actual_status" "$high_collision_context_expected_status" >&2
+        exit 1
+    }
+    [[ "$high_collision_context_actual_status" -eq "$high_collision_context_grep_status" ]] || {
+        printf 'high-collision context exit status differed: gg=%s grep=%s\n' \
+            "$high_collision_context_actual_status" "$high_collision_context_grep_status" >&2
+        exit 1
+    }
+    [[ "$high_collision_context_actual_status" -eq 1 ]] || {
+        printf 'high-collision context control should have no matches; status=%s\n' \
+            "$high_collision_context_actual_status" >&2
+        exit 1
+    }
+)
+diff -u "$TASK_TMP/high-collision-context-expected" "$TASK_TMP/high-collision-context-actual"
+diff -u "$TASK_TMP/high-collision-context-grep-expected" "$TASK_TMP/high-collision-context-actual"
+if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/high-collision-context-debug"; then
+    printf 'high-collision no-match context unexpectedly enabled workers; got:\n' >&2
+    tail -n 5 "$TASK_TMP/high-collision-context-debug" >&2
     exit 1
 fi
 (
