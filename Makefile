@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: clean-reviewed-task-scratch
 .PHONY: plan-clean-reviewed-run-scratch apply-clean-reviewed-run-scratch test-clean-reviewed-run-scratch
-.PHONY: build build-main build-native build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-benchmark-density benchmark-pcre2-goose-cli test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-native build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-benchmark-density benchmark-pcre2-goose-cli test-pcre2-benchmark-pattern test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -11,7 +11,7 @@ help:
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make build-native   Build build/gg-native with host-specific GCC optimization flags'
-	@printf '%s\n' '  make benchmark-pcre2-goose-cli  Compare baseline, Goose, ripgrep, and grep PCRE2 literal throughput'
+	@printf '%s\n' '  make benchmark-pcre2-goose-cli [BENCH_PCRE2_PATTERN=REGEX]  Compare PCRE2 throughput and output/status parity across tools'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17 BENCH_NEAR_PREFIX_TEXT=nexxxxxx  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINE_NUMBERS=0  Compare -C 1 throughput without line-number output'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINES=5  Compare multi-line context throughput'
@@ -28,6 +28,7 @@ help:
 	@printf '%s\n' '    GRIPGREP_PROFILE_MODES="pcre2 traversal" GRIPGREP_PROFILE_TRAVERSAL_FILES=5000  Select PCRE2 and high-fanout traversal profiles'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
+	@printf '%s\n' '  make test-pcre2-benchmark-pattern  Test raw -P benchmark pattern selection'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'
 	@printf '%s\n' '  make test-brotli-decoder  Run Goose Brotli decoder and Huffman tests'

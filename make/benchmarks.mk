@@ -38,8 +38,10 @@ PROFILE_NEEDLE_EVERY ?= 101
 PROFILE_TARGET_EVERY ?= 251
 PROFILE_NEAR_PREFIX_EVERY ?= 0
 PROFILE_NEAR_PREFIX_TEXT ?= nexxxxxx
+BENCH_PCRE2_PATTERN ?= needle
+export BENCH_PCRE2_PATTERN
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-benchmark-density clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -53,6 +55,9 @@ profile-search-cpu:
 
 test-profile-search-corpus:
 	@bash scripts/test_profile_search_corpus.sh
+
+test-pcre2-benchmark-pattern:
+	@bash scripts/test_pcre2_benchmark_pattern.sh
 
 benchmark: OUT = $(UPSTREAM_TEST_BINARY)
 benchmark: $(if $(BENCH_BINARY),,build-main)

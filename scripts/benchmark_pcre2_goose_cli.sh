@@ -42,7 +42,7 @@ baseline_build_ms=$(((build_finished - build_started) / 1000000))
 FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
-PATTERN=needle
+PATTERN=$(pcre2_benchmark_pattern)
 CURRENT_THREADS=${BENCH_CURRENT_THREADS:-1}
 [[ "$CURRENT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid candidate thread count: %s\n' "$CURRENT_THREADS" >&2
@@ -231,6 +231,7 @@ scenario() {
 
 printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
     "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS" "$CURRENT_THREADS"
+printf 'PCRE2 pattern: %s\n' "$PATTERN"
 printf 'baseline source build: %s ms\n' "$baseline_build_ms"
 scenario no-match 0
 scenario sparse 101
