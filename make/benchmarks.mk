@@ -42,7 +42,7 @@ BENCH_PCRE2_PATTERN ?= needle
 BENCH_CURRENT_THREADS ?= 1
 export BENCH_PCRE2_PATTERN
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-pcre2-benchmark-pattern test-benchmark-density clean
+.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu test-profile-search-corpus test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -66,6 +66,9 @@ benchmark: $(if $(BENCH_BINARY),,build-main)
 
 benchmark-pcre2-goose-cli: build
 	@BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" BENCH_CURRENT_THREADS="$(BENCH_CURRENT_THREADS)" bash scripts/benchmark_pcre2_goose_cli.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
+
+benchmark-pcre2-goose-cli-pinned:
+	@taskset --cpu-list "$(BENCH_CPUS)" $(MAKE) --no-print-directory benchmark-pcre2-goose-cli
 
 # BENCH_CURRENT_BINARY selects a prebuilt candidate; BENCH_CURRENT_REF builds an exact commit snapshot.
 benchmark-compare: $(if $(BENCH_CURRENT_REF),,build-main)
