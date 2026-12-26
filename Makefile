@@ -28,7 +28,7 @@ help:
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
 	@printf '%s\n' '  make profile-search-gprofng  Profile current Goose search paths with gprofng sampling'
 	@printf '%s\n' '    PROFILE_MODES="fixed regex context pcre2 traversal" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=0 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexdle  Profile high-collision paths; repeat input paths to collect more samples without enlarging the fixture'
-	@printf '%s\n' '    PROFILE_MODES="pcre2 traversal" PROFILE_TRAVERSAL_FILES=5000  Select PCRE2 and high-fanout traversal profiles'
+	@printf '%s\n' '    PROFILE_MODES="traversal" PROFILE_TRAVERSAL_FILES=25000 PROFILE_TRAVERSAL_REPEATS=100  Profile directory traversal without a multi-million-file fixture'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-profile-search-gprofng  Test gprofng profile workflow with a fixture profiler'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'

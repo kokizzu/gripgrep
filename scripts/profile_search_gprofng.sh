@@ -17,6 +17,7 @@ PROFILE_NEAR_PREFIX_EVERY=${GRIPGREP_PROFILE_NEAR_PREFIX_EVERY:-1}
 PROFILE_NEAR_PREFIX_TEXT=${GRIPGREP_PROFILE_NEAR_PREFIX_TEXT:-nexdle}
 PROFILE_MODES=${GRIPGREP_PROFILE_MODES:-fixed regex context pcre2 traversal}
 PROFILE_TRAVERSAL_FILES=${GRIPGREP_PROFILE_TRAVERSAL_FILES:-25000}
+PROFILE_TRAVERSAL_REPEATS=${GRIPGREP_PROFILE_TRAVERSAL_REPEATS:-1}
 PROFILE_PCRE_PATTERN=${GRIPGREP_PROFILE_PCRE_PATTERN:-'needle|target-[0-9]{2}'}
 
 [[ -x "$PROFILE_BINARY" ]] || { printf 'profile binary is not executable: %s\n' "$PROFILE_BINARY" >&2; exit 2; }
@@ -41,6 +42,7 @@ done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
 if [[ " $valid_modes " == *' traversal '* ]]; then
     [[ "$PROFILE_TRAVERSAL_FILES" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal file count: %s\n' "$PROFILE_TRAVERSAL_FILES" >&2; exit 2; }
+    [[ "$PROFILE_TRAVERSAL_REPEATS" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal repeat count: %s\n' "$PROFILE_TRAVERSAL_REPEATS" >&2; exit 2; }
 fi
 
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-gprofng.XXXXXX")
@@ -77,6 +79,10 @@ repeated_search_paths=()
 for ((input_repeat = 1; input_repeat <= PROFILE_INPUT_REPEATS; input_repeat++)); do
     repeated_search_paths+=("${search_paths[@]}")
 done
+repeated_walk_paths=()
+for ((walk_repeat = 1; walk_repeat <= PROFILE_TRAVERSAL_REPEATS; walk_repeat++)); do
+    repeated_walk_paths+=("$WALK_FIXTURE")
+done
 profile_started=$(date +%s%N)
 {
     printf '# grip/gg gprofng CPU profile\n\n'
@@ -89,7 +95,11 @@ profile_started=$(date +%s%N)
     printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
         "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     if [[ " $valid_modes " == *' pcre2 '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
-    if [[ " $valid_modes " == *' traversal '* ]]; then printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"; fi
+    if [[ " $valid_modes " == *' traversal '* ]]; then
+        printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"
+        printf 'Traversal inputs: 1 root path x %s repeats = %s root arguments\n' \
+            "$PROFILE_TRAVERSAL_REPEATS" "$PROFILE_TRAVERSAL_REPEATS"
+    fi
     printf '\nInstrumented sampling is diagnostic only; these runs are not throughput measurements.\n'
 } > "$REPORT"
 
@@ -102,7 +112,7 @@ for mode in $valid_modes; do
         regex) set -- --threads 1 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
         context) set -- --threads 1 -n -C 1 -F needle "${repeated_search_paths[@]}" ;;
         pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
-        traversal) set -- --files "$WALK_FIXTURE" ;;
+        traversal) set -- --files "${repeated_walk_paths[@]}" ;;
     esac
     started=$(date +%s%N)
     if RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \

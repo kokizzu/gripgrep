@@ -54,6 +54,7 @@ FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
 GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed regex context pcre2 traversal' \
 GRIPGREP_PROFILE_INPUT_REPEATS=3 \
+GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
 GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
 GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
 bash "$ROOT/scripts/profile_search_gprofng.sh"
@@ -68,6 +69,12 @@ rg -q '^Search inputs: 1 unique files x 3 path repeats = 3 file arguments per no
 path_occurrences=$(rg -F -o -- '/corpus/file-01.txt' "$LOG" | wc -l)
 if [[ "$path_occurrences" -ne 12 ]]; then
     printf 'gprofng received %s repeated corpus paths, expected 12 across four search modes\n' "$path_occurrences" >&2
+    exit 1
+fi
+rg -q '^Traversal inputs: 1 root path x 3 repeats = 3 root arguments$' "$REPORT"
+walk_path_occurrences=$(rg -F -o -- '/walk-corpus' "$LOG" | wc -l)
+if [[ "$walk_path_occurrences" -ne 3 ]]; then
+    printf 'gprofng received %s traversal roots, expected 3 repeated roots\n' "$walk_path_occurrences" >&2
     exit 1
 fi
 rg -q '`nexdle` false-prefix token on 3 rows' "$REPORT"
