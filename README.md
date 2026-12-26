@@ -123,7 +123,8 @@ independently. Neither codec library is a `gg` runtime dependency.
   explicitly named file run on one thread. Modes that need other ordered or
   shared output fall back to one thread, including path sorting, quiet and
   heading output, file enumeration, hyperlinks, replacement, preprocessors,
-  compressed input, PCRE2, custom field separators, and line-buffered output.
+  compressed input, custom field separators, and line-buffered output. Supported
+  multi-file `-P` searches use one private PCRE2 matcher per worker.
   Explicit `--mmap` searches remain eligible for file workers, so multi-file
   results may arrive in worker completion order; use `--sort path` for stable
   path order, which falls back to one thread.
@@ -299,10 +300,10 @@ This is an early port with known compatibility gaps:
   and `--regex-size-limit=10K '[0-9]\\w+'` is a known expected difference:
   ripgrep rejects that pattern while Goose compiles it. The regression suite
   checks this difference explicitly.
-- The parallel implementation currently supports the default regex engine and
-  plain per-file output. Unsupported output or input modes fall back to the
-  sequential path as listed above; unlike ripgrep, this port does not yet
-  parallelize stdin, a single named file, PCRE2, or context output.
+- Parallel file search supports the default regex engine and supported PCRE2
+  multi-file searches. Unsupported output or input modes fall back to the
+  sequential path as listed above. Stdin and a single named file remain
+  sequential.
 - The pinned encoding labels and aliases are accepted for files and stdin.
   Differential coverage checks all supported aliases, malformed and truncated
   input, streamed boundaries, every single-byte mapping, all two-byte sequences

@@ -4915,6 +4915,7 @@ struct ParallelSearchConfig {
     PatternSet:                  bool,
     NoPatterns:                  bool,
     FixedStrings:                bool,
+    RegexEngine:                 i64,
     IgnoreCase:                  bool,
     NoUnicode:                   bool,
     WordRegexp:                  bool,
@@ -15252,7 +15253,11 @@ fn process_file_path(
 }
 
 fn parallel_search_supported(options: const SearchOptions&) -> bool {
-    return options.RegexEngine == REGEX_ENGINE_DEFAULT && options.Pcre2Handle == 0
+    let default_regex_supported = options.RegexEngine == REGEX_ENGINE_DEFAULT
+        && options.Pcre2Handle == 0;
+    let pcre2_supported = options.RegexEngine == REGEX_ENGINE_PCRE2
+        && options.Pcre2Handle != 0 && options.Pcre2GooseHandle == 0;
+    return (default_regex_supported || pcre2_supported)
         && !options.SortPaths && !options.Quiet && !options.Heading && !options.PerMatch
         && !options.Files && !options.HyperlinkActive && !options.ReplacementSet
         && options.Preprocessor.len == 0 && !options.SearchZip
@@ -15273,6 +15278,7 @@ fn copy_parallel_search_config(
     config.PatternSet = options.PatternSet;
     config.NoPatterns = options.NoPatterns;
     config.FixedStrings = options.FixedStrings;
+    config.RegexEngine = options.RegexEngine;
     config.IgnoreCase = options.IgnoreCase;
     config.NoUnicode = options.NoUnicode;
     config.WordRegexp = options.WordRegexp;
@@ -15345,6 +15351,7 @@ fn initialize_parallel_search_options(config: ParallelSearchConfig, options: Sea
     options.PatternSet = config.PatternSet;
     options.NoPatterns = config.NoPatterns;
     options.FixedStrings = config.FixedStrings;
+    options.RegexEngine = config.RegexEngine;
     options.IgnoreCase = config.IgnoreCase;
     options.NoUnicode = config.NoUnicode;
     options.WordRegexp = config.WordRegexp;
@@ -15448,6 +15455,10 @@ thread_fn parallel_search_worker(config: ParallelSearchConfig) {
     loop {
         let job = qget<ParallelJob>();
         if job.Stop {
+            if options.Pcre2Handle != 0 {
+                gripgrep_pcre2_close(options.Pcre2Handle);
+                options.Pcre2Handle = 0;
+            }
             parallel_send_result(ParallelResult { Finished: true, .. });
             break;
         }

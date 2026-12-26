@@ -11,7 +11,7 @@ help:
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make build-native   Build build/gg-native with host-specific GCC optimization flags'
-	@printf '%s\n' '  make benchmark-pcre2-goose-cli [BENCH_PCRE2_PATTERN=REGEX]  Compare PCRE2 throughput and output/status parity across tools'
+	@printf '%s\n' '  make benchmark-pcre2-goose-cli BENCH_CURRENT_THREADS=4 [BENCH_PCRE2_PATTERN=REGEX]  Compare PCRE2 throughput and output/status parity across tools'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17 BENCH_NEAR_PREFIX_TEXT=nexxxxxx  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINE_NUMBERS=0  Compare -C 1 throughput without line-number output'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINES=5  Compare multi-line context throughput'

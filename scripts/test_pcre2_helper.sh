@@ -142,6 +142,93 @@ printf 'foo\n' > "$TASK_TMP/expected"
 diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 [[ ! -s "$TASK_TMP/error" ]] || fail "Goose helper rejected a simple PCRE2 pattern"
 
+mkdir -p "$TASK_TMP/parallel-pcre2"
+for ((file_number = 1; file_number <= 64; file_number++)); do
+    printf -v filename 'file-%02d.txt' "$file_number"
+    printf 'foo bar\nfoo baz\nfoo bar\n' > "$TASK_TMP/parallel-pcre2/$filename"
+done
+if "$TASK_TMP/real/gg-pcre2" --threads 4 --debug --no-heading -n -P \
+    '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
+    > "$TASK_TMP/parallel-pcre2-actual" 2> "$TASK_TMP/parallel-pcre2-debug"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || {
+    cat "$TASK_TMP/parallel-pcre2-debug" >&2
+    fail "Goose helper parallel PCRE2 search returned status $status"
+}
+rg --threads 1 --no-heading -n -P -- '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
+    > "$TASK_TMP/parallel-pcre2-rg"
+grep -r -H -n -P -- '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
+    > "$TASK_TMP/parallel-pcre2-grep"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-actual" > "$TASK_TMP/parallel-pcre2-actual.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-rg" > "$TASK_TMP/parallel-pcre2-rg.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-grep" > "$TASK_TMP/parallel-pcre2-grep.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-rg.sorted" "$TASK_TMP/parallel-pcre2-actual.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-grep.sorted" "$TASK_TMP/parallel-pcre2-actual.sorted"
+rg -Fq 'using 4 thread(s)' "$TASK_TMP/parallel-pcre2-debug" \
+    || fail "Goose helper did not parallelize explicit PCRE2 search"
+[[ $(wc -l < "$TASK_TMP/parallel-pcre2-actual") -eq 128 ]] \
+    || fail "Goose helper parallel PCRE2 search returned an unexpected match count"
+if "$TASK_TMP/real/gg-pcre2-unversioned" --threads 4 --debug --no-heading -n -P \
+    '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
+    > "$TASK_TMP/parallel-pcre2-unversioned-actual" \
+    2> "$TASK_TMP/parallel-pcre2-unversioned-debug"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || {
+    cat "$TASK_TMP/parallel-pcre2-unversioned-debug" >&2
+    fail "unversioned Goose helper parallel PCRE2 search returned status $status"
+}
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-unversioned-actual" \
+    > "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-rg.sorted" \
+    "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
+rg -Fq 'using 4 thread(s)' "$TASK_TMP/parallel-pcre2-unversioned-debug" \
+    || fail "unversioned Goose helper did not parallelize explicit PCRE2 search"
+
+mkdir -p "$TASK_TMP/parallel-pcre2-auto"
+for ((file_number = 1; file_number <= 1024; file_number++)); do
+    printf -v filename 'file-%04d.txt' "$file_number"
+    printf 'foo bar\nfoo baz\nfoo bar\n' > "$TASK_TMP/parallel-pcre2-auto/$filename"
+done
+if env -u RIPGREP_THREADS "$TASK_TMP/real/gg-pcre2" --debug --no-heading -n -P \
+    '(?<=foo )bar' "$TASK_TMP/parallel-pcre2-auto" \
+    > "$TASK_TMP/parallel-pcre2-auto-actual" \
+    2> "$TASK_TMP/parallel-pcre2-auto-debug"; then
+    status=0
+else
+    status=$?
+fi
+[[ "$status" -eq 0 ]] || {
+    cat "$TASK_TMP/parallel-pcre2-auto-debug" >&2
+    fail "Goose helper automatic PCRE2 search returned status $status"
+}
+rg --threads 1 --no-heading -n -P -- '(?<=foo )bar' "$TASK_TMP/parallel-pcre2-auto" \
+    > "$TASK_TMP/parallel-pcre2-auto-rg"
+grep -r -H -n -P -- '(?<=foo )bar' "$TASK_TMP/parallel-pcre2-auto" \
+    > "$TASK_TMP/parallel-pcre2-auto-grep"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-actual" \
+    > "$TASK_TMP/parallel-pcre2-auto-actual.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-rg" \
+    > "$TASK_TMP/parallel-pcre2-auto-rg.sorted"
+LC_ALL=C sort "$TASK_TMP/parallel-pcre2-auto-grep" \
+    > "$TASK_TMP/parallel-pcre2-auto-grep.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-auto-rg.sorted" \
+    "$TASK_TMP/parallel-pcre2-auto-actual.sorted"
+diff -u "$TASK_TMP/parallel-pcre2-auto-grep.sorted" \
+    "$TASK_TMP/parallel-pcre2-auto-actual.sorted"
+EXPECTED_PCRE2_DEFAULT_WORKERS=$(getconf _NPROCESSORS_ONLN)
+if (( EXPECTED_PCRE2_DEFAULT_WORKERS > 4 )); then EXPECTED_PCRE2_DEFAULT_WORKERS=4; fi
+rg -Fq "using $EXPECTED_PCRE2_DEFAULT_WORKERS thread(s)" \
+    "$TASK_TMP/parallel-pcre2-auto-debug" \
+    || fail "Goose helper automatic PCRE2 search did not choose the expected worker count"
+[[ $(wc -l < "$TASK_TMP/parallel-pcre2-auto-actual") -eq 2048 ]] \
+    || fail "Goose helper automatic PCRE2 search returned an unexpected match count"
+
 if "$TASK_TMP/real/gg" -P --only-matching '(?<=foo )bar' "$TASK_TMP/input with spaces.txt" \
     > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
     status=0

@@ -5377,3 +5377,52 @@ Full baseline and candidate reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-candidate-2048-1line-ef0a2ef-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-sparse-ef0a2ef-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-dense-ef0a2ef-20261226.md`
+
+## Parallel PCRE2 multi-file search (2026-12-26)
+
+The native PCRE2 path previously forced `parallel_search_supported` to false,
+even when the caller requested multiple workers. The worker configuration now
+preserves the regex engine and each PCRE2 worker compiles its own matcher and
+match-data object. Workers release their matcher when they stop; no mutable
+PCRE2 match data is shared between threads.
+
+The test-first lookbehind regression searched 64 files with `-P
+(?<=foo )bar --threads 4`, compared sorted output with ripgrep and GNU grep,
+checked all 128 expected matches, and asserted four workers. On the unchanged
+source, output was correct but debug output showed one worker, so the regression
+failed at the worker-count assertion. After the implementation, the case passed
+with both PCRE2 soname variants. The existing default-engine parallel search
+suite also passed, including the 1,024-file automatic threshold case. A
+separate 1,024-file PCRE2 default-count regression selected the four-worker cap
+and matched ripgrep and GNU grep output.
+
+The full PCRE2 comparison used baseline source `310a6a5` and that source plus
+the working-tree candidate. It searched 24 files × 25,000 rows (about 12 MB)
+with `needle|target-[0-9]{2}`. Seven alternating warm-cache samples were
+collected for no-match, sparse, 50%-dense, false-prefix, and repeated-suffix
+corpora. Sorted output and exit status matched the baseline, candidate,
+ripgrep 16.0.0, and GNU grep 3.11 in all five scenarios. The baseline received
+`RIPGREP_THREADS=4` but still used one worker because PCRE2 parallelism was not
+supported; the candidate used four workers, confirmed by the CLI regression.
+
+| Scenario | Sequential baseline (ms) | Four-worker candidate (ms) | Change | ripgrep (ms) | GNU grep (ms) | Candidate / ripgrep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| No match | 73.020 | 34.977 | -52.1% | 30.121 | 36.263 | 1.16× |
+| Sparse | 79.035 | 33.987 | -57.0% | 28.819 | 5.356 | 1.18× |
+| Dense, 50% matches | 152.211 | 58.592 | -61.5% | 54.052 | 4.812 | 1.08× |
+| False prefix | 73.158 | 33.107 | -54.7% | 29.758 | 35.769 | 1.11× |
+| Repeated suffix | 64.878 | 31.169 | -52.0% | 28.759 | 30.528 | 1.08× |
+
+The four-worker candidate was 2.1–2.6× faster than the baseline across these
+PCRE2 workloads and came within 8–18% of ripgrep. GNU grep remained much faster
+on sparse and dense input. The benchmark target takes
+`BENCH_CURRENT_THREADS=4` to measure this path; the default remains one worker
+unless the existing automatic selector activates parallel search.
+
+`make format-check`, `make test-pcre2-helper`, `make test-parallel-search`,
+and the 32-bit parallel fallback regression passed. The PCRE2 helper target
+also passed its 97-case API probe. The full benchmark waited 0.00s for the
+exclusive slot and ran in 115.25s, including a 103.951s baseline build. Exact
+benchmark scratch was removed. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-parallel-12mb-310a6a5-candidate-20261226.md`
