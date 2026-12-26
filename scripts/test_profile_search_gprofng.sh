@@ -31,7 +31,7 @@ if [[ "${1:-}" == 'collect' && "${2:-}" == 'app' ]]; then
     [[ -n "$experiment" ]]
     mkdir -p "$experiment"
     printf '%s\n' 'fixture experiment' > "$experiment/experiment.info"
-    exit 0
+    exit "${FAKE_GPROFNG_COLLECT_STATUS:-0}"
 fi
 if [[ "${1:-}" == 'display' && "${2:-}" == 'text' ]]; then
     printf '%s\n' 'Functions sorted by metric: Exclusive Total CPU Time'
@@ -82,6 +82,16 @@ if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
     printf '%s\n' 'gprofng profile scratch was not removed' >&2
     exit 1
 fi
+
+if ! FAKE_GPROFNG_COLLECT_STATUS=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+    GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/no-match.md" GRIPGREP_PROFILE_MODES=fixed \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    bash "$ROOT/scripts/profile_search_gprofng.sh"; then
+    printf '%s\n' 'gprofng collection rejected the expected no-match exit status' >&2
+    exit 1
+fi
+rg -q '^## fixed gg -j1 high-collision$' "$TASK_TMP/no-match.md"
 
 if FAKE_GPROFNG_EMPTY_PROFILE=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \

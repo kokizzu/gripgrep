@@ -97,10 +97,15 @@ for mode in $valid_modes; do
         traversal) set -- --files "$WALK_FIXTURE" ;;
     esac
     started=$(date +%s%N)
-    if ! RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \
+    if RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \
         "$PROFILE_BINARY" "$@" > "$collect_log" 2>&1; then
+        collect_status=0
+    else
+        collect_status=$?
+    fi
+    if [[ "$collect_status" -gt 1 || ! -d "$experiment" ]]; then
         cat "$collect_log" >&2
-        printf 'gprofng collection failed for mode %s\n' "$mode" >&2
+        printf 'gprofng collection failed for mode %s (exit %s)\n' "$mode" "$collect_status" >&2
         exit 1
     fi
     if ! "$GPROFNG_BIN" display text -functions "$experiment" > "$profile_output" 2> "$collect_log"; then
