@@ -5378,6 +5378,53 @@ Full baseline and candidate reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-sparse-ef0a2ef-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-dense-ef0a2ef-20261226.md`
 
+## Adaptive context worker selection (2026-12-26)
+
+Context searches were excluded from the file-count-aware automatic selector,
+so even a 24-file no-match context search used four workers. The test-first
+CLI regression failed on the unchanged source at that worker-count assertion;
+the low-fanout case now stays at one worker while 1,024-file sparse and dense
+context cases use four and preserve output and exit status against ripgrep.
+The focused `test-parallel-search` target passed in 326.78s, including builds
+of both PCRE2 helper variants; `test-benchmark-density` passed in 27.86s.
+`format-check` and `git diff --check` passed.
+
+Seven warm-cache samples compared the candidate on identical one-line corpora.
+The 24-file case had no matches, the 1,024-file case emitted `needle` every
+101 rows and `target-42` every 251 rows, and the 25,000-file dense control
+matched every other row. Each run verified output and exit status against
+ripgrep and GNU grep for fixed, regex, and context modes. Reported context
+line counts were 0, 19, and 24,999 respectively.
+
+| Corpus | Context workers, old default → candidate default | Candidate `-j1` (ms) | Candidate `-j4` (ms) | Candidate default (ms) | ripgrep (ms) | GNU grep (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 files, no match | 4 → 1 | 7.118 | 14.993 | 7.531 | 8.282 | 3.916 |
+| 1,024 files, sparse | 4 → 4 | 30.366 | 25.060 | 25.245 | 10.546 | 11.003 |
+| 25,000 files, 50% hits | 4 → 4 | 508.572 | 220.898 | 213.733 | 73.365 | 178.662 |
+
+On 24 files, the default context median fell from 15.873 ms on the old
+four-worker path to 7.531 ms on the candidate one-worker path (2.11× faster).
+The candidate default was 5.8% slower than its same-run explicit `-j1`
+control, and their sample ranges overlap. At 1,024 and 25,000 files, the
+candidate still selected four workers; separate baseline and candidate ranges
+overlap, so the median shifts at those sizes do not establish a gain or a
+regression. Fixed and regex selector behavior was unchanged. The measured
+high-fanout context path remains slower than ripgrep.
+
+The initial 25,000-file control stopped before timing after 71.87s because the
+benchmark passed all fixture paths to one `awk` invocation and hit the
+argument-size limit. `scripts/benchmark.sh` now batches fixture paths through
+`find -exec`; the identical retry passed after a 106.97s shared-slot wait and
+ran for 106.35s. This is a benchmark-harness correction, not a search-path
+change.
+
+Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-adaptive-24x1-nomatch-470bdeb-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-adaptive-1024x1-sparse-470bdeb-20261226.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-context-adaptive-25000x1-dense-470bdeb-20261226.md`
+- Baselines: `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-24-1line-d3c637e-20261226.md`, `/home/kyz/.local/state/codex/benchmarks/gripgrep-filecount-1024-1line-d3c637e-20261226.md`, and `/home/kyz/.local/state/codex/benchmarks/gripgrep-high-fanout-candidate-25k-files-1line-dense-ef0a2ef-20261226.md`.
+
 ## Parallel PCRE2 multi-file search (2026-12-26)
 
 The native PCRE2 path previously forced `parallel_search_supported` to false,

@@ -79,11 +79,17 @@ run_case() {
         rg -n 'Context mode used' "$report" >&2 || true
         return 1
     fi
+    if ! rg -F -q "Context (-C $context_lines): grip/gg default (uses -j" "$report"; then
+        printf 'benchmark %s omitted the automatic context timing row:\n' "$label" >&2
+        rg -n 'Context.*grip/gg' "$report" >&2 || true
+        return 1
+    fi
     local expected_context_threads="$context_threads"
     if [[ "$line_buffered" == 1 ]]; then expected_context_threads=1; fi
-    if ! rg -F -q "multi-file search used $expected_context_threads threads." "$report"; then
+    if ! rg -F -q "debug output confirmed $expected_context_threads" "$report" \
+        || ! rg -F -q 'threads for the explicit request' "$report"; then
         printf 'benchmark %s did not report %s context workers:\n' "$label" "$expected_context_threads" >&2
-        rg -n 'multi-file search used' "$report" >&2 || true
+        rg -n 'debug output confirmed|explicit request' "$report" >&2 || true
         return 1
     fi
     if (( near_prefix_every > 0 )); then

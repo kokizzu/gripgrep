@@ -72,12 +72,22 @@ for ((index = 1; index <= 24; index++)); do
     }' > "$TASK_TMP/sparse-auto-fixture/file-$index.txt"
 done
 mkdir -p "$TASK_TMP/high-fanout-auto-fixture"
+mkdir -p "$TASK_TMP/high-fanout-dense-context-fixture"
+mkdir -p "$TASK_TMP/small-file-context-fixture"
+for ((index = 1; index <= 24; index++)); do
+    printf 'miss small-context-%04d\n' "$index" \
+        > "$TASK_TMP/small-file-context-fixture/file-$index.txt"
+done
 for ((index = 1; index <= 1024; index++)); do
     value=miss
     if (( index % 101 == 0 || index % 251 == 0 )); then value=hit; fi
     printf -v filename 'file-%04d.txt' "$index"
     printf '%s high-fanout-%04d\n' "$value" "$index" \
         > "$TASK_TMP/high-fanout-auto-fixture/$filename"
+    value=miss
+    if (( index % 2 == 0 )); then value=hit; fi
+    printf '%s high-fanout-dense-%04d\n' "$value" "$index" \
+        > "$TASK_TMP/high-fanout-dense-context-fixture/$filename"
 done
 
 (
@@ -231,6 +241,68 @@ if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" \
     printf 'many-small-file search did not choose the expected worker count %s; got:\n' \
         "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
     tail -n 5 "$TASK_TMP/high-fanout-auto-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/small-file-context-fixture"
+    if env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n -C 1 absent . \
+        > "$TASK_TMP/small-file-context-actual" \
+        2> "$TASK_TMP/small-file-context-debug"; then
+        actual_status=0
+    else
+        actual_status=$?
+    fi
+    if rg --no-heading -n -C 1 absent . > "$TASK_TMP/small-file-context-expected"; then
+        expected_status=0
+    else
+        expected_status=$?
+    fi
+    [[ "$actual_status" -eq "$expected_status" ]] || {
+        printf 'small-file context exit status differed: gg=%s rg=%s\n' \
+            "$actual_status" "$expected_status" >&2
+        exit 1
+    }
+    diff -u "$TASK_TMP/small-file-context-expected" "$TASK_TMP/small-file-context-actual"
+)
+if ! rg -Fq 'using 1 thread(s)' "$TASK_TMP/small-file-context-debug"; then
+    printf 'small-file context search should stay sequential; worker log:\n' >&2
+    rg -F 'using ' "$TASK_TMP/small-file-context-debug" >&2 || true
+    exit 1
+fi
+(
+    cd "$TASK_TMP/high-fanout-auto-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n -C 1 hit . \
+        > "$TASK_TMP/high-fanout-context-actual" 2> "$TASK_TMP/high-fanout-context-debug"
+    rg --no-heading -n -C 1 hit . > "$TASK_TMP/high-fanout-context-expected"
+)
+LC_ALL=C sort "$TASK_TMP/high-fanout-context-expected" > "$TASK_TMP/high-fanout-context-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/high-fanout-context-actual" > "$TASK_TMP/high-fanout-context-actual.sorted"
+diff -u "$TASK_TMP/high-fanout-context-expected.sorted" "$TASK_TMP/high-fanout-context-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" \
+    "$TASK_TMP/high-fanout-context-debug"; then
+    printf 'high-fanout context search did not choose the expected worker count %s; got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    tail -n 5 "$TASK_TMP/high-fanout-context-debug" >&2
+    exit 1
+fi
+(
+    cd "$TASK_TMP/high-fanout-dense-context-fixture"
+    env -u RIPGREP_THREADS "$BIN" --debug --no-heading -n -C 1 hit . \
+        > "$TASK_TMP/high-fanout-dense-context-actual" \
+        2> "$TASK_TMP/high-fanout-dense-context-debug"
+    rg --no-heading -n -C 1 hit . > "$TASK_TMP/high-fanout-dense-context-expected"
+)
+LC_ALL=C sort "$TASK_TMP/high-fanout-dense-context-expected" \
+    > "$TASK_TMP/high-fanout-dense-context-expected.sorted"
+LC_ALL=C sort "$TASK_TMP/high-fanout-dense-context-actual" \
+    > "$TASK_TMP/high-fanout-dense-context-actual.sorted"
+diff -u "$TASK_TMP/high-fanout-dense-context-expected.sorted" \
+    "$TASK_TMP/high-fanout-dense-context-actual.sorted"
+if ! rg -Fq "using $EXPECTED_LARGE_DEFAULT_WORKER_COUNT thread(s)" \
+    "$TASK_TMP/high-fanout-dense-context-debug"; then
+    printf 'dense high-fanout context search did not choose the expected worker count %s; got:\n' \
+        "$EXPECTED_LARGE_DEFAULT_WORKER_COUNT" >&2
+    tail -n 5 "$TASK_TMP/high-fanout-dense-context-debug" >&2
     exit 1
 fi
 (

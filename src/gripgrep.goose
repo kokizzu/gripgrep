@@ -19582,7 +19582,7 @@ fn main() {
     var parallel_requested = options.ThreadCount > 1 && parallel_search_supported(options)
         && copy_parallel_search_config(options, parallel_config);
     if !parallel_requested { options.ThreadCount = 1; }
-    let adapt_small_file_threads = automatic_thread_count && !context_enabled(options)
+    let adapt_small_file_threads = automatic_thread_count
         && !options.MaxFilesizeSet && parallel_requested;
     var auto_parallel_estimate_supported = paths.len == 1;
     var auto_parallel_enabled = !adapt_small_file_threads;

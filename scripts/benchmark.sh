@@ -200,7 +200,10 @@ for ((file_number = 1; file_number <= FILES; file_number++)); do
         }
     }' > "$FIXTURE/$filename"
 done
-FALSE_PREFIX_ROWS=$(awk -v near_prefix_text="$NEAR_PREFIX_TEXT" 'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' "$FIXTURE"/file-*.txt)
+FALSE_PREFIX_ROWS=$(find "$FIXTURE" -type f \
+    -exec awk -v near_prefix_text="$NEAR_PREFIX_TEXT" \
+        'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' {} + \
+    | awk '{ total += $1 } END { print total + 0 }')
 
 run_search_discard 'default thread discovery' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug -F "$PATTERN" "$FIXTURE" \
     2> "$TASK_TMP/default-threads.debug"
@@ -302,6 +305,17 @@ if [[ "$EXPECTED_CONTEXT_THREADS" != auto && "$CONTEXT_THREADS" != "$EXPECTED_CO
     cat "$TASK_TMP/context-threads.debug" >&2
     exit 1
 fi
+run_search_to_file 'context gg default' "$TASK_TMP/gg.context_default.out" \
+    env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" \
+    2> "$TASK_TMP/context-default-threads.debug"
+gg_context_default_status=$SEARCH_STATUS
+DEFAULT_CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' \
+    "$TASK_TMP/context-default-threads.debug" | head -n 1)
+[[ "$DEFAULT_CONTEXT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
+    printf 'could not determine automatic context worker count from:\n' >&2
+    cat "$TASK_TMP/context-default-threads.debug" >&2
+    exit 1
+}
 run_search_to_file 'context ripgrep' "$TASK_TMP/rg.context.out" \
     "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE"
 rg_context_status=$SEARCH_STATUS
@@ -310,18 +324,21 @@ run_search_to_file 'context grep' "$TASK_TMP/grep.context.out" \
 grep_context_status=$SEARCH_STATUS
 normalize_color_output "$TASK_TMP/gg.context_single.out"
 normalize_color_output "$TASK_TMP/gg.context.out"
+normalize_color_output "$TASK_TMP/gg.context_default.out"
 normalize_color_output "$TASK_TMP/rg.context.out"
 normalize_color_output "$TASK_TMP/grep.context.out"
 LC_ALL=C sort "$TASK_TMP/gg.context_single.out" > "$TASK_TMP/gg.context_single.sorted"
 LC_ALL=C sort "$TASK_TMP/gg.context.out" > "$TASK_TMP/gg.context.sorted"
+LC_ALL=C sort "$TASK_TMP/gg.context_default.out" > "$TASK_TMP/gg.context_default.sorted"
 LC_ALL=C sort "$TASK_TMP/rg.context.out" > "$TASK_TMP/rg.context.sorted"
 LC_ALL=C sort "$TASK_TMP/grep.context.out" > "$TASK_TMP/grep.context.sorted"
 assert_same_output "$TASK_TMP/rg.context.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/grep.context.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/gg.context_single.sorted" "$TASK_TMP/gg.context.sorted"
+assert_same_output "$TASK_TMP/gg.context_default.sorted" "$TASK_TMP/gg.context.sorted"
 context_output_lines=$(wc -l < "$TASK_TMP/gg.context.out")
 assert_search_statuses context "$expected_fixed_status" "$gg_context_single_status" \
-    "$gg_context_parallel_status" "$rg_context_status" "$grep_context_status"
+    "$gg_context_parallel_status" "$gg_context_default_status" "$rg_context_status" "$grep_context_status"
 
 if [[ "$COUNT_ONLY" == 1 ]]; then
     run_search_to_file 'count-only fixed gg single-thread' "$TASK_TMP/gg.count_single.out" \
@@ -432,6 +449,7 @@ measure_context() {
     case "$1" in
         gg_single) measure gg_context_single "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
         gg_parallel) measure gg_context_parallel "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
+        gg_default) measure gg_context_default env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
         rg) measure rg_context "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE" ;;
         grep) measure grep_context "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE" ;;
     esac
@@ -470,11 +488,12 @@ run_search_discard 'regex ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -- "$R
 run_search_discard 'regex grep warmup' "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
 run_search_discard 'context gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'context gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
+run_search_discard 'context gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
 run_search_discard 'context ripgrep warmup' "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE"
 run_search_discard 'context grep warmup' "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
-context_order=(gg_single gg_parallel rg grep)
+context_order=(gg_single gg_parallel gg_default rg grep)
 if [[ "$COUNT_ONLY" == 1 ]]; then
     run_search_discard 'count-only fixed gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 -c -H -F "$PATTERN" "$FIXTURE"
     run_search_discard 'count-only fixed gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" -c -H -F "$PATTERN" "$FIXTURE"
@@ -523,6 +542,7 @@ rg_regex_median=$(median_ns rg_regex)
 grep_regex_median=$(median_ns grep_regex)
 gg_context_single_median=$(median_ns gg_context_single)
 gg_context_parallel_median=$(median_ns gg_context_parallel)
+gg_context_default_median=$(median_ns gg_context_default)
 rg_context_median=$(median_ns rg_context)
 grep_context_median=$(median_ns grep_context)
 gg_single_min=$(min_ns gg_single); gg_single_max=$(max_ns gg_single)
@@ -537,6 +557,7 @@ rg_regex_min=$(min_ns rg_regex); rg_regex_max=$(max_ns rg_regex)
 grep_regex_min=$(min_ns grep_regex); grep_regex_max=$(max_ns grep_regex)
 gg_context_single_min=$(min_ns gg_context_single); gg_context_single_max=$(max_ns gg_context_single)
 gg_context_parallel_min=$(min_ns gg_context_parallel); gg_context_parallel_max=$(max_ns gg_context_parallel)
+gg_context_default_min=$(min_ns gg_context_default); gg_context_default_max=$(max_ns gg_context_default)
 rg_context_min=$(min_ns rg_context); rg_context_max=$(max_ns rg_context)
 grep_context_min=$(min_ns grep_context); grep_context_max=$(max_ns grep_context)
 gg_single_ms=$(format_ms "$gg_single_median"); gg_parallel_ms=$(format_ms "$gg_parallel_median"); gg_default_ms=$(format_ms "$gg_default_median")
@@ -544,6 +565,7 @@ rg_ms=$(format_ms "$rg_median"); grep_ms=$(format_ms "$grep_median")
 gg_single_regex_ms=$(format_ms "$gg_single_regex_median"); gg_parallel_regex_ms=$(format_ms "$gg_parallel_regex_median"); gg_default_regex_ms=$(format_ms "$gg_default_regex_median")
 rg_regex_ms=$(format_ms "$rg_regex_median"); grep_regex_ms=$(format_ms "$grep_regex_median")
 gg_context_single_ms=$(format_ms "$gg_context_single_median"); gg_context_parallel_ms=$(format_ms "$gg_context_parallel_median")
+gg_context_default_ms=$(format_ms "$gg_context_default_median")
 rg_context_ms=$(format_ms "$rg_context_median"); grep_context_ms=$(format_ms "$grep_context_median")
 gg_single_range="$(format_ms "$gg_single_min")–$(format_ms "$gg_single_max")"
 gg_parallel_range="$(format_ms "$gg_parallel_min")–$(format_ms "$gg_parallel_max")"
@@ -557,6 +579,7 @@ rg_regex_range="$(format_ms "$rg_regex_min")–$(format_ms "$rg_regex_max")"
 grep_regex_range="$(format_ms "$grep_regex_min")–$(format_ms "$grep_regex_max")"
 gg_context_single_range="$(format_ms "$gg_context_single_min")–$(format_ms "$gg_context_single_max")"
 gg_context_parallel_range="$(format_ms "$gg_context_parallel_min")–$(format_ms "$gg_context_parallel_max")"
+gg_context_default_range="$(format_ms "$gg_context_default_min")–$(format_ms "$gg_context_default_max")"
 rg_context_range="$(format_ms "$rg_context_min")–$(format_ms "$rg_context_max")"
 grep_context_range="$(format_ms "$grep_context_min")–$(format_ms "$grep_context_max")"
 gg_single_mibs=$(format_mibs "$fixture_bytes" "$gg_single_median")
@@ -571,6 +594,7 @@ rg_regex_mibs=$(format_mibs "$fixture_bytes" "$rg_regex_median")
 grep_regex_mibs=$(format_mibs "$fixture_bytes" "$grep_regex_median")
 gg_context_single_mibs=$(format_mibs "$fixture_bytes" "$gg_context_single_median")
 gg_context_parallel_mibs=$(format_mibs "$fixture_bytes" "$gg_context_parallel_median")
+gg_context_default_mibs=$(format_mibs "$fixture_bytes" "$gg_context_default_median")
 rg_context_mibs=$(format_mibs "$fixture_bytes" "$rg_context_median")
 grep_context_mibs=$(format_mibs "$fixture_bytes" "$grep_context_median")
 if [[ "$COUNT_ONLY" == 1 ]]; then
@@ -625,6 +649,8 @@ gg_regex_speedup=$(ratio "$gg_single_regex_median" "$gg_parallel_regex_median")
 gg_regex_default_vs_parallel=$(ratio "$gg_default_regex_median" "$gg_parallel_regex_median")
 gg_regex_vs_rg=$(ratio "$gg_parallel_regex_median" "$rg_regex_median")
 gg_regex_vs_grep=$(ratio "$gg_parallel_regex_median" "$grep_regex_median")
+gg_context_default_vs_single=$(ratio "$gg_context_default_median" "$gg_context_single_median")
+gg_context_default_vs_parallel=$(ratio "$gg_context_default_median" "$gg_context_parallel_median")
 gg_context_vs_rg=$(ratio "$gg_context_parallel_median" "$rg_context_median")
 gg_context_vs_grep=$(ratio "$gg_context_parallel_median" "$grep_context_median")
 stamp=$(date '+%Y-%m-%d %H:%M %Z')
@@ -679,9 +705,9 @@ Binary handling mode: $binary_handling_description.
 Line-buffered mode: $([[ "$LINE_BUFFERED" == 1 ]] && printf enabled || printf disabled).
 Color mode: $COLOR_MODE. $(if [[ "$COLOR_MODE" == always ]]; then printf 'ANSI CSI sequences were removed before cross-tool output comparisons; timed runs retained colored output.'; else printf 'Colored output was disabled.'; fi)
 Goose was measured with \`-j1\`, \`-j$THREADS\`, and its default thread count
-($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode
-requested both Goose thread counts, and debug output confirmed that its
-multi-file search used $CONTEXT_THREADS threads.
+($DEFAULT_THREADS); $RIPGREP_THREAD_DESCRIPTION. Context mode requested both
+explicit Goose thread counts and its default; debug output confirmed $CONTEXT_THREADS
+threads for the explicit request and $DEFAULT_CONTEXT_THREADS for automatic context.
 The corpus has $FILES files, each with $ROWS_PER_FILE lines
 ($((FILES * ROWS_PER_FILE)) lines total), and $fixture_bytes bytes on disk.
 Fixed search matched $match_lines lines; regex search matched $regex_match_lines
@@ -708,6 +734,7 @@ suite.
 | Regex: GNU grep | $grep_regex_ms | $grep_regex_range | $grep_regex_mibs |
 | Context (-C $CONTEXT_LINES): grip/gg -j1 | $gg_context_single_ms | $gg_context_single_range | $gg_context_single_mibs |
 | Context (-C $CONTEXT_LINES): grip/gg -j$THREADS (uses -j$CONTEXT_THREADS) | $gg_context_parallel_ms | $gg_context_parallel_range | $gg_context_parallel_mibs |
+| Context (-C $CONTEXT_LINES): grip/gg default (uses -j$DEFAULT_CONTEXT_THREADS) | $gg_context_default_ms | $gg_context_default_range | $gg_context_default_mibs |
 | Context (-C $CONTEXT_LINES): rg | $rg_context_ms | $rg_context_range | $rg_context_mibs |
 | Context (-C $CONTEXT_LINES): GNU grep | $grep_context_ms | $grep_context_range | $grep_context_mibs |
 
@@ -722,7 +749,10 @@ $gg_regex_default_vs_parallel for regex search, so the automatic count
 did not select the fastest setting on this ${FILES}-file workload.
 These figures show the measured scaling on this workload and host; they do not
 predict speedup for other file sizes, storage, or CPU counts. In context mode,
-the \`-j$THREADS\` request used $CONTEXT_THREADS thread(s) and took $gg_context_vs_rg
+the automatic count used $DEFAULT_CONTEXT_THREADS thread(s); its median was
+$gg_context_default_vs_single times the explicit \`-j1\` median and
+$gg_context_default_vs_parallel times the explicit \`-j$THREADS\` median.
+The explicit \`-j$THREADS\` request used $CONTEXT_THREADS thread(s) and took $gg_context_vs_rg
 the rg median and $gg_context_vs_grep the GNU grep median.
 
 Raw samples in nanoseconds (run order):
@@ -745,6 +775,7 @@ Raw \`-C $CONTEXT_LINES\` context samples in nanoseconds (run order):
 
 - grip/gg -j1: $(samples "$TASK_TMP/gg_context_single.times")
 - grip/gg -j$THREADS (uses -j$CONTEXT_THREADS): $(samples "$TASK_TMP/gg_context_parallel.times")
+- grip/gg default (uses -j$DEFAULT_CONTEXT_THREADS): $(samples "$TASK_TMP/gg_context_default.times")
 - rg: $(samples "$TASK_TMP/rg_context.times")
 - grep: $(samples "$TASK_TMP/grep_context.times")
 
@@ -815,8 +846,9 @@ printf 'Fixed medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, g
     "$gg_single_ms" "$THREADS" "$gg_parallel_ms" "$gg_default_ms" "$rg_ms" "$grep_ms"
 printf 'Regex medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
     "$gg_single_regex_ms" "$THREADS" "$gg_parallel_regex_ms" "$gg_default_regex_ms" "$rg_regex_ms" "$grep_regex_ms"
-printf 'Context medians: grip/gg -j1 %s ms, -j%s %s ms, rg %s ms, grep %s ms\n' \
-    "$gg_context_single_ms" "$THREADS" "$gg_context_parallel_ms" "$rg_context_ms" "$grep_context_ms"
+printf 'Context medians: grip/gg -j1 %s ms, -j%s %s ms, default -j%s %s ms, rg %s ms, grep %s ms\n' \
+    "$gg_context_single_ms" "$THREADS" "$gg_context_parallel_ms" \
+    "$DEFAULT_CONTEXT_THREADS" "$gg_context_default_ms" "$rg_context_ms" "$grep_context_ms"
 if [[ "$COUNT_ONLY" == 1 ]]; then
     printf 'Count-only fixed medians: grip/gg -j1 %s ms, -j%s %s ms, default %s ms, rg %s ms, grep %s ms\n' \
         "$gg_count_single_ms" "$THREADS" "$gg_count_parallel_ms" "$gg_count_default_ms" "$rg_count_ms" "$grep_count_ms"
