@@ -34,7 +34,16 @@ if [[ "${1:-}" == 'collect' && "${2:-}" == 'app' ]]; then
     exit 0
 fi
 if [[ "${1:-}" == 'display' && "${2:-}" == 'text' ]]; then
-    printf '%s\n' 'Fake sampled function table: gripgrep_scan_pair_and_nul_all_avx2'
+    printf '%s\n' 'Functions sorted by metric: Exclusive Total CPU Time'
+    printf '%s\n' 'Excl. Total   Incl. Total    Name'
+    printf '%s\n' 'CPU           CPU'
+    printf '%s\n' 'sec.      %   sec.      %'
+    if [[ "${FAKE_GPROFNG_EMPTY_PROFILE:-0}" == '1' ]]; then
+        printf '%s\n' '0.      0.    0.      0.     <Total>'
+    else
+        printf '%s\n' '0.001 100.00  0.001 100.00   <Total>'
+        printf '%s\n' '0.001 100.00  0.001 100.00   gs_scan_pair'
+    fi
     exit 0
 fi
 exit 2
@@ -43,19 +52,55 @@ chmod 700 "$FAKE_GPROFNG"
 
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
-GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES=fixed \
+GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed regex context pcre2 traversal' \
 GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
-GRIPGREP_PROFILE_REPETITIONS=1 GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
+GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
 bash "$ROOT/scripts/profile_search_gprofng.sh"
 
 rg -q '^Source: ' "$REPORT"
 rg -q '^## fixed gg -j1 high-collision$' "$REPORT"
+rg -q '^## regex gg -j1 high-collision$' "$REPORT"
+rg -q '^## context gg -j1 high-collision$' "$REPORT"
+rg -q '^## pcre2 gg -j1 high-collision$' "$REPORT"
+rg -q '^## traversal gg -j1 high-collision$' "$REPORT"
 rg -q '`nexdle` false-prefix token on 3 rows' "$REPORT"
-rg -q 'Fake sampled function table: gripgrep_scan_pair_and_nul_all_avx2' "$REPORT"
-rg -q '^collect app -p 1 -F =gg -o ' "$LOG"
+rg -q '0\.001 100\.00  0\.001 100\.00   gs_scan_pair' "$REPORT"
+if ! rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F needle ' "$LOG"; then
+    printf '%s\n' 'gprofng did not launch the fixed workload binary directly' >&2
+    exit 1
+fi
+rg -q 'collect app -p 1 -o .* /bin/true --threads 1 needle\|target-\[0-9\]\{2\} ' "$LOG"
+rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -n -C 1 -F needle ' "$LOG"
+rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -P needle\|target-\[0-9\]\{2\} ' "$LOG"
+rg -q 'collect app -p 1 -o .* /bin/true --files ' "$LOG"
+if rg -q '/usr/bin/bash|--worker| -F =gg ' "$LOG"; then
+    printf '%s\n' 'gprofng should profile gg directly without a worker shell or process-name filter' >&2
+    exit 1
+fi
 rg -q '^display text -functions ' "$LOG"
 if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
     printf '%s\n' 'gprofng profile scratch was not removed' >&2
+    exit 1
+fi
+
+if FAKE_GPROFNG_EMPTY_PROFILE=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+    GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/empty.md" GRIPGREP_PROFILE_MODES=fixed \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    bash "$ROOT/scripts/profile_search_gprofng.sh" \
+    > "$TASK_TMP/empty.stdout" 2> "$TASK_TMP/empty.stderr"; then
+    printf '%s\n' 'zero-sample gprofng profile unexpectedly succeeded' >&2
+    exit 1
+else
+    status=$?
+fi
+if [[ "$status" -ne 1 ]]; then
+    printf 'zero-sample gprofng profile returned %s, expected 1\n' "$status" >&2
+    exit 1
+fi
+rg -q 'no CPU samples collected for mode fixed' "$TASK_TMP/empty.stderr"
+if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
+    printf '%s\n' 'failed gprofng profile scratch was not removed' >&2
     exit 1
 fi
 
@@ -63,7 +108,7 @@ if FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
     GRIPGREP_PROFILE_REPORT="$TASK_TMP/invalid.md" GRIPGREP_PROFILE_MODES=unknown \
     GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
-    GRIPGREP_PROFILE_REPETITIONS=1 bash "$ROOT/scripts/profile_search_gprofng.sh"; then
+    bash "$ROOT/scripts/profile_search_gprofng.sh"; then
     printf '%s\n' 'invalid gprofng profile mode unexpectedly succeeded' >&2
     exit 1
 else
