@@ -3,6 +3,11 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BINARY=${1:-"$ROOT/build/gg"}
+EXPECTED_PCRE2_WORKERS=4
+if [[ ${GRIPGREP_TEST_BITS:-} == 32 ]]; then
+    # The 32-bit build intentionally keeps search single-threaded.
+    EXPECTED_PCRE2_WORKERS=1
+fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-pcre2-helper.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
@@ -131,6 +136,19 @@ cp -- "$BINARY" "$TASK_TMP/real/gg"
 cp -- "${BINARY}-pcre2" "$TASK_TMP/real/gg-pcre2"
 cp -- "${BINARY}-pcre2-unversioned" "$TASK_TMP/real/gg-pcre2-unversioned"
 
+UNVERSIONED_PCRE2_AVAILABLE=true
+if ! "$TASK_TMP/real/gg-pcre2-unversioned" --pcre2-version \
+    > "$TASK_TMP/unversioned-version" 2> "$TASK_TMP/unversioned-error"; then
+    if [[ ${GRIPGREP_TEST_BITS:-} == 32 ]] \
+        && rg -q 'cannot load libpcre2-8\.so' "$TASK_TMP/unversioned-error"; then
+        UNVERSIONED_PCRE2_AVAILABLE=false
+        printf '%s\n' 'Skipping the 32-bit unversioned PCRE2 helper: libpcre2-8.so is unavailable.'
+    else
+        cat "$TASK_TMP/unversioned-error" >&2
+        fail 'unversioned Goose PCRE2 helper could not load its configured soname'
+    fi
+fi
+
 if "$TASK_TMP/real/gg-pcre2" -P --only-matching 'foo' "$TASK_TMP/input with spaces.txt" \
     > "$TASK_TMP/actual" 2> "$TASK_TMP/error"; then
     status=0
@@ -167,28 +185,30 @@ LC_ALL=C sort "$TASK_TMP/parallel-pcre2-rg" > "$TASK_TMP/parallel-pcre2-rg.sorte
 LC_ALL=C sort "$TASK_TMP/parallel-pcre2-grep" > "$TASK_TMP/parallel-pcre2-grep.sorted"
 diff -u "$TASK_TMP/parallel-pcre2-rg.sorted" "$TASK_TMP/parallel-pcre2-actual.sorted"
 diff -u "$TASK_TMP/parallel-pcre2-grep.sorted" "$TASK_TMP/parallel-pcre2-actual.sorted"
-rg -Fq 'using 4 thread(s)' "$TASK_TMP/parallel-pcre2-debug" \
-    || fail "Goose helper did not parallelize explicit PCRE2 search"
+rg -Fq "using $EXPECTED_PCRE2_WORKERS thread(s)" "$TASK_TMP/parallel-pcre2-debug" \
+    || fail "Goose helper selected an unexpected worker count for explicit PCRE2 search"
 [[ $(wc -l < "$TASK_TMP/parallel-pcre2-actual") -eq 128 ]] \
-    || fail "Goose helper parallel PCRE2 search returned an unexpected match count"
-if "$TASK_TMP/real/gg-pcre2-unversioned" --threads 4 --debug --no-heading -n -P \
-    '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
-    > "$TASK_TMP/parallel-pcre2-unversioned-actual" \
-    2> "$TASK_TMP/parallel-pcre2-unversioned-debug"; then
-    status=0
-else
-    status=$?
+    || fail "Goose helper PCRE2 search returned an unexpected match count"
+if [[ "$UNVERSIONED_PCRE2_AVAILABLE" == true ]]; then
+    if "$TASK_TMP/real/gg-pcre2-unversioned" --threads 4 --debug --no-heading -n -P \
+        '(?<=foo )bar' "$TASK_TMP/parallel-pcre2" \
+        > "$TASK_TMP/parallel-pcre2-unversioned-actual" \
+        2> "$TASK_TMP/parallel-pcre2-unversioned-debug"; then
+        status=0
+    else
+        status=$?
+    fi
+    [[ "$status" -eq 0 ]] || {
+        cat "$TASK_TMP/parallel-pcre2-unversioned-debug" >&2
+        fail "unversioned Goose helper PCRE2 search returned status $status"
+    }
+    LC_ALL=C sort "$TASK_TMP/parallel-pcre2-unversioned-actual" \
+        > "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
+    diff -u "$TASK_TMP/parallel-pcre2-rg.sorted" \
+        "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
+    rg -Fq "using $EXPECTED_PCRE2_WORKERS thread(s)" "$TASK_TMP/parallel-pcre2-unversioned-debug" \
+        || fail "unversioned Goose helper selected an unexpected worker count for explicit PCRE2 search"
 fi
-[[ "$status" -eq 0 ]] || {
-    cat "$TASK_TMP/parallel-pcre2-unversioned-debug" >&2
-    fail "unversioned Goose helper parallel PCRE2 search returned status $status"
-}
-LC_ALL=C sort "$TASK_TMP/parallel-pcre2-unversioned-actual" \
-    > "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
-diff -u "$TASK_TMP/parallel-pcre2-rg.sorted" \
-    "$TASK_TMP/parallel-pcre2-unversioned-actual.sorted"
-rg -Fq 'using 4 thread(s)' "$TASK_TMP/parallel-pcre2-unversioned-debug" \
-    || fail "unversioned Goose helper did not parallelize explicit PCRE2 search"
 
 mkdir -p "$TASK_TMP/parallel-pcre2-auto"
 for ((file_number = 1; file_number <= 1024; file_number++)); do
@@ -222,7 +242,11 @@ diff -u "$TASK_TMP/parallel-pcre2-auto-rg.sorted" \
 diff -u "$TASK_TMP/parallel-pcre2-auto-grep.sorted" \
     "$TASK_TMP/parallel-pcre2-auto-actual.sorted"
 EXPECTED_PCRE2_DEFAULT_WORKERS=$(getconf _NPROCESSORS_ONLN)
-if (( EXPECTED_PCRE2_DEFAULT_WORKERS > 4 )); then EXPECTED_PCRE2_DEFAULT_WORKERS=4; fi
+if (( EXPECTED_PCRE2_WORKERS == 1 )); then
+    EXPECTED_PCRE2_DEFAULT_WORKERS=1
+elif (( EXPECTED_PCRE2_DEFAULT_WORKERS > 4 )); then
+    EXPECTED_PCRE2_DEFAULT_WORKERS=4
+fi
 rg -Fq "using $EXPECTED_PCRE2_DEFAULT_WORKERS thread(s)" \
     "$TASK_TMP/parallel-pcre2-auto-debug" \
     || fail "Goose helper automatic PCRE2 search did not choose the expected worker count"
@@ -243,7 +267,9 @@ diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
 rg -q '^PCRE2 [0-9]+(\.[0-9]+)+ is available \(JIT is (available|not available)\)$' "$TASK_TMP/actual" \
     || fail "Goose helper returned an invalid PCRE2 version line"
 
-if command -v ldconfig >/dev/null 2>&1; then
+if [[ "$UNVERSIONED_PCRE2_AVAILABLE" != true ]]; then
+    :
+elif command -v ldconfig >/dev/null 2>&1; then
     ldconfig -p > "$TASK_TMP/ldconfig-cache"
     PCRE2_LIBRARY=$(awk '$1 == "libpcre2-8.so.0" { print $NF; exit }' "$TASK_TMP/ldconfig-cache")
     [[ -f "$PCRE2_LIBRARY" ]] || fail "could not locate the installed libpcre2-8.so.0 for soname fallback"
