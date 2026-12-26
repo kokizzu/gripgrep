@@ -5773,3 +5773,30 @@ selector; output density cannot be inferred from file count alone. The benchmark
 waited 10.13s for the shared slot and ran 97.99s. Full ranges and samples are
 in `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-context-no-line-numbers-120mb-20261227.md`;
 the filename suffix says `120mb`, but the corpus was 11.4 MB.
+
+## High-collision no-match context control (2026-12-27)
+
+To control for context output density, a second current-source screen used the
+same 24-file × 25,000-row shape with a near-prefix `nexxxxxx` every two rows,
+no true matches, and context line numbers disabled. The corpus was 12,000,000
+bytes. Fixed, regex, and context output and exit status matched across grip/gg,
+ripgrep 16.0.0, and GNU grep 3.11; all three emitted zero matching/context
+lines.
+
+| Context `-C 1` | Median (ms) | Range (ms) |
+| --- | ---: | ---: |
+| grip/gg `-j1` | 9.725 | 9.533–10.691 |
+| grip/gg `-j4` (four workers) | 14.817 | 13.874–17.005 |
+| grip/gg default (one worker) | 10.029 | 9.680–11.203 |
+| ripgrep | 7.912 | 7.781–9.505 |
+| GNU grep | 11.712 | 10.603–12.476 |
+
+Four workers were 1.52× slower than one on this no-output context case; the
+automatic one-worker choice stayed close to `-j1`. At the same file count and
+row count, the preceding 50%-dense context screen measured `-j4` 1.72× faster
+than `-j1`. Fixed and regex also favored one worker here. The two controls show
+that a file-count/size-only rule cannot choose the best context worker count
+for both output densities. A context output-density sample is a separate
+candidate; this screen makes no source change. The run waited 0s and took
+2.72s. Full ranges and samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-highcollision-no-match-context-12mb-no-lines-20261227.md`.
