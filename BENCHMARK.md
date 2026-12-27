@@ -5846,6 +5846,41 @@ ranges:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-sparse-25k-2242b2a-20261226.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-lengths-dense-25k-2242b2a-20261226.md`
 
+### Profile-backed retest on current source (rejected; 2026-12-27)
+
+A fresh gprofng profile of `72d87c0` used one directory with 25,000 empty
+files, traversed 500 times. It collected 92 ms of CPU samples: syscalls were
+35.9%, directory heap sort 27.2%, and `find_g_86` 12.0%. The length-carrying
+candidate was re-tested against `72d87c0` on CPUs 8–15 with the pinned
+three-round, seven-warm-sample comparison. Both 24 × 25,000-row corpora used
+four threads: 50%-dense (`needle` every 2 rows, 11.4 MB) and sparse (`needle`
+every 101 rows, `target-42` every 251 rows, 11.99 MB). All fixed, regex, and
+line-numbered `-C 1` output and status checks passed against baseline,
+candidate, ripgrep 16.0.0, and GNU grep 3.11. File-list and ignore-walk parity
+also passed.
+
+| Corpus | Fixed `-j4` | Regex `-j4` | Context `-j4` | Default listing | Ignore walk |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50%-dense | -13.3% | -13.7% | -8.4% | -6.9% | -4.8% |
+| Sparse | -1.4% | -2.3% | -4.6% | +9.5% | -3.5% |
+
+Values are candidate median-of-round changes from the same-source baseline;
+positive means slower. The search corpus also traverses its input directory,
+but its 24-entry root is not the 25,000-entry profile shape. The dedicated
+25,000-entry listing measurements changed in opposite directions and their
+baseline/candidate ranges overlap in both runs. Ignore-walk ranges also
+overlap. Search medians moved faster, but round-to-round drift was large and
+does not isolate a traversal benefit. Reject this candidate again: the fresh
+profile identifies a hot function, while these end-to-end measurements do
+not establish a repeatable win. The source and characterization edits were
+restored to `72d87c0`.
+
+Full inputs, timings, and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-length-cache-retest-72d87c0-dense-20261227.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-length-cache-retest-72d87c0-sparse-20261227.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-72d87c0-repeat500-20261227.md`
+
 ## Dense context without line numbers (2026-12-27)
 
 A current-source cross-tool screen used 24 files × 25,000 rows (11,401,195
