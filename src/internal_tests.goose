@@ -2646,6 +2646,25 @@ fn test_pcre2_braced_octal_ascii_literal_uses_fixed_search() {
     record_pcre2_test(ID);
 }
 
+fn test_pcre2_escaped_ascii_punctuation_uses_fixed_search() {
+    const ID = "matcher::tests::pcre2_escaped_ascii_punctuation_uses_fixed_search";
+    const pattern = "punct \\! \\# \\: \\_ \\- \\%";
+    const text = "punct ! # : _ - %";
+    if !pcre2_goose::supports_plain_literal(pattern) {
+        fail_pcre2_test(ID, "escaped ASCII punctuation did not select the Goose literal matcher");
+    }
+    let handle = pcre2_goose::compile_ascii_literal_pattern(pattern, false);
+    if handle == 0 { fail_pcre2_test(ID, "escaped ASCII punctuation did not compile"); }
+    var result: i64[2] = [-1; 2];
+    let status = pcre2_goose::find(handle, text, 0, result);
+    if status != 1 || result[0] != 0 || result[1] != text.len {
+        pcre2_goose::close(handle);
+        fail_pcre2_test(ID, "escaped ASCII punctuation returned different match offsets");
+    }
+    pcre2_goose::close(handle);
+    record_pcre2_test(ID);
+}
+
 fn test_pcre2_case_smart() {
     const ID = "matcher::tests::case_smart";
     var options = SearchOptions { .. };
@@ -5155,6 +5174,7 @@ fn main() {
     test_pcre2_quoted_ascii_literal_uses_fixed_search();
     test_pcre2_braced_hex_ascii_literal_uses_fixed_search();
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
+    test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();

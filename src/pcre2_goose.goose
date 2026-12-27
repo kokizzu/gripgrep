@@ -24,6 +24,11 @@ fn regex_metacharacter(value: u8) -> bool {
         || value == '|' || value == '\\';
 }
 
+fn ascii_punctuation(value: u8) -> bool {
+    return (value >= '!' && value <= '/') || (value >= ':' && value <= '@')
+        || (value >= '[' && value <= '`') || (value >= '{' && value <= '~');
+}
+
 fn ascii_hex_value(value: u8) -> i64 {
     if value >= '0' && value <= '9' { return value as i64 - '0'; }
     if value >= 'a' && value <= 'f' { return value as i64 - 'a' + 10; }
@@ -134,7 +139,10 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 input_index = brace_index + 1;
                 continue;
             }
-            if !regex_metacharacter(escaped) || output_length >= MAX_LITERAL_PATTERN { return 0; }
+            // The reviewed Rust parser treats escaped non-alphanumeric ASCII
+            // as literal data. Keep semantic letter and digit escapes on native
+            // PCRE2, while routing escaped punctuation through the literal path.
+            if !ascii_punctuation(escaped) || output_length >= MAX_LITERAL_PATTERN { return 0; }
             output[output_length] = escaped;
             output_length += 1;
             input_index += 2;

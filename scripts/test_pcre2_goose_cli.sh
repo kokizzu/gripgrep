@@ -32,7 +32,7 @@ if [[ "$thread_policy_status" -ne 1 || -n "$thread_policy_output" ]]; then
 fi
 
 cp -- "$binary" "$TASK_TMP/gg"
-printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
+printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
@@ -58,6 +58,7 @@ compare_with_ripgrep() {
     if [[ "$actual_status" -ne "$expected_status" ]]; then
         printf 'PCRE2 Goose CLI exit status mismatch for %s: rg=%s gg=%s\n' \
             "$description" "$expected_status" "$actual_status" >&2
+        printf 'expected output: %q\nactual output:   %q\n' "$expected" "$actual" >&2
         exit 1
     fi
     if [[ "$actual" != "$expected" ]]; then
@@ -74,6 +75,7 @@ compare_with_ripgrep 'separate --engine form on invalid UTF-8 input' foo invalid
 compare_with_ripgrep 'long --regexp form' alpha-beta valid.txt --pcre2 --regexp alpha-beta
 compare_with_ripgrep '--regexp= form with punctuation literals' 'one:two;three, four' valid.txt --engine=pcre2 '--regexp=one:two;three, four'
 compare_with_ripgrep 'short -e form with path punctuation literals' 'path/to_file#tag=100%@host' valid.txt -P -e 'path/to_file#tag=100%@host'
+compare_with_ripgrep 'escaped non-alphanumeric punctuation literals' 'punct ! # : _ - %' valid.txt -P 'punct \! \# \: \_ \- \%'
 compare_with_ripgrep 'escaped dot literal' '\.' valid.txt -P '\.'
 compare_with_ripgrep 'escaped plus literal' '\+' valid.txt -P '\+'
 compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
@@ -139,4 +141,4 @@ assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (21 literal cases; 21 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (22 literal cases; 21 unsupported forms retained helper fallback; no helper copied).'

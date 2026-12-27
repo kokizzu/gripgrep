@@ -24,10 +24,11 @@ places optional PCRE2 helper executables beside the main binary; keep those
 three files together when moving an installation. `make build-main` builds
 only the primary binary, which starts even when PCRE2 is absent. A single
 printable-ASCII literal pattern selected with `-P` uses the Goose byte matcher
-directly. This includes raw literal text, escaped regex metacharacters, and
-two-digit \xHH escapes whose values are printable ASCII; other PCRE2 patterns
-and modes still use the helper when `libpcre2-8.so.0` or the unversioned `.so`
-is available.
+directly. This includes raw literal text; escaped ASCII punctuation; two-digit
+and braced `\x` escapes; braced `\o` escapes; and closed `\Q...\E` quoted
+spans when their decoded values are printable ASCII. Other PCRE2 patterns and
+modes still use the helper when `libpcre2-8.so.0` or the unversioned `.so` is
+available.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
@@ -46,8 +47,9 @@ programs that create threads, and gripgrep supports threaded searches.
 
 The process and Linux filesystem adapters are Goose code that call POSIX/Linux
 APIs through FFI. The Goose byte matcher handles one printable-ASCII literal
-pattern, including escaped regex metacharacters and printable two-digit \xHH
-escapes; `libpcre2-8` remains an optional runtime dependency for other PCRE2 behavior.
+pattern, including escaped ASCII punctuation, printable two-digit and braced
+hexadecimal escapes, braced octal escapes, and closed quoted spans;
+`libpcre2-8` remains an optional runtime dependency for other PCRE2 behavior.
 The built-in Goose regex module follows Rust's `regex` syntax, which does not
 support look-around or backreferences. Removing `libpcre2-8` before a Goose
 engine covers those remaining PCRE2 forms would break `-P` and auto-hybrid
