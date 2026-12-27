@@ -5881,6 +5881,31 @@ Full inputs, timings, and samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dirent-length-cache-retest-72d87c0-sparse-20261227.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-72d87c0-repeat500-20261227.md`
 
+## Current-source high-collision no-match comparison (2026-12-28)
+
+Source `452530b` was measured on 24 files × 250,000 rows (113,000,001
+bytes), with the false-prefix `nexdle` on all 6,000,000 rows and no true
+matches. Fixed `needle`, regex `needle|target-[0-9]{2}`, and line-numbered
+`-C 1` context all returned zero output lines. Exit status 1 matched across
+grip/gg (single-thread, four-thread, and automatic), ripgrep 16.0.0, and GNU
+grep 3.11; output bytes and statuses passed the benchmark's parity gates.
+
+| Mode | grip/gg `-j4` median / MiB/s | ripgrep median / MiB/s | GNU grep median / MiB/s |
+| --- | ---: | ---: | ---: |
+| Fixed | 33.479 ms / 3,218.9 | 15.848 ms / 6,799.8 | 100.473 ms / 1,072.6 |
+| Regex | 39.843 ms / 2,704.7 | 16.032 ms / 6,721.9 | 125.120 ms / 861.3 |
+| Context `-C 1` | 32.348 ms / 3,331.5 | 15.858 ms / 6,795.8 | 127.444 ms / 845.6 |
+
+Automatic grip/gg selected four threads and measured 32.288/40.238/33.663 ms
+for fixed/regex/context. On this no-match collision workload, explicit four-
+thread grip/gg was 2.04–2.49× slower than ripgrep and 3.0–4.0× faster than
+GNU grep. The single-thread medians were 64.358/89.671/74.702 ms. No
+correctness gaps appeared in these three tested modes; this is a single-host
+measurement and does not cover other ripgrep features or input types.
+
+Full samples and ranges:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-highcollision-120mb-452530b-20261228.md`.
+
 ## Dense context without line numbers (2026-12-27)
 
 A current-source cross-tool screen used 24 files × 25,000 rows (11,401,195
