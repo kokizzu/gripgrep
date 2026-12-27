@@ -14,6 +14,7 @@ help:
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX]  Compare PCRE2 throughput and output/status parity across tools'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli-pinned BENCH_CPUS=8-15 BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX]  Pin the PCRE2 comparison tools to one CPU set'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17 BENCH_NEAR_PREFIX_TEXT=nexxxxxx  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
+	@printf '%s\n' '  make benchmark-pinned BENCH_CPUS=8,10,12,13  Pin the search-only benchmark tools to one CPU set'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINE_NUMBERS=0  Compare -C 1 throughput without line-number output'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINES=5  Compare multi-line context throughput'
 	@printf '%s\n' '  make benchmark BENCH_MMAP=1  Compare explicit mmap-mode search throughput'

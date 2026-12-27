@@ -42,7 +42,7 @@ BENCH_PCRE2_PATTERN ?= needle
 BENCH_CURRENT_THREADS ?= 1
 export BENCH_PCRE2_PATTERN
 
-.PHONY: benchmark benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-pcre2-benchmark-pattern test-benchmark-density clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -82,6 +82,9 @@ test-pcre2-benchmark-pattern:
 benchmark: OUT = $(UPSTREAM_TEST_BINARY)
 benchmark: $(if $(BENCH_BINARY),,build-main)
 	@GRIPGREP_BENCH_BINARY="$(abspath $(if $(BENCH_BINARY),$(BENCH_BINARY),$(UPSTREAM_TEST_BINARY)))" GRIPGREP_BENCH_REPORT="$(BENCH_REPORT)" GRIPGREP_BENCH_SOURCE_COMMIT="$(BENCH_SOURCE_COMMIT)" GRIPGREP_BENCH_THREADS="$(BENCH_THREADS)" GRIPGREP_BENCH_CONTEXT_THREADS="$(BENCH_CONTEXT_THREADS)" GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS="$(BENCH_CONTEXT_LINE_NUMBERS)" GRIPGREP_BENCH_CONTEXT_LINES="$(BENCH_CONTEXT_LINES)" GRIPGREP_BENCH_RIPGREP_THREADS="$(BENCH_RIPGREP_THREADS)" GRIPGREP_BENCH_FILES="$(BENCH_FILES)" GRIPGREP_BENCH_ROWS_PER_FILE="$(BENCH_ROWS_PER_FILE)" GRIPGREP_BENCH_NEEDLE_EVERY="$(BENCH_NEEDLE_EVERY)" GRIPGREP_BENCH_TARGET_EVERY="$(BENCH_TARGET_EVERY)" GRIPGREP_BENCH_NEAR_PREFIX_EVERY="$(BENCH_NEAR_PREFIX_EVERY)" GRIPGREP_BENCH_NEAR_PREFIX_TEXT="$(BENCH_NEAR_PREFIX_TEXT)" GRIPGREP_BENCH_REGEX="$(BENCH_REGEX)" GRIPGREP_BENCH_TEXT="$(BENCH_TEXT)" GRIPGREP_BENCH_COUNT_ONLY="$(BENCH_COUNT_ONLY)" GRIPGREP_BENCH_COLOR="$(BENCH_COLOR)" GRIPGREP_BENCH_LINE_BUFFERED="$(BENCH_LINE_BUFFERED)" bash scripts/benchmark.sh
+
+benchmark-pinned:
+	@GRIPGREP_BENCH_CPU_AFFINITY="$(BENCH_CPUS)" taskset --cpu-list "$(BENCH_CPUS)" $(MAKE) --no-print-directory benchmark
 
 benchmark-pcre2-goose-cli: build
 	@BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" BENCH_CURRENT_THREADS="$(BENCH_CURRENT_THREADS)" bash scripts/benchmark_pcre2_goose_cli.sh "$(abspath $(UPSTREAM_TEST_BINARY))"

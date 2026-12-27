@@ -8,6 +8,7 @@ FIXTURE="$TASK_TMP/corpus"
 BENCH_BINARY="${GRIPGREP_BENCH_BINARY:-}"
 BIN="${BENCH_BINARY:-$TASK_TMP/gg}"
 REPORT="${GRIPGREP_BENCH_REPORT:-$ROOT/BENCHMARK.md}"
+CPU_AFFINITY=${GRIPGREP_BENCH_CPU_AFFINITY:-inherited from invoking process}
 FILES=${GRIPGREP_BENCH_FILES:-24}
 ROWS_PER_FILE=${GRIPGREP_BENCH_ROWS_PER_FILE:-25000}
 NEEDLE_EVERY=${GRIPGREP_BENCH_NEEDLE_EVERY:-101}
@@ -689,6 +690,7 @@ Source commit: $source_commit
 Goose compiler: $goose_version
 Reference tools: $rg_version; $grep_version
 Host: $kernel; $logical_cpus logical CPUs
+CPU affinity: $CPU_AFFINITY
 
 ## Method
 

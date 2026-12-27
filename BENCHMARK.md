@@ -157,6 +157,56 @@ without a source change. The comparison was pinned to CPUs 8, 10, 11, and 12;
 all raw samples, ranges, controls, and commands are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-paired-e9425e2-20261227.md`.
 
+### Pinned 10.8 MB sampler recheck (2026-12-28)
+
+Three interleaved rounds rechecked the dense automatic-selection gap and its
+false-prefix no-match control on source `c7710fe`. Each corpus used 24 files ×
+25,000 rows (11.4 MB), one warm-up and seven timed samples per tool. The dense
+input matched `needle` every other row. The no-match input used `nexdle` every
+other row, with no true match. All fixed, regex, and context output bytes and
+exit statuses matched across grip/gg, ripgrep 16.0.0, and GNU grep 3.11. The
+benchmark tools were pinned to CPUs 8, 10, 12, and 13. Automatic selection
+chose four workers for dense input and one for the false-prefix control.
+
+Dense median times by round (ms):
+
+| Mode | Explicit `-j4` | Automatic | Median paired automatic change |
+| --- | --- | --- | ---: |
+| Fixed | 21.049 / 22.555 / 24.523 | 23.531 / 24.769 / 26.812 | +9.8% |
+| Regex | 22.659 / 23.618 / 26.119 | 27.271 / 27.012 / 28.533 | +14.4% |
+| Context `-C 1` | 39.118 / 38.893 / 38.588 | 41.447 / 42.784 / 43.070 | +10.0% |
+
+False-prefix median times by round (ms):
+
+| Mode | Explicit `-j1` | Explicit `-j4` | Automatic (`-j1`) | Median paired automatic change vs `-j4` |
+| --- | --- | --- | --- | ---: |
+| Fixed | 11.666 / 11.348 / 10.828 | 18.039 / 15.063 / 14.114 | 12.600 / 12.585 / 12.372 | -16.4% |
+| Regex | 14.376 / 12.852 / 11.899 | 18.159 / 15.789 / 16.682 | 14.529 / 13.471 / 13.262 | -20.0% |
+| Context `-C 1` | 12.823 / 10.960 / 10.370 | 15.401 / 15.350 / 14.915 | 12.566 / 11.959 / 12.512 | -18.4% |
+
+The dense overhead persisted across all three rounds even though the automatic
+and explicit runs selected four workers; sampler work is now the leading
+follow-up candidate, but no selector change is accepted yet. Automatic
+false-prefix selection remained at one worker and was faster than explicit
+four-worker search. Relative to explicit one-worker search, automatic
+false-prefix medians changed +10.9% fixed, +4.8% regex, and +9.1% context,
+with visible round drift. The next test-first candidate should reduce or reuse
+the sample work while preserving the one-worker false-prefix behavior, then
+repeat these paired controls before deciding.
+
+The search-only pinned wrapper `make benchmark-pinned BENCH_CPUS=...` avoids the
+comparison runner's unrelated 25,000-entry listing fixture and records CPU
+affinity and source commit in each report. The first run took about 1:50
+including a stale main-binary rebuild; the next five took 3–8 seconds each.
+Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-r1-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-false-prefix-r1-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-r2-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-false-prefix-r2-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-r3-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-false-prefix-r3-20261228.md`
+
 ### 120 MB selector scale controls (2026-12-27)
 
 Two 24-file, six-million-row screens checked the selector on a larger input.
