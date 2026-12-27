@@ -2810,6 +2810,62 @@ fn record_ignore_local_test(id: const u8[:]) {
     print(str("IGNORELOCALTEST ", id, "\n"));
 }
 
+fn push_directory_name_test_entry(
+    entries: DirectoryNameSpan[>..]&, name_data: u8[>..]&, name: const u8[:],
+) {
+    entries.push(DirectoryNameSpan { Start: name_data.len, Length: name.len, Kind: 0 });
+    name_data.append(name);
+}
+
+fn test_directory_name_sort_raw_bytes() {
+    const ID = "walk::directory_name_sort_raw_bytes";
+    var name_data: u8[>..]                = [];
+    var entries:   DirectoryNameSpan[>..] = [];
+    let high_byte:     u8[1] = [255];
+    let low_high_byte: u8[1] = [128];
+    let a_high_suffix: u8[2] = ['a', 255];
+
+    push_directory_name_test_entry(entries, name_data, "prefix-123456789-b");
+    push_directory_name_test_entry(entries, name_data, "aa");
+    push_directory_name_test_entry(entries, name_data, high_byte);
+    push_directory_name_test_entry(entries, name_data, "prefix-123456789");
+    push_directory_name_test_entry(entries, name_data, a_high_suffix);
+    push_directory_name_test_entry(entries, name_data, "a");
+    push_directory_name_test_entry(entries, name_data, "prefix-123456789-a-long");
+    push_directory_name_test_entry(entries, name_data, "prefix-123456789-a");
+    push_directory_name_test_entry(entries, name_data, low_high_byte);
+
+    directory_names_heap_sort(entries, name_data);
+    var actual: u8[>..] = [];
+    for entry in entries {
+        actual.append(name_data[entry.Start..entry.Start + entry.Length]);
+        actual.push(0);
+    }
+    var expected: u8[>..] = [];
+    expected.append("a");
+    expected.push(0);
+    expected.append("aa");
+    expected.push(0);
+    expected.append(a_high_suffix);
+    expected.push(0);
+    expected.append("prefix-123456789");
+    expected.push(0);
+    expected.append("prefix-123456789-a");
+    expected.push(0);
+    expected.append("prefix-123456789-a-long");
+    expected.push(0);
+    expected.append("prefix-123456789-b");
+    expected.push(0);
+    expected.append(low_high_byte);
+    expected.push(0);
+    expected.append(high_byte);
+    expected.push(0);
+    if actual != expected {
+        fail_ignore_test(ID, "variable-length and non-ASCII names were not ordered by raw bytes");
+    }
+    record_ignore_test(ID);
+}
+
 fn record_ignore_difference(id: const u8[:]) {
     print(str("IGNOREDIFF ", id, "\n"));
 }
@@ -5061,6 +5117,7 @@ fn main() {
     test_ignore_cache_semantics();
     test_ignore_depth_and_paths();
     test_ignore_override_paths();
+    test_directory_name_sort_raw_bytes();
     test_ignore_walker_semantics();
     test_ignore_root_precondition();
     test_line_count();

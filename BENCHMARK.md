@@ -5982,6 +5982,52 @@ The paired PCRE2 run waited 0s and took 113.21s, including a 100.841s baseline
 build. The full PCRE2 measurements and sample ranges are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-auto-threshold-20261227.md`.
 
+## Directory-name merge sort (rejected; 2026-12-27)
+
+The repeat-500 traversal profile sampled `directory_names_heap_sort` at 38.4%
+on a 25,000-file directory. A stable bottom-up merge sort for directories with
+at least 64 entries was tested against baseline `de54466`; directories below
+the threshold retained heapsort. Raw-byte ordering and CLI parity passed,
+including common-prefix names, variable lengths, non-ASCII bytes, and the
+512-entry fixture. All fixed, regex, and `-C 1` outputs and exit statuses also
+matched the Goose baseline, ripgrep, and GNU grep.
+
+Both pinned comparisons used 24 files × 25,000 lines (11,400,000 bytes),
+`needle` every 2 rows, no `target` or synthetic false-prefix rows, `-j4`,
+ripgrep `--threads 4`, GNU grep defaults, and line-numbered `-C 1` context.
+Each mode had one warm-up and seven measured warm-cache samples per round;
+three baseline/candidate rounds alternated on CPUs 8–15. Output was discarded
+for timing after byte and exit-status parity checks. The listing fixture had
+12,500 ignored and 12,500 visible names sharing the `file-` prefix; default
+listing output/status and the visible path set matched. The ignore-walk
+control used `--files --sort path` on that same fixture.
+
+| Workload | Baseline median of round medians (ms) | First candidate (ms) | First change | Direct-dispatch candidate (ms) | Direct-dispatch change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default directory listing | 25.477 | 23.930 | -6.1% | 24.444 | -5.5% |
+| Ignore walk | 25.477 | 25.800 | +1.3% | 25.820 | -0.2% |
+| Dense fixed `-j4` | 15.936 | 17.057 | +7.0% | 16.529 | +3.4% |
+| Dense regex `-j4` | 17.668 | 18.418 | +4.2% | 17.720 | +1.0% |
+| Dense context `-j4` | 26.477 | 27.794 | +5.0% | 27.192 | +0.9% |
+| Default fixed | 18.117 | 19.758 | +9.1% | 18.145 | +0.0% |
+| Default regex | 19.456 | 20.942 | +7.6% | 21.264 | +7.4% |
+
+Moving the threshold dispatch directly into the enumeration call site removed
+the first version's default fixed and most explicit-mode slowdown, but default
+regex remained 7.4% slower in the second comparison. Reject the sort change:
+the 5.5–6.1% listing win does not justify the repeated default-regex
+regression. The merge-sort code was removed; the raw-byte ordering test and
+existing high-fanout CLI checks remain.
+
+Full measurements and per-sample ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-directory-merge-sort-dense-controls-de54466-20261227.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-directory-merge-sort-dense-controls-de54466-20261227-repeat2.md`
+
+The targets waited 0s and ran for 201.53s and 170.75s. The first selected-CPU
+screen averaged 90–97% idle; the second averaged 79–92% idle with 0.3–0.7%
+iowait. Keep the result as a rejection, not a traversal performance claim.
+
 ## Directory-name prefix keys (rejected; 2026-12-27)
 
 The repeat-500 traversal profile sampled `directory_names_heap_sort` at 38.4%
