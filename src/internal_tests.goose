@@ -2683,6 +2683,35 @@ fn test_pcre2_escaped_tab_uses_goose_matcher() {
     record_pcre2_test(ID);
 }
 
+fn check_pcre2_control_escape_route(
+    id: const u8[:], pattern: const u8[:], text: const u8[:],
+) {
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, pattern);
+    var compile_error: u8[>..] = [];
+    let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(id, compile_error); }
+    if options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(id, "escaped data byte did not select the Goose literal matcher");
+    }
+    let start, end = find_search_match(text, 0, options, expression);
+    if start != 1 || end != 2 {
+        fail_pcre2_test(id, "escaped data byte returned different match offsets");
+    }
+    pcre2_test_close(options);
+}
+
+fn test_pcre2_simple_control_escapes_use_goose_matcher() {
+    const ID = "matcher::tests::pcre2_simple_control_escapes_use_goose_matcher";
+    var bell: u8[>..] = ['x', 0x07, 'y'];
+    var escape: u8[>..] = ['x', 0x1b, 'y'];
+    var form_feed: u8[>..] = ['x', 0x0c, 'y'];
+    check_pcre2_control_escape_route(ID, "\\a", bell);
+    check_pcre2_control_escape_route(ID, "\\e", escape);
+    check_pcre2_control_escape_route(ID, "\\f", form_feed);
+    record_pcre2_test(ID);
+}
+
 fn test_pcre2_case_smart() {
     const ID = "matcher::tests::case_smart";
     var options = SearchOptions { .. };
@@ -5204,6 +5233,7 @@ fn main() {
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
     test_pcre2_escaped_tab_uses_goose_matcher();
+    test_pcre2_simple_control_escapes_use_goose_matcher();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();

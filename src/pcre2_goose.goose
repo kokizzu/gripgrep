@@ -36,10 +36,18 @@ fn ascii_hex_value(value: u8) -> i64 {
     return -1;
 }
 
+fn ascii_data_escape(value: u8) -> i64 {
+    if value == 'a' { return 0x07; }
+    if value == 'e' { return 0x1b; }
+    if value == 'f' { return 0x0c; }
+    if value == 't' { return 0x09; }
+    return -1;
+}
+
 // Decodes printable ASCII literals from the Rust reference parser's subset:
-// escaped PCRE2 metacharacters, the horizontal-tab data escape, two-digit and
+// escaped PCRE2 metacharacters, simple ASCII data escapes, two-digit and
 // braced printable-ASCII \x escapes, braced printable-ASCII \o escapes, and
-// quoted text delimited by \Q and \E. Non-ASCII, other control-byte,
+// quoted text delimited by \Q and \E. Non-ASCII, unsupported control-byte,
 // malformed, and semantic escapes remain on native PCRE2.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
@@ -72,9 +80,10 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 input_index += 2;
                 continue;
             }
-            if escaped == 't' {
+            let decoded_data_byte = ascii_data_escape(escaped);
+            if decoded_data_byte >= 0 {
                 if output_length >= MAX_LITERAL_PATTERN { return 0; }
-                output[output_length] = '\t';
+                output[output_length] = decoded_data_byte as u8;
                 output_length += 1;
                 input_index += 2;
                 continue;
