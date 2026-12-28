@@ -459,6 +459,7 @@ fn main() {
     require_ascii_pattern_parity("escaped parentheses", "\\(x\\)", "x(x)y", 0, false);
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
     require_ascii_pattern_parity("escaped backslash", "\\\\", "x\\y", 0, false);
+    require_ascii_pattern_parity("escaped tab", "\\t", "x\ty", 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -507,6 +508,7 @@ fn main() {
     require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
     require_plain_literal_support("DEL hex escape", "\\x7F", false);
     require_plain_literal_support("invalid hex escape", "\\xGG", false);
+    require_plain_literal_support("escaped tab", "\\t", true);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
     require_plain_literal_support("end anchor", "$", false);
@@ -533,7 +535,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (114 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (116 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

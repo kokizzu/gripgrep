@@ -34,6 +34,7 @@ fi
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
+printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
 compare_with_ripgrep() {
@@ -79,6 +80,7 @@ compare_with_ripgrep 'escaped non-alphanumeric punctuation literals' 'punct ! # 
 compare_with_ripgrep 'escaped dot literal' '\.' valid.txt -P '\.'
 compare_with_ripgrep 'escaped plus literal' '\+' valid.txt -P '\+'
 compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
+compare_with_ripgrep 'escaped tab literal' 'before\tafter' valid.txt -P 'before\tafter'
 compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*b+\E'
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
@@ -141,4 +143,4 @@ assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (22 literal cases; 21 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (23 literal cases; 21 unsupported forms retained helper fallback; no helper copied).'

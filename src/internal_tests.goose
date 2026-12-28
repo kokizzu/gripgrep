@@ -2665,6 +2665,24 @@ fn test_pcre2_escaped_ascii_punctuation_uses_fixed_search() {
     record_pcre2_test(ID);
 }
 
+fn test_pcre2_escaped_tab_uses_goose_matcher() {
+    const ID = "matcher::tests::pcre2_escaped_tab_uses_goose_matcher";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "before\\tafter");
+    var compile_error: u8[>..] = [];
+    let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "escaped tab did not select the Goose literal matcher");
+    }
+    let start, end = find_search_match("before\tafter", 0, options, expression);
+    if start != 0 || end != 12 {
+        fail_pcre2_test(ID, "escaped tab returned different match offsets");
+    }
+    pcre2_test_close(options);
+    record_pcre2_test(ID);
+}
+
 fn test_pcre2_case_smart() {
     const ID = "matcher::tests::case_smart";
     var options = SearchOptions { .. };
@@ -5185,6 +5203,7 @@ fn main() {
     test_pcre2_braced_hex_ascii_literal_uses_fixed_search();
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
+    test_pcre2_escaped_tab_uses_goose_matcher();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
