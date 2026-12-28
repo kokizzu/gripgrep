@@ -262,6 +262,33 @@ than explicit `-j4` in the median for fixed, regex, and context. Full samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-dense-r3-20261228.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-false-prefix-r3-20261228.md`
 
+### Current-source high-collision CPU profile (2026-12-28)
+
+GNU gprofng 2.42 profiled published source `0644ecb` on 24 files × 2,500,000
+rows (1,189,000,002 bytes), with the `nexdle` false prefix on every row.
+Fixed, full-regex, and line-numbered `-C 1` modes used one search thread and
+20 repeated path arguments per mode; a separate traversal fixture used 25,000
+empty files. The 1 ms sampling data is diagnostic, not an uninstrumented
+throughput comparison. Collection took 10.996s fixed, 17.843s regex, 12.941s
+context, and 9.070s traversal, with 109/176/128/88 ms of sampled CPU.
+
+Fixed search attributed 39.45% to reads, 22.02% to the AVX2 pair/NUL scan,
+15.60% to `gs_memeq`, and 11.93% to sparse-candidate processing. Regex
+attributed 40.91% exclusive (63.64% inclusive) to `regex_find_end`, 30.68% to
+reads, and 22.73% to `gs_scan_pair`. Context attributed 39.84% to reads and
+34.38% exclusive (57.03% inclusive) to the AVX2 fixed/line-count scan. The
+traversal sample contained 88 ms total CPU: 45.45% syscalls and 31.82% directory
+name heapsort. These results do not establish a new source candidate: the
+regex matcher was already the leading sample in the prior repeat-20 profile,
+and the relevant AVX2 byte-set, regex-prefix, match-only, and candidate-density
+experiments are already documented as rejected. The low traversal sample is
+also insufficient to justify another sort change. Profile raw data:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-candidate-0644ecb-120m-repeat20-20261228.md`
+
+Next distinct measurement: profile raw PCRE2 (`-P`) separately before choosing
+another implementation candidate.
+
 ### 120 MB selector scale controls (2026-12-27)
 
 Two 24-file, six-million-row screens checked the selector on a larger input.
