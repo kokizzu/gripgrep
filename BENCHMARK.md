@@ -289,6 +289,26 @@ also insufficient to justify another sort change. Profile raw data:
 Next distinct measurement: profile raw PCRE2 (`-P`) separately before choosing
 another implementation candidate.
 
+### Current-source raw PCRE2 high-collision CPU profile (2026-12-28)
+
+GNU gprofng 2.42 profiled published source `508eec6` with raw `-P` on the same
+24-file, 60-million-row, 1,189,000,002-byte `nexdle` false-prefix corpus. The
+pattern was `needle|target-[0-9]{2}`, search used one thread, and each path was
+passed 20 times (480 file arguments). The instrumented collection took
+159.956s and yielded 1.594s of sampled CPU. This is a diagnostic profile, not a
+throughput comparison.
+
+`pcre2_match_8` accounted for 25.22% exclusive (56.15% inclusive), with another
+native PCRE2 symbol at 21.89% exclusive. Goose's `gripgrep_pcre2_find` wrapper
+was 0.75% exclusive (58.66% inclusive); `process_line` was 11.73% exclusive,
+and the existing `gs_scan_any` scan was 4.20%. The measured cost is centered in
+the native matcher rather than an obvious Goose wrapper path, so the profile
+does not support a new Goose-side source optimization. Before selecting any
+candidate, compare current end-to-end raw `-P` output, status, and rates with
+ripgrep and GNU grep on equivalent false-prefix and dense inputs. Full profile:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-pcre2-508eec6-120m-repeat20-20261228.md`
+
 ### 120 MB selector scale controls (2026-12-27)
 
 Two 24-file, six-million-row screens checked the selector on a larger input.
