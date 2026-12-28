@@ -3205,6 +3205,16 @@ fn test_auto_parallel_sample_projection() {
     ) {
         fail_ignore_test(ID, "one file was accepted as a dense sample");
     }
+    if !auto_parallel_dense_output_sample_predicts_large_workload(
+        800000, 1000000, 1, 24, 1000000, 1000000,
+    ) {
+        fail_ignore_test(ID, "very dense one-file output did not enable workers");
+    }
+    if auto_parallel_dense_output_sample_predicts_large_workload(
+        749999, 1000000, 1, 24, 1000000, 1000000,
+    ) {
+        fail_ignore_test(ID, "one-file output below its high-confidence threshold enabled workers");
+    }
     record_ignore_test(ID);
 }
 

@@ -207,6 +207,61 @@ Reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-dense-selector-r3-20261228.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-selector-false-prefix-r3-20261228.md`
 
+### One-file high-density selector sample (2026-12-28)
+
+The selector now accepts a one-file output-density sample only when emitted
+output is at least 75% of sampled input bytes. This lets a clearly dense search
+start parallel processing after its first serial file. The ordinary two-file
+sample retains its existing 20% threshold, and empty-output samples still
+cannot enable workers.
+
+The internal regression was added before the implementation and failed on the
+published source with `very dense one-file output did not enable workers`.
+After the change, `heavy TARGET=test-internals` passed in 98.90s after a 87.52s
+expected-red run; both had zero scheduler wait. `make format-check` and
+`git diff --check` passed. `heavy TARGET=build-main` took 125.01s. The end-to-end
+`heavy TARGET=test-parallel-search` passed after a 36.47s scheduler wait and
+ran for 363.67s while building its base and two PCRE2 helper variants. Its
+dense fixed/regex/context cases selected workers and matched byte-for-byte;
+its `nexdle` false-prefix fixed, literal-regex, and full-regex cases retained
+empty output, status 1, and one worker.
+
+Three pinned search-only rounds used CPUs 8, 10, 12, and 13, with 24 files ×
+25,000 rows (11,400,000 bytes), one warm-up, and seven timed samples per tool
+and mode. The dense corpus matched `needle` every other row. The equal-size
+false-prefix control used `nexdle` on every row and had no matches. Fixed,
+`needle|target-[0-9]{2}` regex, and line-numbered `-C 1` output and exit status
+matched grip/gg, ripgrep 16.0.0, and GNU grep 3.11 in all six runs. Automatic
+selection used four workers for the dense corpus and one for the no-match
+control.
+
+The table compares each round's automatic median against its explicit `-j4`
+median, then reports the median of those three percentages. Positive values
+mean automatic selection was slower. The published-source values are the
+preceding `c7710fe` three-round screen above; candidate values use the same
+corpus, CPUs, and settings in separate later rounds, so small differences are
+not interleaved causal estimates.
+
+| Mode | Published source auto penalty | One-sample candidate auto penalty |
+| --- | ---: | ---: |
+| Fixed | +9.8% | +7.4% |
+| Regex | +14.4% | +2.5% |
+| Context `-C 1` | +10.0% | +2.6% |
+
+The candidate reduced the median automatic penalty in all three modes, with
+the clearest change in regex and context. Per-round timing ranges overlap and
+host load varied, so treat the fixed improvement as modest. Keep this targeted
+selector change; it does not eliminate the dense automatic-vs-`-j4` gap.
+Automatic false-prefix runs continued to favor one worker and remained faster
+than explicit `-j4` in the median for fixed, regex, and context. Full samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-dense-r1-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-false-prefix-r1-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-dense-r2-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-false-prefix-r2-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-dense-r3-20261228.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-sample-selector-false-prefix-r3-20261228.md`
+
 ### 120 MB selector scale controls (2026-12-27)
 
 Two 24-file, six-million-row screens checked the selector on a larger input.

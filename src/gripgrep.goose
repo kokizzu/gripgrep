@@ -4559,15 +4559,16 @@ let UNICODE_ASCII_PROPERTY_RANGES: i64[2] = [0, 0x7f];
 let UNICODE_ANY_PROPERTY_RANGES:   i64[2] = [0, 0x10ffff];
 let CHUNK_BYTES = 1048576;
 let FIXED_SEARCH_CHUNK_BYTES = 524288;
-let AUTO_PARALLEL_FILE_BYTES:           u64 = 1048576;
-let AUTO_PARALLEL_TOTAL_BYTES:          u64 = 16777216;
-let AUTO_PARALLEL_ESTIMATE_BYTES:       u64 = 33554432;
-let AUTO_PARALLEL_PCRE2_ESTIMATE_BYTES: u64 = 8388608;
-let AUTO_PARALLEL_MIN_FILE_COUNT:       u64 = 1024;
-let AUTO_PARALLEL_SAMPLE_FILES:         u64 = 8;
-let AUTO_PARALLEL_DENSE_SAMPLE_FILES:   u64 = 2;
-let AUTO_PARALLEL_DENSE_MIN_BYTES:      u64 = 8388608;
-let AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR: u64 = 5;
+let AUTO_PARALLEL_FILE_BYTES:                             u64 = 1048576;
+let AUTO_PARALLEL_TOTAL_BYTES:                            u64 = 16777216;
+let AUTO_PARALLEL_ESTIMATE_BYTES:                         u64 = 33554432;
+let AUTO_PARALLEL_PCRE2_ESTIMATE_BYTES:                   u64 = 8388608;
+let AUTO_PARALLEL_MIN_FILE_COUNT:                         u64 = 1024;
+let AUTO_PARALLEL_SAMPLE_FILES:                           u64 = 8;
+let AUTO_PARALLEL_DENSE_SAMPLE_FILES:                     u64 = 2;
+let AUTO_PARALLEL_DENSE_MIN_BYTES:                        u64 = 8388608;
+let AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR:                   u64 = 5;
+let AUTO_PARALLEL_DENSE_SINGLE_SAMPLE_OUTPUT_MIN_PERCENT: u64 = 75;
 let BINARY_BUFFER_BYTES = 65536;
 let BINARY_BYTE_SET = byte_set("\x00");
 let RECORD_TERMINATOR_BYTE_SET = byte_set("\n");
@@ -15599,8 +15600,7 @@ fn auto_parallel_dense_output_sample_predicts_large_workload(
     output_bytes:   u64, sample_bytes: u64, sample_count: u64, total_files: u64,
     min_file_bytes: u64, max_file_bytes: u64,
 ) -> bool {
-    if output_bytes == 0 || sample_bytes == 0
-        || sample_count < AUTO_PARALLEL_DENSE_SAMPLE_FILES
+    if output_bytes == 0 || sample_bytes == 0 || sample_count == 0
         || total_files < sample_count || total_files == 0 || min_file_bytes == 0 {
         return false;
     }
@@ -15608,8 +15608,18 @@ fn auto_parallel_dense_output_sample_predicts_large_workload(
         && max_file_bytes - min_file_bytes > min_file_bytes {
         return false;
     }
-    var required_output_bytes = sample_bytes / AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR;
-    if sample_bytes % AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR > 0 { required_output_bytes += 1; }
+    var required_output_bytes: u64;
+    if sample_count == 1 {
+        let scaled_output_bytes = (sample_bytes / 100)
+            * AUTO_PARALLEL_DENSE_SINGLE_SAMPLE_OUTPUT_MIN_PERCENT;
+        let remainder_output_bytes = (sample_bytes % 100)
+            * AUTO_PARALLEL_DENSE_SINGLE_SAMPLE_OUTPUT_MIN_PERCENT;
+        required_output_bytes = scaled_output_bytes + remainder_output_bytes / 100;
+        if remainder_output_bytes % 100 > 0 { required_output_bytes += 1; }
+    } else {
+        required_output_bytes = sample_bytes / AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR;
+        if sample_bytes % AUTO_PARALLEL_DENSE_OUTPUT_DIVISOR > 0 { required_output_bytes += 1; }
+    }
     if output_bytes < required_output_bytes { return false; }
     let average_file_bytes = sample_bytes / sample_count;
     var required_average_bytes = AUTO_PARALLEL_DENSE_MIN_BYTES / total_files;
