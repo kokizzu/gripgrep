@@ -36,6 +36,7 @@ printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
+printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
 compare_with_ripgrep() {
@@ -85,6 +86,7 @@ compare_with_ripgrep 'escaped tab literal' 'before\tafter' valid.txt -P 'before\
 compare_with_ripgrep 'escaped BEL literal' '\a' valid.txt -P '\a'
 compare_with_ripgrep 'escaped escape literal' '\e' valid.txt -P '\e'
 compare_with_ripgrep 'escaped form-feed literal' '\f' valid.txt -P '\f'
+compare_with_ripgrep 'escaped carriage-return literal' '\r' valid.txt -P '\r'
 compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*b+\E'
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
@@ -146,5 +148,6 @@ assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
+assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (26 literal cases; 21 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (27 literal cases; 22 unsupported forms retained helper fallback; no helper copied).'

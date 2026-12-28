@@ -2701,14 +2701,16 @@ fn check_pcre2_control_escape_route(
     pcre2_test_close(options);
 }
 
-fn test_pcre2_simple_control_escapes_use_goose_matcher() {
-    const ID = "matcher::tests::pcre2_simple_control_escapes_use_goose_matcher";
+fn test_pcre2_simple_data_escapes_use_goose_matcher() {
+    const ID = "matcher::tests::pcre2_simple_data_escapes_use_goose_matcher";
     var bell: u8[>..] = ['x', 0x07, 'y'];
     var escape: u8[>..] = ['x', 0x1b, 'y'];
     var form_feed: u8[>..] = ['x', 0x0c, 'y'];
+    var carriage_return: u8[>..] = ['x', 0x0d, 'y'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
+    check_pcre2_control_escape_route(ID, "\\r", carriage_return);
     record_pcre2_test(ID);
 }
 
@@ -5233,7 +5235,7 @@ fn main() {
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
     test_pcre2_escaped_tab_uses_goose_matcher();
-    test_pcre2_simple_control_escapes_use_goose_matcher();
+    test_pcre2_simple_data_escapes_use_goose_matcher();
     test_pcre2_case_smart();
     test_pcre2_line_terminator_crlf();
     test_pcre2_word();
