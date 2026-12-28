@@ -309,6 +309,43 @@ ripgrep and GNU grep on equivalent false-prefix and dense inputs. Full profile:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-pcre2-508eec6-120m-repeat20-20261228.md`
 
+### End-to-end raw PCRE2 current-source comparison (2026-12-28)
+
+The pinned `benchmark-pcre2-goose-cli-pinned` target used CPU 8, 24 files ×
+25,000 rows, one search thread for each tool, one warm-up, and seven timed
+warm-cache samples per tool and scenario. It used
+`needle|target-[0-9]{2}` and checked no-match, sparse, 50%-dense, false-prefix,
+and repeated-suffix inputs. Sorted output lines and exit statuses matched for
+the Goose baseline, Goose candidate, ripgrep, and GNU grep in all five cases.
+The baseline was source `0644ecb`; candidate source `2f8c0ab` changes only
+documentation, so the same-source baseline is a timing control, not a source
+optimization comparison. The unpaired candidate/baseline median changes were
+about +1%, +3%, +15%, -3%, and -1%; every range overlapped.
+
+Throughput in MiB/s (higher is faster):
+
+| Scenario | grip/gg current | ripgrep | GNU grep | grip/gg slower than ripgrep | grip/gg slower than GNU grep |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No match | 181.3 | 475.9 | 388.6 | 2.63× | 2.14× |
+| Sparse | 167.1 | 434.7 | 3,323.8 | 2.60× | 19.89× |
+| Dense, 50% matches | 61.7 | 170.9 | 2,705.3 | 2.77× | 43.87× |
+| False prefix, one final match | 175.1 | 457.7 | 374.9 | 2.61× | 2.14× |
+| Repeated suffix, one final match | 151.3 | 349.0 | 327.5 | 2.31× | 2.16× |
+
+The CLI versions were Goose v2026.5, ripgrep 16.0.0, and GNU grep 3.11. The
+profiled grip/gg build used the installed PCRE2 10.42-4ubuntu2.2 library, while
+`rg --pcre2-version` reported PCRE2 10.45; the comparison therefore includes
+an engine-version difference. The benchmark target waited 0s and ran for
+117.68s, including a 103.225s baseline build. These measurements
+confirm raw `-P` remains slower than ripgrep in every tested workload and far
+slower than GNU grep on match-heavy input. Combined with the current profile,
+they identify native PCRE2 matching as a large cost but do not establish a new
+Goose-side optimization. The rejected JIT experiment already showed a dense
+gain with a repeated-suffix regression; do not repeat it without a selective
+design and new evidence. Full samples and ranges:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-throughput-0644ecb-2f8c0ab-cpu8-r1-20261228.md`
+
 ### 120 MB selector scale controls (2026-12-27)
 
 Two 24-file, six-million-row screens checked the selector on a larger input.
