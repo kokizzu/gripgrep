@@ -464,10 +464,15 @@ fn main() {
     var escape_subject:    u8[>..] = ['x', 0x1b, 'y'];
     var form_feed_subject: u8[>..] = ['x', 0x0c, 'y'];
     var carriage_subject:  u8[>..] = ['x', 0x0d, 'y'];
+    var control_a_subject: u8[>..] = ['x', 0x01, 'y'];
+    var control_z_subject: u8[>..] = ['x', 0x1a, 'y'];
     require_ascii_pattern_parity("escaped bell", "\\a", bell_subject, 0, false);
     require_ascii_pattern_parity("escaped escape", "\\e", escape_subject, 0, false);
     require_ascii_pattern_parity("escaped form feed", "\\f", form_feed_subject, 0, false);
     require_ascii_pattern_parity("escaped carriage return", "\\r", carriage_subject, 0, false);
+    require_ascii_pattern_parity("control escape uppercase A", "\\cA", control_a_subject, 0, false);
+    require_ascii_pattern_parity("control escape lowercase a", "\\ca", control_a_subject, 0, false);
+    require_ascii_pattern_parity("control escape uppercase Z", "\\cZ", control_z_subject, 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -521,6 +526,11 @@ fn main() {
     require_plain_literal_support("escaped escape", "\\e", true);
     require_plain_literal_support("escaped form feed", "\\f", true);
     require_plain_literal_support("escaped carriage return", "\\r", true);
+    require_plain_literal_support("control escape uppercase A", "\\cA", true);
+    require_plain_literal_support("control escape lowercase a", "\\ca", true);
+    require_plain_literal_support("control escape uppercase Z", "\\cZ", true);
+    require_plain_literal_support("control escape NUL remains fallback", "\\c@", false);
+    require_plain_literal_support("incomplete control escape remains fallback", "\\c", false);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
     require_plain_literal_support("end anchor", "$", false);
@@ -547,7 +557,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (124 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (132 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

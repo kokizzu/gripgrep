@@ -2707,10 +2707,15 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     var escape: u8[>..] = ['x', 0x1b, 'y'];
     var form_feed: u8[>..] = ['x', 0x0c, 'y'];
     var carriage_return: u8[>..] = ['x', 0x0d, 'y'];
+    var control_a: u8[>..] = ['x', 0x01, 'y'];
+    var control_z: u8[>..] = ['x', 0x1a, 'y'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
     check_pcre2_control_escape_route(ID, "\\r", carriage_return);
+    check_pcre2_control_escape_route(ID, "\\cA", control_a);
+    check_pcre2_control_escape_route(ID, "\\ca", control_a);
+    check_pcre2_control_escape_route(ID, "\\cZ", control_z);
     record_pcre2_test(ID);
 }
 

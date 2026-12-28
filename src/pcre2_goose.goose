@@ -46,10 +46,10 @@ fn ascii_data_escape(value: u8) -> i64 {
 }
 
 // Decodes printable ASCII literals from the Rust reference parser's subset:
-// escaped PCRE2 metacharacters, simple ASCII data escapes, two-digit and
-// braced printable-ASCII \x escapes, braced printable-ASCII \o escapes, and
-// quoted text delimited by \Q and \E. Non-ASCII, unsupported control-byte,
-// malformed, and semantic escapes remain on native PCRE2.
+// escaped PCRE2 metacharacters, simple data and alphabetic \c escapes,
+// two-digit and braced printable-ASCII \x escapes, braced printable-ASCII
+// \o escapes, and quoted text delimited by \Q and \E. Non-ASCII, unsupported
+// control-byte, malformed, and semantic escapes remain on native PCRE2.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
@@ -87,6 +87,22 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 output[output_length] = decoded_data_byte as u8;
                 output_length += 1;
                 input_index += 2;
+                continue;
+            }
+            if escaped == 'c' {
+                if input_index + 2 >= pattern.len { return 0; }
+                let control = pattern[input_index + 2];
+                let uppercase = if control >= 'a' && control <= 'z' {
+                    control - ('a' - 'A')
+                } else {
+                    control
+                };
+                if uppercase < 'A' || uppercase > 'Z' || output_length >= MAX_LITERAL_PATTERN {
+                    return 0;
+                }
+                output[output_length] = uppercase - 'A' + 1;
+                output_length += 1;
+                input_index += 3;
                 continue;
             }
             if escaped == 'x' {
