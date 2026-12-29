@@ -470,6 +470,10 @@ fn main() {
     var control_underscore_subject:   u8[>..] = ['x', 0x1f, 'y'];
     var control_bang_subject:         u8[>..] = ['x', 'a', 'y'];
     var control_tilde_subject:        u8[>..] = ['x', '>', 'y'];
+    var short_hex_subject:            u8[>..] = ['x', 0x04, 'y'];
+    var short_hex_suffix_subject:     u8[>..] = ['x', 0x04, 'g', 'y'];
+    var control_hex_subject:          u8[>..] = ['x', 0x1f, 'y'];
+    var newline_hex_subject:          u8[>..] = ['x', '\n', 'y'];
     require_ascii_pattern_parity("escaped bell", "\\a", bell_subject, 0, false);
     require_ascii_pattern_parity("escaped escape", "\\e", escape_subject, 0, false);
     require_ascii_pattern_parity("escaped form feed", "\\f", form_feed_subject, 0, false);
@@ -481,6 +485,12 @@ fn main() {
     require_ascii_pattern_parity("control escape underscore", "\\c_", control_underscore_subject, 0, false);
     require_ascii_pattern_parity("control escape bang", "\\c!", control_bang_subject, 0, false);
     require_ascii_pattern_parity("control escape tilde", "\\c~", control_tilde_subject, 0, false);
+    require_ascii_pattern_parity("one-digit hex", "\\x4", short_hex_subject, 0, false);
+    require_ascii_pattern_parity("one-digit hex before non-hex", "\\x4g", short_hex_suffix_subject, 0, false);
+    require_ascii_pattern_parity("two-digit control hex", "\\x1f", control_hex_subject, 0, false);
+    require_ascii_pattern_parity("braced control hex", "\\x{1F}", control_hex_subject, 0, false);
+    require_ascii_pattern_parity("two-digit newline hex", "\\x0A", newline_hex_subject, 0, false);
+    require_ascii_pattern_parity("braced newline hex", "\\x{A}", newline_hex_subject, 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -516,7 +526,7 @@ fn main() {
     require_plain_literal_support("braced octal blanks and leading zeroes", "\\o{ 0040 }", true);
     require_plain_literal_support("mixed braced octal and raw ASCII", "literal\\o{056}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
-    require_plain_literal_support("braced hex control byte", "\\x{0A}", false);
+    require_plain_literal_support("braced hex control byte", "\\x{0A}", true);
     require_plain_literal_support("braced hex non-ASCII byte", "\\x{100}", false);
     require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
@@ -524,8 +534,11 @@ fn main() {
     require_plain_literal_support("braced octal out of range", "\\o{400}", false);
     require_plain_literal_support("malformed braced octal", "\\o{128}", false);
     require_plain_literal_support("incomplete braced octal", "\\o{56", false);
-    require_plain_literal_support("control-byte hex escape", "\\x0A", false);
-    require_plain_literal_support("short hex escape", "\\x4", false);
+    require_plain_literal_support("control-byte hex escape", "\\x0A", true);
+    require_plain_literal_support("short hex escape", "\\x4", true);
+    require_plain_literal_support("one-digit NUL hex escape", "\\x0", false);
+    require_plain_literal_support("two-digit NUL hex escape", "\\x00", false);
+    require_plain_literal_support("braced NUL hex escape", "\\x{0}", false);
     require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
     require_plain_literal_support("DEL hex escape", "\\x7F", false);
     require_plain_literal_support("invalid hex escape", "\\xGG", false);
@@ -570,7 +583,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (141 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (150 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

@@ -38,6 +38,7 @@ printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
 printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
 printf 'control-A:\001\ncontrol-Z:\032\npunctuation:\033 \037\nsymbol:>\n' >> "$TASK_TMP/valid.txt"
+printf 'hex-controls:\004\037\nhex-short-g:\004g\n' >> "$TASK_TMP/valid.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
 compare_with_ripgrep() {
@@ -105,6 +106,12 @@ compare_with_ripgrep 'braced octal ASCII literal' 'literal.bar' valid.txt -P 'li
 compare_with_ripgrep 'braced octal any-position literal' '\o{056}' valid.txt -P '\o{056}'
 compare_with_ripgrep 'braced octal spaces and leading zeroes' 'foo bar' valid.txt -P 'foo\o{ 0040 }bar'
 compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
+compare_with_ripgrep 'one-digit hex escape' '\x4' valid.txt -P '\x4'
+compare_with_ripgrep 'one-digit hex before non-hex suffix' '\x4g' valid.txt -P '\x4g'
+compare_with_ripgrep 'two-digit hex escape for control byte' '\x1F' valid.txt -P '\x1F'
+compare_with_ripgrep 'braced hex escape for control byte' '\x{1F}' valid.txt -P '\x{1F}'
+compare_with_ripgrep 'two-digit hex escape for newline control byte' '\x0A' valid.txt -P '\x0A'
+compare_with_ripgrep 'braced hex escape for newline control byte' '\x{0A}' valid.txt -P '\x{0A}'
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
 
@@ -146,7 +153,6 @@ assert_uses_fallback 'multiple patterns' -P -e foo -e bar
 assert_uses_fallback 'character class escape' -P '\d'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
 assert_uses_fallback 'unterminated quote rejected by PCRE2' -P '\Qa*b+'
-assert_uses_fallback 'braced hex control byte' -P '\x{0A}'
 assert_uses_fallback 'braced hex non-ASCII byte' -P '\x{100}'
 assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
 assert_uses_fallback 'incomplete braced hex' -P '\x{41'
@@ -154,10 +160,11 @@ assert_uses_fallback 'braced octal control byte' -P '\o{0}'
 assert_uses_fallback 'braced octal out of range' -P '\o{400}'
 assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
-assert_uses_fallback 'control-byte hex escape' -P '\x0A'
-assert_uses_fallback 'short hex escape' -P '\x4'
+assert_uses_fallback 'one-digit NUL hex escape' -P '\x0'
+assert_uses_fallback 'two-digit NUL hex escape' -P '\x00'
+assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 assert_uses_fallback 'control escape producing DEL' -P '\c?'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (34 literal cases; 24 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (40 literal cases; 24 unsupported forms retained helper fallback; no helper copied).'

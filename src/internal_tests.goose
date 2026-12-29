@@ -2595,11 +2595,12 @@ fn test_pcre2_braced_hex_ascii_literal_uses_fixed_search() {
     }
     pcre2_test_close(spaced_options);
 
-    if pcre2_goose::supports_plain_literal("\\x{0A}")
+    if !pcre2_goose::supports_plain_literal("\\x{0A}")
+        || pcre2_goose::supports_plain_literal("\\x{0}")
         || pcre2_goose::supports_plain_literal("\\x{100}")
         || pcre2_goose::supports_plain_literal("\\x{4z}")
         || pcre2_goose::supports_plain_literal("\\x{41") {
-        fail_pcre2_test(ID, "unsupported braced hex form selected the Goose literal matcher");
+        fail_pcre2_test(ID, "braced hex byte classification differed from the supported subset");
     }
 
     record_pcre2_test(ID);
@@ -2713,6 +2714,8 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     var control_underscore: u8[>..] = ['x', 0x1f, 'y'];
     var control_bang: u8[>..] = ['x', 'a', 'y'];
     var control_tilde: u8[>..] = ['x', '>', 'y'];
+    var short_hex: u8[>..] = ['x', 0x04, 'y'];
+    var braced_control_hex: u8[>..] = ['x', 0x1f, 'y'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
@@ -2724,6 +2727,8 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\c_", control_underscore);
     check_pcre2_control_escape_route(ID, "\\c!", control_bang);
     check_pcre2_control_escape_route(ID, "\\c~", control_tilde);
+    check_pcre2_control_escape_route(ID, "\\x4", short_hex);
+    check_pcre2_control_escape_route(ID, "\\x{1F}", braced_control_hex);
     record_pcre2_test(ID);
 }
 
