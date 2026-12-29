@@ -14118,7 +14118,7 @@ fn append_count_summary_row(
         output.append(separator);
     }
     format_int(output, count);
-    output.push('\n');
+    output.push(record_terminator(options));
 }
 
 fn finish_search_path(

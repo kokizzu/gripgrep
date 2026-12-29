@@ -97,6 +97,17 @@ if ! cmp -s "$TASK_TMP/rg-nul-records.out" "$TASK_TMP/gg-nul-records.out"; then
     exit 1
 fi
 
+# The first hit crosses 1 MiB. LF belongs to the record and an embedded
+# NUL between literal fragments must prevent a cross-record hit.
+printf 'skip\000%*sneedle\nline\000nee\000dle\000\000NEEDLE\000needle needle' 1048568 '' > "$nul_records"
+for reader in --no-mmap --mmap; do
+    for flags in -F -Fib -Fc -Fnb -FicH -FicH0 --count-matches; do
+        rg "$reader" --null-data "$flags" -- needle "$nul_records" > "$TASK_TMP/rg-nul-records.out"
+        "$binary" "$reader" --null-data "$flags" -- needle "$nul_records" > "$TASK_TMP/gg-nul-records.out"
+        cmp "$TASK_TMP/rg-nul-records.out" "$TASK_TMP/gg-nul-records.out"
+    done
+done
+
 # Check record offsets before, across and after a split literal, including
 # a false prefix, multiple hits on one line and an unterminated final hit.
 offset_fixture="$TASK_TMP/offset.txt"
