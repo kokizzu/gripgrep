@@ -50,13 +50,15 @@ fn ascii_data_escape(value: u8) -> i64 {
 // subset: escaped PCRE2 metacharacters, simple data and \c escapes, one- or
 // two-digit and braced non-NUL 7-bit \x escapes, braced \o and leading-zero
 // octal escapes for non-NUL 7-bit bytes, two- or three-digit octal escapes
-// where this no-capture subset removes backreference ambiguity, and quoted
-// text from \Q through \E or pattern end. NUL, non-ASCII, malformed, and
-// semantic escapes remain native.
+// where this no-capture subset removes backreference ambiguity, quoted text
+// from \Q through \E or pattern end, and balanced noncapturing groups around
+// those literals. NUL, non-ASCII, malformed, and semantic escapes remain
+// native.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
     var output_length = 0;
+    var group_depth = 0;
     var quoted = false;
     while input_index < pattern.len {
         let value = pattern[input_index];
@@ -231,6 +233,22 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
             output_length += 1;
             input_index += 2;
         } else {
+            if value == '(' {
+                if input_index + 2 >= pattern.len
+                    || pattern[input_index + 1] != '?'
+                    || pattern[input_index + 2] != ':' {
+                    return 0;
+                }
+                group_depth += 1;
+                input_index += 3;
+                continue;
+            }
+            if value == ')' {
+                if group_depth == 0 { return 0; }
+                group_depth -= 1;
+                input_index += 1;
+                continue;
+            }
             if value < 0x20 || value > 0x7e || regex_metacharacter(value)
                 || output_length >= MAX_LITERAL_PATTERN { return 0; }
             output[output_length] = value;
@@ -238,6 +256,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
             input_index += 1;
         }
     }
+    if group_depth != 0 { return 0; }
     return output_length;
 }
 

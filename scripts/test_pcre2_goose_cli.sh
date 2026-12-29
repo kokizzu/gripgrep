@@ -104,6 +104,8 @@ compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
 compare_with_ripgrep 'unterminated quote to pattern end' 'literal.bar' valid.txt -P '\Qliteral.bar'
+compare_with_ripgrep 'noncapturing literal wrapper' 'foo bar' valid.txt -P '(?:foo bar)'
+compare_with_ripgrep 'nested noncapturing literal wrappers' 'prefix' valid.txt -P 'pre(?:(?:fix))'
 compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal.bar' valid.txt -P 'literal\x{2E}bar'
 compare_with_ripgrep 'braced hexadecimal any-position literal' '\x{2E}' valid.txt -P '\x{2E}'
 compare_with_ripgrep 'braced hexadecimal spaces and leading zeroes' 'foo bar' valid.txt -P 'foo\x{ 0020 }bar'
@@ -168,6 +170,10 @@ assert_uses_fallback 'replacement mode' -P -r bar foo
 assert_uses_fallback 'multiline mode' -P -U foo
 assert_uses_fallback 'pattern files' -P -f "$TASK_TMP/patterns.txt"
 assert_uses_fallback 'multiple patterns' -P -e foo -e bar
+assert_uses_fallback 'capturing group' -P '(foo)'
+assert_uses_fallback 'lookahead group' -P '(?=foo)foo'
+assert_uses_fallback 'scoped option group' -P '(?i:foo)'
+assert_uses_fallback 'quantifier after noncapturing group' -P '(?:foo)+'
 assert_uses_fallback 'character class escape' -P '\d'
 assert_uses_fallback 'single-digit backreference' -P '\1'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
@@ -187,4 +193,4 @@ assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (55 literal cases; 26 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (57 literal cases; 30 unsupported forms retained helper fallback; no helper copied).'

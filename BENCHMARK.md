@@ -1026,6 +1026,36 @@ dense-output throughput gap.
 Full timings and samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-fixed-route-12mb-20261223.md`.
 
+### Route balanced noncapturing PCRE2 literal groups through Goose — 2026-12-29
+
+The Goose PCRE2 literal decoder now accepts balanced `(?:...)` wrappers around
+literal data, including nested wrappers. Captures, lookarounds, scoped options,
+quantifiers, and malformed groups still use the native-helper fallback. The
+expected-red API test failed before the decoder change. The API probe then
+passed 187 semantic cases, the full internal suite passed, and CLI output and
+exit status matched ripgrep for 57 literal cases while 30 unsupported forms
+retained fallback behavior.
+
+The pinned comparison used pattern `(?:needle)`, 24 files × 25,000 rows, one
+thread on CPUs 8–15, and seven samples per tool. It compared the previous
+`7378dc1` helper-backed source with the working-tree Goose route, ripgrep 16.0.0,
+and GNU grep 3.11. Output and status parity passed for all five inputs.
+
+| Input | Bytes | Native-helper baseline (ms) | Goose candidate (ms) | ripgrep (ms) | GNU grep (ms) | Candidate / baseline | Candidate / ripgrep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No match | 12,000,000 | 69.145 | 47.623 | 28.630 | 35.072 | 0.69× | 1.66× |
+| Sparse, every 101 rows | 11,988,144 | 67.290 | 46.422 | 28.527 | 4.448 | 0.69× | 1.63× |
+| Dense, every 2 rows | 11,400,000 | 162.000 | 76.035 | 60.896 | 4.680 | 0.47× | 1.25× |
+| False prefix | 11,999,998 | 64.580 | 47.784 | 28.855 | 31.150 | 0.74× | 1.66× |
+| Repeated suffix | 10,200,001 | 60.098 | 40.639 | 28.330 | 31.460 | 0.68× | 1.43× |
+
+The Goose route was 26–53% faster than the native-helper baseline across these
+cases. It remains slower than ripgrep in every case, so this slice does not
+close the broader `-P` throughput gap. The baseline build took 109.824 seconds;
+the scheduled benchmark target took 449.93 seconds with no queue wait. Goose
+was v2026.5 (runtime e5a0f153665a). Full ranges and raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-noncapturing-groups-20261229.txt`.
+
 The initial pinned upstream PCRE2 integration run completed 381/386 cases, with
 five mmap/NUL cases failing. A test-first late-NUL regression reproduced the
 failure. The fix defers mmap binary detection to the matched-line check and
