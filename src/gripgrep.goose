@@ -14119,6 +14119,7 @@ fn append_count_summary_row(
         output.append(separator);
     }
     format_int(output, count);
+    if options.Crlf && !options.NullData { output.push('\r'); }
     output.push(record_terminator(options));
 }
 

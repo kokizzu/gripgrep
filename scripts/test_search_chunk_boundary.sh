@@ -86,6 +86,16 @@ rg --no-heading --no-filename --crlf -F -- needle "$crlf_records" \
     > "$TASK_TMP/gg-crlf-records.out"
 diff -u "$TASK_TMP/rg-crlf-records.out" "$TASK_TMP/gg-crlf-records.out"
 
+# Split the first literal across 512 KiB and the next CRLF across 1 MiB.
+printf 'skip\r\n%*sneedle\r\n%*sNEEDLE\r\nneedle needle\r\nneedle' 524279 '' 524276 '' > "$crlf_records"
+for reader in --no-mmap --mmap; do
+    for flags in -F -Fib -Fb -Fnb -Fc -FicH -FicH0 --count-matches; do
+        rg "$reader" --crlf "$flags" -- needle "$crlf_records" > "$TASK_TMP/rg-crlf-records.out"
+        "$binary" "$reader" --crlf "$flags" -- needle "$crlf_records" > "$TASK_TMP/gg-crlf-records.out"
+        cmp "$TASK_TMP/rg-crlf-records.out" "$TASK_TMP/gg-crlf-records.out"
+    done
+done
+
 nul_records="$TASK_TMP/plain-records-nul.txt"
 printf 'needle\000skip\000needle' > "$nul_records"
 rg --no-heading --no-filename --null-data -F -- needle "$nul_records" \
