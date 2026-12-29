@@ -6723,3 +6723,100 @@ collision-fold  ██████████ 1.05×
 The largest gains were on sparse and absent matches. Four-worker regex
 was mixed (44 wins in 96, +0.9% paired). Small changes in unrelated
 modes remain uncertain. These tests cover ASCII case folding only.
+
+## Fixed-string record offsets (2026-12-29)
+
+Against c6a9e77, use the existing sparse scan for plain fixed-string
+byte offsets. A line starts at the chunk's absolute byte position plus
+its local record start. Numbered output still needs the skipped line
+count. Regex dispatch is unchanged.
+
+Use CPU 9, one worker, 24 ordered files of 25,000 lines each. Each
+line is "row-%06d %s" plus LF, global index 1 through 600,000, haystack
+unless replaced by needle every 101st (sparse) or second (dense) row.
+Miss has no hits. Mixed uses NeEdLe every 101st line, false uses NEEDLE
+every 101st among nEeDlX, collision uses only dldldlne. Search needle
+with -F, adding -b for offset and -i for fold. Exact means -F alone.
+Regex uses nee[d]le and context uses -n -F -C 1.
+
+Check raw stdout and status (1 for miss and collision, otherwise 0)
+against rg 16.0.0 and GNU grep 3.11 before timing each case. Time
+whole processes writing to fresh memory files. Alternate order over
+24 warm pairs. Wins and median paired wall-time changes compare the
+candidate with c6a9e77. Negative changes mean faster. For sparse-exact,
+dense-fold and dense-regex, pool 72 more randomized pairs interleaved
+with 72 baseline-only pairs per case. Those controls moved +0.5%,
++0.4% and +0.9% respectively, comparable to the small pooled changes.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-offset | 10.737 → 6.339 | 1065 → 1803 | 24/24 | -41.3% |
+| 11988120 | sparse-fold-offset | 18.232 → 6.509 | 627 → 1757 | 24/24 | -64.6% |
+| 11988120 | sparse-exact | 6.466 → 6.511 | 1768 → 1756 | 45/96 | 0.6% |
+| 11988120 | sparse-fold | 5.959 → 5.954 | 1919 → 1920 | 13/24 | -0.1% |
+| 11988120 | sparse-regex | 6.182 → 6.082 | 1849 → 1880 | 14/24 | -2.0% |
+| 11988120 | sparse-context | 7.009 → 7.001 | 1631 → 1633 | 14/24 | -0.1% |
+| 11400000 | dense-offset | 29.225 → 27.675 | 372 → 393 | 22/24 | -6.0% |
+| 11400000 | dense-fold-offset | 34.214 → 28.286 | 318 → 384 | 22/24 | -16.9% |
+| 11400000 | dense-exact | 23.574 → 23.475 | 461 → 463 | 15/24 | -0.4% |
+| 11400000 | dense-fold | 26.051 → 26.275 | 417 → 414 | 43/96 | 0.4% |
+| 11400000 | dense-regex | 28.650 → 28.498 | 379 → 381 | 42/96 | 0.6% |
+| 11400000 | dense-context | 56.159 → 56.132 | 194 → 194 | 11/24 | 0.0% |
+| 12000000 | miss-offset | 9.343 → 5.313 | 1225 → 2154 | 24/24 | -44.7% |
+| 12000000 | miss-fold-offset | 18.642 → 6.820 | 614 → 1678 | 24/24 | -63.3% |
+| 12000000 | miss-exact | 5.401 → 5.142 | 2119 → 2226 | 14/24 | -3.2% |
+| 11988120 | mixed-fold-offset | 18.580 → 7.166 | 615 → 1595 | 24/24 | -61.8% |
+| 10800000 | false-fold-offset | 17.900 → 14.142 | 575 → 728 | 24/24 | -20.0% |
+| 12000000 | collision-offset | 18.858 → 5.900 | 607 → 1940 | 24/24 | -68.0% |
+| 12000000 | collision-fold-offset | 22.597 → 18.410 | 506 → 622 | 24/24 | -18.7% |
+
+Offset throughput in MiB/s, with the reference tools measured in
+24 alternating pairs after the corresponding gg pairs each round.
+
+| Case | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-offset | 1065 | 1803 | 2204 | 2662 |
+| sparse-fold-offset | 627 | 1757 | 1971 | 2196 |
+| dense-offset | 372 | 393 | 248 | 250 |
+| dense-fold-offset | 318 | 384 | 186 | 257 |
+| miss-offset | 1225 | 2154 | 2949 | 3969 |
+| miss-fold-offset | 614 | 1678 | 2161 | 2415 |
+| mixed-fold-offset | 615 | 1595 | 1784 | 2071 |
+| false-fold-offset | 575 | 728 | 430 | 1197 |
+| collision-offset | 607 | 1940 | 2081 | 1298 |
+| collision-fold-offset | 506 | 622 | 2157 | 1219 |
+
+Offset throughput relative to c6a9e77 (one block ≈ 0.1×)
+
+```text
+sparse-offset          █████████████████ 1.69×
+sparse-fold-offset     ████████████████████████████ 2.80×
+dense-offset           ███████████ 1.06×
+dense-fold-offset      ████████████ 1.21×
+miss-offset            ██████████████████ 1.76×
+miss-fold-offset       ███████████████████████████ 2.73×
+mixed-fold-offset      ██████████████████████████ 2.59×
+false-fold-offset      █████████████ 1.27×
+collision-offset       ████████████████████████████████ 3.20×
+collision-fold-offset  ████████████ 1.23×
+```
+
+Dense controls on CPUs 8–15, 32 pairs with four or automatic workers.
+Use needle|target-[0-9]{2} for regex. Compare status and sorted lines
+including delimiters to allow parallel file ordering.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11400000 | four-offset | 17.184 → 16.781 | 633 → 648 | 19/32 | -2.0% |
+| 11400000 | four-fold-offset | 18.681 → 17.149 | 582 → 634 | 28/32 | -8.3% |
+| 11400000 | four-regex | 19.527 → 19.775 | 557 → 550 | 17/32 | -0.3% |
+| 11400000 | four-context | 27.817 → 26.874 | 391 → 405 | 21/32 | -3.2% |
+| 11400000 | auto-offset | 29.398 → 27.765 | 370 → 392 | 30/32 | -5.7% |
+| 11400000 | auto-fold-offset | 36.867 → 30.509 | 295 → 356 | 31/32 | -17.2% |
+| 11400000 | auto-regex | 29.932 → 30.309 | 363 → 359 | 14/32 | 0.7% |
+| 11400000 | auto-context | 59.482 → 59.536 | 183 → 183 | 17/32 | -0.2% |
+
+All offset cases improved over c6a9e77. Dense offsets beat both
+references here. Sparse offsets still trail both, and folded collision
+search remains particularly slow. Sub-percent changes on unrelated
+controls are inconclusive.

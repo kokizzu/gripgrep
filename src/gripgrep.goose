@@ -12929,8 +12929,11 @@ fn process_chunk_regex_candidates(
 }
 
 fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
+    // Fixed candidates retain absolute record offsets even when skipping
+    // complete lines. They do not count the skipped line terminators.
     if !simple_search_fast_path(options, false)
-        || options.LineNumber || options.Column || options.ByteOffset || options.Vimgrep
+        || options.LineNumber || options.Column || options.Vimgrep
+        || (options.ByteOffset && !options.FixedStrings)
         || options.NullData || options.Crlf || options.PatternSet
         || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
         return false;

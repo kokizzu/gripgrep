@@ -4583,6 +4583,16 @@ fn test_fused_pair_nul_dispatch() {
     }
     options.Mmap = false;
     options.BeforeContext = 0;
+    options.ByteOffset = true;
+    if !fused_fixed_binary_scan_enabled(options, true, 4096) {
+        fail_line_test(ID, "fixed byte offsets did not select fused candidate scanning");
+    }
+    options.LineNumber = true;
+    if sparse_candidate_scan_enabled(options) {
+        fail_line_test(ID, "numbered byte offsets need line tracking");
+    }
+    options.LineNumber = false;
+    options.ByteOffset = false;
     options.Count = true;
     if !simple_search_fast_path(options, false)
         || !sparse_candidate_scan_enabled(options)

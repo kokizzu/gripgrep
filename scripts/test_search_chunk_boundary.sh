@@ -97,6 +97,18 @@ if ! cmp -s "$TASK_TMP/rg-nul-records.out" "$TASK_TMP/gg-nul-records.out"; then
     exit 1
 fi
 
+# Check record offsets before, across and after a split literal, including
+# a false prefix, multiple hits on one line and an unterminated final hit.
+offset_fixture="$TASK_TMP/offset.txt"
+printf 'needle\n%*sneedle\nneedlX\n  needle needle\nNeEdLe\nneedle' 524278 '' > "$offset_fixture"
+for reader in --no-mmap --mmap; do
+    for flags in -Fb -Fib -Fnb; do
+        rg "$reader" "$flags" -- needle "$offset_fixture" > "$TASK_TMP/rg.out"
+        "$binary" "$reader" "$flags" -- needle "$offset_fixture" > "$TASK_TMP/gg.out"
+        cmp "$TASK_TMP/rg.out" "$TASK_TMP/gg.out"
+    done
+done
+
 # mmap chunk scanning must still find a NUL after its initial 64 KiB probe and
 # across a reader chunk boundary, preserving fixed, regex, and context output.
 mmap_binary_fixture="$TASK_TMP/mmap-binary-late-nul.txt"
