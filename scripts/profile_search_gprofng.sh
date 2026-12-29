@@ -32,7 +32,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|regex|context|pcre2|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|regex|regex-count|context|pcre2|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -83,11 +83,15 @@ repeated_walk_paths=()
 for ((walk_repeat = 1; walk_repeat <= PROFILE_TRAVERSAL_REPEATS; walk_repeat++)); do
     repeated_walk_paths+=("$WALK_FIXTURE")
 done
+if [[ -n ${PROFILE_CPUS:-} ]]; then
+    taskset -pc "$PROFILE_CPUS" "$$"
+fi
 profile_started=$(date +%s%N)
 {
     printf '# grip/gg gprofng CPU profile\n\n'
     printf 'Measured: %s\n' "$(date '+%Y-%m-%d %H:%M %z')"
     printf 'Source: %s\n' "$SOURCE_COMMIT"
+    if [[ -n ${PROFILE_CPUS:-} ]]; then printf 'Requested CPUs: %s\n' "$PROFILE_CPUS"; fi
     printf 'Profiler: %s\n' "$("$GPROFNG_BIN" --version | head -n 1)"
     printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
         "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
@@ -110,6 +114,7 @@ for mode in $valid_modes; do
     case "$mode" in
         fixed) set -- --threads 1 -F needle "${repeated_search_paths[@]}" ;;
         regex) set -- --threads 1 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
+        regex-count) set -- --threads 1 -c -H -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
         context) set -- --threads 1 -n -C 1 -F needle "${repeated_search_paths[@]}" ;;
         pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
         traversal) set -- --files "${repeated_walk_paths[@]}" ;;

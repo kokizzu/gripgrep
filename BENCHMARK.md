@@ -6485,3 +6485,41 @@ same as counting. Investigate rejection of the second digit before optimizing
 printing. The smaller dense difference needs confirmation on a quieter host.
 This measures input sensitivity with an unchanged search binary. No search
 optimization was accepted.
+
+### Where the near misses cost time (2026-12-29)
+
+On the sparse corpus above, compare a first-digit miss (`target-xx`) with
+the second-digit miss and the equal-width unrelated control. Use
+`make profile-search-gprofng PROFILE_CPUS=9 PROFILE_MODES="regex regex-count"
+PROFILE_INPUT_REPEATS=600 PROFILE_NEAR_PREFIX_EVERY=1` with
+`PROFILE_NEAR_PREFIX_TEXT` set to each token and distinct `PROFILE_REPORT` paths.
+Each run passes the same 24 files 600 times to one worker. All three inputs
+have 591,693 filler rows in 12,582,180 bytes. The profiler changes were local
+on ac2c198. Search code and binaries were unchanged from the preceding screen.
+
+Exclusive gprofng samples in regex_find_end, in sampled ms / total sampled ms
+
+| Filler | Full regex | Regex count |
+| --- | ---: | ---: |
+| xxxxxx-4x | 0 / 37 | 0 / 30 |
+| target-xx | 52 / 95 | 45 / 87 |
+| target-4x | 58 / 105 | 55 / 94 |
+
+Zero means no exclusive samples in a short profile. Both near misses spend
+over half their samples in forward regex matching. The profile includes
+inlined code and cannot isolate a particular transition. In both count
+profiles the pair scanner alone took another 13 sampled ms.
+
+The new first-digit case passed sorted byte and status parity (exit 0)
+across all three tools for fixed, regex, context and both counts. Using
+the same seven-run regular-file method as above, the medians were
+
+| Mode | gg ms / MiB/s | rg ms / MiB/s | GNU grep ms / MiB/s |
+| --- | ---: | ---: | ---: |
+| Regex | 21.158 / 567.1 | 27.417 / 437.7 | 24.495 / 489.9 |
+| Regex count | 19.725 / 608.3 | 25.520 / 470.2 | 19.833 / 605.0 |
+
+The two near-miss ranges overlap for both modes. A second-digit-specific
+change lacks support. Investigate how the prefix filter admits candidates
+before changing the matcher. Reuse the dense and sparse controls above
+for any future candidate.
