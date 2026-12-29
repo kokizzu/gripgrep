@@ -121,6 +121,7 @@ compare_with_ripgrep 'braced octal escape for newline control byte' '\o{12}' val
 compare_with_ripgrep 'braced octal escape for control maximum' '\o{37}' valid.txt -P '\o{37}'
 compare_with_ripgrep 'quoted control byte' "$quoted_control_pattern" valid.txt -P "$quoted_control_pattern"
 compare_with_ripgrep 'quoted DEL byte' "$quoted_del_pattern" valid.txt -P "$quoted_del_pattern"
+compare_with_ripgrep 'control escape DEL' '\c?' valid.txt -P '\c?'
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
 
@@ -176,6 +177,5 @@ assert_uses_fallback 'two-digit NUL hex escape' -P '\x00'
 assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
-assert_uses_fallback 'control escape producing DEL' -P '\c?'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (46 literal cases; 26 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (47 literal cases; 25 unsupported forms retained helper fallback; no helper copied).'

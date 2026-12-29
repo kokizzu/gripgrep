@@ -98,7 +98,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 } else {
                     control
                 };
-                if uppercase < ' ' || uppercase > '~' || uppercase == '@' || uppercase == '?'
+                if uppercase < ' ' || uppercase > '~' || uppercase == '@'
                     || output_length >= MAX_LITERAL_PATTERN {
                     return 0;
                 }
