@@ -101,7 +101,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                     digits += 1;
                     octal_index += 1;
                 }
-                if digits == 1 || decoded == 0 || decoded > 0x7e
+                if digits == 1 || decoded == 0 || decoded > 0x7f
                     || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
@@ -142,7 +142,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                         let hex = ascii_hex_value(pattern[brace_index]);
                         if hex < 0 { break; }
                         decoded = decoded * 16 + hex;
-                        if decoded > 0x7e { return 0; }
+                        if decoded > 0x7f { return 0; }
                         digits += 1;
                         brace_index += 1;
                     }
@@ -167,7 +167,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                     digits += 1;
                     hex_index += 1;
                 }
-                if digits == 0 || decoded == 0 || decoded > 0x7e
+                if digits == 0 || decoded == 0 || decoded > 0x7f
                     || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
@@ -187,7 +187,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                     let value = pattern[brace_index];
                     if value < '0' || value > '7' { break; }
                     decoded = decoded * 8 + (value - '0');
-                    if decoded > 0x7e { return 0; }
+                    if decoded > 0x7f { return 0; }
                     digits += 1;
                     brace_index += 1;
                 }

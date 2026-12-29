@@ -2752,6 +2752,9 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\o{37}", octal_control_maximum);
     check_pcre2_control_escape_route(ID, "\\07", bell);
     check_pcre2_control_escape_route(ID, "\\037", control_underscore);
+    check_pcre2_control_escape_route(ID, "\\x7F", quoted_del);
+    check_pcre2_control_escape_route(ID, "\\x{7F}", quoted_del);
+    check_pcre2_control_escape_route(ID, "\\o{177}", quoted_del);
     check_pcre2_control_escape_route(ID, quoted_control_pattern, quoted_control);
     check_pcre2_control_escape_route(ID, quoted_del_pattern, quoted_del);
     check_pcre2_control_escape_route(ID, "\\c?", quoted_del);
