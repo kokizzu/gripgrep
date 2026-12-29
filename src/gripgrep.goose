@@ -12933,12 +12933,13 @@ fn sparse_candidate_scan_enabled(options: const SearchOptions&, chunk: const u8[
     // complete lines. They do not count the skipped line terminators.
     if !simple_search_fast_path(options, false)
         || options.LineNumber || options.Column || options.Vimgrep
-        || options.NullData || options.Crlf || options.PatternSet
+        || options.Crlf || options.PatternSet
         || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
         return false;
     }
     if options.FixedStrings {
-        return options.Pattern.len > 0 && find(options.Pattern, "\n") < 0;
+        return options.Pattern.len > 0
+            && find(options.Pattern, if options.NullData { "\x00" } else { "\n" }) < 0;
     }
     // Keep the normal regex offset path unless repeated prefixes make
     // the end-aligned filter worthwhile.
@@ -13138,7 +13139,7 @@ fn fused_fixed_binary_scan_enabled(
     options: const SearchOptions&, binary_check_required: bool, chunk_length: i64,
 ) -> bool {
     if chunk_length < 128 || !options.FixedStrings || options.IgnoreCase
-        || options.Pattern.len < 2 || (!binary_check_required && !options.Mmap) {
+        || options.Pattern.len < 2 || (!binary_check_required && (!options.Mmap || options.NullData)) {
         return false;
     }
     return sparse_candidate_scan_enabled(options, "")

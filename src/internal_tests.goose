@@ -4593,6 +4593,21 @@ fn test_fused_pair_nul_dispatch() {
     }
     options.LineNumber = false;
     options.ByteOffset = false;
+    options.NullData = true;
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "fixed NUL records did not select sparse scanning");
+    }
+    options.Mmap = true;
+    if fused_fixed_binary_scan_enabled(options, false, 4096) {
+        fail_line_test(ID, "NUL terminators must not trigger binary detection");
+    }
+    options.Mmap = false;
+    options.Pattern = "a\x00b";
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "sparse scan would match across NUL records");
+    }
+    options.Pattern = "needle";
+    options.NullData = false;
     options.Count = true;
     if !simple_search_fast_path(options, false)
         || !sparse_candidate_scan_enabled(options, "")

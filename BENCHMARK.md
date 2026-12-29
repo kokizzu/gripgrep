@@ -6923,3 +6923,119 @@ matches improved too. Sparse and miss offsets still trail both tools.
 Plain miss without offsets moved +1.3% in paired time. The central
 order statistics (38th and 59th of 96, −0.9% to +4.2%) span zero,
 so a small regression there cannot be ruled out.
+
+## Fixed strings in NUL-delimited records (2026-12-29)
+
+Compare against 13d9b43, which already terminates --null-data counts
+with NUL like ripgrep. GNU grep terminates counts with LF, so check
+those separately against ripgrep and exclude counts from timing.
+
+Use CPU 9, one worker, 24 ordered files of 25,000 records each.
+Write "row-%06d %s" followed by NUL, indices 1 through 600,000.
+Replace haystack with needle every 101st record (sparse), every second
+record (dense), or never (miss). Mixed uses NeEdLe every 101st record,
+false uses NEEDLE every 101st among nEeDlX, collision uses dldldlne
+throughout. Search needle with --null-data -F, adding -i for fold
+and -b for offset. Check stdout byte for byte and exit status against
+rg 16 and GNU grep 3.11 before timing (1 for miss and collision, 0
+otherwise). Time whole processes writing to fresh memory files over
+24 warm rounds, alternating the two gg builds and then the two
+references. Negative paired wall-time changes mean faster.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-fold | 20.029 → 6.913 | 571 → 1654 | 24/24 | -66.1% |
+| 11988120 | sparse-exact | 10.294 → 6.353 | 1111 → 1800 | 24/24 | -39.0% |
+| 11988120 | sparse-offset | 10.458 → 5.862 | 1093 → 1950 | 24/24 | -41.9% |
+| 11988120 | sparse-fold-offset | 19.056 → 6.326 | 600 → 1807 | 24/24 | -67.5% |
+| 11400000 | dense-fold | 34.588 → 28.972 | 314 → 375 | 23/24 | -17.9% |
+| 11400000 | dense-exact | 25.865 → 24.391 | 420 → 446 | 20/24 | -6.6% |
+| 11400000 | dense-offset | 28.633 → 26.814 | 380 → 405 | 21/24 | -6.1% |
+| 11400000 | dense-fold-offset | 34.179 → 27.675 | 318 → 393 | 24/24 | -18.6% |
+| 12000000 | miss-fold | 16.684 → 5.175 | 686 → 2211 | 24/24 | -69.3% |
+| 12000000 | miss-exact | 8.141 → 4.589 | 1406 → 2494 | 24/24 | -43.1% |
+| 11988120 | mixed-fold | 17.405 → 5.869 | 657 → 1948 | 24/24 | -66.2% |
+| 10800000 | false-fold | 15.907 → 12.351 | 647 → 834 | 24/24 | -22.2% |
+| 12000000 | collision-fold | 21.179 → 18.362 | 540 → 623 | 24/24 | -12.5% |
+| 12000000 | collision-exact | 18.579 → 14.351 | 616 → 797 | 23/24 | -23.6% |
+
+| MiB/s | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-fold | 571 | 1654 | 1935 | 2245 |
+| sparse-exact | 1111 | 1800 | 2491 | 3318 |
+| sparse-offset | 1093 | 1950 | 2298 | 2975 |
+| sparse-fold-offset | 600 | 1807 | 1988 | 2292 |
+| dense-fold | 314 | 375 | 209 | 388 |
+| dense-exact | 420 | 446 | 343 | 436 |
+| dense-offset | 380 | 405 | 250 | 253 |
+| dense-fold-offset | 318 | 393 | 186 | 256 |
+| miss-fold | 686 | 2211 | 2850 | 3398 |
+| miss-exact | 1406 | 2494 | 3726 | 5388 |
+| mixed-fold | 657 | 1948 | 2245 | 2674 |
+| false-fold | 647 | 834 | 465 | 1510 |
+| collision-fold | 540 | 623 | 2712 | 1379 |
+| collision-exact | 616 | 797 | 2324 | 1401 |
+
+Throughput relative to 13d9b43 (one block ≈ 0.1×)
+
+```text
+sparse-fold          █████████████████████████████ 2.90×
+sparse-exact         ████████████████ 1.62×
+sparse-offset        ██████████████████ 1.78×
+sparse-fold-offset   ██████████████████████████████ 3.01×
+dense-fold           ████████████ 1.19×
+dense-exact          ███████████ 1.06×
+dense-offset         ███████████ 1.07×
+dense-fold-offset    ████████████ 1.24×
+miss-fold            ████████████████████████████████ 3.22×
+miss-exact           ██████████████████ 1.77×
+mixed-fold           ██████████████████████████████ 2.97×
+false-fold           █████████████ 1.29×
+collision-fold       ████████████ 1.15×
+collision-exact      █████████████ 1.29×
+```
+
+All 14 cases improved. Sparse and collision searches still trail
+both references. Dense exact and offset searches beat both here.
+
+### Newline controls
+
+Use the same sparse and dense inputs with LF. Regex uses nee[dx]le,
+context adds -n -C 1, pcre uses -P needle with identical companion
+helpers, walk searches the directory recursively with -F needle.
+Compare sorted lines including delimiters only for walk to allow file
+ordering. For the two 96-pair rows, add 72 randomized pairs interleaved
+with baseline-only pairs (sparse fold +1.4%, dense regex context −1.0%).
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-exact | 6.340 → 6.247 | 1803 → 1830 | 15/24 | -1.1% |
+| 11988120 | sparse-context | 7.973 → 8.176 | 1434 → 1398 | 8/24 | 2.3% |
+| 11988120 | sparse-fold | 6.348 → 6.311 | 1801 → 1812 | 47/96 | 0.4% |
+| 11988120 | sparse-regex | 6.123 → 6.100 | 1867 → 1874 | 13/24 | -0.7% |
+| 11988120 | sparse-regex-context | 8.070 → 7.933 | 1417 → 1441 | 15/24 | -0.8% |
+| 11400000 | dense-exact | 24.176 → 24.112 | 450 → 451 | 13/24 | -0.8% |
+| 11400000 | dense-context | 56.047 → 56.172 | 194 → 194 | 12/24 | 0.0% |
+| 11400000 | dense-fold | 25.369 → 25.396 | 429 → 428 | 10/24 | 0.3% |
+| 11400000 | dense-regex | 27.306 → 27.447 | 398 → 396 | 8/24 | 0.6% |
+| 11400000 | dense-regex-context | 59.480 → 59.838 | 183 → 182 | 47/96 | 0.0% |
+| 11988120 | sparse-pcre | 10.909 → 11.234 | 1048 → 1018 | 9/24 | 1.7% |
+| 11988120 | sparse-walk | 7.325 → 6.998 | 1561 → 1634 | 11/24 | 0.2% |
+| 11400000 | dense-pcre | 29.186 → 28.454 | 373 → 382 | 17/24 | -1.7% |
+| 11400000 | dense-walk | 25.312 → 25.241 | 430 → 431 | 12/24 | 0.1% |
+
+CPU 10 cross-check with 72 randomized pairs and baseline-only controls
+(self). Use explicit file arguments in this run. Dense regex context
+was essentially tied on both CPUs (47/96 and 36/72 wins). The initial
+sparse context and -P slowdowns did not consistently repeat.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-context-self | 7.672 → 7.701 | 1490 → 1485 | 25/72 | 1.1% |
+| 11988120 | sparse-context | 7.717 → 7.772 | 1482 → 1471 | 34/72 | 0.4% |
+| 11988120 | sparse-pcre-self | 8.122 → 8.027 | 1408 → 1424 | 42/72 | -0.7% |
+| 11988120 | sparse-pcre | 8.367 → 8.206 | 1366 → 1393 | 40/72 | -0.9% |
+| 11400000 | dense-regex-self | 27.650 → 27.776 | 393 → 391 | 31/72 | 0.5% |
+| 11400000 | dense-regex | 27.788 → 27.638 | 391 → 393 | 37/72 | -0.1% |
+| 11400000 | dense-regex-context-self | 57.165 → 56.767 | 190 → 192 | 41/72 | -0.4% |
+| 11400000 | dense-regex-context | 57.277 → 57.412 | 190 → 189 | 36/72 | 0.0% |
