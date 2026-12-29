@@ -2709,6 +2709,10 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     var carriage_return: u8[>..] = ['x', 0x0d, 'y'];
     var control_a: u8[>..] = ['x', 0x01, 'y'];
     var control_z: u8[>..] = ['x', 0x1a, 'y'];
+    var control_open_bracket: u8[>..] = ['x', 0x1b, 'y'];
+    var control_underscore: u8[>..] = ['x', 0x1f, 'y'];
+    var control_bang: u8[>..] = ['x', 'a', 'y'];
+    var control_tilde: u8[>..] = ['x', '>', 'y'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
@@ -2716,6 +2720,10 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\cA", control_a);
     check_pcre2_control_escape_route(ID, "\\ca", control_a);
     check_pcre2_control_escape_route(ID, "\\cZ", control_z);
+    check_pcre2_control_escape_route(ID, "\\c[", control_open_bracket);
+    check_pcre2_control_escape_route(ID, "\\c_", control_underscore);
+    check_pcre2_control_escape_route(ID, "\\c!", control_bang);
+    check_pcre2_control_escape_route(ID, "\\c~", control_tilde);
     record_pcre2_test(ID);
 }
 

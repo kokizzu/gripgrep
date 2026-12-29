@@ -460,12 +460,16 @@ fn main() {
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
     require_ascii_pattern_parity("escaped backslash", "\\\\", "x\\y", 0, false);
     require_ascii_pattern_parity("escaped tab", "\\t", "x\ty", 0, false);
-    var bell_subject:      u8[>..] = ['x', 0x07, 'y'];
-    var escape_subject:    u8[>..] = ['x', 0x1b, 'y'];
-    var form_feed_subject: u8[>..] = ['x', 0x0c, 'y'];
-    var carriage_subject:  u8[>..] = ['x', 0x0d, 'y'];
-    var control_a_subject: u8[>..] = ['x', 0x01, 'y'];
-    var control_z_subject: u8[>..] = ['x', 0x1a, 'y'];
+    var bell_subject:                 u8[>..] = ['x', 0x07, 'y'];
+    var escape_subject:               u8[>..] = ['x', 0x1b, 'y'];
+    var form_feed_subject:            u8[>..] = ['x', 0x0c, 'y'];
+    var carriage_subject:             u8[>..] = ['x', 0x0d, 'y'];
+    var control_a_subject:            u8[>..] = ['x', 0x01, 'y'];
+    var control_z_subject:            u8[>..] = ['x', 0x1a, 'y'];
+    var control_open_bracket_subject: u8[>..] = ['x', 0x1b, 'y'];
+    var control_underscore_subject:   u8[>..] = ['x', 0x1f, 'y'];
+    var control_bang_subject:         u8[>..] = ['x', 'a', 'y'];
+    var control_tilde_subject:        u8[>..] = ['x', '>', 'y'];
     require_ascii_pattern_parity("escaped bell", "\\a", bell_subject, 0, false);
     require_ascii_pattern_parity("escaped escape", "\\e", escape_subject, 0, false);
     require_ascii_pattern_parity("escaped form feed", "\\f", form_feed_subject, 0, false);
@@ -473,6 +477,10 @@ fn main() {
     require_ascii_pattern_parity("control escape uppercase A", "\\cA", control_a_subject, 0, false);
     require_ascii_pattern_parity("control escape lowercase a", "\\ca", control_a_subject, 0, false);
     require_ascii_pattern_parity("control escape uppercase Z", "\\cZ", control_z_subject, 0, false);
+    require_ascii_pattern_parity("control escape opening bracket", "\\c[", control_open_bracket_subject, 0, false);
+    require_ascii_pattern_parity("control escape underscore", "\\c_", control_underscore_subject, 0, false);
+    require_ascii_pattern_parity("control escape bang", "\\c!", control_bang_subject, 0, false);
+    require_ascii_pattern_parity("control escape tilde", "\\c~", control_tilde_subject, 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -529,7 +537,12 @@ fn main() {
     require_plain_literal_support("control escape uppercase A", "\\cA", true);
     require_plain_literal_support("control escape lowercase a", "\\ca", true);
     require_plain_literal_support("control escape uppercase Z", "\\cZ", true);
+    require_plain_literal_support("control escape opening bracket", "\\c[", true);
+    require_plain_literal_support("control escape underscore", "\\c_", true);
+    require_plain_literal_support("control escape bang", "\\c!", true);
+    require_plain_literal_support("control escape tilde", "\\c~", true);
     require_plain_literal_support("control escape NUL remains fallback", "\\c@", false);
+    require_plain_literal_support("control escape DEL remains fallback", "\\c?", false);
     require_plain_literal_support("incomplete control escape remains fallback", "\\c", false);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
@@ -557,7 +570,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (132 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (141 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

@@ -37,7 +37,7 @@ printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
 printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
-printf 'control-A:\001\ncontrol-Z:\032\n' >> "$TASK_TMP/valid.txt"
+printf 'control-A:\001\ncontrol-Z:\032\npunctuation:\033 \037\nsymbol:>\n' >> "$TASK_TMP/valid.txt"
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
 compare_with_ripgrep() {
@@ -91,6 +91,10 @@ compare_with_ripgrep 'escaped carriage-return literal' '\r' valid.txt -P '\r'
 compare_with_ripgrep 'control-A escape' '\cA' valid.txt -P '\cA'
 compare_with_ripgrep 'lowercase control-A escape' '\ca' valid.txt -P '\ca'
 compare_with_ripgrep 'control-Z escape' '\cZ' valid.txt -P '\cZ'
+compare_with_ripgrep 'control escape opening bracket' '\c[' valid.txt -P '\c['
+compare_with_ripgrep 'control escape underscore' '\c_' valid.txt -P '\c_'
+compare_with_ripgrep 'control escape bang' '\c!' valid.txt -P '\c!'
+compare_with_ripgrep 'control escape tilde' '\c~' valid.txt -P '\c~'
 compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*b+\E'
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
@@ -154,5 +158,6 @@ assert_uses_fallback 'control-byte hex escape' -P '\x0A'
 assert_uses_fallback 'short hex escape' -P '\x4'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
+assert_uses_fallback 'control escape producing DEL' -P '\c?'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (30 literal cases; 23 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (34 literal cases; 24 unsupported forms retained helper fallback; no helper copied).'

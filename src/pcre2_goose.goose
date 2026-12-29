@@ -97,10 +97,15 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 } else {
                     control
                 };
-                if uppercase < 'A' || uppercase > 'Z' || output_length >= MAX_LITERAL_PATTERN {
+                if uppercase < ' ' || uppercase > '~' || uppercase == '@' || uppercase == '?'
+                    || output_length >= MAX_LITERAL_PATTERN {
                     return 0;
                 }
-                output[output_length] = uppercase - 'A' + 1;
+                output[output_length] = if uppercase >= '@' {
+                    uppercase - 0x40
+                } else {
+                    uppercase + 0x40
+                };
                 output_length += 1;
                 input_index += 3;
                 continue;
