@@ -6412,3 +6412,31 @@ slower than GNU grep for sparse and dense output. The selected cores were
 moderately loaded, and only medians were retained; treat this as a screening
 result. Full setup and results:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-unicode-hex-codepoints-20261229.md`.
+
+## Current high-collision CPU profiles (2026-12-29)
+
+Fresh gprofng profiles of published source `2827beb` used 24 files × 250,000
+rows (113,000,001 bytes), with false-prefix `nexdle` on every row, one search
+thread, and 200 repeated file-path arguments. The fixed profile sampled 0.110
+seconds of CPU: `read` 39.1%, the fused AVX2 pair/NUL scanner 28.2%, and
+`gs_memeq` 12.7%. Regex sampled 0.178 seconds: `regex_find_end` 37.6%, `read`
+30.9%, and `gs_scan_pair` 22.5%. Context sampled 0.121 seconds: `read` 35.5%,
+the fused fixed/newline scanner 33.1%, and an unresolved libc static symbol
+26.5%.
+
+These are the same read and scanner paths seen in the 2026-12-27 profile; the
+new sample does not identify a distinct optimization candidate. The native
+PCRE2 workload was profiled separately with 60 repeats: `pcre2_match_8` used
+22.2% exclusive and 55.4% inclusive CPU, with another 20.6% exclusive in the
+PCRE2 library. This is the existing native-regex path, not a new Goose parser
+hotspot. Keep the broad throughput item open until a new workload or profile
+supports a different candidate.
+
+The 200-repeat gprofng PCRE2 attempt failed to execute its companion helper
+during the 4,800-argument run; the cause is unresolved. The isolated
+60-repeat profile completed. The earlier 20-repeat fixed/regex/context screen
+had too few samples and is not used for conclusions. Detailed reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-multimode-120mb-repeat200-20261229.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-pcre2-120mb-repeat60-20261229.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-multimode-120mb-20261229.md` (low-sample screen, inconclusive for fixed/regex/context)
