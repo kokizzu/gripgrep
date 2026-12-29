@@ -10,6 +10,28 @@ binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+# Explicit fixed patterns must stay literal, including leading dashes
+# and regex punctuation. Keep multiple patterns and files distinct.
+literal="$TASK_TMP/explicit.txt"
+printf 'a.b\naxb\n-a.b\nother\n%*sa.b\nfinal a.b' 524268 '' > "$literal"
+printf 'a.b\nother\n' > "$TASK_TMP/patterns"
+for form in separate attached long multiple file; do
+    case "$form" in
+        separate) args=(-e a.b) ;;
+        attached) args=(-e-a.b) ;;
+        long) args=(--regexp=a.b) ;;
+        multiple) args=(-e a.b -e other) ;;
+        file) args=(-f "$TASK_TMP/patterns") ;;
+    esac
+    for flags in -F -Fb -Fc context; do
+        mode=("$flags")
+        if [[ "$flags" == context ]]; then mode=(-F -n -C 1); fi
+        rg "${mode[@]}" "${args[@]}" -- "$literal" > "$TASK_TMP/rg.out"
+        "$binary" "${mode[@]}" "${args[@]}" -- "$literal" > "$TASK_TMP/gg.out"
+        cmp "$TASK_TMP/rg.out" "$TASK_TMP/gg.out"
+    done
+done
+
 for engine in fixed regex; do
     mode=()
     boundary=1048576

@@ -7149,3 +7149,105 @@ interleaved baseline-only pairs (self).
 | 11988120 | sparse-fold | 6.317 → 6.276 | 1810 → 1822 | 35/72 | 0.3% |
 | 95904960 | sparse-fold-self | 35.314 → 35.034 | 2590 → 2611 | 40/72 | -1.0% |
 | 95904960 | sparse-fold | 34.320 → 34.684 | 2665 → 2637 | 33/72 | 0.3% |
+
+## One explicit fixed pattern (2026-12-29)
+
+Compare with 3fa0d87. A single nonempty case-sensitive -F -e pattern
+without CR or LF can use the fixed matcher for simple searches. Keep
+pattern files, multiple patterns, case folding and other engines on
+their existing paths. The CLI accepts separate -F -n -C 1 here.
+The combined spelling -FnC1 remains unsupported.
+
+Pin one worker to CPU 9. Use the same 24 ordered files of 25,000 LF
+records each for all tools. Format each as "row-%06d %s" plus LF,
+global indices 1 through 600,000. Replace haystack with needle every
+101st record (sparse), every second (dense) or never (miss). Collision
+uses dldldlne throughout. Run -F -e needle, adding -b for offset,
+-n -C 1 for context or -H -c for count. Require identical stdout bytes
+and status with rg 16 and GNU grep 3.11 before timing (1 for miss
+and collision, otherwise 0). Measure whole processes writing to fresh
+memory files. Alternate build order and then reference order for 24
+warm rounds. Negative paired time changes are faster.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-literal | 36.392 → 6.928 | 314 → 1650 | 24/24 | -81.1% |
+| 11988120 | sparse-offset | 34.892 → 6.600 | 328 → 1732 | 24/24 | -80.9% |
+| 11988120 | sparse-context | 44.311 → 8.703 | 258 → 1314 | 24/24 | -80.5% |
+| 11988120 | sparse-count | 39.041 → 6.480 | 293 → 1764 | 24/24 | -83.5% |
+| 11400000 | dense-literal | 50.419 → 24.504 | 216 → 444 | 24/24 | -51.5% |
+| 11400000 | dense-offset | 56.393 → 28.703 | 193 → 379 | 24/24 | -49.3% |
+| 11400000 | dense-context | 88.777 → 61.447 | 122 → 177 | 23/24 | -30.0% |
+| 11400000 | dense-count | 48.691 → 10.846 | 223 → 1002 | 24/24 | -78.3% |
+| 12000000 | miss-literal | 37.513 → 7.842 | 305 → 1459 | 24/24 | -79.4% |
+| 12000000 | collision-literal | 37.330 → 7.766 | 307 → 1474 | 24/24 | -79.4% |
+
+| MiB/s | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-literal | 314 | 1650 | 2081 | 2540 |
+| sparse-offset | 328 | 1732 | 2090 | 2465 |
+| sparse-context | 258 | 1314 | 1447 | 1299 |
+| sparse-count | 293 | 1764 | 2276 | 2649 |
+| dense-literal | 216 | 444 | 331 | 415 |
+| dense-offset | 193 | 379 | 233 | 241 |
+| dense-context | 122 | 177 | 118 | 139 |
+| dense-count | 223 | 1002 | 784 | 781 |
+| miss-literal | 305 | 1459 | 1929 | 2454 |
+| collision-literal | 307 | 1474 | 1635 | 1104 |
+
+Throughput relative to 3fa0d87 (one block ≈ 0.2×)
+
+```text
+sparse-literal      ██████████████████████████ 5.25×
+sparse-offset       ██████████████████████████ 5.29×
+sparse-context      █████████████████████████ 5.09×
+sparse-count        ██████████████████████████████ 6.03×
+dense-literal       ██████████ 2.06×
+dense-offset        ██████████ 1.96×
+dense-context       ███████ 1.44×
+dense-count         ██████████████████████ 4.49×
+miss-literal        ████████████████████████ 4.78×
+collision-literal   ████████████████████████ 4.81×
+```
+
+The explicit pattern won 239 of 240 pairs. Dense throughput beat both
+references. Sparse literal and count searches still trail both.
+
+### Positional pattern controls
+
+Use the LF controls above without -e, including recursive file order
+normalization only for walk. Pool 72 randomized pairs with the 24
+alternating pairs for dense fixed and regex context. Baseline-only
+pairs shifted +0.7% and −0.3% respectively. The first prototype checked
+every invocation and lost 48 of 72 randomized dense fixed context pairs
+(+1.0%). Reject that version. The selected version checks only inside
+the explicit pattern branch. Small control changes remain uncertain.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-exact | 8.501 → 8.274 | 1345 → 1382 | 14/24 | -2.4% |
+| 11988120 | sparse-context | 9.074 → 9.500 | 1260 → 1203 | 10/24 | 3.7% |
+| 11988120 | sparse-fold | 8.538 → 8.012 | 1339 → 1427 | 18/24 | -6.3% |
+| 11988120 | sparse-regex | 7.750 → 8.000 | 1475 → 1429 | 9/24 | 4.3% |
+| 11988120 | sparse-regex-context | 10.463 → 10.559 | 1093 → 1083 | 12/24 | 0.0% |
+| 11400000 | dense-exact | 26.788 → 26.709 | 406 → 407 | 12/24 | -0.0% |
+| 11400000 | dense-context | 58.011 → 58.358 | 187 → 186 | 45/96 | 0.4% |
+| 11400000 | dense-fold | 27.364 → 26.955 | 397 → 403 | 14/24 | -1.2% |
+| 11400000 | dense-regex | 29.529 → 29.313 | 368 → 371 | 15/24 | -1.0% |
+| 11400000 | dense-regex-context | 60.616 → 61.035 | 179 → 178 | 47/96 | 0.1% |
+| 11988120 | sparse-pcre | 8.707 → 8.530 | 1313 → 1340 | 16/24 | -1.5% |
+| 11988120 | sparse-walk | 5.440 → 5.395 | 2102 → 2119 | 10/24 | 1.8% |
+| 11400000 | dense-pcre | 26.806 → 26.649 | 406 → 408 | 17/24 | -1.0% |
+| 11400000 | dense-walk | 24.494 → 24.438 | 444 → 445 | 14/24 | -0.2% |
+
+CPU 10 cross-check with 72 randomized pairs per case interleaved with
+baseline-only pairs (self).
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-context-self | 7.611 → 7.557 | 1502 → 1513 | 31/72 | 0.8% |
+| 11988120 | sparse-context | 7.756 → 7.785 | 1474 → 1469 | 31/72 | 0.5% |
+| 11988120 | sparse-regex-self | 6.354 → 6.390 | 1799 → 1789 | 41/72 | -0.9% |
+| 11988120 | sparse-regex | 6.310 → 6.160 | 1812 → 1856 | 44/72 | -1.5% |
+| 11400000 | dense-context-self | 54.737 → 54.722 | 199 → 199 | 36/72 | -0.0% |
+| 11400000 | dense-context | 54.813 → 55.218 | 198 → 197 | 31/72 | 0.4% |

@@ -18528,6 +18528,18 @@ fn append_fixed_pattern_as_regex(output: u8[>..]&, pattern: const u8[:]) {
     }
 }
 
+// A single explicit literal needs neither alternation nor regex escaping.
+// Keep the argument in place so every positional argument remains a path.
+fn single_fixed_literal(options: const SearchOptions&, args: const PatternArg[:]) -> bool {
+    if !options.FixedStrings || args.len != 1 || args[0].Kind != 0
+        || options.RegexEngine != REGEX_ENGINE_DEFAULT || options.IgnoreCase || options.SmartCase {
+        return false;
+    }
+    let pattern = args[0].Value;
+    return pattern.len > 0 && find(pattern, "\n") < 0 && find(pattern, "\r") < 0
+        && simple_search_fast_path(options, context_enabled(options));
+}
+
 fn append_pattern_set(
     pattern_data:             const u8[:], patterns: const PatternRef[:], fixed_strings: bool,
     unicode_case_insensitive: bool, unicode_enabled: bool, expression: u8[>..]&,
@@ -19616,11 +19628,14 @@ fn main() {
                 exit(2);
             }
         }
-        options.PatternSet = true;
         if pattern_refs.len == 0 {
+            options.PatternSet = true;
             options.NoPatterns = true;
             options.Pattern = "";
+        } else if single_fixed_literal(options, pattern_args) {
+            options.Pattern = pattern_args[0].Value;
         } else {
+            options.PatternSet = true;
             if options.SmartCase {
                 var smart_case_pattern: u8[>..] = [];
                 for pattern_index in pattern_refs.len {
