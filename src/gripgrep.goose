@@ -5351,6 +5351,14 @@ fn prepare_fixed_pair(options: SearchOptions&) {
     }
 }
 
+fn folded_byte_set(value: u8) -> ByteSet {
+    let lower = lower_ascii(value);
+    var set: bool[256] = [false; 256];
+    set[lower] = true;
+    if lower >= 'a' && lower <= 'z' { set[lower - 32] = true; }
+    return byte_set(set);
+}
+
 fn prepare_fixed_search_tables(options: SearchOptions&) {
     if !options.FixedStrings { return; }
     for _ in 256 { options.SkipTable.push(options.Pattern.len); }
@@ -5361,6 +5369,10 @@ fn prepare_fixed_search_tables(options: SearchOptions&) {
     }
     if options.Pattern.len >= 2 {
         prepare_fixed_pair(options);
+        if options.IgnoreCase {
+            options.FixedFirstByteSet = folded_byte_set(options.Pattern[options.FixedPairFirstIndex]);
+            options.FixedSecondByteSet = folded_byte_set(options.Pattern[options.FixedPairSecondIndex]);
+        }
     }
 }
 
@@ -5400,6 +5412,18 @@ fn fixed_find_should_use_first_byte_scan(
 ) -> bool {
     if ignore_case { return false; }
     return tail_skip <= 1 || (pattern.len >= 4 && first_skip > tail_skip);
+}
+
+// Search all valid alignments of a multi-byte folded pattern.
+fn fixed_folded_candidate(text: const u8[:], from: i64, options: const SearchOptions&) -> i64 {
+    if text.len - from < options.Pattern.len { return -1; }
+    let first = options.FixedPairFirstIndex;
+    let second = options.FixedPairSecondIndex;
+    let end = text.len - options.Pattern.len + second + 1;
+    let offset = find_pair(text[from + first..end], options.FixedFirstByteSet,
+        second - first, options.FixedSecondByteSet);
+    if offset < 0 { return -1; }
+    return from + offset;
 }
 
 fn fixed_find(text: const u8[:], from: i64, options: const SearchOptions&) -> i64 {
@@ -12943,6 +12967,18 @@ fn count_fixed_candidate_lines(
     return line_matches;
 }
 
+// Verify the full string with the normal matcher. On the first false
+// pair keep its result and use only the skip table for this chunk.
+fn folded_line_hit(
+    text: const u8[:], from: i64, options: const SearchOptions&, scan_pairs: bool&,
+) -> i64 {
+    let candidate = fixed_folded_candidate(text, from, options);
+    if candidate < 0 { return -1; }
+    let hit = fixed_find(text, candidate, options);
+    if hit != candidate { scan_pairs = false; }
+    return hit;
+}
+
 fn process_sparse_candidate_chunk(
     path:                    const u8[:], show_filename: bool, chunk: const u8[:],
     line:                    u8[>..]&, next_line: i64&, next_offset: i64&,
@@ -13022,6 +13058,7 @@ fn process_sparse_candidate_chunk(
 
     var search_from = start;
     var fixed_candidate_hint = initial_fixed_candidate;
+    var scan_pairs = options.FixedStrings && options.IgnoreCase && options.Pattern.len >= 2;
     var tail_budget = if !options.FixedStrings && use_tail_filter(options, chunk[start..]) { 8 } else { 0 };
     while search_from < tail_start {
         var candidate = -1;
@@ -13034,6 +13071,8 @@ fn process_sparse_candidate_chunk(
                     || chunk[candidate..candidate + options.Pattern.len] != options.Pattern {
                     candidate = fixed_find(chunk, candidate + 1, options);
                 }
+            } else if scan_pairs {
+                candidate = folded_line_hit(chunk, search_from, options, scan_pairs);
             } else {
                 candidate = fixed_find(chunk, search_from, options);
             }

@@ -632,6 +632,32 @@ fn test_fixed_first_byte_scan_heuristic() {
         print(str("FIXEDTEST ", ID, ": fallback pair offsets were not mapped to pattern starts\n"));
         exit(1);
     }
+    var folded = SearchOptions { .. };
+    folded.FixedStrings = true;
+    folded.IgnoreCase = true;
+    folded.Pattern = "NeEdLe";
+    prepare_fixed_search_tables(folded);
+    var sample: u8[256] = ['x'; 256];
+    for i in 6 {
+        sample[10 + i] = "NEEDLE"[i];
+        sample[250 + i] = "needle"[i];
+    }
+    if fixed_folded_candidate(sample, 0, folded) != 10
+        || fixed_folded_candidate(sample, 11, folded) != 250
+        || fixed_find(sample, 11, folded) != 250 {
+        fail_line_test(ID, "folded pair skipped an uppercase or terminal match");
+    }
+    var scan_pairs = true;
+    if folded_line_hit(sample, 0, folded, scan_pairs) != 10 || !scan_pairs {
+        fail_line_test(ID, "folded pair failed verification");
+    }
+    for i in 6 {
+        if i != folded.FixedPairFirstIndex && i != folded.FixedPairSecondIndex { sample[10 + i] = 'X'; }
+    }
+    if folded_line_hit(sample, 0, folded, scan_pairs) != 250 || scan_pairs
+        || fixed_find(sample[..250], 0, folded) >= 0 {
+        fail_line_test(ID, "folded pair accepted a partial match");
+    }
     if fixed_find("x needle? needle", 0, options) != 2
         || fixed_find("x needle? needle", 3, options) != 10
         || fixed_find("x needle? needle", 11, options) != -1 {

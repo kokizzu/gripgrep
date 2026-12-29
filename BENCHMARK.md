@@ -6649,3 +6649,77 @@ through 59th ordered paired changes out of 96 span −2.06% to +1.94% and
 −0.76% to +2.67% respectively. Small slowdowns remain possible. Explicit
 file arguments do not exercise directory sorting. Claim gains only for
 the two listing workloads that use the directory heap.
+
+## ASCII case-insensitive fixed search (2026-12-29)
+
+Compared with `5630564`, skip impossible starts in plain `-F -i` line and
+count searches using two byte sets that include both ASCII cases. Keep
+the existing skip table to verify the complete pattern. After a false
+pair, use the table alone for the rest of the chunk. One-byte patterns
+and context searches keep their existing matching paths.
+
+Reject the earlier trial in the shared matcher. A randomized follow-up
+of 72 pairs showed 2.2% higher paired elapsed time on dense context and
+2.3% higher on collisions. The narrower version below avoids both losses.
+
+Use CPU 9 and one worker with 24 ordered files of 25,000 lines each.
+Format global rows from 1 as `row-%06d %s` plus LF. Use haystack as
+filler and needle every 101 rows (sparse), every two (dense) or never
+(miss). Mixed uses NeEdLe every 101 rows. False uses nEeDlX with NEEDLE
+every 101 rows. Collision contains dldldlne only. Fold uses `-F -i needle`,
+count uses `-F -i -H -c NeEdLe`, exact uses `-F needle`, regex uses
+`nee[d]le` and context uses `-n -F -C 1 needle`.
+
+All single-worker checks matched raw stdout and status with the baseline,
+rg and GNU grep, including status 1 for misses. Alternate order for 24
+pairs. Add 72 randomized pairs interleaved with baseline self-comparisons
+for dense regex, dense context and collision. Write all output to fresh
+memory files and include process startup. Rates use median wall time.
+The last column is the median within-pair elapsed change.
+
+| Input bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-fold | 19.733 → 10.494 | 579 → 1090 | 24/24 | -47.6% |
+| 11988120 | sparse-exact | 9.393 → 8.219 | 1217 → 1391 | 12/24 | 0.9% |
+| 11988120 | sparse-count | 17.054 → 8.192 | 670 → 1396 | 24/24 | -52.5% |
+| 11988120 | sparse-regex | 8.350 → 8.024 | 1369 → 1425 | 17/24 | -4.1% |
+| 11988120 | sparse-context | 10.587 → 10.497 | 1080 → 1089 | 14/24 | -2.0% |
+| 11400000 | dense-fold | 33.061 → 27.241 | 329 → 399 | 23/24 | -16.4% |
+| 11400000 | dense-exact | 25.865 → 25.809 | 420 → 421 | 13/24 | -2.3% |
+| 11400000 | dense-count | 19.007 → 14.000 | 572 → 777 | 24/24 | -25.9% |
+| 11400000 | dense-regex | 28.338 → 28.361 | 384 → 383 | 43/96 | 0.4% |
+| 11400000 | dense-context | 56.197 → 56.994 | 193 → 191 | 50/96 | -0.1% |
+| 12000000 | miss-fold | 13.937 → 5.875 | 821 → 1948 | 24/24 | -57.9% |
+| 12000000 | miss-exact | 4.816 → 4.758 | 2376 → 2405 | 15/24 | -3.1% |
+| 11988120 | mixed-fold | 14.320 → 6.083 | 798 → 1879 | 24/24 | -57.2% |
+| 10800000 | false-fold | 13.615 → 13.532 | 757 → 761 | 17/24 | -1.4% |
+| 12000000 | collision-fold | 19.319 → 18.446 | 592 → 620 | 88/96 | -4.2% |
+
+Dense input on CPUs 8–15, four workers or automatic selection. The regex
+control uses `needle|target-[0-9]{2}`. Compare sorted output lines to
+normalize parallel file order. Use 32 pairs plus 64 more for four-worker
+regex and context. All parity checks passed.
+
+| Workers | Case | Median ms | MiB/s | Wins | Paired change |
+| --- | --- | ---: | ---: | ---: | ---: |
+| four | fold | 19.639 → 18.166 | 554 → 598 | 27/32 | -7.6% |
+| four | regex | 19.344 → 19.064 | 562 → 570 | 44/96 | 0.9% |
+| four | context | 31.902 → 31.131 | 341 → 349 | 53/96 | -1.5% |
+| auto | fold | 32.651 → 27.538 | 333 → 395 | 32/32 | -16.5% |
+| auto | regex | 37.887 → 37.357 | 287 → 291 | 18/32 | -1.8% |
+| auto | context | 67.000 → 65.159 | 162 → 167 | 19/32 | -1.5% |
+
+Folded throughput relative to baseline (one block ≈ 0.1×)
+
+```text
+sparse-fold     ███████████████████ 1.88×
+dense-fold      ████████████ 1.21×
+miss-fold       ████████████████████████ 2.37×
+mixed-fold      ████████████████████████ 2.35×
+false-fold      ██████████ 1.01×
+collision-fold  ██████████ 1.05×
+```
+
+The largest gains were on sparse and absent matches. Four-worker regex
+was mixed (44 wins in 96, +0.9% paired). Small changes in unrelated
+modes remain uncertain. These tests cover ASCII case folding only.

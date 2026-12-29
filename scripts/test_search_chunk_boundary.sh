@@ -615,6 +615,24 @@ diff -u "$TASK_TMP/rg-multichunk-count.out" "$TASK_TMP/gg-multichunk-count.out"
     exit 1
 }
 
+# Folded pairs must preserve a split record, reject partial matches and
+# include the final possible alignment even without a newline.
+folded_fixture="$TASK_TMP/fixed-folded.txt"
+awk 'BEGIN {
+    for (i = 0; i < 65535; i++) print "0123456"
+    print "lead NeEdLe"
+    for (i = 0; i < 5000; i++) print "nEeDlX"
+    print "A!a! 1-2"
+    printf "last NEEDLE"
+}' > "$folded_fixture"
+for pattern in NeEdLe a! 1-2 EE; do
+    for mode in --no-heading --count --only-matching; do
+        rg -F -i "$mode" -- "$pattern" "$folded_fixture" > "$TASK_TMP/rg-folded.out"
+        "$binary" -F -i "$mode" -- "$pattern" "$folded_fixture" > "$TASK_TMP/gg-folded.out"
+        cmp "$TASK_TMP/rg-folded.out" "$TASK_TMP/gg-folded.out"
+    done
+done
+
 # Keep regex parity observable when the first 1 MiB chunk has no candidates
 # and a later chunk has both a false prefix and real matches.
 regex_large_fixture="$TASK_TMP/regex-large-prefilter.txt"
