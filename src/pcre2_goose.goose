@@ -40,6 +40,7 @@ fn ascii_data_escape(value: u8) -> i64 {
     if value == 'a' { return 0x07; }
     if value == 'e' { return 0x1b; }
     if value == 'f' { return 0x0c; }
+    if value == 'n' { return 0x0a; }
     if value == 'r' { return 0x0d; }
     if value == 't' { return 0x09; }
     return -1;

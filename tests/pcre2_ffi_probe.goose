@@ -485,6 +485,7 @@ fn main() {
     require_ascii_pattern_parity("control escape underscore", "\\c_", control_underscore_subject, 0, false);
     require_ascii_pattern_parity("control escape bang", "\\c!", control_bang_subject, 0, false);
     require_ascii_pattern_parity("control escape tilde", "\\c~", control_tilde_subject, 0, false);
+    require_ascii_pattern_parity("escaped newline", "\\n", newline_hex_subject, 0, false);
     require_ascii_pattern_parity("one-digit hex", "\\x4", short_hex_subject, 0, false);
     require_ascii_pattern_parity("one-digit hex before non-hex", "\\x4g", short_hex_suffix_subject, 0, false);
     require_ascii_pattern_parity("two-digit control hex", "\\x1f", control_hex_subject, 0, false);
@@ -517,6 +518,7 @@ fn main() {
     require_plain_literal_support("escaped dot literal", "\\.", true);
     require_plain_literal_support("escaped plus literal", "\\+", true);
     require_plain_literal_support("escaped backslash literal", "\\\\", true);
+    require_plain_literal_support("escaped newline", "\\n", true);
     require_plain_literal_support("ASCII hex escape", "\\x41", true);
     require_plain_literal_support("mixed hex and raw ASCII", "literal\\x2Ebar", true);
     require_plain_literal_support("braced hex escape", "\\x{41}", true);
@@ -583,7 +585,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (150 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (152 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
