@@ -1085,6 +1085,29 @@ seconds; the scheduled benchmark target took 449.07 seconds with no queue wait.
 Goose was v2026.5 (runtime e5a0f153665a). Full ranges and raw samples are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-unicode-escape-20261229.txt`.
 
+### Route UTF PCRE2 non-ASCII codepoint escapes through Goose — 2026-12-29
+
+Extended the literal decoder to encode valid non-NUL Unicode scalar values from
+`\N{U+...}` as UTF-8 bytes for the Goose literal matcher. The API regression
+failed first for U+00E9; then all three 2-, 3-, and 4-byte codepoint parity
+cases passed. NUL, surrogate, out-of-range, malformed, and no-Unicode forms
+remain on fallback. The API probe passes 204 semantic cases, the full internal
+suite, 386-case upstream PCRE2 integration, and the 32-bit-only overflow case
+pass; CLI parity passes 61 literal cases plus 32 fallback checks.
+
+The pinned comparison used `\N{U+00E9}eedle`, UTF-8 target `éeedle`, false-prefix
+control `éeedlx`, repeated-suffix control `éeedl`, 24 × 25,000 rows, one thread,
+and seven samples per tool on CPUs 8–15. All five inputs passed byte-output and
+status parity. The candidate was 36–57% faster than the `e1547c2` native-helper
+baseline, but remained 1.28–1.56× slower than ripgrep. GNU grep remained much
+faster on sparse and dense inputs (4.546 ms and 4.654 ms versus Goose at 43.207
+ms and 75.316 ms), so the general throughput gap remains unresolved.
+
+The benchmark target now accepts literal fixture text, false-prefix text, and
+repeated-suffix text and verifies that intended-hit workloads actually match.
+Full ranges and raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-unicode-codepoints-20261229.md`.
+
 The initial pinned upstream PCRE2 integration run completed 381/386 cases, with
 five mmap/NUL cases failing. A test-first late-NUL regression reproduced the
 failure. The fix defers mmap binary detection to the matched-line check and

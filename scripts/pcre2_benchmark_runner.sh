@@ -5,6 +5,21 @@ pcre2_benchmark_pattern() {
     printf '%s' "$pattern"
 }
 
+pcre2_benchmark_literal_text() {
+    local text="${BENCH_PCRE2_LITERAL_TEXT:-needle}"
+    printf '%s' "$text"
+}
+
+pcre2_benchmark_false_prefix_text() {
+    local text="${BENCH_PCRE2_FALSE_PREFIX_TEXT:-dldldlne}"
+    printf '%s' "$text"
+}
+
+pcre2_benchmark_repeated_suffix_text() {
+    local text="${BENCH_PCRE2_REPEATED_SUFFIX_TEXT:-needl}"
+    printf '%s' "$text"
+}
+
 pcre2_benchmark_helper_binary() {
     printf '%s-pcre2' "$1"
 }

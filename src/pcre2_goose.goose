@@ -46,15 +46,49 @@ fn ascii_data_escape(value: u8) -> i64 {
     return -1;
 }
 
-// Decodes ASCII literals and data bytes from the Rust reference parser's
-// subset: escaped PCRE2 metacharacters, simple data and \c escapes, one- or
-// two-digit and braced non-NUL 7-bit \x escapes, braced \o and leading-zero
-// octal escapes for non-NUL 7-bit bytes, two- or three-digit octal escapes
-// where this no-capture subset removes backreference ambiguity, quoted text
-// from \Q through \E or pattern end, balanced noncapturing groups around
-// those literals, and UTF-mode \N{U+...} escapes for non-NUL ASCII bytes.
-// NUL, non-ASCII, malformed, and semantic escapes remain native.
-fn decode_ascii_literal_pattern(
+fn append_utf8_codepoint(
+    codepoint: i64, output: u8[MAX_LITERAL_PATTERN]&, output_length: i64,
+) -> i64 {
+    if codepoint <= 0 || codepoint > 0x10ffff
+        || (codepoint >= 0xd800 && codepoint <= 0xdfff) {
+        return -1;
+    }
+    if codepoint <= 0x7f {
+        if output_length >= MAX_LITERAL_PATTERN { return -1; }
+        output[output_length] = codepoint as u8;
+        return output_length + 1;
+    }
+    if codepoint <= 0x7ff {
+        if output_length + 2 > MAX_LITERAL_PATTERN { return -1; }
+        output[output_length] = (0xc0 + codepoint / 64) as u8;
+        output[output_length + 1] = (0x80 + codepoint % 64) as u8;
+        return output_length + 2;
+    }
+    if codepoint <= 0xffff {
+        if output_length + 3 > MAX_LITERAL_PATTERN { return -1; }
+        output[output_length] = (0xe0 + codepoint / 4096) as u8;
+        output[output_length + 1] = (0x80 + (codepoint / 64) % 64) as u8;
+        output[output_length + 2] = (0x80 + codepoint % 64) as u8;
+        return output_length + 3;
+    }
+    if output_length + 4 > MAX_LITERAL_PATTERN { return -1; }
+    output[output_length] = (0xf0 + codepoint / 262144) as u8;
+    output[output_length + 1] = (0x80 + (codepoint / 4096) % 64) as u8;
+    output[output_length + 2] = (0x80 + (codepoint / 64) % 64) as u8;
+    output[output_length + 3] = (0x80 + codepoint % 64) as u8;
+    return output_length + 4;
+}
+
+// Decodes a literal subset from the Rust reference parser and encodes Unicode
+// codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
+// and \c escapes, one- or two-digit and braced non-NUL 7-bit \x escapes,
+// braced \o escapes and leading-zero or unambiguous two-/three-digit octal
+// escapes for non-NUL 7-bit bytes, quoted text from \Q through \E or pattern
+// end, balanced noncapturing groups around those literals, and UTF-mode
+// \N{U+...} escapes for non-NUL Unicode scalar values. Raw non-ASCII pattern
+// text, NUL, invalid scalar values, malformed, and semantic escapes remain
+// native.
+fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
 ) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
@@ -242,17 +276,17 @@ fn decode_ascii_literal_pattern(
                 while codepoint_index < pattern.len {
                     let hex = ascii_hex_value(pattern[codepoint_index]);
                     if hex < 0 { break; }
+                    if decoded > (0x10ffff - hex) / 16 { return 0; }
                     decoded = decoded * 16 + hex;
-                    if decoded > 0x7f { return 0; }
                     digits += 1;
                     codepoint_index += 1;
                 }
-                if digits == 0 || decoded == 0 || codepoint_index >= pattern.len
-                    || pattern[codepoint_index] != '}' || output_length >= MAX_LITERAL_PATTERN {
+                if digits == 0 || codepoint_index >= pattern.len || pattern[codepoint_index] != '}' {
                     return 0;
                 }
-                output[output_length] = decoded as u8;
-                output_length += 1;
+                let next_length = append_utf8_codepoint(decoded, output, output_length);
+                if next_length < 0 { return 0; }
+                output_length = next_length;
                 input_index = codepoint_index + 1;
                 continue;
             }
@@ -291,15 +325,15 @@ fn decode_ascii_literal_pattern(
     return output_length;
 }
 
-// Returns whether a PCRE2 pattern can be decoded to one printable ASCII
-// literal without interpreting regex operators.
+// Returns whether a PCRE2 pattern can be decoded to one UTF-8 literal without
+// interpreting regex operators.
 fn supports_plain_literal(pattern: const u8[:]) -> bool {
     return supports_plain_literal_with_utf(pattern, true);
 }
 
 fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    return decode_ascii_literal_pattern(pattern, utf, decoded) > 0;
+    return decode_literal_pattern(pattern, utf, decoded) > 0;
 }
 
 // Returns whether PCRE2's pattern bytes already are the decoded printable
@@ -379,16 +413,16 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
     return 0;
 }
 
-// Compiles the supported ASCII literal-regex subset into a reusable matcher.
-fn compile_ascii_literal_pattern(pattern: const u8[:], caseless: bool) -> i64 {
-    return compile_ascii_literal_pattern_with_utf(pattern, caseless, true);
-}
-
-fn compile_ascii_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
+// Compiles the supported literal-regex subset into a reusable matcher.
+fn compile_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    let length = decode_ascii_literal_pattern(pattern, utf, decoded);
+    let length = decode_literal_pattern(pattern, utf, decoded);
     if length <= 0 { return 0; }
     return compile_literal(decoded[..length], caseless);
+}
+
+fn compile_literal_pattern(pattern: const u8[:], caseless: bool) -> i64 {
+    return compile_literal_pattern_with_utf(pattern, caseless, true);
 }
 
 // Finds the first match with PCRE2-compatible byte offsets.

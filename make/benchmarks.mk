@@ -39,8 +39,12 @@ PROFILE_TARGET_EVERY ?= 251
 PROFILE_NEAR_PREFIX_EVERY ?= 0
 PROFILE_NEAR_PREFIX_TEXT ?= nexxxxxx
 BENCH_PCRE2_PATTERN ?= needle
+BENCH_PCRE2_LITERAL_TEXT ?= needle
+BENCH_PCRE2_FALSE_PREFIX_TEXT ?= dldldlne
+BENCH_PCRE2_REPEATED_SUFFIX_TEXT ?= needl
 BENCH_CURRENT_THREADS ?= 1
-export BENCH_PCRE2_PATTERN
+export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
+	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
 .PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main

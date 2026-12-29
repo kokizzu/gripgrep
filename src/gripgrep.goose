@@ -10044,7 +10044,7 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
                 options.Pcre2GooseHandle = 0;
                 return regex::nothing();
             }
-            options.Pcre2GooseHandle = pcre2_goose::compile_ascii_literal_pattern_with_utf(
+            options.Pcre2GooseHandle = pcre2_goose::compile_literal_pattern_with_utf(
                 pattern, false, !options.NoUnicode,
             );
             if options.Pcre2GooseHandle != 0 {

@@ -5,7 +5,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/scripts/pcre2_benchmark_runner.sh"
 
 incoming_pattern=${BENCH_PCRE2_PATTERN:-needle}
-unset BENCH_PCRE2_PATTERN
+incoming_literal_text=${BENCH_PCRE2_LITERAL_TEXT:-needle}
+incoming_false_prefix=${BENCH_PCRE2_FALSE_PREFIX_TEXT:-dldldlne}
+incoming_repeated_suffix=${BENCH_PCRE2_REPEATED_SUFFIX_TEXT:-needl}
+unset BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
+    BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -14,10 +18,25 @@ fail() {
 
 pattern=$(pcre2_benchmark_pattern)
 [[ "$pattern" == 'needle' ]] || fail "default benchmark pattern was '$pattern'"
+literal_text=$(pcre2_benchmark_literal_text)
+[[ "$literal_text" == 'needle' ]] || fail "default benchmark literal was '$literal_text'"
+false_prefix=$(pcre2_benchmark_false_prefix_text)
+[[ "$false_prefix" == 'dldldlne' ]] || fail "default false prefix was '$false_prefix'"
+repeated_suffix=$(pcre2_benchmark_repeated_suffix_text)
+[[ "$repeated_suffix" == 'needl' ]] || fail "default repeated suffix was '$repeated_suffix'"
 
 BENCH_PCRE2_PATTERN='needle|target-[0-9]{2}'
 pattern=$(pcre2_benchmark_pattern)
 [[ "$pattern" == 'needle|target-[0-9]{2}' ]] || fail "custom benchmark pattern was '$pattern'"
+BENCH_PCRE2_LITERAL_TEXT='éclair'
+literal_text=$(pcre2_benchmark_literal_text)
+[[ "$literal_text" == 'éclair' ]] || fail "custom benchmark literal was '$literal_text'"
+BENCH_PCRE2_FALSE_PREFIX_TEXT='éclaiX'
+false_prefix=$(pcre2_benchmark_false_prefix_text)
+[[ "$false_prefix" == 'éclaiX' ]] || fail "custom false prefix was '$false_prefix'"
+BENCH_PCRE2_REPEATED_SUFFIX_TEXT='éclai'
+repeated_suffix=$(pcre2_benchmark_repeated_suffix_text)
+[[ "$repeated_suffix" == 'éclai' ]] || fail "custom repeated suffix was '$repeated_suffix'"
 
 BENCH_PCRE2_PATTERN=''
 pattern=$(pcre2_benchmark_pattern)
@@ -26,6 +45,15 @@ pattern=$(pcre2_benchmark_pattern)
 BENCH_PCRE2_PATTERN="$incoming_pattern"
 pattern=$(pcre2_benchmark_pattern)
 [[ "$pattern" == "$incoming_pattern" ]] || fail "Makefile pattern was not passed through: '$pattern'"
+BENCH_PCRE2_LITERAL_TEXT="$incoming_literal_text"
+literal_text=$(pcre2_benchmark_literal_text)
+[[ "$literal_text" == "$incoming_literal_text" ]] || fail "Makefile literal was not passed through: '$literal_text'"
+BENCH_PCRE2_FALSE_PREFIX_TEXT="$incoming_false_prefix"
+false_prefix=$(pcre2_benchmark_false_prefix_text)
+[[ "$false_prefix" == "$incoming_false_prefix" ]] || fail "Makefile false prefix was not passed through: '$false_prefix'"
+BENCH_PCRE2_REPEATED_SUFFIX_TEXT="$incoming_repeated_suffix"
+repeated_suffix=$(pcre2_benchmark_repeated_suffix_text)
+[[ "$repeated_suffix" == "$incoming_repeated_suffix" ]] || fail "Makefile repeated suffix was not passed through: '$repeated_suffix'"
 
 helper_binary=$(pcre2_benchmark_helper_binary /tmp/gg)
 [[ "$helper_binary" == '/tmp/gg-pcre2' ]] || fail "PCRE2 helper binary path was '$helper_binary'"

@@ -2663,7 +2663,7 @@ fn test_pcre2_escaped_ascii_punctuation_uses_fixed_search() {
     if !pcre2_goose::supports_plain_literal(pattern) {
         fail_pcre2_test(ID, "escaped ASCII punctuation did not select the Goose literal matcher");
     }
-    let handle = pcre2_goose::compile_ascii_literal_pattern(pattern, false);
+    let handle = pcre2_goose::compile_literal_pattern(pattern, false);
     if handle == 0 { fail_pcre2_test(ID, "escaped ASCII punctuation did not compile"); }
     var result: i64[2] = [-1; 2];
     let status = pcre2_goose::find(handle, text, 0, result);

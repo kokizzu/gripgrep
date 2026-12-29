@@ -33,6 +33,7 @@ fi
 
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
+printf 'Unicode code points: café € 😀\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
@@ -105,6 +106,9 @@ compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
 compare_with_ripgrep 'unterminated quote to pattern end' 'literal.bar' valid.txt -P '\Qliteral.bar'
 compare_with_ripgrep 'UTF Unicode ASCII code point literal' 'A' valid.txt -P '\N{U+0041}'
+compare_with_ripgrep 'UTF Unicode two-byte code point literal' 'é' valid.txt -P '\N{U+00E9}'
+compare_with_ripgrep 'UTF Unicode three-byte code point literal' '€' valid.txt -P '\N{U+20AC}'
+compare_with_ripgrep 'UTF Unicode four-byte code point literal' '😀' valid.txt -P '\N{U+1F600}'
 compare_with_ripgrep 'noncapturing literal wrapper' 'foo bar' valid.txt -P '(?:foo bar)'
 compare_with_ripgrep 'nested noncapturing literal wrappers' 'prefix' valid.txt -P 'pre(?:(?:fix))'
 compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal.bar' valid.txt -P 'literal\x{2E}bar'
@@ -196,4 +200,4 @@ assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (58 literal cases; 32 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (61 literal cases; 32 unsupported forms retained helper fallback; no helper copied).'

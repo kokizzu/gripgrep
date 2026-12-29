@@ -45,6 +45,9 @@ FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
 PATTERN=$(pcre2_benchmark_pattern)
+LITERAL_TEXT=$(pcre2_benchmark_literal_text)
+FALSE_PREFIX_TEXT=$(pcre2_benchmark_false_prefix_text)
+REPEATED_SUFFIX_TEXT=$(pcre2_benchmark_repeated_suffix_text)
 CURRENT_THREADS=${BENCH_CURRENT_THREADS:-1}
 [[ "$CURRENT_THREADS" == auto || "$CURRENT_THREADS" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid candidate thread count or mode: %s\n' "$CURRENT_THREADS" >&2
@@ -92,14 +95,15 @@ scenario() {
     for ((file_number = 1; file_number <= FILES; file_number++)); do
         printf -v filename 'file-%02d.txt' "$file_number"
         awk -v rows="$ROWS_PER_FILE" -v needle_every="$needle_every" \
+            -v literal_text="$LITERAL_TEXT" \
             -v false_prefix_text="$false_prefix_text" \
             -v file_number="$file_number" -v file_count="$FILES" 'BEGIN {
             for (i = 1; i <= rows; i++) {
                 value = "haystack"
-                if (needle_every > 0 && i % needle_every == 0) value = "needle"
+                if (needle_every > 0 && i % needle_every == 0) value = literal_text
                 if (false_prefix_text != "") {
                     value = false_prefix_text
-                    if (file_number == file_count && i == rows) value = "needle"
+                    if (file_number == file_count && i == rows) value = literal_text
                 }
                 printf "row-%06d %s\n", i, value
             }
@@ -143,6 +147,15 @@ scenario() {
             return 1
         fi
     done
+    if [[ "$needle_every" -gt 0 || -n "$false_prefix_text" ]]; then
+        for status in "$baseline_status" "$current_status" "$rg_status" "$grep_status"; do
+            if [[ "$status" -ne 0 ]]; then
+                printf 'benchmark target text did not match pattern in %s; each tool exited %s\n' \
+                    "$name" "$status" >&2
+                return 1
+            fi
+        done
+    fi
     if [[ "$baseline_status" -ne "$current_status" \
         || "$baseline_status" -ne "$rg_status" || "$baseline_status" -ne "$grep_status" ]]; then
         printf 'PCRE2 exit status mismatch in %s: baseline=%s candidate=%s ripgrep=%s grep=%s\n' \
@@ -234,9 +247,11 @@ scenario() {
 printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
     "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS" "$CURRENT_THREADS"
 printf 'PCRE2 pattern: %s\n' "$PATTERN"
+printf 'target / false-prefix / repeated-suffix text: %s / %s / %s\n' \
+    "$LITERAL_TEXT" "$FALSE_PREFIX_TEXT" "$REPEATED_SUFFIX_TEXT"
 printf 'baseline source build: %s ms\n' "$baseline_build_ms"
 scenario no-match 0
 scenario sparse 101
 scenario dense 2
-scenario false-prefix 0 dldldlne
-scenario repeated-suffix 0 needl
+scenario false-prefix 0 "$FALSE_PREFIX_TEXT"
+scenario repeated-suffix 0 "$REPEATED_SUFFIX_TEXT"
