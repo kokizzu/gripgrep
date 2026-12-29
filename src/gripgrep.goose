@@ -15780,6 +15780,32 @@ fn directory_names_sift_down(
     }
 }
 
+// The last leaf usually belongs near the bottom after removing the max.
+// Promote the larger child at each level, then insert the leaf on the
+// way back up. This avoids comparing long names twice at every level.
+fn directory_names_extract_max(
+    entries: DirectoryNameSpan[>..]&, names: const u8[:], end: i64,
+) {
+    let leaf = entries[end];
+    entries[end] = entries[0];
+    var hole = 0;
+    while hole < end / 2 {
+        var child = hole * 2 + 1;
+        if child + 1 < end && directory_name_less(entries[child], entries[child + 1], names) {
+            child += 1;
+        }
+        entries[hole] = entries[child];
+        hole = child;
+    }
+    while hole > 0 {
+        let parent = (hole - 1) / 2;
+        if !directory_name_less(entries[parent], leaf, names) { break; }
+        entries[hole] = entries[parent];
+        hole = parent;
+    }
+    entries[hole] = leaf;
+}
+
 fn directory_names_heap_sort(entries: DirectoryNameSpan[>..]&, names: const u8[:]) {
     var start = entries.len / 2;
     while start > 0 {
@@ -15789,8 +15815,7 @@ fn directory_names_heap_sort(entries: DirectoryNameSpan[>..]&, names: const u8[:
     var end = entries.len;
     while end > 1 {
         end -= 1;
-        swap(entries[0], entries[end]);
-        directory_names_sift_down(entries, names, 0, end);
+        directory_names_extract_max(entries, names, end);
     }
 }
 

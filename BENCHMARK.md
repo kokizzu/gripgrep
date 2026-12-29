@@ -6583,3 +6583,69 @@ The dense unrelated line control needs monitoring. In 64 additional memory
 pairs its medians were 34.481 → 35.268 ms (+2.3%), but the candidate won
 35 pairs and the regular-file series split 8–8. These results cannot rule
 out a small regression. No speedup claim for unrelated text or other modes.
+
+## Bottom-up directory heap extraction (2026-12-29)
+
+The traversal profiles above put 27–38% of samples in directory heap sort.
+Keep heap construction unchanged. During extraction, promote the larger
+child down to a leaf, then insert the displaced entry up that path. This
+saves repeated comparisons of shared name prefixes without allocating keys.
+
+Compared with `c3d14e2`, default listing went from 28.025 to 25.855 ms
+(7.7% lower median wall time). Across matched pairs the median reduction
+was 4.4%. Explicit path sorting bypasses this heap and showed no clear gain.
+
+Use the ignore fixture from `scripts/benchmark-compare.sh` with 12,500
+visible and 12,500 ignored files. Run `--files data` with default ordering,
+`--no-ignore` (all), or `--sort path` (sorted). Both builds returned
+identical bytes in all three cases. For rg, compare sorted records when
+ordering is unspecified and raw bytes for explicit path sorting.
+
+Generate 24 × 25,000 rows with `scripts/profile_search_corpus.awk`, global
+row numbering, target every 251 and needle every 101 (sparse, 11,990,487
+bytes) or 2 (dense, 11,401,195 bytes). Pass all files in numeric order.
+Use `-F needle`, `needle|target-[0-9]{2}`, and `-n -C 1 -F needle`.
+Both builds, rg and GNU grep agreed on stdout and exit 0. Compare raw bytes
+for one worker and byte-sorted lines for parallel or automatic file order.
+
+Pin single-worker runs to CPU 9. Four and auto use the dense corpus on
+CPUs 8–15. Alternate baseline and candidate first, writing complete stdout
+to a fresh memory file per process. Include startup. Use 32 warm pairs,
+adding 64 for four-worker fixed and context to check possible slowdowns.
+Rates use thousands of input entries/s for walks and MiB/s for searches.
+The last column uses the median of within-pair elapsed-time changes.
+
+| Group | Mode | Median ms | Rate | Candidate wins | Paired change |
+| --- | --- | ---: | ---: | ---: | ---: |
+| walk | default | 28.025 → 25.855 | 892 → 967 | 23/32 | -4.4% |
+| walk | all | 22.563 → 21.720 | 1108 → 1151 | 26/32 | -3.9% |
+| walk | sorted | 28.297 → 28.062 | 883 → 891 | 17/32 | -1.0% |
+| sparse | fixed | 7.378 → 7.204 | 1550 → 1587 | 16/32 | 0.1% |
+| sparse | regex | 9.851 → 9.665 | 1161 → 1183 | 20/32 | -1.3% |
+| sparse | context | 10.108 → 10.008 | 1131 → 1143 | 17/32 | -1.3% |
+| dense | fixed | 28.505 → 26.695 | 381 → 407 | 20/32 | -2.4% |
+| dense | regex | 34.895 → 32.617 | 312 → 333 | 24/32 | -4.1% |
+| dense | context | 66.784 → 65.734 | 163 → 165 | 18/32 | -0.5% |
+| four | fixed | 21.946 → 22.302 | 495 → 488 | 46/96 | 0.2% |
+| four | regex | 22.741 → 22.699 | 478 → 479 | 17/32 | -0.7% |
+| four | context | 33.782 → 33.834 | 322 → 321 | 42/96 | 1.2% |
+| auto | fixed | 30.246 → 29.564 | 359 → 368 | 18/32 | -2.0% |
+| auto | regex | 36.452 → 35.730 | 298 → 304 | 17/32 | -1.8% |
+| auto | context | 75.031 → 71.400 | 145 → 152 | 20/32 | -4.2% |
+
+Traversal rate in thousands of entries per second (one block ≈ 50)
+
+```text
+default  baseline  ██████████████████ 892
+default  candidate ███████████████████ 967
+all      baseline  ██████████████████████ 1108
+all      candidate ███████████████████████ 1151
+sorted   baseline  ██████████████████ 883
+sorted   candidate ██████████████████ 891
+```
+
+The four-worker controls remain noisy. For fixed and context, the 38th
+through 59th ordered paired changes out of 96 span −2.06% to +1.94% and
+−0.76% to +2.67% respectively. Small slowdowns remain possible. Explicit
+file arguments do not exercise directory sorting. Claim gains only for
+the two listing workloads that use the directory heap.

@@ -2952,6 +2952,27 @@ fn push_directory_name_test_entry(
 
 fn test_directory_name_sort_raw_bytes() {
     const ID = "walk::directory_name_sort_raw_bytes";
+    // Removing z takes the left child then b. The displaced w must
+    // rise back above b. Keep the name and its directory type together.
+    var heap: DirectoryNameSpan[>..] = [];
+    let names = "zyxabcw";
+    for i in names.len {
+        heap.push(DirectoryNameSpan { Start: i, Length: 1, Kind: names[i] });
+    }
+    directory_names_extract_max(heap, names, heap.len - 1);
+    let after = "ywxabcz";
+    for i in after.len {
+        if names[heap[i].Start] != after[i] || heap[i].Kind != after[i] {
+            fail_line_test(ID, "directory extraction lost heap order or entry type");
+        }
+    }
+    directory_names_heap_sort(heap, names);
+    let sorted = "abcwxyz";
+    for i in sorted.len {
+        if names[heap[i].Start] != sorted[i] || heap[i].Kind != sorted[i] {
+            fail_line_test(ID, "directory sort detached entry type");
+        }
+    }
     var name_data: u8[>..]                = [];
     var entries:   DirectoryNameSpan[>..] = [];
     let high_byte:     u8[1] = [255];
