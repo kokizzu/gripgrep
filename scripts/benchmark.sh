@@ -5,6 +5,12 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-bench.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 FIXTURE="$TASK_TMP/corpus"
+sink=${BENCH_SINK:-null}
+case "$sink" in
+    null) output_path=/dev/null ;;
+    file) output_path="$TASK_TMP/search.out" ;;
+    *) printf 'BENCH_SINK must be null or file\n' >&2; exit 2 ;;
+esac
 BENCH_BINARY="${GRIPGREP_BENCH_BINARY:-}"
 BIN="${BENCH_BINARY:-$TASK_TMP/gg}"
 REPORT="${GRIPGREP_BENCH_REPORT:-$ROOT/BENCHMARK.md}"
@@ -153,7 +159,7 @@ run_search_to_file() {
 run_search_discard() {
     local label="$1"
     shift
-    if "$@" > /dev/null; then
+    if "$@" > "$output_path"; then
         SEARCH_STATUS=0
     else
         SEARCH_STATUS=$?
@@ -416,13 +422,19 @@ measure() {
     shift
     local started finished status
     started=$(date +%s%N)
-    if "$@" > /dev/null; then
+    if "$@" > "$output_path"; then
         status=0
     else
         status=$?
     fi
-    if (( status > 1 )); then return "$status"; fi
     finished=$(date +%s%N)
+    local expected=$expected_fixed_status
+    if [[ "$label" == *_regex ]]; then expected=$expected_regex_status; fi
+    assert_search_statuses "$label" "$expected" "$status"
+    if [[ "$sink" == file && "$status" == 0 && ! -s "$output_path" ]]; then
+        printf 'missing timed output for %s\n' "$label" >&2
+        exit 1
+    fi
     printf '%s\n' "$((finished - started))" >> "$TASK_TMP/$label.times"
 }
 
@@ -716,7 +728,11 @@ Fixed search matched $match_lines lines; regex search matched $regex_match_lines
 lines; context output contained $context_output_lines lines, including group
 separators. Outputs were sorted and compared byte-for-byte after the color normalization above before timing. One
 warm-up run preceded $RUNS measured runs per tool/mode combination. Timings use wall-clock nanoseconds
-with the file cache warm; output was discarded during timing. The median and
+with the file cache warm. File mode overwrites one private regular file per
+sample. Null mode discards output and may let GNU grep stop early.
+Timed output sink: $sink
+
+The median and
 range are reported. This is a single-host CLI comparison, not a broad workload
 suite.
 

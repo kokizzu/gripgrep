@@ -51,7 +51,9 @@ run_case() {
     local threads="${17:-4}"
     local line_buffered="${18:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
-    if ! make -C "$ROOT" benchmark \
+    local sink=null
+    if [[ "$label" == sparse ]]; then sink=file; fi
+    if ! make -C "$ROOT" benchmark BENCH_SINK="$sink" \
         BENCH_BINARY="$BIN" BENCH_REPORT="$report" \
         BENCH_THREADS="$threads" BENCH_CONTEXT_THREADS="$context_threads" \
         BENCH_FILES="$files" BENCH_ROWS_PER_FILE="$rows" \
@@ -71,6 +73,10 @@ run_case() {
         rg -n 'Fixed search matched' "$report" >&2 || true
         return 1
     fi
+    rg -Fxq "Timed output sink: $sink" "$report" || {
+        printf 'wrong benchmark output sink for %s\n' "$label" >&2
+        return 1
+    }
     local expected_line_number_text=enabled
     if [[ "$context_line_numbers" == 0 ]]; then expected_line_number_text=disabled; fi
     if ! rg -F -q "Context mode used \`-C $context_lines\` with the fixed pattern; line numbers were $expected_line_number_text." "$report"; then

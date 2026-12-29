@@ -6440,3 +6440,48 @@ had too few samples and is not used for conclusions. Detailed reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-multimode-120mb-repeat200-20261229.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-pcre2-120mb-repeat60-20261229.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-multimode-120mb-20261229.md` (low-sample screen, inconclusive for fixed/regex/context)
+
+## Late digit mismatch in regex counts (2026-12-29)
+
+The pattern `needle|target-[0-9]{2}` rejects `target-4x` on the second digit.
+Controls substitute `xxxxxx-4x` at the same positions. Each pair has identical
+byte size and match positions. Sparse inputs have 12,582,180 bytes and 8,307
+regex matches. Dense inputs have 11,700,000 bytes and 301,195 matches.
+Sorted output matched byte for byte and exit status was zero across gg
+(8faae0f), ripgrep 16.0.0 and GNU grep 3.11 for fixed, regex, context and both
+count modes. Sorting removes file ordering differences.
+
+Use `make benchmark-pinned` with `BENCH_CPUS=9 BENCH_THREADS=1 BENCH_RIPGREP_THREADS=1
+BENCH_COUNT_ONLY=1 BENCH_SINK=file BENCH_NEAR_PREFIX_EVERY=1` and a separate
+`BENCH_REPORT` per run. Set `BENCH_NEAR_PREFIX_TEXT` as above and
+`BENCH_NEEDLE_EVERY` to 101 or 2. Keep 24 files × 25,000 rows and target-42
+every 251 rows. Warmups and timings overwrite one regular file in private
+scratch. Exclude preliminary null runs because output suppression can change
+the amount of work performed. Each cell gives median ms / MiB/s from seven
+samples using the first explicit single-thread series for gg.
+
+| Input | Mode | gg | rg | GNU grep |
+| --- | --- | ---: | ---: | ---: |
+| sparse-control | Regex | 10.216 / 1174.5 | 9.380 / 1279.2 | 6.999 / 1714.5 |
+| sparse-control | Count-only regex | 9.927 / 1208.7 | 8.271 / 1450.7 | 5.855 / 2049.3 |
+| sparse | Regex | 20.770 / 577.7 | 30.287 / 396.2 | 22.364 / 536.5 |
+| sparse | Count-only regex | 20.675 / 580.4 | 29.110 / 412.2 | 20.776 / 577.6 |
+| dense-control | Regex | 54.530 / 204.6 | 82.597 / 135.1 | 67.270 / 165.9 |
+| dense-control | Count-only regex | 22.536 / 495.1 | 28.854 / 386.7 | 19.860 / 561.8 |
+| dense | Regex | 57.585 / 193.8 | 85.936 / 129.8 | 74.349 / 150.1 |
+| dense | Count-only regex | 27.402 / 407.2 | 39.264 / 284.2 | 26.157 / 426.6 |
+
+gg regex count median in ms, one block per rounded millisecond
+
+```text
+sparse-control   ██████████ 9.927
+sparse           █████████████████████ 20.675
+dense-control    ███████████████████████ 22.536
+dense            ███████████████████████████ 27.402
+```
+
+Sparse near misses doubled gg count time while full output cost nearly the
+same as counting. Investigate rejection of the second digit before optimizing
+printing. The smaller dense difference needs confirmation on a quieter host.
+This measures input sensitivity with an unchanged search binary. No search
+optimization was accepted.
