@@ -10044,8 +10044,8 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
                 options.Pcre2GooseHandle = 0;
                 return regex::nothing();
             }
-            options.Pcre2GooseHandle = pcre2_goose::compile_ascii_literal_pattern(
-                pattern, false,
+            options.Pcre2GooseHandle = pcre2_goose::compile_ascii_literal_pattern_with_utf(
+                pattern, false, !options.NoUnicode,
             );
             if options.Pcre2GooseHandle != 0 {
                 options.MultilineAnchors = false;
@@ -18529,7 +18529,9 @@ fn pcre2_goose_options_supported(options: const SearchOptions&) -> bool {
         && !options.IgnoreCase && !options.SmartCase && !options.WordRegexp && !options.LineRegexp
         && !options.ReplacementSet && !options.Multiline && !options.MultilineDotall
         && !options.Crlf && !options.NullData
-        && pcre2_goose::supports_plain_literal(pcre2_goose_pattern(options));
+        && pcre2_goose::supports_plain_literal_with_utf(
+            pcre2_goose_pattern(options), !options.NoUnicode,
+        );
 }
 
 fn pcre2_goose_pattern(options: const SearchOptions&) -> const u8[:] {

@@ -51,10 +51,12 @@ fn ascii_data_escape(value: u8) -> i64 {
 // two-digit and braced non-NUL 7-bit \x escapes, braced \o and leading-zero
 // octal escapes for non-NUL 7-bit bytes, two- or three-digit octal escapes
 // where this no-capture subset removes backreference ambiguity, quoted text
-// from \Q through \E or pattern end, and balanced noncapturing groups around
-// those literals. NUL, non-ASCII, malformed, and semantic escapes remain
-// native.
-fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
+// from \Q through \E or pattern end, balanced noncapturing groups around
+// those literals, and UTF-mode \N{U+...} escapes for non-NUL ASCII bytes.
+// NUL, non-ASCII, malformed, and semantic escapes remain native.
+fn decode_ascii_literal_pattern(
+    pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
+) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
     var output_length = 0;
@@ -225,6 +227,35 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 input_index = brace_index + 1;
                 continue;
             }
+            if escaped == 'N' {
+                if !utf || input_index + 2 >= pattern.len || pattern[input_index + 2] != '{' {
+                    return 0;
+                }
+                var codepoint_index = input_index + 3;
+                if codepoint_index + 1 >= pattern.len
+                    || pattern[codepoint_index] != 'U' || pattern[codepoint_index + 1] != '+' {
+                    return 0;
+                }
+                codepoint_index += 2;
+                var decoded = 0;
+                var digits = 0;
+                while codepoint_index < pattern.len {
+                    let hex = ascii_hex_value(pattern[codepoint_index]);
+                    if hex < 0 { break; }
+                    decoded = decoded * 16 + hex;
+                    if decoded > 0x7f { return 0; }
+                    digits += 1;
+                    codepoint_index += 1;
+                }
+                if digits == 0 || decoded == 0 || codepoint_index >= pattern.len
+                    || pattern[codepoint_index] != '}' || output_length >= MAX_LITERAL_PATTERN {
+                    return 0;
+                }
+                output[output_length] = decoded as u8;
+                output_length += 1;
+                input_index = codepoint_index + 1;
+                continue;
+            }
             // The reviewed Rust parser treats escaped non-alphanumeric ASCII
             // as literal data. Keep semantic letter and digit escapes on native
             // PCRE2, while routing escaped punctuation through the literal path.
@@ -263,8 +294,12 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
 // Returns whether a PCRE2 pattern can be decoded to one printable ASCII
 // literal without interpreting regex operators.
 fn supports_plain_literal(pattern: const u8[:]) -> bool {
+    return supports_plain_literal_with_utf(pattern, true);
+}
+
+fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    return decode_ascii_literal_pattern(pattern, decoded) > 0;
+    return decode_ascii_literal_pattern(pattern, utf, decoded) > 0;
 }
 
 // Returns whether PCRE2's pattern bytes already are the decoded printable
@@ -346,8 +381,12 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
 
 // Compiles the supported ASCII literal-regex subset into a reusable matcher.
 fn compile_ascii_literal_pattern(pattern: const u8[:], caseless: bool) -> i64 {
+    return compile_ascii_literal_pattern_with_utf(pattern, caseless, true);
+}
+
+fn compile_ascii_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    let length = decode_ascii_literal_pattern(pattern, decoded);
+    let length = decode_ascii_literal_pattern(pattern, utf, decoded);
     if length <= 0 { return 0; }
     return compile_literal(decoded[..length], caseless);
 }

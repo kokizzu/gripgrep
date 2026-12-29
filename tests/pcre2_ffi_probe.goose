@@ -141,18 +141,42 @@ fn require_plain_literal_support(id: const u8[:], pattern: const u8[:], expected
     }
 }
 
+fn require_plain_literal_support_with_utf(
+    id: const u8[:], pattern: const u8[:], utf: bool, expected: bool,
+) {
+    let actual = pcre2_goose::supports_plain_literal_with_utf(pattern, utf);
+    if actual != expected {
+        print(str("PCRE2 API probe failed: plain-literal classification for ", id,
+            " expected=", expected, " actual=", actual, "\n"));
+        exit(1);
+    }
+}
+
 fn require_ascii_pattern_parity(
     id: const u8[:], pattern: const u8[:], text: const u8[:], start_offset: i64, caseless: bool,
+) {
+    require_ascii_pattern_parity_with_utf(id, pattern, text, start_offset, caseless, false);
+}
+
+fn require_ascii_pattern_parity_with_utf(
+    id:       const u8[:], pattern: const u8[:], text: const u8[:], start_offset: i64,
+    caseless: bool, utf: bool,
 ) {
     var error_output: u8[1024] = [0; 1024];
     var flags:        i64      = 0;
     if caseless { flags |= 1; }
+    if utf { flags |= 8; }
     let reference = pcre2::compile(pattern, flags, error_output);
     if reference == 0 {
-        print(str("PCRE2 API probe failed: reference pattern ", id, " did not compile\n"));
+        var error_length = 0;
+        while error_length < error_output.len && error_output[error_length] != 0 {
+            error_length += 1;
+        }
+        print(str("PCRE2 API probe failed: reference pattern ", id, " did not compile: ",
+            error_output[..error_length], "\n"));
         exit(1);
     }
-    let candidate = pcre2_goose::compile_ascii_literal_pattern(pattern, caseless);
+    let candidate = pcre2_goose::compile_ascii_literal_pattern_with_utf(pattern, caseless, utf);
     if candidate == 0 {
         print(str("PCRE2 API probe failed: Goose ASCII pattern ", id, " did not compile\n"));
         pcre2::close(reference);
@@ -457,6 +481,9 @@ fn main() {
     require_ascii_pattern_parity("escaped braces", "\\{\\}", "x{}y", 0, false);
     require_ascii_pattern_parity("escaped brackets", "\\[x\\]", "x[x]y", 0, false);
     require_ascii_pattern_parity("escaped parentheses", "\\(x\\)", "x(x)y", 0, false);
+    require_ascii_pattern_parity_with_utf(
+        "UTF braced Unicode ASCII code point", "\\N{U+0041}", "xAy", 0, false, true,
+    );
     require_ascii_pattern_parity("noncapturing literal wrapper", "(?:foo)", "xfoo!", 0, false);
     require_ascii_pattern_parity("nested noncapturing literal wrappers", "pre(?:(?:fix))", "prefix!", 0, false);
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
@@ -562,6 +589,18 @@ fn main() {
     require_plain_literal_support("mixed braced octal and raw ASCII", "literal\\o{056}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
     require_plain_literal_support("braced hex control byte", "\\x{0A}", true);
+    require_plain_literal_support("UTF braced Unicode ASCII code point", "\\N{U+0041}", true);
+    require_plain_literal_support("spaced Unicode code point syntax remains fallback", "\\N{ U+0041 }", false);
+    require_plain_literal_support("UTF braced Unicode DEL code point", "\\N{U+007F}", true);
+    require_plain_literal_support("UTF braced Unicode NUL code point", "\\N{U+0000}", false);
+    require_plain_literal_support("UTF braced Unicode non-ASCII code point", "\\N{U+0080}", false);
+    require_plain_literal_support("malformed UTF braced Unicode code point", "\\N{U+ZZ}", false);
+    require_plain_literal_support("incomplete UTF braced Unicode code point", "\\N{U+0041", false);
+    require_plain_literal_support("Unicode character name remains fallback", "\\N{LATIN CAPITAL LETTER A}", false);
+    require_plain_literal_support("not-newline escape remains semantic", "\\N", false);
+    require_plain_literal_support_with_utf(
+        "Unicode code point requires UTF mode", "\\N{U+0041}", false, false,
+    );
     require_plain_literal_support("braced hex non-ASCII byte", "\\x{100}", false);
     require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
@@ -634,7 +673,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (187 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (197 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

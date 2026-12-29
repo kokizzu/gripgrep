@@ -1056,6 +1056,35 @@ the scheduled benchmark target took 449.93 seconds with no queue wait. Goose
 was v2026.5 (runtime e5a0f153665a). Full ranges and raw samples are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-noncapturing-groups-20261229.txt`.
 
+### Route UTF PCRE2 ASCII codepoint escapes through Goose — 2026-12-29
+
+In UTF mode, the literal decoder now handles `\N{U+...}` when the codepoint is
+a non-NUL ASCII byte. Non-ASCII and NUL codepoints, character names, plain
+`\N`, malformed or spaced forms, and patterns with PCRE2 Unicode disabled stay
+on native fallback. The unchanged-source API classification failed first on
+`\N{U+0041}`; the implemented path then passed 197 API semantic cases, the full
+internal suite, and 58 CLI literal parity cases while retaining 32 fallback
+forms.
+
+The pinned comparison used `\N{U+006E}eedle`, 24 files × 25,000 rows, one thread
+on CPUs 8–15, and seven samples per tool. It compared the `2a02cd2`
+helper-backed baseline with the working-tree Goose route, ripgrep 16.0.0, and
+GNU grep 3.11. Output and status parity passed for all five inputs.
+
+| Input | Bytes | Native-helper baseline (ms) | Goose candidate (ms) | ripgrep (ms) | GNU grep (ms) | Candidate / baseline | Candidate / ripgrep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No match | 12,000,000 | 72.042 | 46.737 | 30.951 | 35.702 | 0.65× | 1.51× |
+| Sparse, every 101 rows | 11,988,144 | 67.199 | 49.012 | 29.739 | 4.419 | 0.73× | 1.65× |
+| Dense, every 2 rows | 11,400,000 | 170.338 | 78.765 | 60.822 | 4.552 | 0.46× | 1.29× |
+| False prefix | 11,999,998 | 77.549 | 54.584 | 29.671 | 38.099 | 0.70× | 1.84× |
+| Repeated suffix | 10,200,001 | 64.696 | 43.959 | 29.818 | 35.886 | 0.68× | 1.47× |
+
+The candidate was 27–54% faster than the native-helper baseline on these cases.
+It remains 1.29–1.84× slower than ripgrep. The baseline build took 107.430
+seconds; the scheduled benchmark target took 449.07 seconds with no queue wait.
+Goose was v2026.5 (runtime e5a0f153665a). Full ranges and raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-unicode-escape-20261229.txt`.
+
 The initial pinned upstream PCRE2 integration run completed 381/386 cases, with
 five mmap/NUL cases failing. A test-first late-NUL regression reproduced the
 failure. The fix defers mmap binary detection to the matched-line check and
