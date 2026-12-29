@@ -12933,7 +12933,8 @@ fn sparse_candidate_scan_enabled(options: const SearchOptions&, chunk: const u8[
     // complete lines. They do not count the skipped line terminators.
     if !simple_search_fast_path(options, false)
         || options.LineNumber || options.Column || options.Vimgrep
-        || options.Crlf || options.PatternSet
+        || (options.Crlf && (!options.FixedStrings || find(options.Pattern, "\r") >= 0))
+        || options.PatternSet
         || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
         return false;
     }

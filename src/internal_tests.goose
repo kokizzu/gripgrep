@@ -4608,6 +4608,16 @@ fn test_fused_pair_nul_dispatch() {
     }
     options.Pattern = "needle";
     options.NullData = false;
+    options.Crlf = true;
+    if !fused_fixed_binary_scan_enabled(options, true, 4096) {
+        fail_line_test(ID, "fixed CRLF records did not select fused scanning");
+    }
+    options.Pattern = "needle\r";
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "fixed CRLF search must not match the record terminator");
+    }
+    options.Pattern = "needle";
+    options.Crlf = false;
     options.Count = true;
     if !simple_search_fast_path(options, false)
         || !sparse_candidate_scan_enabled(options, "")

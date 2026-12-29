@@ -7039,3 +7039,113 @@ sparse context and -P slowdowns did not consistently repeat.
 | 11400000 | dense-regex | 27.788 → 27.638 | 391 → 393 | 37/72 | -0.1% |
 | 11400000 | dense-regex-context-self | 57.165 → 56.767 | 190 → 192 | 41/72 | -0.4% |
 | 11400000 | dense-regex-context | 57.277 → 57.412 | 190 → 189 | 36/72 | 0.0% |
+
+## Fixed strings in CRLF records (2026-12-29)
+
+Compare with c6b9874, which already matches ripgrep's CRLF count
+terminator. Reuse the preceding 24-file generator with CRLF replacing
+NUL. Use --crlf -F with gg and rg, and -F on the same bytes with GNU
+grep. Patterns contain neither CR nor LF. Fold adds -i and offset
+adds -b. Exclude counts from timings since GNU grep emits LF there.
+
+Pin to CPU 9 with one worker. Require exact stdout and status against
+rg 16 and GNU grep 3.11 before timing. Time whole processes to fresh
+memory files over 24 warm rounds. Alternate order in each gg pair and
+then in each reference pair. Negative paired time changes are faster.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 12588120 | sparse-fold | 20.253 → 7.474 | 593 → 1606 | 24/24 | -63.0% |
+| 12588120 | sparse-exact | 12.184 → 7.141 | 985 → 1681 | 24/24 | -39.6% |
+| 12588120 | sparse-offset | 10.462 → 6.420 | 1147 → 1870 | 24/24 | -40.2% |
+| 12588120 | sparse-fold-offset | 19.266 → 7.144 | 623 → 1680 | 24/24 | -63.2% |
+| 12000000 | dense-fold | 32.083 → 25.289 | 357 → 453 | 24/24 | -20.3% |
+| 12000000 | dense-exact | 26.434 → 24.012 | 433 → 477 | 24/24 | -9.5% |
+| 12000000 | dense-offset | 29.125 → 26.078 | 393 → 439 | 24/24 | -11.6% |
+| 12000000 | dense-fold-offset | 37.252 → 30.883 | 307 → 371 | 22/24 | -18.4% |
+| 12600000 | miss-fold | 19.711 → 7.191 | 610 → 1671 | 24/24 | -64.2% |
+| 12600000 | miss-exact | 10.462 → 6.311 | 1149 → 1904 | 24/24 | -41.4% |
+| 12588120 | mixed-fold | 19.493 → 7.431 | 616 → 1616 | 24/24 | -62.4% |
+| 11400000 | false-fold | 20.622 → 16.932 | 527 → 642 | 24/24 | -17.9% |
+| 12600000 | collision-fold | 21.529 → 17.697 | 558 → 679 | 24/24 | -17.5% |
+| 12600000 | collision-exact | 18.156 → 5.500 | 662 → 2185 | 24/24 | -69.9% |
+
+| MiB/s | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-fold | 593 | 1606 | 1933 | 2371 |
+| sparse-exact | 985 | 1681 | 2194 | 2958 |
+| sparse-offset | 1147 | 1870 | 2281 | 3023 |
+| sparse-fold-offset | 623 | 1680 | 2024 | 2296 |
+| dense-fold | 357 | 453 | 240 | 433 |
+| dense-exact | 433 | 477 | 353 | 447 |
+| dense-offset | 393 | 439 | 265 | 267 |
+| dense-fold-offset | 307 | 371 | 180 | 248 |
+| miss-fold | 610 | 1671 | 2270 | 2624 |
+| miss-exact | 1149 | 1904 | 2850 | 3492 |
+| mixed-fold | 616 | 1616 | 2072 | 2333 |
+| false-fold | 527 | 642 | 462 | 1210 |
+| collision-fold | 558 | 679 | 2697 | 1361 |
+| collision-exact | 662 | 2185 | 2361 | 1406 |
+
+Throughput relative to c6b9874 (one block ≈ 0.1×)
+
+```text
+sparse-fold          ███████████████████████████ 2.71×
+sparse-exact         █████████████████ 1.71×
+sparse-offset        ████████████████ 1.63×
+sparse-fold-offset   ███████████████████████████ 2.70×
+dense-fold           █████████████ 1.27×
+dense-exact          ███████████ 1.10×
+dense-offset         ███████████ 1.12×
+dense-fold-offset    ████████████ 1.21×
+miss-fold            ███████████████████████████ 2.74×
+miss-exact           █████████████████ 1.66×
+mixed-fold           ██████████████████████████ 2.62×
+false-fold           ████████████ 1.22×
+collision-fold       ████████████ 1.22×
+collision-exact      █████████████████████████████████ 3.30×
+```
+
+All 14 CRLF cases improved. Dense throughput exceeded both references.
+Sparse and absent matches still trailed both.
+
+### LF controls for the CRLF change
+
+Same newline controls as above, including the identical -P helper and
+sorted lines with delimiters for recursive file order only. Pool 72
+randomized pairs with the 24 alternating pairs for sparse fold and
+dense regex context. Dense regex context won 70 of 96 comparisons.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-exact | 5.968 → 6.081 | 1916 → 1880 | 17/24 | -1.3% |
+| 11988120 | sparse-context | 8.096 → 7.973 | 1412 → 1434 | 14/24 | -1.4% |
+| 11988120 | sparse-fold | 6.433 → 6.434 | 1777 → 1777 | 45/96 | 0.6% |
+| 11988120 | sparse-regex | 6.139 → 6.196 | 1862 → 1845 | 10/24 | 1.1% |
+| 11988120 | sparse-regex-context | 8.144 → 7.942 | 1404 → 1440 | 17/24 | -2.4% |
+| 11400000 | dense-exact | 23.714 → 23.997 | 458 → 453 | 10/24 | 0.2% |
+| 11400000 | dense-context | 56.717 → 56.856 | 192 → 191 | 16/24 | -0.4% |
+| 11400000 | dense-fold | 25.971 → 26.338 | 419 → 413 | 9/24 | 0.7% |
+| 11400000 | dense-regex | 28.623 → 28.959 | 380 → 375 | 11/24 | 0.1% |
+| 11400000 | dense-regex-context | 60.974 → 59.678 | 178 → 182 | 70/96 | -1.9% |
+| 11988120 | sparse-pcre | 9.297 → 9.293 | 1230 → 1230 | 15/24 | -0.4% |
+| 11988120 | sparse-walk | 6.637 → 6.655 | 1723 → 1718 | 13/24 | -1.8% |
+| 11400000 | dense-pcre | 27.857 → 27.850 | 390 → 390 | 15/24 | -1.7% |
+| 11400000 | dense-walk | 25.100 → 24.555 | 433 → 443 | 16/24 | -0.7% |
+
+Reject the first implementation that moved CRLF checks into separate
+fixed and regex branches. Sparse LF fold slowed 1.3% on CPU 9, 0.7%
+on CPU 10 and 1.6% with eight repetitions of the input file list on
+CPU 9. Keeping the check in the original guard reduced the paired
+changes to +0.6%, +0.3% and +0.3%. Small effects remain uncertain.
+Below are the CPU 10 checks followed by the longer CPU 9 run, with
+interleaved baseline-only pairs (self).
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-context-self | 7.622 → 7.661 | 1500 → 1492 | 28/72 | 1.6% |
+| 11988120 | sparse-context | 7.919 → 7.789 | 1444 → 1468 | 38/72 | -0.4% |
+| 11988120 | sparse-fold-self | 6.303 → 6.382 | 1814 → 1791 | 35/72 | 0.7% |
+| 11988120 | sparse-fold | 6.317 → 6.276 | 1810 → 1822 | 35/72 | 0.3% |
+| 95904960 | sparse-fold-self | 35.314 → 35.034 | 2590 → 2611 | 40/72 | -1.0% |
+| 95904960 | sparse-fold | 34.320 → 34.684 | 2665 → 2637 | 33/72 | 0.3% |
