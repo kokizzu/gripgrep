@@ -178,7 +178,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                     brace_index += 1;
                 }
                 if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
-                    || decoded < 0x20 || output_length >= MAX_LITERAL_PATTERN { return 0; }
+                    || decoded == 0 || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
                 input_index = brace_index + 1;

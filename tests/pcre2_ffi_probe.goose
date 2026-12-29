@@ -492,6 +492,9 @@ fn main() {
     require_ascii_pattern_parity("braced control hex", "\\x{1F}", control_hex_subject, 0, false);
     require_ascii_pattern_parity("two-digit newline hex", "\\x0A", newline_hex_subject, 0, false);
     require_ascii_pattern_parity("braced newline hex", "\\x{A}", newline_hex_subject, 0, false);
+    require_ascii_pattern_parity("braced octal control A", "\\o{1}", control_a_subject, 0, false);
+    require_ascii_pattern_parity("braced octal newline", "\\o{12}", newline_hex_subject, 0, false);
+    require_ascii_pattern_parity("braced octal control maximum", "\\o{37}", control_underscore_subject, 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -525,6 +528,9 @@ fn main() {
     require_plain_literal_support("braced hex blanks and leading zeroes", "\\x{ 0041 }", true);
     require_plain_literal_support("mixed braced hex and raw ASCII", "literal\\x{2E}bar", true);
     require_plain_literal_support("braced octal escape", "\\o{056}", true);
+    require_plain_literal_support("braced octal control A", "\\o{1}", true);
+    require_plain_literal_support("braced octal newline", "\\o{12}", true);
+    require_plain_literal_support("braced octal control maximum", "\\o{37}", true);
     require_plain_literal_support("braced octal blanks and leading zeroes", "\\o{ 0040 }", true);
     require_plain_literal_support("mixed braced octal and raw ASCII", "literal\\o{056}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
@@ -534,6 +540,8 @@ fn main() {
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
     require_plain_literal_support("braced octal control byte", "\\o{0}", false);
     require_plain_literal_support("braced octal out of range", "\\o{400}", false);
+    require_plain_literal_support("braced octal DEL", "\\o{177}", false);
+    require_plain_literal_support("braced octal non-ASCII", "\\o{200}", false);
     require_plain_literal_support("malformed braced octal", "\\o{128}", false);
     require_plain_literal_support("incomplete braced octal", "\\o{56", false);
     require_plain_literal_support("control-byte hex escape", "\\x0A", true);
@@ -585,7 +593,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (152 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (160 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

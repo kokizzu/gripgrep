@@ -2717,6 +2717,9 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     var short_hex: u8[>..] = ['x', 0x04, 'y'];
     var braced_control_hex: u8[>..] = ['x', 0x1f, 'y'];
     var newline: u8[>..] = ['x', '\n', 'y'];
+    var octal_control_a: u8[>..] = ['x', 0x01, 'y'];
+    var octal_newline: u8[>..] = ['x', '\n', 'y'];
+    var octal_control_maximum: u8[>..] = ['x', 0x1f, 'y'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
@@ -2731,6 +2734,9 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\x4", short_hex);
     check_pcre2_control_escape_route(ID, "\\x{1F}", braced_control_hex);
     check_pcre2_control_escape_route(ID, "\\n", newline);
+    check_pcre2_control_escape_route(ID, "\\o{1}", octal_control_a);
+    check_pcre2_control_escape_route(ID, "\\o{12}", octal_newline);
+    check_pcre2_control_escape_route(ID, "\\o{37}", octal_control_maximum);
     record_pcre2_test(ID);
 }
 
