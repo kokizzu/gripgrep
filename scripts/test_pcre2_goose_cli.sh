@@ -122,6 +122,8 @@ compare_with_ripgrep 'braced octal escape for newline control byte' '\o{12}' val
 compare_with_ripgrep 'braced octal escape for control maximum' '\o{37}' valid.txt -P '\o{37}'
 compare_with_ripgrep 'leading-zero octal escape for bell' '\007' valid.txt -P '\007'
 compare_with_ripgrep 'three-digit leading-zero octal escape for control maximum' '\037' valid.txt -P '\037'
+compare_with_ripgrep 'two-digit octal escape for tab' '\11' valid.txt -P '\11'
+compare_with_ripgrep 'three-digit octal escape for DEL' '\177' valid.txt -P '\177'
 compare_with_ripgrep 'DEL hex escape' '\x7F' valid.txt -P '\x7F'
 compare_with_ripgrep 'braced DEL hex escape' '\x{7F}' valid.txt -P '\x{7F}'
 compare_with_ripgrep 'braced octal DEL escape' '\o{177}' valid.txt -P '\o{177}'
@@ -167,6 +169,7 @@ assert_uses_fallback 'multiline mode' -P -U foo
 assert_uses_fallback 'pattern files' -P -f "$TASK_TMP/patterns.txt"
 assert_uses_fallback 'multiple patterns' -P -e foo -e bar
 assert_uses_fallback 'character class escape' -P '\d'
+assert_uses_fallback 'single-digit backreference' -P '\1'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
 assert_uses_fallback 'braced hex non-ASCII byte' -P '\x{100}'
 assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
@@ -184,4 +187,4 @@ assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (53 literal cases; 25 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (55 literal cases; 26 unsupported forms retained helper fallback; no helper copied).'

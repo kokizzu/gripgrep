@@ -503,6 +503,9 @@ fn main() {
     require_ascii_pattern_parity("braced octal control maximum", "\\o{37}", control_underscore_subject, 0, false);
     require_ascii_pattern_parity("leading-zero octal control A", "\\07", bell_subject, 0, false);
     require_ascii_pattern_parity("three-digit leading-zero octal control maximum", "\\037", control_underscore_subject, 0, false);
+    require_ascii_pattern_parity("two-digit octal tab", "\\11", "x\ty", 0, false);
+    require_ascii_pattern_parity("two-digit octal newline", "\\12", newline_hex_subject, 0, false);
+    require_ascii_pattern_parity("three-digit octal DEL", "\\177", quoted_del_subject, 0, false);
     require_ascii_pattern_parity("DEL hex escape", "\\x7F", quoted_del_subject, 0, false);
     require_ascii_pattern_parity("braced DEL hex escape", "\\x{7F}", quoted_del_subject, 0, false);
     require_ascii_pattern_parity("braced octal DEL escape", "\\o{177}", quoted_del_subject, 0, false);
@@ -548,6 +551,9 @@ fn main() {
     require_plain_literal_support("braced octal control maximum", "\\o{37}", true);
     require_plain_literal_support("leading-zero octal control A", "\\07", true);
     require_plain_literal_support("three-digit leading-zero octal control maximum", "\\037", true);
+    require_plain_literal_support("two-digit octal tab", "\\11", true);
+    require_plain_literal_support("two-digit octal newline", "\\12", true);
+    require_plain_literal_support("three-digit octal DEL", "\\177", true);
     require_plain_literal_support("quoted control byte", quoted_control_pattern, true);
     require_plain_literal_support("quoted DEL byte", quoted_del_pattern, true);
     require_plain_literal_support("braced octal blanks and leading zeroes", "\\o{ 0040 }", true);
@@ -592,6 +598,7 @@ fn main() {
     require_plain_literal_support("control escape DEL", "\\c?", true);
     require_plain_literal_support("unterminated quote to pattern end", "\\Qliteral.bar", true);
     require_plain_literal_support("incomplete control escape remains fallback", "\\c", false);
+    require_plain_literal_support("single-digit backreference remains fallback", "\\1", false);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
     require_plain_literal_support("end anchor", "$", false);
@@ -618,7 +625,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (175 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (178 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
