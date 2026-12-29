@@ -2527,9 +2527,18 @@ fn test_pcre2_quoted_ascii_literal_uses_fixed_search() {
 
     var unterminated_options = SearchOptions { .. };
     pcre2_test_options(unterminated_options, "\\Qa*b+");
-    if pcre2_goose::supports_plain_literal(unterminated_options.Pattern) {
-        fail_pcre2_test(ID, "unterminated quote incorrectly selected the Goose literal matcher");
+    compile_error = [];
+    let unterminated_expression = compile_search_expression(unterminated_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if unterminated_options.Pcre2GooseHandle == 0 || unterminated_options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "unterminated quote did not select the Goose literal matcher");
     }
+    let unterminated_start, unterminated_end = find_search_match("xxa*b+yy", 0,
+        unterminated_options, unterminated_expression);
+    if unterminated_start != 2 || unterminated_end != 6 {
+        fail_pcre2_test(ID, "unterminated quoted text returned different match offsets");
+    }
+    pcre2_test_close(unterminated_options);
 
     var backslash_options = SearchOptions { .. };
     pcre2_test_options(backslash_options, "\\Q\\\\E");

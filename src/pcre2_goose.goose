@@ -49,8 +49,8 @@ fn ascii_data_escape(value: u8) -> i64 {
 // Decodes ASCII literals and data bytes from the Rust reference parser's
 // subset: escaped PCRE2 metacharacters, simple data and \c escapes, one- or
 // two-digit and braced non-NUL 7-bit \x escapes, braced printable-ASCII \o
-// escapes, and quoted text delimited by \Q and \E. NUL, non-ASCII, malformed,
-// and semantic escapes remain on native PCRE2.
+// escapes, and quoted text from \Q through \E or pattern end. NUL, non-ASCII,
+// malformed, and semantic escapes remain on native PCRE2.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
@@ -199,7 +199,6 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
             input_index += 1;
         }
     }
-    if quoted { return 0; }
     return output_length;
 }
 

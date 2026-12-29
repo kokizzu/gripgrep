@@ -504,6 +504,7 @@ fn main() {
     require_ascii_pattern_parity("quoted control byte", quoted_control_pattern, quoted_control_subject, 0, false);
     require_ascii_pattern_parity("quoted DEL byte", quoted_del_pattern, quoted_del_subject, 0, false);
     require_ascii_pattern_parity("control escape DEL", "\\c?", quoted_del_subject, 0, false);
+    require_ascii_pattern_parity("unterminated quote to pattern end", "\\Qliteral.bar", "literal.bar", 0, false);
     require_ascii_pattern_parity("hex uppercase", "\\x41", "xAy", 0, false);
     require_ascii_pattern_parity("hex lowercase", "\\x2e", "x.y", 0, false);
     require_ascii_pattern_parity("hex and raw literal", "literal\\x2Ebar", "literal.bar", 0, false);
@@ -579,6 +580,7 @@ fn main() {
     require_plain_literal_support("control escape tilde", "\\c~", true);
     require_plain_literal_support("control escape NUL remains fallback", "\\c@", false);
     require_plain_literal_support("control escape DEL", "\\c?", true);
+    require_plain_literal_support("unterminated quote to pattern end", "\\Qliteral.bar", true);
     require_plain_literal_support("incomplete control escape remains fallback", "\\c", false);
     require_plain_literal_support("dot operator", ".", false);
     require_plain_literal_support("start anchor", "^", false);
@@ -606,7 +608,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (167 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (168 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
