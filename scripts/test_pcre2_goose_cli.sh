@@ -33,7 +33,7 @@ fi
 
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
-printf 'Unicode code points: café € 😀\n' >> "$TASK_TMP/valid.txt"
+printf 'Unicode code points: café € 😀 Ā\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
@@ -109,6 +109,11 @@ compare_with_ripgrep 'UTF Unicode ASCII code point literal' 'A' valid.txt -P '\N
 compare_with_ripgrep 'UTF Unicode two-byte code point literal' 'é' valid.txt -P '\N{U+00E9}'
 compare_with_ripgrep 'UTF Unicode three-byte code point literal' '€' valid.txt -P '\N{U+20AC}'
 compare_with_ripgrep 'UTF Unicode four-byte code point literal' '😀' valid.txt -P '\N{U+1F600}'
+compare_with_ripgrep 'UTF two-byte braced hex code point literal' 'é' valid.txt -P '\x{00E9}'
+compare_with_ripgrep 'UTF three-byte braced hex code point literal' '€' valid.txt -P '\x{20AC}'
+compare_with_ripgrep 'UTF four-byte braced hex code point literal' '😀' valid.txt -P '\x{1F600}'
+compare_with_ripgrep 'UTF first non-ASCII braced hex code point literal' 'Ā' valid.txt -P '\x{100}'
+compare_with_ripgrep 'UTF mixed raw and braced hex code points' 'café €' valid.txt -P 'caf\x{E9} \x{20AC}'
 compare_with_ripgrep 'noncapturing literal wrapper' 'foo bar' valid.txt -P '(?:foo bar)'
 compare_with_ripgrep 'nested noncapturing literal wrappers' 'prefix' valid.txt -P 'pre(?:(?:fix))'
 compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal.bar' valid.txt -P 'literal\x{2E}bar'
@@ -184,7 +189,7 @@ assert_uses_fallback 'spaced Unicode code point syntax' -P '\N{ U+0041 }'
 assert_uses_fallback 'character class escape' -P '\d'
 assert_uses_fallback 'single-digit backreference' -P '\1'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
-assert_uses_fallback 'braced hex non-ASCII byte' -P '\x{100}'
+assert_uses_fallback 'braced hex Unicode escape without UTF mode' -P --no-pcre2-unicode '\x{E9}'
 assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
 assert_uses_fallback 'incomplete braced hex' -P '\x{41'
 assert_uses_fallback 'braced octal NUL byte' -P '\o{0}'
@@ -200,4 +205,4 @@ assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (61 literal cases; 32 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (68 literal cases; 32 unsupported forms retained helper fallback; no helper copied).'

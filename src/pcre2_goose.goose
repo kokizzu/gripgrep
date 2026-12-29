@@ -81,7 +81,8 @@ fn append_utf8_codepoint(
 
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
-// and \c escapes, one- or two-digit and braced non-NUL 7-bit \x escapes,
+// and \c escapes, one- or two-digit and braced non-NUL 7-bit \x escapes, plus
+// UTF-mode braced \x escapes for non-NUL Unicode scalar values,
 // braced \o escapes and leading-zero or unambiguous two-/three-digit octal
 // escapes for non-NUL 7-bit bytes, quoted text from \Q through \E or pattern
 // end, balanced noncapturing groups around those literals, and UTF-mode
@@ -200,8 +201,9 @@ fn decode_literal_pattern(
                     while brace_index < pattern.len {
                         let hex = ascii_hex_value(pattern[brace_index]);
                         if hex < 0 { break; }
+                        let maximum = if utf { 0x10ffff } else { 0x7f };
+                        if decoded > (maximum - hex) / 16 { return 0; }
                         decoded = decoded * 16 + hex;
-                        if decoded > 0x7f { return 0; }
                         digits += 1;
                         brace_index += 1;
                     }
@@ -210,9 +212,16 @@ fn decode_literal_pattern(
                         brace_index += 1;
                     }
                     if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
-                        || decoded == 0 || output_length >= MAX_LITERAL_PATTERN { return 0; }
-                    output[output_length] = decoded as u8;
-                    output_length += 1;
+                        || decoded == 0 { return 0; }
+                    if utf {
+                        let next_length = append_utf8_codepoint(decoded, output, output_length);
+                        if next_length < 0 { return 0; }
+                        output_length = next_length;
+                    } else {
+                        if output_length >= MAX_LITERAL_PATTERN { return 0; }
+                        output[output_length] = decoded as u8;
+                        output_length += 1;
+                    }
                     input_index = brace_index + 1;
                     continue;
                 }

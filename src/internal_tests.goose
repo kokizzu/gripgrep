@@ -2604,9 +2604,23 @@ fn test_pcre2_braced_hex_ascii_literal_uses_fixed_search() {
     }
     pcre2_test_close(spaced_options);
 
+    var unicode_options = SearchOptions { .. };
+    pcre2_test_options(unicode_options, "\\x{100}");
+    compile_error = [];
+    let unicode_expression = compile_search_expression(unicode_options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if unicode_options.Pcre2GooseHandle == 0 || unicode_options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "UTF braced hex code point did not select the Goose matcher");
+    }
+    let unicode_start, unicode_end = find_search_match("xĀy", 0, unicode_options, unicode_expression);
+    if unicode_start != 1 || unicode_end != 3 {
+        fail_pcre2_test(ID, "UTF braced hex code point returned different byte offsets");
+    }
+    pcre2_test_close(unicode_options);
+
     if !pcre2_goose::supports_plain_literal("\\x{0A}")
         || pcre2_goose::supports_plain_literal("\\x{0}")
-        || pcre2_goose::supports_plain_literal("\\x{100}")
+        || !pcre2_goose::supports_plain_literal("\\x{100}")
         || pcre2_goose::supports_plain_literal("\\x{4z}")
         || pcre2_goose::supports_plain_literal("\\x{41") {
         fail_pcre2_test(ID, "braced hex byte classification differed from the supported subset");

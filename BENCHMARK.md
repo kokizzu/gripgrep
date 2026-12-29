@@ -6394,3 +6394,21 @@ ordering test on the corrected candidate took 95.07s, also with zero wait.
 Exact private benchmark scratch was removed by the scripts' exit traps. One
 intermediate fanout trial was invalid because it initialized keys on every
 entry and recomputed them for large directories; its results were excluded.
+
+## UTF-mode braced hex Unicode codepoints (2026-12-29)
+
+The PCRE2 Goose literal decoder now turns valid non-NUL Unicode scalar values
+from braced `\x{...}` escapes into UTF-8 in UTF mode. NUL, malformed,
+surrogate, out-of-range, and non-UTF forms retain the native-helper fallback.
+The API regression failed first on a two-byte scalar. The final API probe passed
+204 semantic cases, the internal suite passed, and CLI parity passed 68 literal
+cases with 32 fallback cases. The 386-case upstream PCRE2 integration and its
+32-bit overflow case passed.
+
+On five pinned 24-file × 25,000-row inputs, seven samples per tool passed byte
+and exit-status parity. Against the prior `057bb9d` source, the Goose candidate
+was 23–52% faster. It remains 1.23–1.82× slower than ripgrep, and substantially
+slower than GNU grep for sparse and dense output. The selected cores were
+moderately loaded, and only medians were retained; treat this as a screening
+result. Full setup and results:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-unicode-hex-codepoints-20261229.md`.

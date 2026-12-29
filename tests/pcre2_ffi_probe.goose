@@ -493,6 +493,21 @@ fn main() {
     require_pattern_parity_with_utf(
         "UTF braced Unicode four-byte code point", "\\N{U+1F600}", "x😀y", 0, false, true,
     );
+    require_pattern_parity_with_utf(
+        "UTF braced hex two-byte code point", "\\x{00E9}", "xéy", 0, false, true,
+    );
+    require_pattern_parity_with_utf(
+        "UTF braced hex three-byte code point", "\\x{20AC}", "x€y", 0, false, true,
+    );
+    require_pattern_parity_with_utf(
+        "UTF braced hex four-byte code point", "\\x{1F600}", "x😀y", 0, false, true,
+    );
+    require_pattern_parity_with_utf(
+        "UTF braced hex first non-ASCII code point", "\\x{100}", "xĀy", 0, false, true,
+    );
+    require_pattern_parity_with_utf(
+        "UTF mixed raw and braced hex code points", "caf\\x{E9} \\x{20AC}", "café €", 0, false, true,
+    );
     require_ascii_pattern_parity("noncapturing literal wrapper", "(?:foo)", "xfoo!", 0, false);
     require_ascii_pattern_parity("nested noncapturing literal wrappers", "pre(?:(?:fix))", "prefix!", 0, false);
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
@@ -614,7 +629,15 @@ fn main() {
     require_plain_literal_support_with_utf(
         "Unicode code point requires UTF mode", "\\N{U+0041}", false, false,
     );
-    require_plain_literal_support("braced hex non-ASCII byte", "\\x{100}", false);
+    require_plain_literal_support_with_utf("UTF braced hex two-byte code point", "\\x{00E9}", true, true);
+    require_plain_literal_support_with_utf("UTF braced hex three-byte code point", "\\x{20AC}", true, true);
+    require_plain_literal_support_with_utf("UTF braced hex four-byte code point", "\\x{1F600}", true, true);
+    require_plain_literal_support_with_utf("braced hex Unicode scalar requires UTF mode", "\\x{00E9}", false, false);
+    require_plain_literal_support_with_utf("UTF braced hex NUL remains fallback", "\\x{0}", true, false);
+    require_plain_literal_support_with_utf("UTF braced hex surrogate remains fallback", "\\x{D800}", true, false);
+    require_plain_literal_support_with_utf("UTF braced hex out of range remains fallback", "\\x{110000}", true, false);
+    require_plain_literal_support("UTF braced hex non-ASCII code point", "\\x{100}", true);
+    require_plain_literal_support_with_utf("braced hex non-ASCII byte requires UTF mode", "\\x{100}", false, false);
     require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
     require_plain_literal_support("braced octal control byte", "\\o{0}", false);
