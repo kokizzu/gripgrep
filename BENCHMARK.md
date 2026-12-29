@@ -6523,3 +6523,63 @@ The two near-miss ranges overlap for both modes. A second-digit-specific
 change lacks support. Investigate how the prefix filter admits candidates
 before changing the matcher. Reuse the dense and sparse controls above
 for any future candidate.
+
+## Guarded shared-byte scan (2026-12-29)
+
+Against `40b1b6c`, test the same pattern and corpus above with two near
+misses and two controls. At distance four from the last byte, both branches
+require `e`. Scan for this byte paired with a possible ending, then verify
+the whole branch. This ordering works for selecting lines and counting them.
+It does not establish the leftmost match on a line.
+
+Reject the unconditional version. On sparse `eeeeeeeee` count it took
+35.709 ms versus 10.698 ms. Require two numeric-branch prefixes in the
+first KiB of a chunk and fall back to the normal matcher after eight false
+pairs. The tests cover restart, both branches and an unterminated last line.
+
+Use the corpus generator above, CPU 9, one worker and explicit file arguments
+in numeric order. Before each series compare raw stdout and status across
+both builds, rg 16 and GNU grep 3.11 with extended regex. All 16 cases
+matched exactly with status 0 for both sinks. Alternate baseline first and
+candidate first for 16 pairs per case. Each timed process writes its full
+output to a fresh memory file or a truncated regular file. Include startup,
+exclude reading back the result. Medians below run from baseline to candidate.
+Disk timings include large stalls, especially in sparse near-miss cases.
+
+| Density | Filler | Output | Memory ms | Memory MiB/s | Disk ms |
+| --- | --- | --- | ---: | ---: | ---: |
+| Sparse | target-4x | lines | 24.076 → 12.398 | 498 → 968 | 67.323 → 13.344 |
+| Sparse | target-4x | count | 20.247 → 9.833 | 593 → 1220 | 76.818 → 68.781 |
+| Sparse | target-xx | lines | 19.591 → 10.345 | 612 → 1160 | 62.912 → 54.794 |
+| Sparse | target-xx | count | 19.868 → 10.01 | 604 → 1199 | 150.628 → 65.94 |
+| Sparse | xxxxxx-4x | lines | 10.133 → 9.469 | 1184 → 1267 | 11.137 → 9.839 |
+| Sparse | xxxxxx-4x | count | 9.422 → 8.977 | 1274 → 1337 | 8.035 → 8.162 |
+| Sparse | eeeeeeeee | lines | 9.773 → 9.706 | 1228 → 1236 | 11.015 → 10.876 |
+| Sparse | eeeeeeeee | count | 9.732 → 8.953 | 1233 → 1340 | 9.1 → 8.903 |
+| Dense | target-4x | lines | 43.48 → 34.517 | 257 → 323 | 41.36 → 32.875 |
+| Dense | target-4x | count | 26.615 → 16.417 | 419 → 680 | 24.838 → 14.879 |
+| Dense | target-xx | lines | 38.496 → 29.338 | 290 → 380 | 39.799 → 29.958 |
+| Dense | target-xx | count | 23.834 → 14.315 | 468 → 779 | 24.228 → 15.173 |
+| Dense | xxxxxx-4x | lines | 38.935 → 39.5 | 287 → 282 | 34.581 → 34.603 |
+| Dense | xxxxxx-4x | count | 19.439 → 19.216 | 574 → 581 | 18.264 → 18.338 |
+| Dense | eeeeeeeee | lines | 40.659 → 39.75 | 274 → 281 | 36.307 → 37.01 |
+| Dense | eeeeeeeee | count | 18.908 → 18.65 | 590 → 598 | 19.811 → 18.827 |
+
+Memory throughput relative to baseline, one block per 0.1×, rounded
+
+```text
+sparse target-4x lines ███████████████████ 1.94×
+sparse target-4x count █████████████████████ 2.06×
+sparse target-xx lines ███████████████████ 1.89×
+sparse target-xx count ████████████████████ 1.98×
+dense  target-4x lines █████████████ 1.26×
+dense  target-4x count ████████████████ 1.62×
+dense  target-xx lines █████████████ 1.31×
+dense  target-xx count █████████████████ 1.66×
+```
+
+Keep the guarded scan for the repeatable gains on both near misses.
+The dense unrelated line control needs monitoring. In 64 additional memory
+pairs its medians were 34.481 → 35.268 ms (+2.3%), but the candidate won
+35 pairs and the regular-file series split 8–8. These results cannot rule
+out a small regression. No speedup claim for unrelated text or other modes.

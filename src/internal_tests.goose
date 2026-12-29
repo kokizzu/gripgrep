@@ -4578,6 +4578,26 @@ fn test_mmap_simple_search_fast_path() {
     if !options.RegexChunkCandidateScan {
         fail_line_test(ID, "mmap regex search did not select chunk candidate scanning");
     }
+    if options.RegexTailDistance != 4 { fail_line_test(ID, "missing shared end-aligned filter"); }
+    let sample = "target-4x target-xx needle target-42";
+    if !use_tail_filter(options, sample) || use_tail_filter(options, "eeeeeeeeeeeeeeeeeee") {
+        fail_line_test(ID, "tail filter ignored prefix density");
+    }
+    var budget = 8;
+    let a, b = next_tail_line_hit(options, sample, 0, budget);
+    let c, d = next_tail_line_hit(options, sample, b, budget);
+    if a != 20 || b != 26 || c != 27 || d != sample.len {
+        fail_line_test(ID, "tail filter missed a branch or accepted a non-digit");
+    }
+    let hit, _ = next_tail_line_hit(options, "eeeeeeeeeeeeeeeeeee needle", 0, budget);
+    if hit >= 0 || budget != 0 { fail_line_test(ID, "tail filter did not yield to regex"); }
+    options.IgnoreCase = true;
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 0 { fail_line_test(ID, "unsafe folded tail filter"); }
+    options.IgnoreCase = false;
+    options.Pattern = "ne.dle|target-[0-9]{2}";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 0 { fail_line_test(ID, "unsafe wildcard tail filter"); }
     record_line_test(ID);
 }
 

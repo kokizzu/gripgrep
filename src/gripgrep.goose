@@ -4755,6 +4755,8 @@ root struct SearchOptions {
     NoPatterns:                  bool,
     FixedStrings:                bool,
     RegexChunkCandidateScan:     bool,
+    RegexTailDistance:           i64,
+    RegexTailSplit:              i64,
     IgnoreCase:                  bool,
     NoUnicode:                   bool,
     SmartCase:                   bool,
@@ -12693,6 +12695,72 @@ fn regex_chunk_candidate_scan(options: const SearchOptions&) -> bool {
 
 fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
     options.RegexChunkCandidateScan = regex_chunk_candidate_scan(options);
+    options.RegexTailDistance = 0;
+    if !options.RegexChunkCandidateScan || options.IgnoreCase || options.SmartCase { return; }
+    let pattern = options.Pattern;
+    if !path_ends_with(pattern, "[0-9]{2}") { return; }
+    let split = find(pattern, "|");
+    let end = pattern.len - 8;
+    if split < 3 || end < split + 4 { return; }
+    for i in end {
+        if i != split && pattern[i] != '-' && !is_ascii_word_byte(pattern[i]) { return; }
+    }
+    // Align both branches by their last byte. Reuse the fixed scanner's
+    // byte sets only for non-fixed searches.
+    var distance = 2;
+    while distance < split && distance <= end - split && distance <= 15 {
+        let at = split - 1 - distance;
+        if pattern[at] == pattern[end + 1 - distance] {
+            var endings: bool[256] = [false; 256];
+            for digit in 10 { endings['0' + digit] = true; }
+            endings[pattern[split - 1]] = true;
+            options.FixedFirstByteSet = byte_set(pattern[at..at + 1]);
+            options.FixedSecondByteSet = byte_set(endings);
+            options.RegexTailDistance = distance;
+            options.RegexTailSplit = split;
+            return;
+        }
+        distance += 1;
+    }
+}
+
+// Only pay for the broader ending set when the numeric branch's prefix
+// recurs in the first KiB. This sample affects strategy, never correctness.
+fn use_tail_filter(options: const SearchOptions&, chunk: const u8[:]) -> bool {
+    if options.RegexTailDistance == 0 { return false; }
+    let prefix = options.Pattern[options.RegexTailSplit + 1..options.Pattern.len - 8];
+    let sample = chunk[..min(chunk.len, 1024)];
+    let first = find(sample, prefix);
+    return first >= 0 && find(sample[first + prefix.len..], prefix) >= 0;
+}
+
+// First ending match identifies the first matching line. Never use this
+// ordering to report a match position, capture, or replacement.
+fn next_tail_line_hit(
+    options: const SearchOptions&, chunk: const u8[:], start: i64, budget: i64&,
+) -> i64, i64 {
+    let split = options.RegexTailSplit;
+    let literal = options.Pattern[..split];
+    let prefix = options.Pattern[split + 1..options.Pattern.len - 8];
+    let distance = options.RegexTailDistance;
+    var scan = start;
+    while scan + distance < chunk.len {
+        let offset = find_pair(chunk[scan..], options.FixedFirstByteSet, distance, options.FixedSecondByteSet);
+        if offset < 0 { break; }
+        let end = scan + offset + distance + 1;
+        let last = chunk[end - 1];
+        if last >= '0' && last <= '9' && chunk[end - 2] >= '0' && chunk[end - 2] <= '9'
+            && end - start >= prefix.len + 2 && chunk[end - prefix.len - 2..end - 2] == prefix {
+            return end - prefix.len - 2, end;
+        }
+        if end - start >= literal.len && chunk[end - literal.len..end] == literal {
+            return end - literal.len, end;
+        }
+        budget -= 1;
+        if budget == 0 { break; }
+        scan += offset + 1;
+    }
+    return -1, -1;
 }
 
 fn next_regex_chunk_candidate(
@@ -12954,6 +13022,7 @@ fn process_sparse_candidate_chunk(
 
     var search_from = start;
     var fixed_candidate_hint = initial_fixed_candidate;
+    var tail_budget = if !options.FixedStrings && use_tail_filter(options, chunk[start..]) { 8 } else { 0 };
     while search_from < tail_start {
         var candidate = -1;
         var candidate_end = -1;
@@ -12971,7 +13040,14 @@ fn process_sparse_candidate_chunk(
             fixed_candidate_hint = FIXED_SCAN_NO_HINT;
             if candidate >= 0 { candidate_end = candidate + options.Pattern.len; }
         } else {
-            candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, search_from);
+            if tail_budget > 0 {
+                candidate, candidate_end = next_tail_line_hit(options, chunk, search_from, tail_budget);
+            }
+            // Retry from the original offset on exhaustion, including a
+            // possible match overlapping the last rejected pair.
+            if tail_budget == 0 {
+                candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, search_from);
+            }
         }
         if candidate < 0 || candidate >= tail_start { break; }
 

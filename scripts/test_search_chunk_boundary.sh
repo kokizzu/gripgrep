@@ -212,6 +212,23 @@ for pattern in 'needle|target-[0-9]{2}' '[a-z]needle' '[a-z]needle|target-[0-9]{
     diff -u "$TASK_TMP/rg-runtime-scan.out" "$TASK_TMP/gg-runtime-scan.out"
 done
 
+# Repeated near misses select the end-aligned filter. Enough false pairs
+# exhaust its budget before the final matching line.
+tail_fixture="$TASK_TMP/regex-tail.txt"
+awk 'BEGIN {
+    for (i = 0; i < 6000; i++) print "target-4x target-xx planet-4x planet-xx"
+    print "needle target-42 pebble planet-17"
+    print "eeeeeeeeeeeeeeeeeeeeeeeneedlepebble"
+    printf "target-99 planet-00"
+}' > "$tail_fixture"
+for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}'; do
+    for mode in --no-heading --count; do
+        rg "$mode" -- "$pattern" "$tail_fixture" > "$TASK_TMP/rg-tail.out"
+        "$binary" "$mode" -- "$pattern" "$tail_fixture" > "$TASK_TMP/gg-tail.out"
+        diff -u "$TASK_TMP/rg-tail.out" "$TASK_TMP/gg-tail.out"
+    done
+done
+
 # Fixed pair scanning must verify the whole literal when its first and last
 # bytes match at the right gap but the bytes between them differ.
 pair_gap_fixture="$TASK_TMP/fixed-pair-gap.txt"
