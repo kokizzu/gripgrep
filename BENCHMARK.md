@@ -7355,3 +7355,160 @@ and status because parallel file order varies.
 | 11400000 | dense-four | 23.070 → 15.793 | 471 → 688 | 24/24 | -30.2% |
 | 12000000 | miss-four | 20.215 → 11.930 | 566 → 959 | 24/24 | -40.5% |
 | 12000000 | collision-four | 18.410 → 10.826 | 622 → 1057 | 24/24 | -41.6% |
+
+## Adjacent ASCII digit classes (2026-12-29)
+
+Compare against 3aa5b60. The guarded shared-byte scan now accepts the
+exact suffix `[0-9][0-9]` as well as `[0-9]{2}`. Record the prefix end
+once during preparation. Keep the two-prefix sample, eight false-pair
+budget, fallback, and line-only constraints. Other digit ranges stay on
+the regular regex path.
+
+### Project benchmark
+
+Run make benchmark on each prebuilt binary on CPUs 8–15 with
+`BENCH_REGEX='needle|target-[0-9][0-9]' BENCH_COUNT_ONLY=1 BENCH_THREADS=4 BENCH_RIPGREP_THREADS=4 BENCH_NEAR_PREFIX_EVERY=3 BENCH_NEAR_PREFIX_TEXT=target-4x`.
+Both runs verified fixed, regex, context and per-file count outputs
+and statuses with rg 16 and GNU grep 3.11. The suite sorts lines to
+allow parallel output order. The 24-file, 600,000-row corpus had
+197,231 false prefixes. Output totals were 5,940 fixed, 8,307 regex
+and 23,759 context lines.
+
+Seven-run medians, separate runs per build. Default used one thread.
+
+| Mode | Old ms | New ms | Old MiB/s | New MiB/s |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed string -j1 | 9.183 | 8.616 | 1265.7 | 1349.1 |
+| Fixed string -j4 | 13.394 | 13.455 | 867.8 | 863.8 |
+| Fixed string default (-j1) | 10.047 | 9.618 | 1156.9 | 1208.5 |
+| Regex -j1 | 12.924 | 9.838 | 899.3 | 1181.5 |
+| Regex -j4 | 14.866 | 13.418 | 781.9 | 866.2 |
+| Regex default (-j1) | 13.624 | 10.775 | 853.1 | 1078.8 |
+| Context (-C 1) -j1 | 10.793 | 10.350 | 1076.9 | 1123.0 |
+| Context (-C 1) -j4 (uses -j4) | 14.575 | 13.099 | 797.5 | 887.3 |
+| Context (-C 1) default (uses -j1) | 10.950 | 11.382 | 1061.5 | 1021.2 |
+| Count-only fixed -j1 | 8.496 | 8.798 | 1368.1 | 1321.1 |
+| Count-only fixed -j4 | 14.124 | 12.487 | 822.9 | 930.8 |
+| Count-only fixed default (-j1) | 9.968 | 9.192 | 1166.1 | 1264.4 |
+| Count-only regex -j1 | 13.406 | 10.492 | 867.0 | 1107.8 |
+| Count-only regex -j4 | 14.379 | 14.214 | 808.3 | 817.7 |
+| Count-only regex default (-j1) | 13.529 | 10.642 | 859.1 | 1092.2 |
+
+The small increases for four-worker fixed output, single-worker fixed
+counts and default context did not repeat in 72 randomized pairs on
+the same directory workload (−0.5%, −0.1%, −0.9% respectively).
+
+### Paired tests
+
+Pin one worker to CPU 9. Use 24 ordered files of 25,000 LF records,
+`row-%06d %s` numbered globally from 1. Use target-4x throughout,
+replacing it with needle every 101 rows (sparse), target-42 every
+second row (dense), or never (miss). Guard replaces target-4x with
+eeeeeeeee on the sparse corpus. Recursive walk uses no hits or a
+single target-42 on the last row. Match the project regex above,
+adding -b for offset, -H -c for count or -n -C 1 for context.
+Braces uses the original two-digit repetition on both builds.
+
+Check raw stdout and status against both references (GNU grep -E)
+before timing. Miss cases exit 1, others 0. Alternate build order
+over 24 warm pairs followed each time by alternating references.
+Time whole processes writing to fresh memory files. Negative paired
+median time change is faster. All ten targeted cases (plain, offset,
+count and recursive near misses with recurring prefixes) won 24/24.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 12582180 | sparse-plain | 16.372 → 7.852 | 733 → 1528 | 24/24 | -52.1% |
+| 12582180 | sparse-offset | 15.928 → 7.291 | 753 → 1646 | 24/24 | -53.8% |
+| 12582180 | sparse-count | 15.387 → 7.209 | 780 → 1664 | 24/24 | -54.2% |
+| 12582180 | sparse-context | 17.376 → 17.349 | 691 → 692 | 12/24 | -0.4% |
+| 12582180 | sparse-braces | 7.157 → 7.016 | 1677 → 1710 | 13/24 | -1.5% |
+| 12600000 | dense-plain | 33.893 → 24.051 | 355 → 500 | 24/24 | -29.0% |
+| 12600000 | dense-offset | 39.959 → 26.776 | 301 → 449 | 24/24 | -32.9% |
+| 12600000 | dense-count | 21.562 → 11.919 | 557 → 1008 | 24/24 | -44.4% |
+| 12600000 | dense-context | 63.636 → 63.371 | 189 → 190 | 15/24 | -0.7% |
+| 12600000 | dense-braces | 25.013 → 25.409 | 480 → 473 | 10/24 | 0.3% |
+| 12600000 | miss-plain | 15.665 → 7.528 | 767 → 1596 | 24/24 | -52.4% |
+| 12600000 | miss-offset | 14.687 → 6.605 | 818 → 1819 | 24/24 | -55.4% |
+| 12582180 | guard-plain | 7.323 → 6.987 | 1639 → 1717 | 17/24 | -3.1% |
+| 12582180 | guard-offset | 7.046 → 6.861 | 1703 → 1749 | 13/24 | -1.0% |
+| 12582180 | guard-count | 6.165 → 6.178 | 1946 → 1942 | 14/24 | -2.0% |
+| 12582180 | guard-context | 8.018 → 7.777 | 1497 → 1543 | 16/24 | -1.1% |
+| 12600000 | miss-walk-regex | 14.468 → 6.326 | 831 → 1899 | 24/24 | -55.9% |
+| 12600000 | late-walk-regex | 14.792 → 6.666 | 812 → 1803 | 24/24 | -53.8% |
+
+| MiB/s | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-plain | 733 | 1528 | 507 | 685 |
+| sparse-offset | 753 | 1646 | 537 | 714 |
+| sparse-count | 780 | 1664 | 559 | 738 |
+| sparse-context | 691 | 692 | 490 | 572 |
+| sparse-braces | 1677 | 1710 | 560 | 743 |
+| dense-plain | 355 | 500 | 232 | 324 |
+| dense-offset | 301 | 449 | 193 | 226 |
+| dense-count | 557 | 1008 | 386 | 553 |
+| dense-context | 189 | 190 | 116 | 146 |
+| dense-braces | 480 | 473 | 228 | 316 |
+| miss-plain | 767 | 1596 | 561 | 739 |
+| miss-offset | 818 | 1819 | 583 | 768 |
+| guard-plain | 1639 | 1717 | 1990 | 1050 |
+| guard-offset | 1703 | 1749 | 2011 | 1038 |
+| guard-count | 1946 | 1942 | 2395 | 1128 |
+| guard-context | 1497 | 1543 | 1563 | 804 |
+| miss-walk-regex | 831 | 1899 | 585 | 778 |
+| late-walk-regex | 812 | 1803 | 571 | 755 |
+
+Throughput relative to 3aa5b60 (one block ≈ 0.1×)
+
+```text
+sparse-plain        █████████████████████ 2.09×
+sparse-offset       ██████████████████████ 2.18×
+sparse-count        █████████████████████ 2.13×
+sparse-context      ██████████ 1.00×
+sparse-braces       ██████████ 1.02×
+dense-plain         ██████████████ 1.41×
+dense-offset        ███████████████ 1.49×
+dense-count         ██████████████████ 1.81×
+dense-context       ██████████ 1.00×
+dense-braces        ██████████ 0.98×
+miss-plain          █████████████████████ 2.08×
+miss-offset         ██████████████████████ 2.22×
+guard-plain         ██████████ 1.05×
+guard-offset        ██████████ 1.03×
+guard-count         ██████████ 1.00×
+guard-context       ██████████ 1.03×
+miss-walk-regex     ███████████████████████ 2.29×
+late-walk-regex     ██████████████████████ 2.22×
+```
+
+### Other modes
+
+Use the preceding positional control corpus, fixed needle, explicit
+-F -e needle, folded -F -i needle, regex nee[dx]le, -n -C 1 context,
+-P needle with unchanged helpers and recursive fixed search. Only the
+multi-hit walk control sorts complete lines including terminators.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-exact | 5.467 → 5.507 | 2091 → 2076 | 14/24 | -0.6% |
+| 11988120 | sparse-explicit | 5.652 → 5.648 | 2023 → 2024 | 11/24 | 0.5% |
+| 11988120 | sparse-context | 7.319 → 7.122 | 1562 → 1605 | 14/24 | -0.8% |
+| 11988120 | sparse-fold | 6.162 → 6.097 | 1855 → 1875 | 15/24 | -0.5% |
+| 11988120 | sparse-regex | 5.964 → 5.925 | 1917 → 1930 | 13/24 | -0.2% |
+| 11988120 | sparse-regex-context | 7.694 → 7.673 | 1486 → 1490 | 17/24 | -2.5% |
+| 11400000 | dense-exact | 23.444 → 23.668 | 464 → 459 | 9/24 | 0.2% |
+| 11400000 | dense-explicit | 23.204 → 23.253 | 469 → 468 | 11/24 | 0.1% |
+| 11400000 | dense-context | 55.320 → 54.262 | 197 → 200 | 19/24 | -1.8% |
+| 11400000 | dense-fold | 25.666 → 25.617 | 424 → 424 | 13/24 | -0.4% |
+| 11400000 | dense-regex | 27.503 → 27.896 | 395 → 390 | 9/24 | 0.5% |
+| 11400000 | dense-regex-context | 56.233 → 56.228 | 193 → 193 | 17/24 | -1.2% |
+| 11988120 | sparse-pcre | 8.164 → 8.054 | 1400 → 1419 | 13/24 | -2.0% |
+| 11988120 | sparse-walk | 5.214 → 5.232 | 2193 → 2185 | 13/24 | -0.4% |
+| 11400000 | dense-pcre | 26.173 → 25.752 | 415 → 422 | 18/24 | -1.7% |
+| 11400000 | dense-walk | 23.722 → 23.358 | 458 → 465 | 12/24 | -0.1% |
+
+Randomized checks used 72 pairs interleaved with 72 baseline-only
+pairs per case. Dense fixed and regex context on CPU 9 changed
+−1.2% and −0.6% (baseline-only −0.1% and +0.1%). On CPU 10 the
+dense braces, exact, explicit, positional regex and sparse explicit
+controls changed −1.0%, −1.7%, −0.1%, −1.0% and −1.9%.

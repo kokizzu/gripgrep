@@ -4699,6 +4699,21 @@ fn test_mmap_simple_search_fast_path() {
     }
     let hit, _ = next_tail_line_hit(options, "eeeeeeeeeeeeeeeeeee needle", 0, budget);
     if hit >= 0 || budget != 0 { fail_line_test(ID, "tail filter did not yield to regex"); }
+    options.Pattern = "needle|target-[0-9][0-9]";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 4 || !use_tail_filter(options, sample) {
+        fail_line_test(ID, "adjacent digit classes missed the guarded scan");
+    } else {
+        budget = 8;
+        let start, end = next_tail_line_hit(options, sample, b, budget);
+        if start != 27 || end != sample.len {
+            fail_line_test(ID, "adjacent digit classes selected the wrong numeric prefix");
+        }
+    }
+    options.Pattern = "needle|target-[0-9][1-9]";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 0 { fail_line_test(ID, "different digit ranges need regex"); }
+    options.Pattern = "needle|target-[0-9]{2}";
     options.IgnoreCase = true;
     prepare_regex_chunk_candidate_scan(options);
     if options.RegexTailDistance != 0 { fail_line_test(ID, "unsafe folded tail filter"); }

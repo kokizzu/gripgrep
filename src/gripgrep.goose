@@ -4757,6 +4757,7 @@ root struct SearchOptions {
     RegexChunkCandidateScan:     bool,
     RegexTailDistance:           i64,
     RegexTailSplit:              i64,
+    RegexTailPrefixEnd:          i64,
     IgnoreCase:                  bool,
     NoUnicode:                   bool,
     SmartCase:                   bool,
@@ -12722,9 +12723,12 @@ fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
     options.RegexTailDistance = 0;
     if !options.RegexChunkCandidateScan || options.IgnoreCase || options.SmartCase { return; }
     let pattern = options.Pattern;
-    if !path_ends_with(pattern, "[0-9]{2}") { return; }
+    // Both spellings consume two ASCII digits but differ in source length.
+    var end = pattern.len;
+    if path_ends_with(pattern, "[0-9]{2}") { end -= 8; }
+    else if path_ends_with(pattern, "[0-9][0-9]") { end -= 10; }
+    else { return; }
     let split = find(pattern, "|");
-    let end = pattern.len - 8;
     if split < 3 || end < split + 4 { return; }
     for i in end {
         if i != split && pattern[i] != '-' && !is_ascii_word_byte(pattern[i]) { return; }
@@ -12742,6 +12746,7 @@ fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
             options.FixedSecondByteSet = byte_set(endings);
             options.RegexTailDistance = distance;
             options.RegexTailSplit = split;
+            options.RegexTailPrefixEnd = end;
             return;
         }
         distance += 1;
@@ -12752,7 +12757,7 @@ fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
 // recurs in the first KiB. This sample affects strategy, never correctness.
 fn use_tail_filter(options: const SearchOptions&, chunk: const u8[:]) -> bool {
     if options.RegexTailDistance == 0 { return false; }
-    let prefix = options.Pattern[options.RegexTailSplit + 1..options.Pattern.len - 8];
+    let prefix = options.Pattern[options.RegexTailSplit + 1..options.RegexTailPrefixEnd];
     let sample = chunk[..min(chunk.len, 1024)];
     let first = find(sample, prefix);
     return first >= 0 && find(sample[first + prefix.len..], prefix) >= 0;
@@ -12765,7 +12770,7 @@ fn next_tail_line_hit(
 ) -> i64, i64 {
     let split = options.RegexTailSplit;
     let literal = options.Pattern[..split];
-    let prefix = options.Pattern[split + 1..options.Pattern.len - 8];
+    let prefix = options.Pattern[split + 1..options.RegexTailPrefixEnd];
     let distance = options.RegexTailDistance;
     var scan = start;
     while scan + distance < chunk.len {
