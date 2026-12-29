@@ -6820,3 +6820,106 @@ All offset cases improved over c6a9e77. Dense offsets beat both
 references here. Sparse offsets still trail both, and folded collision
 search remains particularly slow. Sub-percent changes on unrelated
 controls are inconclusive.
+
+## Regex record offsets with repeated prefixes (2026-12-29)
+
+Compared with 313fac2, let plain regex -b use the existing end-aligned
+filter when the numeric branch prefix appears twice in the first KiB.
+The reported position is the record start. Keep line numbers, match
+positions and context on their existing paths.
+
+Use the preceding 24-file generator on CPU 9. Search
+`needle|target-[0-9]{2}` with GNU grep -E and the default rg and gg
+engines. Offset adds -b. Class uses `nee[dx]le` instead. Fixed uses
+-F -b needle and context uses -n -C 1 with the alternation.
+Sparse, dense and miss are unchanged. Digits and frequent replace
+needle with target-42 in sparse and dense respectively. Near and false
+replace haystack with target-xx in sparse and miss. Fallback uses
+target-xxeeeeeeeeeeee in place of haystack on sparse input.
+
+Require identical stdout bytes and status (1 for false and miss, 0
+otherwise) before timing. Measure whole processes writing to memory
+files in 24 alternating warm pairs. Wins and median paired changes
+compare gg with 313fac2, negative is faster. Rows with 96 pairs pool
+72 additional randomized pairs interleaved with 72 baseline-only
+pairs each. The latter shifted by −0.1% to +1.3%.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-regex-offset | 7.638 → 7.254 | 1497 → 1576 | 19/24 | -5.4% |
+| 11988120 | sparse-regex | 6.741 → 6.574 | 1696 → 1739 | 16/24 | -1.2% |
+| 11988120 | sparse-class-offset | 7.409 → 7.103 | 1543 → 1610 | 13/24 | -1.1% |
+| 11988120 | sparse-fixed | 6.735 → 6.628 | 1697 → 1725 | 12/24 | 0.0% |
+| 11988120 | sparse-context | 9.592 → 9.633 | 1192 → 1187 | 14/24 | -1.7% |
+| 11400000 | dense-regex-offset | 38.497 → 38.558 | 282 → 282 | 50/96 | -0.1% |
+| 11400000 | dense-regex | 31.694 → 31.584 | 343 → 344 | 51/96 | -0.5% |
+| 11400000 | dense-class-offset | 35.773 → 35.343 | 304 → 308 | 57/96 | -1.2% |
+| 11400000 | dense-fixed | 27.928 → 27.111 | 389 → 401 | 18/24 | -2.1% |
+| 11400000 | dense-context | 72.471 → 70.964 | 150 → 153 | 14/24 | -1.0% |
+| 12000000 | miss-regex-offset | 6.938 → 6.678 | 1649 → 1714 | 15/24 | -2.4% |
+| 12000000 | miss-regex | 6.875 → 7.010 | 1665 → 1633 | 43/96 | 1.3% |
+| 12000000 | miss-class-offset | 6.251 → 6.198 | 1831 → 1846 | 13/24 | -1.6% |
+| 12582180 | near-regex-offset | 15.693 → 8.051 | 765 → 1490 | 24/24 | -47.6% |
+| 12582180 | near-regex | 7.201 → 6.935 | 1666 → 1730 | 18/24 | -2.3% |
+| 12005940 | digits-regex-offset | 7.649 → 7.434 | 1497 → 1540 | 15/24 | -1.8% |
+| 12005940 | digits-regex | 6.692 → 6.766 | 1711 → 1692 | 13/24 | -0.3% |
+| 12300000 | frequent-regex-offset | 37.887 → 28.770 | 310 → 408 | 23/24 | -24.0% |
+| 12300000 | frequent-regex | 25.466 → 25.136 | 461 → 467 | 15/24 | -1.4% |
+| 12600000 | false-regex-offset | 14.672 → 7.554 | 819 → 1591 | 24/24 | -49.9% |
+| 12600000 | false-regex | 8.414 → 8.090 | 1428 → 1485 | 15/24 | -3.5% |
+| 19710900 | fallback-regex-offset | 18.750 → 18.089 | 1003 → 1039 | 17/24 | -2.5% |
+| 19710900 | fallback-regex | 17.832 → 17.552 | 1054 → 1071 | 13/24 | -0.1% |
+
+Offset throughput in MiB/s for the initial 24 rounds only. Each
+round timed both gg builds followed by the two reference tools.
+
+| Case | Old gg | New gg | rg | GNU grep |
+| --- | ---: | ---: | ---: | ---: |
+| sparse-regex-offset | 1497 | 1576 | 1816 | 2580 |
+| sparse-class-offset | 1543 | 1610 | 1894 | 2603 |
+| dense-regex-offset | 309 | 305 | 190 | 218 |
+| dense-class-offset | 309 | 310 | 215 | 206 |
+| miss-regex-offset | 1649 | 1714 | 2258 | 3411 |
+| miss-class-offset | 1831 | 1846 | 2472 | 3702 |
+| near-regex-offset | 765 | 1490 | 541 | 712 |
+| digits-regex-offset | 1497 | 1540 | 1810 | 2544 |
+| frequent-regex-offset | 310 | 408 | 208 | 229 |
+| false-regex-offset | 819 | 1591 | 577 | 788 |
+| fallback-regex-offset | 1003 | 1039 | 765 | 749 |
+
+Offset throughput relative to 313fac2 (one block ≈ 0.1×)
+
+```text
+sparse-regex-offset    ███████████ 1.05×
+sparse-class-offset    ██████████ 1.04×
+dense-regex-offset     ██████████ 1.00×
+dense-class-offset     ██████████ 1.01×
+miss-regex-offset      ██████████ 1.04×
+miss-class-offset      ██████████ 1.01×
+near-regex-offset      ███████████████████ 1.95×
+digits-regex-offset    ██████████ 1.03×
+frequent-regex-offset  █████████████ 1.32×
+false-regex-offset     ███████████████████ 1.94×
+fallback-regex-offset  ██████████ 1.04×
+```
+
+Near and frequent controls on CPUs 8–15, 32 pairs with four or automatic workers.
+Compare status and sorted lines
+including delimiters to allow parallel file ordering.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 12582180 | four-near-offset | 16.054 → 14.097 | 747 → 851 | 30/32 | -13.4% |
+| 12582180 | four-near-context | 15.250 → 15.136 | 787 → 793 | 14/32 | 0.2% |
+| 12582180 | auto-near-offset | 17.619 → 9.272 | 681 → 1294 | 32/32 | -47.8% |
+| 12582180 | auto-near-context | 18.615 → 18.123 | 645 → 662 | 21/32 | -3.3% |
+| 12300000 | four-frequent-offset | 26.534 → 23.759 | 442 → 494 | 31/32 | -12.7% |
+| 12300000 | four-frequent-context | 37.291 → 36.884 | 315 → 318 | 17/32 | -0.3% |
+| 12300000 | auto-frequent-offset | 48.217 → 35.337 | 243 → 332 | 31/32 | -23.8% |
+| 12300000 | auto-frequent-context | 79.857 → 79.996 | 147 → 147 | 21/32 | -3.7% |
+
+The near and false cases nearly doubled throughput. Frequent numeric
+matches improved too. Sparse and miss offsets still trail both tools.
+Plain miss without offsets moved +1.3% in paired time. The central
+order statistics (38th and 59th of 96, −0.9% to +4.2%) span zero,
+so a small regression there cannot be ruled out.

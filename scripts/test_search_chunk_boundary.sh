@@ -234,11 +234,20 @@ awk 'BEGIN {
     printf "target-99 planet-00"
 }' > "$tail_fixture"
 for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}'; do
-    for mode in --no-heading --count; do
+    for mode in --no-heading --count --byte-offset -nb; do
         rg "$mode" -- "$pattern" "$tail_fixture" > "$TASK_TMP/rg-tail.out"
         "$binary" "$mode" -- "$pattern" "$tail_fixture" > "$TASK_TMP/gg-tail.out"
         diff -u "$TASK_TMP/rg-tail.out" "$TASK_TMP/gg-tail.out"
     done
+done
+
+# Change strategy across a 1 MiB boundary with a split numeric match.
+offset_tail="$TASK_TMP/offset-tail.txt"
+printf 'target-xx\ntarget-4x\n%*starget-42\nneedle\ntarget-01' 1048550 '' > "$offset_tail"
+for reader in --mmap --no-mmap; do
+    rg "$reader" -b -- 'needle|target-[0-9]{2}' "$offset_tail" > "$TASK_TMP/rg-tail.out"
+    "$binary" "$reader" -b -- 'needle|target-[0-9]{2}' "$offset_tail" > "$TASK_TMP/gg-tail.out"
+    cmp "$TASK_TMP/rg-tail.out" "$TASK_TMP/gg-tail.out"
 done
 
 # Fixed pair scanning must verify the whole literal when its first and last

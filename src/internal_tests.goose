@@ -4588,14 +4588,14 @@ fn test_fused_pair_nul_dispatch() {
         fail_line_test(ID, "fixed byte offsets did not select fused candidate scanning");
     }
     options.LineNumber = true;
-    if sparse_candidate_scan_enabled(options) {
+    if sparse_candidate_scan_enabled(options, "") {
         fail_line_test(ID, "numbered byte offsets need line tracking");
     }
     options.LineNumber = false;
     options.ByteOffset = false;
     options.Count = true;
     if !simple_search_fast_path(options, false)
-        || !sparse_candidate_scan_enabled(options)
+        || !sparse_candidate_scan_enabled(options, "")
         || !fused_fixed_binary_scan_enabled(options, true, 4096) {
         fail_line_test(ID, "plain count-only fixed search did not select fused pair/NUL scanning");
     }
@@ -4637,6 +4637,17 @@ fn test_mmap_simple_search_fast_path() {
     }
     if options.RegexTailDistance != 4 { fail_line_test(ID, "missing shared end-aligned filter"); }
     let sample = "target-4x target-xx needle target-42";
+    options.ByteOffset = true;
+    if !sparse_candidate_scan_enabled(options, sample)
+        || sparse_candidate_scan_enabled(options, "needle target-42") {
+        fail_line_test(ID, "record offsets should use the tail scan only for recurring prefixes");
+    }
+    options.LineNumber = true;
+    if sparse_candidate_scan_enabled(options, sample) {
+        fail_line_test(ID, "numbered regex offsets need line tracking");
+    }
+    options.LineNumber = false;
+    options.ByteOffset = false;
     if !use_tail_filter(options, sample) || use_tail_filter(options, "eeeeeeeeeeeeeeeeeee") {
         fail_line_test(ID, "tail filter ignored prefix density");
     }

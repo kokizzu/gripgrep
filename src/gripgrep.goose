@@ -12928,12 +12928,11 @@ fn process_chunk_regex_candidates(
         options, expression, file_matches, state, context, output);
 }
 
-fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
-    // Fixed candidates retain absolute record offsets even when skipping
+fn sparse_candidate_scan_enabled(options: const SearchOptions&, chunk: const u8[:]) -> bool {
+    // Sparse candidates retain absolute record offsets even when skipping
     // complete lines. They do not count the skipped line terminators.
     if !simple_search_fast_path(options, false)
         || options.LineNumber || options.Column || options.Vimgrep
-        || (options.ByteOffset && !options.FixedStrings)
         || options.NullData || options.Crlf || options.PatternSet
         || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
         return false;
@@ -12941,7 +12940,9 @@ fn sparse_candidate_scan_enabled(options: const SearchOptions&) -> bool {
     if options.FixedStrings {
         return options.Pattern.len > 0 && find(options.Pattern, "\n") < 0;
     }
-    return options.RegexChunkCandidateScan;
+    // Keep the normal regex offset path unless repeated prefixes make
+    // the end-aligned filter worthwhile.
+    return options.RegexChunkCandidateScan && (!options.ByteOffset || use_tail_filter(options, chunk));
 }
 
 fn count_fixed_candidate_lines(
@@ -13140,7 +13141,7 @@ fn fused_fixed_binary_scan_enabled(
         || options.Pattern.len < 2 || (!binary_check_required && !options.Mmap) {
         return false;
     }
-    return sparse_candidate_scan_enabled(options)
+    return sparse_candidate_scan_enabled(options, "")
         || (binary_check_required && sparse_context_candidate_scan_enabled(options));
 }
 
@@ -13726,7 +13727,7 @@ fn process_chunk_with_fixed_hint(
     fixed_candidate_preceding_lines: i64,
     fixed_pair_first_index:          i64, fixed_pair_second_index: i64,
 ) {
-    if sparse_candidate_scan_enabled(options) {
+    if sparse_candidate_scan_enabled(options, chunk) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context, output,
             fixed_candidate_hint, fixed_candidate_offsets, fixed_candidate_count);
