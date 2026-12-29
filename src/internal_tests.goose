@@ -2720,6 +2720,10 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     var octal_control_a: u8[>..] = ['x', 0x01, 'y'];
     var octal_newline: u8[>..] = ['x', '\n', 'y'];
     var octal_control_maximum: u8[>..] = ['x', 0x1f, 'y'];
+    var quoted_control: u8[>..] = ['x', 0x01, 'y'];
+    var quoted_del: u8[>..] = ['x', 0x7f, 'y'];
+    var quoted_control_pattern: u8[>..] = [0x5c, 'Q', 0x01, 0x5c, 'E'];
+    var quoted_del_pattern: u8[>..] = [0x5c, 'Q', 0x7f, 0x5c, 'E'];
     check_pcre2_control_escape_route(ID, "\\a", bell);
     check_pcre2_control_escape_route(ID, "\\e", escape);
     check_pcre2_control_escape_route(ID, "\\f", form_feed);
@@ -2737,6 +2741,8 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\o{1}", octal_control_a);
     check_pcre2_control_escape_route(ID, "\\o{12}", octal_newline);
     check_pcre2_control_escape_route(ID, "\\o{37}", octal_control_maximum);
+    check_pcre2_control_escape_route(ID, quoted_control_pattern, quoted_control);
+    check_pcre2_control_escape_route(ID, quoted_del_pattern, quoted_del);
     record_pcre2_test(ID);
 }
 

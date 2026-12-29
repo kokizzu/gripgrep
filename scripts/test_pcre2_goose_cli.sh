@@ -39,6 +39,9 @@ printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
 printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
 printf 'control-A:\001\ncontrol-Z:\032\npunctuation:\033 \037\nsymbol:>\n' >> "$TASK_TMP/valid.txt"
 printf 'hex-controls:\004\037\nhex-short-g:\004g\n' >> "$TASK_TMP/valid.txt"
+printf 'quoted-controls:\001\177\n' >> "$TASK_TMP/valid.txt"
+printf -v quoted_control_pattern '\\Q\001\\E'
+printf -v quoted_del_pattern '\\Q\177\\E'
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
 
 compare_with_ripgrep() {
@@ -116,6 +119,8 @@ compare_with_ripgrep 'braced hex escape for newline control byte' '\x{0A}' valid
 compare_with_ripgrep 'braced octal escape for control A' '\o{1}' valid.txt -P '\o{1}'
 compare_with_ripgrep 'braced octal escape for newline control byte' '\o{12}' valid.txt -P '\o{12}'
 compare_with_ripgrep 'braced octal escape for control maximum' '\o{37}' valid.txt -P '\o{37}'
+compare_with_ripgrep 'quoted control byte' "$quoted_control_pattern" valid.txt -P "$quoted_control_pattern"
+compare_with_ripgrep 'quoted DEL byte' "$quoted_del_pattern" valid.txt -P "$quoted_del_pattern"
 compare_with_ripgrep 'mixed hex escape and raw literal' 'literal\.bar' valid.txt -P 'literal\x2Ebar'
 compare_with_ripgrep 'raw literal no-match exit status' 'not-present' valid.txt -P 'not-present'
 
@@ -173,4 +178,4 @@ assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 assert_uses_fallback 'control escape producing DEL' -P '\c?'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (44 literal cases; 26 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (46 literal cases; 26 unsupported forms retained helper fallback; no helper copied).'

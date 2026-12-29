@@ -64,7 +64,7 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 input_index += 2;
                 continue;
             }
-            if value < 0x20 || value > 0x7e || output_length >= MAX_LITERAL_PATTERN { return 0; }
+            if value == 0 || value > 0x7f || output_length >= MAX_LITERAL_PATTERN { return 0; }
             output[output_length] = value;
             output_length += 1;
             input_index += 1;
