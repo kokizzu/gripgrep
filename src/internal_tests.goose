@@ -4563,18 +4563,19 @@ fn test_fused_pair_nul_dispatch() {
     const ID = "search::fused_pair_nul_dispatch";
     var options = SearchOptions { .. };
     options.FixedStrings = true;
-    var args: PatternArg[>..] = [];
-    args.push(PatternArg { Kind: 0, Value: "a.b" });
-    if !single_fixed_literal(options, args) {
-        fail_line_test(ID, "single -F -e literal should retain fixed matching");
+    var data: u8[>..] = [];
+    var refs: PatternRef[>..] = [];
+    append_pattern("a.b", data, refs);
+    if single_fixed_literal(options, data, refs) != "a.b" {
+        fail_line_test(ID, "one parsed -F pattern should retain fixed matching");
     }
-    args[0].Kind = 1;
-    if single_fixed_literal(options, args) {
-        fail_line_test(ID, "pattern file treated as literal");
+    options.IgnoreCase = true;
+    if single_fixed_literal(options, data, refs).len != 0 {
+        fail_line_test(ID, "case folding must retain pattern-set handling");
     }
-    args[0].Kind = 0;
-    args.push(PatternArg { Kind: 0, Value: "second" });
-    if single_fixed_literal(options, args) {
+    options.IgnoreCase = false;
+    append_pattern("second", data, refs);
+    if single_fixed_literal(options, data, refs).len != 0 {
         fail_line_test(ID, "multiple explicit literals treated as one");
     }
     options.Pattern = "needle";

@@ -15,13 +15,17 @@ trap 'rm -rf -- "$TASK_TMP"' EXIT
 literal="$TASK_TMP/explicit.txt"
 printf 'a.b\naxb\n-a.b\nother\n%*sa.b\nfinal a.b' 524268 '' > "$literal"
 printf 'a.b\nother\n' > "$TASK_TMP/patterns"
-for form in separate attached long multiple file; do
+printf 'a.b\r\n' > "$TASK_TMP/single"
+printf 'a.b' > "$TASK_TMP/unterminated"
+for form in separate attached long multiple file single unterminated; do
     case "$form" in
         separate) args=(-e a.b) ;;
         attached) args=(-e-a.b) ;;
         long) args=(--regexp=a.b) ;;
         multiple) args=(-e a.b -e other) ;;
         file) args=(-f "$TASK_TMP/patterns") ;;
+        single) args=(-f "$TASK_TMP/single") ;;
+        unterminated) args=(--file="$TASK_TMP/unterminated") ;;
     esac
     for flags in -F -Fb -Fc context; do
         mode=("$flags")
@@ -31,6 +35,11 @@ for form in separate attached long multiple file; do
         cmp "$TASK_TMP/rg.out" "$TASK_TMP/gg.out"
     done
 done
+
+# Reading the pattern from stdin must leave the named input searchable.
+rg -F -f - -- "$literal" < "$TASK_TMP/single" > "$TASK_TMP/rg.out"
+"$binary" -F -f - -- "$literal" < "$TASK_TMP/single" > "$TASK_TMP/gg.out"
+cmp "$TASK_TMP/rg.out" "$TASK_TMP/gg.out"
 
 for engine in fixed regex; do
     mode=()
