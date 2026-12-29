@@ -9677,10 +9677,27 @@ fn regex_hex_escape_is_zero(pattern: const u8[:], start: i64) -> bool {
     return hex_digit(pattern[digits_start]) == 0 && hex_digit(pattern[digits_start + 1]) == 0;
 }
 
+fn regex_octal_zero_escape(pattern: const u8[:], start: i64) -> i64, i64 {
+    var value = 0;
+    var digits = 1;
+    var index = start + 2;
+    while index < pattern.len && digits < 3 {
+        let octal = pattern[index];
+        if octal < '0' || octal > '7' { break; }
+        value = value * 8 + (octal - '0');
+        digits += 1;
+        index += 1;
+    }
+    return value, index - start;
+}
+
 fn regex_escape_length(pattern: const u8[:], start: i64) -> i64 {
     if start + 1 >= pattern.len { return 1; }
     let escaped = pattern[start + 1];
-    if escaped == 'u' {
+    if escaped == '0' {
+        let _, consumed = regex_octal_zero_escape(pattern, start);
+        return consumed;
+    } else if escaped == 'u' {
         let _, consumed, valid = parse_unicode_regex_escape(pattern, start);
         if valid { return consumed; }
     } else if escaped == 'x' {
@@ -9697,7 +9714,10 @@ fn regex_escape_length(pattern: const u8[:], start: i64) -> i64 {
 fn regex_escape_is_nul(pattern: const u8[:], start: i64) -> bool {
     if start + 1 >= pattern.len { return false; }
     let escaped = pattern[start + 1];
-    if escaped == '0' { return true; }
+    if escaped == '0' {
+        let value, _ = regex_octal_zero_escape(pattern, start);
+        return value == 0;
+    }
     if escaped == 'x' && regex_hex_escape_is_zero(pattern, start) { return true; }
     if escaped == 'u' {
         let codepoint, _, valid = parse_unicode_regex_escape(pattern, start);

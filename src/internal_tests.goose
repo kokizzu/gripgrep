@@ -2750,6 +2750,8 @@ fn test_pcre2_simple_data_escapes_use_goose_matcher() {
     check_pcre2_control_escape_route(ID, "\\o{1}", octal_control_a);
     check_pcre2_control_escape_route(ID, "\\o{12}", octal_newline);
     check_pcre2_control_escape_route(ID, "\\o{37}", octal_control_maximum);
+    check_pcre2_control_escape_route(ID, "\\07", bell);
+    check_pcre2_control_escape_route(ID, "\\037", control_underscore);
     check_pcre2_control_escape_route(ID, quoted_control_pattern, quoted_control);
     check_pcre2_control_escape_route(ID, quoted_del_pattern, quoted_del);
     check_pcre2_control_escape_route(ID, "\\c?", quoted_del);
@@ -5124,7 +5126,10 @@ fn test_regex_ban_various() {
     require_regex_ban("[\\x00-\\x00]", true);
     require_regex_ban("[\\x00-\\x01]", false);
     require_regex_ban("\\\\x00", false);
-    record_regex_ban_test(ID, 18);
+    require_regex_ban("\\07", false);
+    require_regex_ban("\\037", false);
+    require_regex_ban("\\000", true);
+    record_regex_ban_test(ID, 21);
 }
 
 fn fail_regex_matcher_internal_test(id: const u8[:], pattern: const u8[:], actual: const u8[:], expected: const u8[:]) {

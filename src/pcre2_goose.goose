@@ -48,9 +48,9 @@ fn ascii_data_escape(value: u8) -> i64 {
 
 // Decodes ASCII literals and data bytes from the Rust reference parser's
 // subset: escaped PCRE2 metacharacters, simple data and \c escapes, one- or
-// two-digit and braced non-NUL 7-bit \x escapes, braced printable-ASCII \o
-// escapes, and quoted text from \Q through \E or pattern end. NUL, non-ASCII,
-// malformed, and semantic escapes remain on native PCRE2.
+// two-digit and braced non-NUL 7-bit \x escapes, braced \o and leading-zero
+// octal escapes for non-NUL 7-bit bytes, and quoted text from \Q through \E or
+// pattern end. NUL, non-ASCII, malformed, and semantic escapes remain native.
 fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&) -> i64 {
     if pattern.len == 0 || pattern.len > MAX_LITERAL_PATTERN * 4 { return 0; }
     var input_index = 0;
@@ -88,6 +88,24 @@ fn decode_ascii_literal_pattern(pattern: const u8[:], output: u8[MAX_LITERAL_PAT
                 output[output_length] = decoded_data_byte as u8;
                 output_length += 1;
                 input_index += 2;
+                continue;
+            }
+            if escaped == '0' {
+                var decoded = 0;
+                var digits = 1;
+                var octal_index = input_index + 2;
+                while octal_index < pattern.len && digits < 3 {
+                    let octal = pattern[octal_index];
+                    if octal < '0' || octal > '7' { break; }
+                    decoded = decoded * 8 + (octal - '0');
+                    digits += 1;
+                    octal_index += 1;
+                }
+                if digits == 1 || decoded == 0 || decoded > 0x7e
+                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
+                output[output_length] = decoded as u8;
+                output_length += 1;
+                input_index = octal_index;
                 continue;
             }
             if escaped == 'c' {

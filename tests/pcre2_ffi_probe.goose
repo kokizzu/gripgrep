@@ -501,6 +501,8 @@ fn main() {
     require_ascii_pattern_parity("braced octal control A", "\\o{1}", control_a_subject, 0, false);
     require_ascii_pattern_parity("braced octal newline", "\\o{12}", newline_hex_subject, 0, false);
     require_ascii_pattern_parity("braced octal control maximum", "\\o{37}", control_underscore_subject, 0, false);
+    require_ascii_pattern_parity("leading-zero octal control A", "\\07", bell_subject, 0, false);
+    require_ascii_pattern_parity("three-digit leading-zero octal control maximum", "\\037", control_underscore_subject, 0, false);
     require_ascii_pattern_parity("quoted control byte", quoted_control_pattern, quoted_control_subject, 0, false);
     require_ascii_pattern_parity("quoted DEL byte", quoted_del_pattern, quoted_del_subject, 0, false);
     require_ascii_pattern_parity("control escape DEL", "\\c?", quoted_del_subject, 0, false);
@@ -541,6 +543,8 @@ fn main() {
     require_plain_literal_support("braced octal control A", "\\o{1}", true);
     require_plain_literal_support("braced octal newline", "\\o{12}", true);
     require_plain_literal_support("braced octal control maximum", "\\o{37}", true);
+    require_plain_literal_support("leading-zero octal control A", "\\07", true);
+    require_plain_literal_support("three-digit leading-zero octal control maximum", "\\037", true);
     require_plain_literal_support("quoted control byte", quoted_control_pattern, true);
     require_plain_literal_support("quoted DEL byte", quoted_del_pattern, true);
     require_plain_literal_support("braced octal blanks and leading zeroes", "\\o{ 0040 }", true);
@@ -551,6 +555,8 @@ fn main() {
     require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
     require_plain_literal_support("braced octal control byte", "\\o{0}", false);
+    require_plain_literal_support("octal NUL", "\\0", false);
+    require_plain_literal_support("three-digit octal NUL", "\\000", false);
     require_plain_literal_support("braced octal out of range", "\\o{400}", false);
     require_plain_literal_support("braced octal DEL", "\\o{177}", false);
     require_plain_literal_support("braced octal non-ASCII", "\\o{200}", false);
@@ -608,7 +614,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (168 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (172 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
