@@ -11047,7 +11047,9 @@ On CPU 10 literal time rose 4.10% and collision time rose 3.87%.
 Reject the per-line filter. A future trial should avoid extra work
 on dense inputs and repeated false candidates.
 
-On the published build, `-PC1` exits 2 while
-rg and GNU grep exit 0 for `needle|target-[0-9][0-9]` on three LF-terminated
-lines containing first, needle and third. All three agree with
+On the build tested in e39d091, `-PC1` exited 2 while
+rg and GNU grep exited 0 for `needle|target-[0-9][0-9]` on three LF-terminated
+lines containing first, needle and third. All three agreed with
 `-P -C1`. The combined spelling is excluded from the timing claims.
+The subsequent parser fix is covered by `make test-pcre2-helper`,
+which checks both spellings against rg and GNU grep.

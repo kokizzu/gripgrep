@@ -18774,9 +18774,27 @@ fn set_regex_engine(value: const u8[:], options: SearchOptions&) -> bool {
     return true;
 }
 
-fn apply_short_flag_bundle(flags: const u8[:], options: SearchOptions&) -> bool {
+fn apply_short_flag_bundle(argv: const u8[:][>..]&, index: i64&, options: SearchOptions&) -> bool {
+    let flags = argv[index][1..];
     if flags.len == 0 { return false; }
-    for flag in flags {
+    for pos in flags.len {
+        let flag = flags[pos];
+        // A context option consumes the rest of the bundle, including a zero count.
+        if flag == 'A' || flag == 'B' || flag == 'C' {
+            let name = if flag == 'A' { "-A" } else if flag == 'B' { "-B" } else { "-C" };
+            var value: const u8[:] = flags[pos + 1..];
+            if value.len == 0 {
+                index += 1;
+                if index >= argv.len { report_error(str(name, " requires a line count")); exit(2); }
+                value = argv[index];
+            } else if value[0] == '=' { value = value[1..]; }
+            let count, valid = parse_context_lines(value, name);
+            if !valid { exit(2); }
+            if flag == 'A' { set_after_context(options, count); }
+            else if flag == 'B' { set_before_context(options, count); }
+            else { set_both_context(options, count); }
+            return true;
+        }
         if flag == '0' { options.Null = true; }
         else if flag == 'F' { options.FixedStrings = true; }
         else if flag == 'H' { options.ForceFilename = true; options.SuppressFilename = false; }
@@ -19717,8 +19735,8 @@ fn main() {
             pattern_args.push(PatternArg { Kind: 0, Value: argument[2..] });
             has_pattern = true;
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-'
-            && argument[1] != '-' && apply_short_flag_bundle(argument[1..], options) {
-            // Boolean short flags can be combined, with their order preserved.
+            && argument[1] != '-' && apply_short_flag_bundle(argv, index, options) {
+            // Apply short flags in order, including a trailing context option.
         } else if !after_double_dash && argument.len > 1 && argument[0] == '-' {
             report_error(str("unrecognized flag ", argument));
             exit(2);

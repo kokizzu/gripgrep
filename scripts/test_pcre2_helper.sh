@@ -33,6 +33,39 @@ expect_helper_dispatch() {
 }
 
 [[ -x "$BINARY" ]] || fail "candidate binary is not executable: $BINARY"
+
+# Exercise the launcher and real helper with the exact bundled-context case.
+printf 'first\nneedle\nthird\n' > "$TASK_TMP/context"
+for engine in rg grep "$BINARY"; do
+    for flags in -PC1 '-P -C1' '-PC 1' -PA1 -PB1 -PC0 -nPC1; do
+        case "$flags" in
+            -nPC1) printf '1-first\n2:needle\n3-third\n' ;;
+            -PA1) printf 'needle\nthird\n' ;;
+            -PB1) printf 'first\nneedle\n' ;;
+            -PC0) printf 'needle\n' ;;
+            *) cat "$TASK_TMP/context" ;;
+        esac > "$TASK_TMP/expected"
+        read -r -a args <<< "$flags"
+        status=0
+        "$engine" "${args[@]}" 'needle|target-[0-9][0-9]' - < "$TASK_TMP/context" \
+            > "$TASK_TMP/actual" 2> "$TASK_TMP/error" || status=$?
+        [[ $status -eq 0 ]] || fail "$engine $flags: expected exit 0, got $status"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+        [[ ! -s "$TASK_TMP/error" ]] || fail "$engine $flags: unexpected stderr"
+    done
+    status=0
+    "$engine" -PC1 'needle|target-[0-9][0-9]' - < /dev/null \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/error" || status=$?
+    [[ $status -eq 1 && ! -s "$TASK_TMP/actual" && ! -s "$TASK_TMP/error" ]] \
+        || fail "$engine -PC1: expected silent exit 1 on empty input"
+    status=0
+    "$engine" -PCbad needle - < "$TASK_TMP/context" \
+        > "$TASK_TMP/actual" 2> "$TASK_TMP/error" || status=$?
+    [[ $status -eq 2 && ! -s "$TASK_TMP/actual" && -s "$TASK_TMP/error" ]] \
+        || fail "$engine -PCbad: expected a context count error"
+done
+printf '%s\n' 'Bundled PCRE2 context passed: gg, rg and grep agree on 19 bytes and exit 0 for -PC1.'
+
 mkdir -p "$TASK_TMP/fake" "$TASK_TMP/real" "$TASK_TMP/unavailable" "$TASK_TMP/unversioned"
 cp -- "$BINARY" "$TASK_TMP/fake/gg"
 cat > "$TASK_TMP/fake/gg-pcre2" <<'EOF'
