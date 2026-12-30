@@ -400,6 +400,24 @@ for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}' \
     done
 done
 
+# The only common aligned byte is 16 bytes before the last byte.
+# Check the eighth false pair and a numeric match split across chunks.
+wide_prefix=ZZaaaaaaaaaaaaa
+wide_literal=Zbbbbbbbbbbbbbbbe
+for pairs in 7 8; do
+    printf '%s4x\n%s4x\n%s\n' "$wide_prefix" "$wide_prefix" "$wide_literal" > "$TASK_TMP/wide"
+    awk -v pairs="$pairs" 'BEGIN {
+        for (i = 0; i < pairs; i++) print "Z---------------0"
+    }' >> "$TASK_TMP/wide"
+    printf '%*s%s42\n%s\n' "$((1048568 - $(wc -c < "$TASK_TMP/wide")))" '' \
+        "$wide_prefix" "$wide_literal" >> "$TASK_TMP/wide"
+    for mode in --count --no-heading --byte-offset; do
+        rg "$mode" "$wide_literal|${wide_prefix}[0-9][0-9]" "$TASK_TMP/wide" > "$TASK_TMP/rg-wide"
+        "$binary" "$mode" "$wide_literal|${wide_prefix}[0-9][0-9]" "$TASK_TMP/wide" > "$TASK_TMP/gg-wide"
+        cmp "$TASK_TMP/rg-wide" "$TASK_TMP/gg-wide"
+    done
+done
+
 # A header hides the recurring prefix. Exercise both a productive
 # midpoint sample and one followed by many false endings.
 for body in target-4x eeeeeeeeee; do

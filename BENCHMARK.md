@@ -9858,3 +9858,116 @@ plain            ####################       1.009x
 trap             ###################        0.947x
 fallback         ######################     1.102x
 ```
+
+## Shared byte 16 positions from the end on c5f52a8
+
+Test one regex count workload with `Zbbbbbbbbbbbbbbbe|ZZaaaaaaaaaaaaa[0-9][0-9]`.
+The only common aligned byte is Z at distance 16. The trial extends
+the maximum distance by one byte. It keeps the eight-hit limit,
+first-KiB sampling and overlap-safe restart.
+
+The initial screen on CPU 9 (seed 181) used the original build
+with two different literals, `bZbbbbbbbbbbbbbbe` and
+`Zbbbbbbbbbbbbbbbe`, keeping the numeric branch and matching
+lines identical. This screen isolates a workload for testing.
+Only the subsequent same-pattern build comparisons measure the change.
+
+| Screen | Distance 15 ms | Distance 16 ms | Paired time | Distance 16 wins |
+|---|---:|---:|---:|---:|
+| sparse | 5.668 | 5.650 | -0.47% | 17/32 |
+| dense | 6.347 | 6.605 | +5.30% | 5/32 |
+| miss | 5.658 | 5.647 | -1.80% | 23/32 |
+
+* One 4 MiB file of 65536 rows, each padded with spaces to 63
+  bytes plus LF. Start with the numeric prefix followed by `4x`.
+  For sparse, replace every 2048th row starting at zero-based row 32.
+  For dense, replace every fourth starting there. At replaced indices
+  congruent to 32 modulo 4096 use the numeric prefix and `42`,
+  otherwise both literals separated by a space. Expected counts
+  are 32 and 16376. Miss has no replacements. Poison replaces
+  everything after the first 16 rows with Z, 15 hyphens and 0
+  on each row. Plain uses `nothing` for sparse nonmatching rows.
+* Warm, C locale, one worker, `--no-mmap -I -c --include-zero`,
+  regular file output. Distance15 uses the sparse file and the
+  first literal, fixed uses the second with `-F`, pcre uses `-P`
+  on sparse, and context uses dense with `-C1` instead of counts.
+  Compare unmodified stdout bytes, empty stderr and status 1
+  for miss and poison, 0 otherwise, with rg and GNU grep
+  (ERE, fixed or PCRE as appropriate).
+* Each pair runs the same pattern and input with balanced shuffled
+  build order. Median wall time includes process startup. Negative
+  median paired changes favor the trial.
+
+**Rejected under the cross-mode performance gate.** Dense counts
+took 34.56–35.01% less time, sparse counts 24.38–28.21% less and
+no-match counts 26.64–27.94% less. But on CPU 9 the PCRE control
+rose 0.90% then 0.93%. The trial lost 99 of the 160 follow-up pairs.
+CPU 10 was inconclusive (−0.13%, then +0.25%). This is evidence of
+a small CPU-specific risk. The cause remains unknown. Keep the distance limit at 15.
+
+All 4480 timed launches including the 192 screening launches passed
+output and exit checks. Both builds also matched rg and GNU grep in
+96 combinations of four digit spellings, six padding lengths and
+four output modes with an unterminated final line. The chunk-boundary
+suite passed with its eight previously recorded whole-word differences.
+
+### CPU 9, seed 182
+
+| Workload | c5f52a8 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| sparse | 6.352 | 4.631 | -28.21% | 32/32 |
+| dense | 7.922 | 5.234 | -35.01% | 32/32 |
+| miss | 6.804 | 5.019 | -26.64% | 32/32 |
+| poison | 4.396 | 4.443 | -0.55% | 16/32 |
+| plain | 4.620 | 4.662 | +0.84% | 14/32 |
+| distance15 | 5.719 | 5.767 | -0.27% | 17/32 |
+| context | 10.859 | 11.183 | -0.00% | 16/32 |
+| fixed | 3.476 | 3.438 | -0.93% | 17/32 |
+| pcre | 19.926 | 20.013 | +0.90% | 12/32 |
+
+### CPU 10, seed 183
+
+| Workload | c5f52a8 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| sparse | 7.055 | 5.267 | -24.38% | 94/96 |
+| dense | 6.224 | 4.115 | -34.56% | 96/96 |
+| miss | 5.304 | 3.817 | -27.94% | 96/96 |
+| poison | 3.385 | 3.372 | +0.43% | 45/96 |
+| plain | 4.198 | 4.237 | +0.97% | 42/96 |
+| distance15 | 5.586 | 5.515 | +0.37% | 45/96 |
+| context | 12.017 | 12.175 | +0.26% | 48/96 |
+| fixed | 3.752 | 3.724 | -0.14% | 51/96 |
+| pcre | 20.598 | 20.744 | -0.13% | 50/96 |
+
+### CPU 10 throughput relative to c5f52a8 (seed 183)
+
+Ratio of median elapsed times for identical work, 0.05x per #.
+
+```text
+baseline         ####################             1.000x
+sparse           ###########################      1.339x
+dense            ##############################   1.513x
+miss             ############################     1.390x
+poison           ####################             1.004x
+plain            ####################             0.991x
+distance15       ####################             1.013x
+context          ####################             0.987x
+fixed            ####################             1.008x
+pcre             ####################             0.993x
+```
+
+### CPU 9 controls, seed 184
+
+| Workload | c5f52a8 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| plain | 4.478 | 4.436 | +0.11% | 79/160 |
+| context | 12.333 | 12.359 | -0.05% | 81/160 |
+| pcre | 21.428 | 21.661 | +0.93% | 61/160 |
+| distance15 | 5.975 | 5.952 | -0.23% | 82/160 |
+| poison | 4.130 | 4.177 | +0.06% | 79/160 |
+
+### CPU 10 PCRE confirmation, seed 185
+
+| Workload | c5f52a8 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| pcre | 21.000 | 20.948 | +0.25% | 93/192 |
