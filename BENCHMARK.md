@@ -10323,3 +10323,97 @@ Treat this as a possible small regression. The separate tool
 medians move in opposite directions across CPUs, and this path
 bypasses the guard, so the cause remains uncertain. Keep the
 scanner unchanged and limit the gain to filename output here.
+
+## Full matching lines across engines on bd24a75
+
+Use the SHA-256 verified 16 MiB mixed input from 3ae4ecf. Its previous
+count benchmark checked full lines before timing. Here each timed
+command emits all 16400 matching lines in file order (1049600 bytes).
+In the C locale use `-j1 --no-mmap -I` with both gg builds and rg.
+Use the following searches on the same file for all four tools.
+
+* Regex uses `needle|target-[0-9][0-9]` with `-E` for GNU grep.
+* Fixed uses `-F -e needle -e target-42`. These literals select the
+  same rows on this fixture only.
+* PCRE uses `-P 'needle|target-[0-9][0-9]'`.
+
+Compare the published scanner with the ordinary build from the
+3ae4ecf protocol. Only the regex mode exercises the scan guard.
+Both gg launchers use byte-identical copies of the published PCRE2
+helper, so PCRE measures the whole command including dispatch.
+Fixed and PCRE are controls for timing variation across modes.
+
+Check stdout against the generator's selected rows, require empty
+stderr and exit 0, and verify empty output and exit 1 on the third
+MiB alone before timing. Follow the d8fc799 schedule on each CPU
+and mode with one warmup per tool and 48 balanced rounds. Check
+each result after timing through output capture. Compute rates
+from unrounded median elapsed times.
+
+| CPU-mode | Tool | Median ms | MiB/s |
+|---|---|---:|---:|
+| 9-regex | gg ordinary | 14.036 | 1139.9 |
+| 9-regex | gg guarded | 11.598 | 1379.5 |
+| 9-regex | rg | 16.988 | 941.9 |
+| 9-regex | GNU grep | 18.833 | 849.6 |
+| 9-F | gg ordinary | 24.520 | 652.5 |
+| 9-F | gg guarded | 24.331 | 657.6 |
+| 9-F | rg | 9.606 | 1665.7 |
+| 9-F | GNU grep | 13.719 | 1166.3 |
+| 9-P | gg ordinary | 68.116 | 234.9 |
+| 9-P | gg guarded | 68.027 | 235.2 |
+| 9-P | rg | 16.917 | 945.8 |
+| 9-P | GNU grep | 15.430 | 1036.9 |
+| 10-regex | gg ordinary | 15.013 | 1065.7 |
+| 10-regex | gg guarded | 12.564 | 1273.5 |
+| 10-regex | rg | 17.975 | 890.1 |
+| 10-regex | GNU grep | 22.234 | 719.6 |
+| 10-F | gg ordinary | 23.840 | 671.1 |
+| 10-F | gg guarded | 23.749 | 673.7 |
+| 10-F | rg | 9.271 | 1725.8 |
+| 10-F | GNU grep | 13.229 | 1209.5 |
+| 10-P | gg ordinary | 67.725 | 236.2 |
+| 10-P | gg guarded | 67.638 | 236.6 |
+| 10-P | rg | 16.867 | 948.6 |
+| 10-P | GNU grep | 15.466 | 1034.5 |
+
+Throughput in MiB/s, rounded to one # per 50 MiB/s.
+
+```text
+9-regex   gg ordinary  #######################              1139.9
+9-regex   gg guarded   ############################         1379.5
+9-regex   rg           ###################                   941.9
+9-regex   GNU grep     #################                     849.6
+9-F       gg ordinary  #############                         652.5
+9-F       gg guarded   #############                         657.6
+9-F       rg           #################################    1665.7
+9-F       GNU grep     #######################              1166.3
+9-P       gg ordinary  #####                                 234.9
+9-P       gg guarded   #####                                 235.2
+9-P       rg           ###################                   945.8
+9-P       GNU grep     #####################                1036.9
+10-regex  gg ordinary  #####################                1065.7
+10-regex  gg guarded   #########################            1273.5
+10-regex  rg           ##################                    890.1
+10-regex  GNU grep     ##############                        719.6
+10-F      gg ordinary  #############                         671.1
+10-F      gg guarded   #############                         673.7
+10-F      rg           ###################################  1725.8
+10-F      GNU grep     ########################             1209.5
+10-P      gg ordinary  #####                                 236.2
+10-P      gg guarded   #####                                 236.6
+10-P      rg           ###################                   948.6
+10-P      GNU grep     #####################                1034.5
+```
+
+All 1152 timed results passed. On CPUs 9 and 10 the guarded build
+won 47/48 and 45/48 regex rounds. Median paired elapsed time fell
+18.61% and 22.72%. Fixed fell 1.20% and 0.61% (30 and 28 wins).
+PCRE fell 0.16% and rose 0.09% (25 and 23 wins). Neither control
+shows a consistent slowdown. Attribute no control gain to the guard.
+
+On this input gg led both references for regex. For two fixed
+patterns rg delivered about 2.5 times gg's throughput. For PCRE
+rg delivered about 4 times and GNU grep about 4.4 times gg's
+throughput. These gaps warrant separate profiling. The timings
+alone do not distinguish helper startup from scanning cost.
