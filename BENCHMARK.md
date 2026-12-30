@@ -9016,3 +9016,71 @@ other workload where either initial timing statistic showed a loss.
 | miss-pcre | 731.5 | 717.4 | +1.15% | 22/48 |
 | miss-tree-regex | 2191.0 | 2184.9 | +0.91% | 22/48 |
 | miss-tree-pcre | 680.7 | 680.7 | -0.08% | 24/48 |
+
+## Input delivery and path enumeration (2026-12-30)
+
+On d05088a, fixed counts on redirected regular files reached 54–62%
+of named-file throughput. Both routes read identical data. A separate
+pipe test includes producer costs, so its rates describe the whole
+pipeline. Neither timing isolates a single source of overhead.
+
+### Median MiB/s
+
+Each cell lists gg / rg / GNU grep.
+
+| Workload | File | Redirected stdin | Pipe |
+|---|---:|---:|---:|
+| steady-fixed | 1452.7 / 2046.3 / 3144.3 | 788.8 / 2142.7 / 3147.2 | 381.5 / 448.7 / 443.5 |
+| steady-regex | 1113.1 / 1435.5 / 922.1 | 985.3 / 1475.4 / 922.3 | 413.5 / 501.5 / 493.9 |
+| steady-context | 789.8 / 945.8 / 718.1 | 733.0 / 960.5 / 709.6 | 389.0 / 483.0 / 416.0 |
+| steady-pcre | 747.1 / 928.4 / 1079.6 | 695.5 / 932.6 / 1154.8 | 340.6 / 480.3 / 515.4 |
+| dense-fixed | 1478.2 / 1669.3 / 1883.3 | 911.2 / 1643.1 / 1840.7 | 399.4 / 488.6 / 501.9 |
+| dense-regex | 643.3 / 705.5 / 719.6 | 570.3 / 712.4 / 709.7 | 287.0 / 361.0 / 365.3 |
+| dense-context | 437.7 / 443.1 / 422.7 | 422.6 / 447.0 / 411.5 | 270.6 / 298.1 / 298.8 |
+| dense-pcre | 671.5 / 831.2 / 1064.9 | 574.2 / 858.2 / 1079.5 | 319.4 / 452.4 / 484.5 |
+| miss-fixed | 1406.1 / 2195.4 / 3649.6 | 798.5 / 2227.7 / 3533.3 | 356.5 / 436.2 / 443.7 |
+| miss-regex | 1091.5 / 1464.0 / 885.1 | 957.1 / 1376.1 / 892.3 | 388.7 / 451.6 / 469.4 |
+| miss-context | 994.2 / 1419.9 / 861.3 | 907.2 / 1354.5 / 835.1 | 372.4 / 447.9 / 448.9 |
+| miss-pcre | 874.8 / 996.1 / 1281.6 | 801.1 / 1017.5 / 1281.9 | 372.6 / 514.6 / 547.3 |
+
+| Fixed traversal | Explicit files | Recursive directory |
+|---|---:|---:|
+| steady | 1490.3 / 2241.3 / 3260.1 | 1611.4 / 2194.9 / 3259.3 |
+| dense | 1069.2 / 1184.7 / 1404.9 | 1143.3 / 1226.0 / 1409.5 |
+| miss | 1430.2 / 1996.4 / 3353.6 | 1530.4 / 2227.9 / 3384.4 |
+
+gg fixed counts in MiB/s, one # per 75 MiB/s.
+
+```text
+steady-fixed-file    ###################   1452.7
+steady-fixed-stdin   ###########           788.8
+steady-fixed-pipe    #####                 381.5
+dense-fixed-file     ####################  1478.2
+dense-fixed-stdin    ############          911.2
+dense-fixed-pipe     #####                 399.4
+miss-fixed-file      ###################   1406.1
+miss-fixed-stdin     ###########           798.5
+miss-fixed-pipe      #####                 356.5
+```
+
+### Reproduction
+
+- Reuse the steady, dense and miss 8 MiB inputs from the match-spacing
+  recipe. Use LC_ALL=C on CPU 9, -j1 --no-mmap on gg and rg 16.0.0.
+  Count with -c --include-zero (GNU grep 3.11 uses -c). Fixed uses
+  -F target-42. Ordinary regex, context and -P use
+  `target-[0-9][0-9]` (grep -E for ordinary regex). Context uses -C1
+  instead of count flags.
+- Compare a named file with an explicit dash reading either an open
+  regular file or Python subprocess.run input bytes over a pipe. The
+  producer shares the same CPU. For fixed traversal compare 32 paths
+  with their parent directory, adding -r for GNU grep. Suppress file
+  names with -I (grep -h). Each shard has 256, 2048 or zero matching
+  lines respectively. Check all 32 count records without sorting.
+- Warm each command. Shuffle three copies of all six tool orders per
+  workload with Python Random(50388). Shuffle input routes once per
+  round and run them in that order for each tool. Time launch to exit
+  with a regular output file opened beforehand. Verify bytes afterward
+  against independent counts or the GNU grep named-file context output.
+  All 2268 timed launches matched stdout and status (1 on misses,
+  0 otherwise) with empty stderr.
