@@ -10976,3 +10976,78 @@ context fell 42.26–42.97%. PCRE time fell 24.58–26.32% without
 context and 24.84–26.33% with it. In both PCRE modes rg still
 exceeded 5× gg throughput on long lines. This gap persists when
 printing entire lines, so match extraction alone cannot explain it.
+
+## Native PCRE2 ending filter on 1fb0b01 (rejected)
+
+The 86000a3 profiles and full-line timings above motivated a private
+helper trial. Keep the published launcher byte-identical. In the
+versioned helper only, reuse the shared-byte ending sets for simple
+case-sensitive literal alternatives ending in a literal or a prefix
+plus two ASCII digits. At offset zero skip the native call when
+`find_pair` finds no possible ending. Leave positive candidates
+to PCRE2. This tests a necessary ending condition distinct from the
+earlier branch-prefix filter.
+
+Compare the two launchers on the same recursive short and long
+trees for P, Po and PC (full lines, match-only and one-line context).
+Use separate `-P -C1` flags. Add four single-file 4 MiB controls,
+each with 65536 copies of one payload padded to 63 bytes plus LF.
+Dense uses `target-42`, literal uses `needle`, collision uses
+`e---0` and fallback uses `ordinary` with `needle|other[0-9]+`.
+Use the same C locale, flags and pinned CPUs as above.
+
+Check both builds against rg on 48 focused CLI cases each. For
+each timing case check rg against GNU grep, warm each build once
+and require exact stdout, empty stderr and matching status on every
+launch (1 for collision and fallback, 0 otherwise). Shuffle 12 copies
+of both build orders with Python Random(9250 + CPU). Report median
+ms through output capture, candidate wins out of 24 and median
+paired elapsed change. All 960 timed launches passed parity.
+
+| CPU-case | Published ms | Trial ms | Wins | Change |
+|---|---:|---:|---:|---:|
+| 9-short-P | 37.991 | 14.516 | 24 | -62.34% |
+| 9-long-P | 28.058 | 8.900 | 24 | -67.90% |
+| 9-short-Po | 36.811 | 13.963 | 24 | -62.24% |
+| 9-long-Po | 26.863 | 8.280 | 24 | -69.33% |
+| 9-short-PC | 38.107 | 14.867 | 24 | -61.82% |
+| 9-long-PC | 29.517 | 9.608 | 24 | -67.37% |
+| 9-dense | 36.159 | 36.565 | 9 | 0.35% |
+| 9-literal | 33.642 | 34.012 | 7 | 0.78% |
+| 9-collision | 15.708 | 15.693 | 9 | 0.89% |
+| 9-fallback | 19.543 | 18.932 | 16 | -2.05% |
+| 10-short-P | 36.540 | 13.700 | 24 | -62.33% |
+| 10-long-P | 27.179 | 8.712 | 24 | -67.91% |
+| 10-short-Po | 36.762 | 13.926 | 24 | -62.15% |
+| 10-long-Po | 28.485 | 9.353 | 24 | -67.02% |
+| 10-short-PC | 38.652 | 15.467 | 24 | -60.21% |
+| 10-long-PC | 29.040 | 9.715 | 24 | -66.53% |
+| 10-dense | 36.267 | 37.675 | 12 | 2.92% |
+| 10-literal | 36.248 | 37.726 | 9 | 4.10% |
+| 10-collision | 15.637 | 16.012 | 3 | 3.87% |
+| 10-fallback | 20.286 | 19.879 | 19 | -2.97% |
+
+Median paired elapsed change on controls, one # per 0.25 percentage
+points. Positive means slower.
+
+```text
+9-dense         0.35%  #
+9-literal       0.78%  ###
+9-collision     0.89%  ####
+9-fallback     -2.05%  ########
+10-dense        2.92%  ############
+10-literal      4.10%  ################
+10-collision    3.87%  ###############
+10-fallback    -2.97%  ############
+```
+
+Despite 60.21–69.33% lower paired time on the recursive near misses,
+both dense cases and the collision control slowed on both CPUs.
+On CPU 10 literal time rose 4.10% and collision time rose 3.87%.
+Reject the per-line filter. A future trial should avoid extra work
+on dense inputs and repeated false candidates.
+
+On the published build, `-PC1` exits 2 while
+rg and GNU grep exit 0 for `needle|target-[0-9][0-9]` on three LF-terminated
+lines containing first, needle and third. All three agree with
+`-P -C1`. The combined spelling is excluded from the timing claims.
