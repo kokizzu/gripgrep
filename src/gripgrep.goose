@@ -12745,10 +12745,11 @@ fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
     options.RegexTailDistance = 0;
     if !options.RegexChunkCandidateScan || options.IgnoreCase || options.SmartCase { return; }
     let pattern = options.Pattern;
-    // Both spellings consume two ASCII digits but differ in source length.
+    // These spellings consume two ASCII digits but differ in source length.
     var end = pattern.len;
     if path_ends_with(pattern, "[0-9]{2}") { end -= 8; }
     else if path_ends_with(pattern, "[0-9][0-9]") { end -= 10; }
+    else if path_ends_with(pattern, "[[:digit:]]{2}") { end -= 14; }
     else { return; }
     let split = find(pattern, "|");
     if split < 3 || end < split + 4 { return; }

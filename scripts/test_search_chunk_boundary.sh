@@ -304,6 +304,7 @@ awk 'BEGIN {
     printf "target-99 planet-00"
 }' > "$tail_fixture"
 for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}' \
+    'needle|target-[[:digit:]]{2}' 'pebble|planet-[[:digit:]]{2}' \
     'needle|target-[0-9][0-9]' 'pebble|planet-[0-9][0-9]'; do
     for mode in --no-heading --count --byte-offset -nb; do
         rg "$mode" -- "$pattern" "$tail_fixture" > "$TASK_TMP/rg-tail.out"
@@ -316,7 +317,7 @@ done
 offset_tail="$TASK_TMP/offset-tail.txt"
 printf 'target-xx\ntarget-4x\n%*starget-42\nneedle\ntarget-01' 1048550 '' > "$offset_tail"
 for reader in --mmap --no-mmap; do
-    for pattern in 'needle|target-[0-9]{2}' 'needle|target-[0-9][0-9]'; do
+    for pattern in 'needle|target-[0-9]{2}' 'needle|target-[0-9][0-9]' 'needle|target-[[:digit:]]{2}'; do
         rg "$reader" -b -- "$pattern" "$offset_tail" > "$TASK_TMP/rg-tail.out"
         "$binary" "$reader" -b -- "$pattern" "$offset_tail" > "$TASK_TMP/gg-tail.out"
         cmp "$TASK_TMP/rg-tail.out" "$TASK_TMP/gg-tail.out"

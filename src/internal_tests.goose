@@ -4710,6 +4710,11 @@ fn test_mmap_simple_search_fast_path() {
             fail_line_test(ID, "adjacent digit classes selected the wrong numeric prefix");
         }
     }
+    options.Pattern = "needle|target-[[:digit:]]{2}";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 4 || !use_tail_filter(options, sample) {
+        fail_line_test(ID, "POSIX digit pair missed the guarded scan");
+    }
     options.Pattern = "needle|target-[0-9][1-9]";
     prepare_regex_chunk_candidate_scan(options);
     if options.RegexTailDistance != 0 { fail_line_test(ID, "different digit ranges need regex"); }
