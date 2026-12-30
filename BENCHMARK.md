@@ -10487,3 +10487,87 @@ rg sustained over 4× gg throughput in both modes on both CPUs.
 Output volume and this prefix alone cannot explain the gap.
 Profile the no-output scans separately from process startup.
 These are input effects within a single revision.
+
+## Startup and prefix sensitivity on 9e42b68
+
+Keep the previous two-literal fixed and PCRE commands, binaries,
+C locale and CPU pins. Use empty, 2 MiB and 12 MiB regular files.
+Each nonempty timing input repeats one payload in the previous
+64-byte numbered format. Compare `zarget-4x` (far) with `target-4x`
+(near). Also compare `zxrget-4x` with `txrget-4x` to test the same
+first-byte change when the second byte rules out the match.
+
+Before timing each mode check 1024 alternating matching rows
+starting with `needle` then `target-42` (65536 exact bytes, exit 0).
+Warm every timing case and require empty stdout, empty stderr and
+exit 1 on every miss, including the empty file. Time through output
+capture. For each CPU and mode shuffle four copies of the six tool
+orders, all 24 payload orders and 12 copies of both size orders
+in sequence with Python Random(7310 + CPU). Within each tool's turn
+run empty first, then both sizes in the same shuffled payload order.
+
+Median elapsed ms over 24 rounds and end-to-end near throughput
+at 12 MiB. Empty includes launch, setup and file handling, so use
+it as a reference only.
+
+| CPU-mode | Tool | Empty | 2 far | 2 near | 12 far | 12 near | Near MiB/s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 9-F | gg | 2.903 | 4.993 | 5.440 | 14.278 | 17.307 | 693.4 |
+| 9-F | rg | 2.173 | 2.063 | 2.212 | 3.645 | 4.256 | 2819.7 |
+| 9-F | grep | 0.997 | 1.462 | 2.051 | 4.407 | 7.561 | 1587.0 |
+| 9-P | gg | 5.160 | 10.843 | 12.499 | 40.561 | 51.358 | 233.7 |
+| 9-P | rg | 2.182 | 2.895 | 3.144 | 8.547 | 10.124 | 1185.3 |
+| 9-P | grep | 1.227 | 2.096 | 2.202 | 7.662 | 8.316 | 1443.0 |
+| 10-F | gg | 2.750 | 4.773 | 5.270 | 14.129 | 16.965 | 707.4 |
+| 10-F | rg | 2.055 | 1.940 | 2.079 | 3.464 | 4.139 | 2899.1 |
+| 10-F | grep | 0.939 | 1.384 | 1.948 | 4.294 | 7.524 | 1594.9 |
+| 10-P | gg | 4.890 | 11.072 | 12.599 | 40.103 | 50.773 | 236.3 |
+| 10-P | rg | 2.163 | 2.888 | 3.083 | 8.567 | 9.868 | 1216.1 |
+| 10-P | grep | 1.063 | 2.009 | 2.118 | 7.395 | 8.178 | 1467.4 |
+
+For each round compute incremental ms/MiB as (12 MiB time − 2 MiB
+time) / 10. Take medians after computing each paired difference.
+The last two columns show the cost of changing z to t with either
+a or x in position two. These estimates include file I/O and
+scanning and assume comparable launch costs within a round.
+
+| CPU-mode | Tool | Far | Near | ta − za | tx − zx |
+|---|---|---:|---:|---:|---:|
+| 9-F | gg | 0.944 | 1.173 | 0.237 | 0.097 |
+| 9-F | rg | 0.162 | 0.207 | 0.045 | -0.002 |
+| 9-F | grep | 0.289 | 0.557 | 0.268 | 0.107 |
+| 9-P | gg | 2.955 | 3.867 | 0.884 | 0.478 |
+| 9-P | rg | 0.568 | 0.696 | 0.134 | -0.004 |
+| 9-P | grep | 0.561 | 0.616 | 0.074 | -0.002 |
+| 10-F | gg | 0.931 | 1.146 | 0.253 | 0.096 |
+| 10-F | rg | 0.150 | 0.201 | 0.052 | -0.007 |
+| 10-F | grep | 0.289 | 0.558 | 0.262 | 0.100 |
+| 10-P | gg | 2.904 | 3.816 | 0.893 | 0.479 |
+| 10-P | rg | 0.572 | 0.672 | 0.109 | -0.001 |
+| 10-P | grep | 0.535 | 0.598 | 0.062 | 0.000 |
+
+Extra gg time per MiB for the first-byte change, one # per 0.025 ms.
+
+```text
+9-F   ta  #########                             0.237
+9-F   tx  ####                                  0.097
+9-P   ta  ###################################   0.884
+9-P   tx  ###################                   0.478
+10-F  ta  ##########                            0.253
+10-F  tx  ####                                  0.096
+10-P  ta  ####################################  0.893
+10-P  tx  ###################                   0.479
+```
+
+All 2592 timed launches passed. The near penalty grows with bytes
+read. Even when byte two fails, changing just the first byte adds
+0.096–0.097 ms/MiB for gg fixed and 0.478–0.479 ms/MiB for gg PCRE.
+Matching further into the prefix increases both penalties. Constant
+startup cost cannot explain this pattern.
+
+In gg, `single_fixed_literal` requires one pattern. The two fixed
+arguments go through `append_pattern_set` as escaped alternatives
+and clear `FixedStrings`. The PCRE pattern goes through
+`dispatch_pcre2_helper`. Profile candidate checks in these separate
+paths before changing either. These measurements do not identify
+a specific hot function or establish a change between revisions.
