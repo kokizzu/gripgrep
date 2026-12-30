@@ -8313,3 +8313,77 @@ records. Use `target-[0-9]{2}` with filename output disabled by the single
 input path. Include zero counts on gg and rg 16.0.0. Check rg and GNU
 grep before timing each input. All 600 timed gg launches printed 1024
 with status 0 for dense input or 0 with status 1 for misses.
+
+## UTF-8 placement at constant byte counts (2026-12-30)
+
+On 66391d0, spreading the same UTF-8 text over more rows changed gg
+dense PCRE2 count time by −2.73% and dense recursive fixed count time
+by +4.26% on CPU 9. Both effects changed direction on CPU 10. These
+measurements give no consistent reason to select a search strategy
+based on how many rows contain multibyte characters. No change to the
+matcher or Unicode defaults was made.
+
+### Paired end-to-end measurements
+
+C means clustered, S means spread. Rates in MiB/s use median elapsed
+time. Wins count faster S launches for gg. The final column is the
+median of the individual gg time changes from C to S, positive for
+slower S runs. Its direction can differ from the two separate medians.
+
+| Input | Mode | gg C | gg S | rg C | rg S | grep C | grep S | S wins | Time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dense | fixed | 1508.8 | 1519.0 | 2295.6 | 2251.3 | 3976.1 | 3963.1 | 15/30 | 1.34% |
+| dense | regex | 1103.4 | 1088.0 | 1520.3 | 1534.0 | 901.7 | 916.2 | 12/30 | 1.58% |
+| dense | context | 1010.8 | 975.0 | 1321.7 | 1354.1 | 839.6 | 855.6 | 15/30 | 0.10% |
+| dense | pcre | 211.8 | 217.2 | 943.2 | 937.5 | 1198.5 | 1193.4 | 22/30 | -2.73% |
+| dense | tree | 1589.5 | 1561.7 | 2153.2 | 2229.4 | 3608.9 | 3459.3 | 12/30 | 4.26% |
+| miss | fixed | 1673.4 | 1660.4 | 2467.6 | 2475.3 | 4076.3 | 4134.2 | 14/30 | 0.64% |
+| miss | regex | 1057.9 | 1037.1 | 1428.7 | 1413.0 | 873.6 | 872.2 | 11/30 | 1.79% |
+| miss | context | 1054.8 | 1071.8 | 1434.5 | 1467.3 | 860.6 | 870.8 | 18/30 | -1.73% |
+| miss | pcre | 198.1 | 203.9 | 910.6 | 896.7 | 1158.6 | 1119.2 | 18/30 | -0.99% |
+| miss | tree | 1514.5 | 1494.7 | 2016.1 | 2064.0 | 3317.7 | 3443.4 | 17/30 | -2.50% |
+
+### Dense follow-up on CPU 10
+
+Each block compares gg on the two layouts and gg on the clustered
+input twice (self). Balance the order of pairs and the order within
+pairs using all four combinations 18 times each, shuffled with seed
+66391. The self comparison measures variation even on identical files.
+
+| Mode | Second input | First MiB/s | Second MiB/s | Second wins | Paired time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| pcre | self | 211.6 | 212.6 | 38/72 | -0.81% |
+| pcre | spread | 214.2 | 218.7 | 35/72 | 0.22% |
+| tree | self | 1581.3 | 1535.6 | 22/72 | 3.18% |
+| tree | spread | 1542.9 | 1524.9 | 40/72 | -0.42% |
+
+Dense gg median paired time change, one block per 0.25 percentage
+points rounded. Left is faster on spread, right is slower.
+
+```text
+CPU  9 pcre  ###########|                   -2.73%
+CPU  9 tree             |#################  4.26%
+CPU 10 pcre             |#                  0.22%
+CPU 10 tree           ##|                   -0.42%
+```
+
+### Reproduction and parity
+
+- Use the 8 MiB, 64-byte dense and no-match inputs from the record-width
+  recipe. Keep Unicode enabled, CPU 9, LC_ALL=C, one worker, --no-mmap
+  for gg and rg 16.0.0. Use the same fixed and regex counts, regex
+  context, PCRE2 count and 32-file recursive fixed count commands.
+- In each 128-row block leave zero-based rows 60 through 67 unchanged.
+  Number the remaining 120 rows from zero. At byte offset 24 replace
+  spaces with eight UTF-8 copies of é on every eighth eligible row for
+  C, or one copy on each eligible row for S. Both layouts contain 122880
+  copies and have equal byte histograms. Match offsets and the adjacent
+  context rows stay unchanged.
+- Warm each command and check against GNU grep 3.11 on C. For each
+  mode shuffle five copies of all six tool orders and independently
+  shuffle 15 starts of each layout (Python Random seed 748815).
+  Run the layouts consecutively for each tool. Time launch to exit,
+  opening the regular output file before timing. Check stdout bytes
+  afterward, sorting whole recursive count records only. Require status
+  0 on dense input and 1 on misses, with count totals of 1024 and 0.
+  All 1800 timed launches and 576 follow-up launches passed.
