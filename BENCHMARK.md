@@ -8509,3 +8509,59 @@ Keep the original measurements separate.
   launches matched. Another 485 class/flag cases matched all four
   tools and 104 boundary cases matched both builds and rg. The
   existing eight whole-word differences remain outside this matrix.
+
+## Match spacing at constant output (2026-12-30)
+
+On 6e7da19, changing hit spacing alone did not reliably predict PCRE2
+count time. On CPU 9, gg took 8.58% longer for bursts, winning 8/24 pairs.
+On CPU 10, the paired change was -0.67% (29/48 wins). Both runs showed
+a substantial -P gap to rg on both layouts. No scanner change justified.
+
+### Median MiB/s on CPU 9
+
+Each cell lists gg / rg / GNU grep. Dense and miss are separate controls.
+
+| Mode | Steady | Burst | Dense | Miss |
+|---|---:|---:|---:|---:|
+| fixed | 1267.2 / 1865.5 / 2831.4 | 1285.7 / 1859.5 / 2686.7 | 1245.8 / 1317.9 / 1586.2 | 1337.2 / 1957.9 / 3331.3 |
+| regex | 884.9 / 1222.1 / 738.0 | 893.6 / 1165.0 / 736.7 | 718.7 / 894.4 / 842.7 | 913.2 / 1311.7 / 739.3 |
+| context | 701.4 / 846.2 / 647.9 | 681.6 / 839.6 / 649.6 | 417.4 / 428.0 / 399.3 | 967.2 / 1331.5 / 818.6 |
+| pcre | 199.9 / 828.7 / 1057.4 | 188.6 / 887.6 / 1060.1 | 184.2 / 812.3 / 1029.7 | 203.4 / 837.2 / 1056.4 |
+| tree | 1563.5 / 2224.4 / 3162.5 | 1554.1 / 2192.8 / 3203.6 | 1482.7 / 1542.6 / 1757.1 | 1630.3 / 2225.9 / 3569.7 |
+
+Steady gg throughput relative to rg, one # per five percentage points.
+
+```text
+fixed    ##############       67.9%
+regex    ##############       72.4%
+context  #################    82.9%
+pcre     #####                24.1%
+tree     ##############       70.3%
+```
+
+On CPU 10 the PCRE2 rates were 227.2 / 959.8 / 1215.7 steady
+and 226.2 / 965.0 / 1240.5 burst. Paired changes use the median of
+100 × (burst time / steady time − 1).
+
+### Reproduction
+
+- Create 131072 rows of `event target-4x payload`, right-padded with
+  spaces to 63 bytes plus LF. Replace 4x with 42 on zero-based rows
+  where i % 16 = 2 for steady, or i % 256 < 64 and i % 4 = 2 for
+  burst. Both have 8192 hits and identical -C1 bytes. Dense hits on
+  every even row and miss has none. Tree uses 32 consecutive 4096-row
+  files named 00 through 31 under tree.
+- Set LC_ALL=C. Use gg and rg 16.0.0 with -j1 --no-mmap and
+  --include-zero for counts. Use GNU grep 3.11 with -E for ordinary
+  regex. Fixed and tree use -F target-42, tree adds -r for grep.
+  Regex, context and pcre use `target-[0-9][0-9]`, pcre adds -P.
+  Count with -c except context, which uses -C1.
+- Warm each command once. Shuffle four copies of all permutations of
+  gg, rg, grep with Python Random(63019). For each order shuffle
+  steady, burst, dense, miss once and run those layouts for each tool.
+  Repeat only pcre on CPU 10 with steady and burst, seed 63020 and
+  eight copies. Time launch to exit using an already-open regular file.
+- All 1440 timed launches and 288 follow-ups matched GNU grep stdout
+  and exit status (1 on misses, 0 otherwise), with empty stderr. Sort
+  whole tree count records only. Validate counts and context hit totals
+  before timing. Rates include startup and use 8 MiB per launch.
