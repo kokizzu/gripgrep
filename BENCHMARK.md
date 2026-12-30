@@ -9331,3 +9331,143 @@ and pipes. These include malformed and incomplete sequences, BOMs,
 and 1 MiB boundaries. The retained stdin regression splits the
 two-byte encoding of é after the four-byte probe, checking both
 a valid continuation and an ASCII byte after the pending lead.
+
+## Command glob order after a83df88
+
+The baseline checks every command glob even after the last applicable
+override is known. The trial scans backwards and stops at the first
+direct match or inherited exclusion. It tracks positive rules for
+the unmatched-file default. No UTF-8 decoder changes were included.
+
+The initial eight-pair fixed count screen (gg / rg median ms) measured
+11.831 / 7.483 with one glob, 14.650 / 7.644 with the matching glob
+first and 14.668 / 7.132 with it last. These are separate from the
+paired trial below.
+
+* The tree contains group00 through group15, each with
+  component_generated_module_00 through _15 in both .goose and .txt.
+  Each file repeats 128 LF-terminated lines of `event target-42 payload`
+  or `wrong target-42 ignored` respectively. Each filter selects the
+  same 256 Goose files (768 KiB). One uses `-g '*.goose'`, first and
+  last place it before or after extension globs for rs cc h hpp go
+  java js ts py sh rb zig lua kt c. Exclude uses `-g '!*.txt'`.
+  Plain searches one unfiltered 3 MiB file of 131072 event lines.
+* C locale, `-j1 --no-mmap -I`, counts with `-c --include-zero`,
+  fixed `-F target-42`, miss `-F absent`, regex `target-[0-9][0-9]`,
+  pcre adds `-P`, dense context uses the regex with `-C1` instead of
+  counting. List uses `--files --sort path`. GNU grep uses recursive
+  filename suppression, equivalent include/exclude flags and ERE or
+  PCRE where applicable. It has no equivalent listing mode.
+* Each launch checked exact stdout against fixture bytes, empty stderr
+  and status 1 for misses or 0 otherwise. Both builds, rg and applicable
+  GNU grep references passed after correcting the harness to translate
+  the negative glob to `--exclude=*.txt`. The first three completed
+  workloads were retained. Both builds also matched rg on
+  60 sorted-path precedence and ancestor cases.
+* End-to-end wall time to a regular file, warm caches, balanced shuffled
+  launch order (seed 83973), 20 pairs on CPU 9 and 64 on CPU 10,
+  4872 timed launches in these two runs. Times are medians in ms. Paired time is the
+  median trial change within pairs, negative is faster.
+
+Rejected. Matching last repeatedly reduced elapsed time, including
+24.83% for listing and 10.35% for dense context on CPU 10. However,
+unfiltered fixed search rose 1.20% on CPU 10 and 3.57% in the longer
+CPU 9 control, losing 86 of 128 pairs there. The initial 20 pairs
+had shown a small win. The cause is unresolved. The plain PCRE
+slowdown did not repeat. Keep the precedence tests and baseline code.
+
+### CPU 9 screen
+
+| Workload | a83df88 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-one | 12.432 | 12.711 | +2.82% | 7/20 |
+| fixed-first | 12.324 | 12.371 | -0.85% | 11/20 |
+| fixed-last | 12.107 | 10.481 | -12.04% | 19/20 |
+| fixed-exclude | 12.748 | 13.288 | +0.55% | 8/20 |
+| fixed-plain | 9.855 | 9.719 | -0.85% | 10/20 |
+| regex-one | 12.523 | 13.214 | +0.72% | 9/20 |
+| regex-first | 15.169 | 14.843 | +2.40% | 9/20 |
+| regex-last | 15.065 | 13.177 | -12.06% | 17/20 |
+| regex-exclude | 13.113 | 12.830 | -0.27% | 11/20 |
+| regex-plain | 13.475 | 13.462 | -2.74% | 12/20 |
+| context-one | 16.933 | 17.039 | -1.90% | 12/20 |
+| context-first | 18.691 | 18.777 | -0.44% | 13/20 |
+| context-last | 16.879 | 15.222 | -10.10% | 18/20 |
+| context-exclude | 13.701 | 13.092 | -2.60% | 12/20 |
+| context-plain | 20.173 | 20.030 | +0.97% | 9/20 |
+| pcre-one | 15.331 | 15.589 | -0.31% | 10/20 |
+| pcre-first | 20.003 | 18.965 | -3.27% | 13/20 |
+| pcre-last | 17.075 | 16.485 | -5.24% | 17/20 |
+| pcre-exclude | 15.690 | 16.096 | -0.98% | 13/20 |
+| pcre-plain | 15.891 | 16.454 | +0.56% | 10/20 |
+| miss-one | 11.567 | 11.623 | -0.05% | 10/20 |
+| miss-first | 14.612 | 14.655 | +0.05% | 9/20 |
+| miss-last | 14.177 | 12.499 | -11.27% | 19/20 |
+| miss-exclude | 13.742 | 13.465 | -0.54% | 11/20 |
+| miss-plain | 6.424 | 6.491 | -2.00% | 11/20 |
+| list-one | 5.203 | 5.198 | +2.32% | 9/20 |
+| list-first | 7.345 | 6.959 | -1.88% | 12/20 |
+| list-last | 8.787 | 6.763 | -22.48% | 20/20 |
+| list-exclude | 5.972 | 5.877 | -4.19% | 13/20 |
+
+### CPU 10 verification
+
+| Workload | a83df88 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-one | 12.349 | 12.542 | +0.63% | 28/64 |
+| fixed-first | 15.132 | 15.283 | +0.68% | 24/64 |
+| fixed-last | 13.091 | 11.581 | -12.06% | 56/64 |
+| fixed-exclude | 10.944 | 11.142 | -0.58% | 33/64 |
+| fixed-plain | 7.447 | 7.520 | +1.20% | 28/64 |
+| regex-one | 11.121 | 10.742 | -1.90% | 37/64 |
+| regex-first | 12.672 | 12.550 | -1.08% | 35/64 |
+| regex-last | 13.153 | 12.029 | -11.39% | 59/64 |
+| regex-exclude | 10.843 | 10.538 | -1.22% | 37/64 |
+| regex-plain | 9.281 | 9.310 | +0.26% | 30/64 |
+| context-one | 12.019 | 12.133 | -0.93% | 36/64 |
+| context-first | 13.910 | 14.167 | +0.80% | 30/64 |
+| context-last | 14.598 | 12.962 | -10.35% | 61/64 |
+| context-exclude | 11.326 | 11.358 | -0.17% | 36/64 |
+| context-plain | 17.386 | 17.229 | -0.23% | 33/64 |
+| pcre-one | 12.454 | 12.754 | +0.86% | 29/64 |
+| pcre-first | 14.249 | 14.111 | -0.11% | 32/64 |
+| pcre-last | 15.784 | 14.527 | -9.05% | 57/64 |
+| pcre-exclude | 16.080 | 15.576 | -2.26% | 39/64 |
+| pcre-plain | 14.810 | 14.623 | +2.02% | 31/64 |
+| miss-one | 9.134 | 8.961 | -1.22% | 36/64 |
+| miss-first | 12.774 | 12.478 | +0.79% | 29/64 |
+| miss-last | 11.070 | 9.724 | -13.15% | 61/64 |
+| miss-exclude | 8.561 | 8.653 | +0.29% | 31/64 |
+| miss-plain | 4.054 | 4.066 | -0.51% | 34/64 |
+| list-one | 3.939 | 3.812 | +0.42% | 31/64 |
+| list-first | 6.008 | 6.302 | +0.91% | 26/64 |
+| list-last | 5.814 | 4.300 | -24.83% | 64/64 |
+| list-exclude | 3.576 | 3.567 | +0.30% | 31/64 |
+
+### Throughput relative to a83df88, matching glob last
+
+CPU 10, ratio of median times for identical work. Each # is 0.05x.
+
+```text
+baseline         ####################           1.00x
+fixed-last       #######################        1.13x
+regex-last       ######################         1.09x
+context-last     #######################        1.13x
+pcre-last        ######################         1.09x
+miss-last        #######################        1.14x
+list-last        ###########################    1.35x
+```
+
+### CPU 9 control follow-up, seed 83974, 2304 additional parity-checked launches
+
+| Workload | a83df88 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-one | 10.814 | 10.506 | -1.22% | 70/128 |
+| fixed-first | 11.713 | 11.748 | +0.47% | 62/128 |
+| fixed-plain | 7.105 | 7.326 | +3.57% | 42/128 |
+| context-first | 14.754 | 14.730 | +0.57% | 59/128 |
+| pcre-one | 13.787 | 13.948 | +0.73% | 57/128 |
+| pcre-plain | 12.583 | 12.197 | -0.48% | 71/128 |
+| miss-first | 11.921 | 11.784 | +0.77% | 56/128 |
+| list-one | 3.960 | 3.838 | -1.41% | 74/128 |
+| list-first | 6.140 | 5.950 | -0.23% | 65/128 |

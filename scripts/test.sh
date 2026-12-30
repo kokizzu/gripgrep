@@ -2526,6 +2526,12 @@ done
         "$TASK_TMP/upstream-incremental-glob-overrides-rg"
     diff -u "$TASK_TMP/expected-known" \
         "$TASK_TMP/upstream-incremental-glob-overrides-gg"
+    # The final matching rule can restore a file or exclude it again.
+    expect_upstream_walk_result glob-last-include 0 \
+        --sort path --files -g '*.rs' -g '!*.rs' -g 'keep.rs'
+    diff -u "$TASK_TMP/expected-known" "$TASK_TMP/glob-last-include-gg"
+    expect_upstream_walk_result glob-last-exclude 1 \
+        --sort path --files -g '*.rs' -g 'keep.rs' -g '!*.rs'
 )
 
 # Ported from incremental::tests::glob_overrides_apply_to_ancestors.
