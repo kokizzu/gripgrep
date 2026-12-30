@@ -10131,3 +10131,54 @@ paired rounds on each CPU. Median within-round elapsed time fell
 Keep the existing implementation. This measures the combined effect
 on this file, without attributing the gain to an individual block or
 extrapolating to other search modes.
+
+## Recursive traversal with guarded counts on 49509fd
+
+Split the preceding mixed-chunk file into 256 consecutive 64 KiB files.
+For file number n from 0 to 255 use directory d followed by the
+two-digit quotient of n divided by 16, then p followed by the
+three-digit n and .log, starting at `tree/d00/p000.log`. Concatenation
+in path order reproduced the preceding SHA-256. This workload
+includes directory walking, file opens, scanning and path sorting.
+The guard-disabled control and published scanner use the preceding
+build procedure. The source is unchanged since 3ae4ecf.
+
+Run `-j1 --no-mmap --sort path -H -c --include-zero 'needle|target-[0-9][0-9]' tree`
+in the C locale. Before timing compare each tool with independently
+selected fixture lines and counts. Require all 16400 path-prefixed
+lines (1344800 bytes) and 256 counts (5248 bytes) with exit 0.
+Require 16 zero counts (320 bytes) and exit 1 on `tree/d02`. Check
+empty stderr throughout. GNU grep 3.11 uses `-r -H -E` with or without
+`-c`. Its untimed output is stably sorted by path. All timed tools
+produce the required byte order directly.
+
+Warm each tool once per CPU. Shuffle eight copies of the six tool
+orders with Python Random(4200 + CPU). Each of the 48 rounds times
+one end-to-end launch per tool and checks the raw count bytes and
+exit status. Throughput uses the unrounded median elapsed time.
+
+| CPU | Tool | Median ms | MiB/s |
+|---:|---|---:|---:|
+| 9 | gg ordinary | 15.225 | 1050.9 |
+| 9 | gg guarded | 12.871 | 1243.1 |
+| 9 | rg | 15.430 | 1036.9 |
+| 10 | gg ordinary | 13.644 | 1172.6 |
+| 10 | gg guarded | 11.560 | 1384.0 |
+| 10 | rg | 14.275 | 1120.9 |
+
+Throughput in MiB/s, rounded to one # per 50 MiB/s.
+
+```text
+ 9  gg ordinary  #####################          1050.9
+ 9  gg guarded   #########################      1243.1
+ 9  rg           #####################          1036.9
+10  gg ordinary  #######################        1172.6
+10  gg guarded   ############################   1384.0
+10  rg           ######################         1120.9
+```
+
+All 288 timed launches passed. The guard won 46 of 48 rounds on
+CPU 9 and 47 of 48 on CPU 10. Median paired elapsed time fell
+16.90% and 16.39% respectively against the ordinary scan. Retain
+the existing guard. These figures cover the complete recursive
+count command and do not isolate directory traversal cost.
