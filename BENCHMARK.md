@@ -9471,3 +9471,145 @@ list-last        ###########################    1.35x
 | miss-first | 11.921 | 11.784 | +0.77% | 56/128 |
 | list-one | 3.960 | 3.838 | -1.41% | 74/128 |
 | list-first | 6.140 | 5.950 | -0.23% | 65/128 |
+
+## Guarded scan fallback position on 68f4e8a
+
+The guarded scan from c3d14e2 and 20a872f falls back after eight
+false byte pairs. Move just the eighth pair from row 4090 to row 9
+by swapping two nonmatching records. The inputs have identical byte
+frequencies, line counts, match positions and output. Dense regex counts
+took 22.86% longer in the median pair on CPU 9 and 20.95% longer on
+CPU 10. This compares input orders within the same binary.
+
+* Sixteen files named 00 through 15, each 4096 rows of 63 bytes
+  (right-padded with spaces) plus LF, 4 MiB total. Start with
+  `target-4x` throughout. Zero-based rows 2 through 8 contain
+  `e---0`. The eighth such row moves as above. Sparse matches
+  are `needle` on row 32 and `target-42` on row 2080. Dense replaces
+  every fourth row starting at 32 with alternating `needle` and
+  `target-42` (1016 matches per file).
+* C locale, explicit files in numeric order, `-j1 --no-mmap -I`
+  for gg and rg, `-h` for GNU grep. Count with `-c` and include
+  zero counts. Regex is `needle|target-[0-9][0-9]` (grep -E).
+  Context uses `-C1` instead of counting, pcre uses `-P`,
+  walk passes the directory instead of files (grep -r).
+  Fixed and miss use `-F needle` and `-F missing` respectively.
+* Warm end-to-end process time including output to a truncated
+  regular file. Check raw stdout against rg, empty stderr and
+  exit 0 for hits or 1 for misses on every timed run. Each tool
+  runs 18 late/early pairs, alternating order and shuffling tool
+  order (CPU 9, seed 9201). Rates below use early median time.
+  Paired time is median percentage change from late to early.
+
+| Mode | gg MiB/s | rg MiB/s | grep MiB/s | gg paired time |
+|---|---:|---:|---:|---:|
+| fixed | 637.2 | 1026.2 | 1076.7 | 1.15% |
+| regex | 576.5 | 667.4 | 700.6 | 3.41% |
+| context | 624.0 | 688.1 | 743.5 | -1.45% |
+| pcre | 159.3 | 617.0 | 863.6 | 1.57% |
+| walk | 587.8 | 683.8 | 719.3 | 6.14% |
+| dense | 536.6 | 563.6 | 753.3 | 22.86% |
+| dense-context | 305.0 | 313.5 | 395.3 | -1.07% |
+| miss | 780.2 | 1198.7 | 1280.4 | 2.18% |
+
+CPU 10 (seed 9202) varied the total number N of false pairs, keeping
+rows 2 through N fixed and swapping row 4090 with N+1. With 7, 8,
+9 and 16 pairs the respective dense gg changes were +6.01%, +20.95%,
++0.46% and +0.89%. Only N=8 crosses the fallback threshold before
+the first match in one ordering alone. Early lost all 18 pairs there.
+
+### Budget trial
+
+Compare the unchanged binary against a trial raising the limit from
+8 to 32 when at least 256 KiB remain at chunk entry. The sample guard
+and ordinary matcher are unchanged. Each pair now uses identical
+input bytes and flags. Use the early ordering unless labeled late.
+Seven and sixteen use the corresponding early dense input. Burst
+cases have only nonmatches, starting with two prefix rows, followed
+by the specified number of false pairs and then prefix rows to EOF.
+List uses `-j1 --files --sort path` on the sparse directory with
+rg as reference. GNU grep also checked all search cases.
+Balanced shuffled build order, median elapsed ms, negative paired
+time favors the trial.
+
+**Rejected.** The trial cut dense count time by 16.90% and 15.42%
+on the two CPUs. But with one false pair at the end of every 128
+rows (spread, 32 total, all other rows `target-4x`, no matches),
+it lost 71 of 96 pairs and took 5.60% longer. Exhausting the larger
+budget near EOF can restart ordinary matching over almost the entire
+file. PCRE also showed small positive time changes across runs.
+Keep the eight-pair limit. Any new approach should bound rescanning
+and preserve matches overlapping the last rejected pair.
+
+All 6144 timed launches across the input-order and build comparisons
+passed byte and exit checks. The chunk-boundary suite passed on both
+builds with the same eight known whole-word differences outside these
+benchmarks. New cases bracket both limits and include a final numeric
+match without a newline.
+
+### CPU 9, seed 9233
+
+| Workload | 68f4e8a ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 5.524 | 5.011 | -2.45% | 16/24 |
+| regex | 6.966 | 5.958 | -14.71% | 24/24 |
+| context | 7.512 | 7.400 | +0.02% | 12/24 |
+| pcre | 27.818 | 28.947 | +1.59% | 11/24 |
+| walk | 5.998 | 5.227 | -13.61% | 22/24 |
+| dense | 6.982 | 5.944 | -16.90% | 24/24 |
+| dense-context | 12.132 | 11.936 | -1.93% | 13/24 |
+| miss | 4.576 | 4.606 | -2.58% | 14/24 |
+| late | 5.521 | 5.484 | -0.20% | 13/24 |
+| seven | 6.122 | 5.774 | -2.55% | 16/24 |
+| sixteen | 7.621 | 6.124 | -18.69% | 23/24 |
+| burst32 | 6.994 | 6.801 | +0.46% | 12/24 |
+| burst33 | 7.126 | 6.708 | -4.92% | 15/24 |
+| burst128 | 7.497 | 7.073 | +1.10% | 11/24 |
+| list | 3.530 | 3.445 | -1.70% | 13/24 |
+
+### CPU 10, seed 9234
+
+| Workload | 68f4e8a ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 4.619 | 4.523 | -1.59% | 36/64 |
+| regex | 6.648 | 5.629 | -13.99% | 61/64 |
+| context | 6.617 | 6.788 | +0.70% | 31/64 |
+| pcre | 23.516 | 23.722 | +0.79% | 28/64 |
+| walk | 5.957 | 4.994 | -17.64% | 60/64 |
+| dense | 8.917 | 7.505 | -15.42% | 57/64 |
+| dense-context | 12.485 | 12.130 | -1.32% | 35/64 |
+| miss | 4.055 | 3.983 | -0.74% | 35/64 |
+| late | 4.772 | 4.678 | +0.64% | 30/64 |
+| seven | 5.741 | 5.618 | -1.47% | 36/64 |
+| sixteen | 6.801 | 5.707 | -15.85% | 62/64 |
+| burst32 | 6.263 | 6.466 | +2.18% | 27/64 |
+| burst33 | 6.670 | 6.475 | -0.09% | 32/64 |
+| burst128 | 5.989 | 5.937 | -0.40% | 34/64 |
+| list | 2.903 | 2.807 | -2.79% | 41/64 |
+
+### CPU 9 extended controls, seed 9235
+
+| Workload | 68f4e8a ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 5.927 | 5.907 | +0.20% | 44/96 |
+| context | 6.022 | 6.045 | -0.77% | 51/96 |
+| pcre | 23.278 | 23.512 | +0.84% | 38/96 |
+| dense-context | 11.617 | 11.514 | -2.02% | 56/96 |
+| late | 5.546 | 5.568 | +0.65% | 45/96 |
+| burst32 | 5.793 | 5.844 | -0.21% | 51/96 |
+| spread | 5.527 | 5.766 | +5.60% | 25/96 |
+
+### Extended control throughput relative to baseline
+
+Ratios of median times for the same input. Each # represents 0.025x.
+
+```text
+baseline         ########################################     1.000x
+fixed            ########################################     1.003x
+context          ########################################     0.996x
+pcre             ########################################     0.990x
+dense-context    ########################################     1.009x
+late             ########################################     0.996x
+burst32          ########################################     0.991x
+spread           ######################################       0.959x
+```

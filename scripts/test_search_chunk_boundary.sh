@@ -400,6 +400,21 @@ for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}' \
     done
 done
 
+# Straddle the false-pair limits before both literal and numeric matches.
+for pairs in 7 8 9 31 32 33; do
+    awk -v pairs="$pairs" 'BEGIN {
+        print "target-4x\ntarget-4x"
+        for (i = 0; i < pairs; i++) print "e---0"
+        for (i = 0; i < 4096; i++) printf "%-63s\n", (i % 4 ? "target-4x" : "needle")
+        printf "target-42"
+    }' > "$TASK_TMP/burst"
+    for mode in --count --no-heading; do
+        rg "$mode" 'needle|target-[0-9][0-9]' "$TASK_TMP/burst" > "$TASK_TMP/rg-burst"
+        "$binary" "$mode" 'needle|target-[0-9][0-9]' "$TASK_TMP/burst" > "$TASK_TMP/gg-burst"
+        cmp "$TASK_TMP/rg-burst" "$TASK_TMP/gg-burst"
+    done
+done
+
 # Change strategy across a 1 MiB boundary with a split numeric match.
 offset_tail="$TASK_TMP/offset-tail.txt"
 printf 'target-xx\ntarget-4x\n%*starget-42\nneedle\ntarget-01' 1048550 '' > "$offset_tail"
