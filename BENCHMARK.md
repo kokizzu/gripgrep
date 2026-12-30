@@ -10639,3 +10639,85 @@ match in plain regex. The repeated `target-` prefix can activate
 `use_tail_filter`, while `txrget-` cannot. Context bypasses this
 guard. This is a reason to profile the context candidate scan.
 These timings do not establish guard activation or a revision regression.
+
+## Recursive full-line searches at two file counts on 86ebcdf
+
+Hold the directory count and input bytes constant. Use four directories
+d0 through d3 with 32768 rows each in the 64-byte format from 3ae4ecf.
+Number rows from zero across directories and use `target-4x` throughout,
+except in d1 through d3. In each of their 2048-row blocks replace rows
+zero and one with `000000 needle` and `000001 target-42`, padded as usual.
+Split each directory into one 2 MiB file or 16 consecutive 128 KiB
+files, named p00.log onward. Verify both concatenations in path order
+against the generated 8 MiB input with SHA-256
+`644e07424c7c8a2b081d801393b941c633a47455e958e963c2e3ca1e5c20bf4e`.
+
+Use the three full-line patterns and engine flags from 87e34f8 in
+the C locale. Search each tree with `-j1 --no-mmap -I --no-filename`
+for gg and rg and `-r -h` for GNU grep. Each matching block emits
+the same pair, so native traversal order preserves exact output
+without sorting. Require all 48 pairs (6144 bytes), exit 0 and
+empty stderr. Also check d0 separately for empty output and exit 1.
+
+Warm each tool and layout once per CPU and mode. Shuffle two copies
+of the six tool permutations crossed with both layout orders using
+Python Random(8400 + CPU). Run each tool's layouts consecutively.
+Time through output capture and validate each result afterward.
+Compute rates from unrounded median seconds. Report median paired
+elapsed change from 4 to 64 files and slower rounds out of 24.
+
+| CPU-mode | Tool | 4 files (ms) | 64 files (ms) | 4 files (MiB/s) | 64 files (MiB/s) | Time change | Slower |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 9-regex | gg | 5.599 | 5.907 | 1428.9 | 1354.2 | 5.89% | 17 |
+| 9-regex | rg | 7.307 | 7.558 | 1094.8 | 1058.5 | 3.63% | 16 |
+| 9-regex | GNU grep | 7.952 | 8.328 | 1006.1 | 960.6 | 4.55% | 18 |
+| 9-F | gg | 13.517 | 13.825 | 591.9 | 578.7 | 5.15% | 16 |
+| 9-F | rg | 3.794 | 4.152 | 2108.5 | 1926.8 | 11.37% | 18 |
+| 9-F | GNU grep | 5.760 | 6.262 | 1388.9 | 1277.6 | 6.30% | 22 |
+| 9-P | gg | 39.076 | 40.656 | 204.7 | 196.8 | -0.75% | 11 |
+| 9-P | rg | 8.345 | 8.663 | 958.7 | 923.5 | 3.98% | 15 |
+| 9-P | GNU grep | 6.519 | 7.070 | 1227.2 | 1131.5 | 8.34% | 18 |
+| 10-regex | gg | 5.981 | 6.249 | 1337.5 | 1280.2 | 3.54% | 16 |
+| 10-regex | rg | 7.526 | 7.908 | 1062.9 | 1011.6 | 4.92% | 21 |
+| 10-regex | GNU grep | 8.455 | 8.899 | 946.2 | 899.0 | 4.45% | 17 |
+| 10-F | gg | 14.272 | 14.026 | 560.5 | 570.4 | 0.40% | 13 |
+| 10-F | rg | 4.118 | 4.393 | 1942.8 | 1821.0 | 9.62% | 18 |
+| 10-F | GNU grep | 5.827 | 6.338 | 1372.9 | 1262.2 | 11.64% | 23 |
+| 10-P | gg | 39.797 | 39.678 | 201.0 | 201.6 | 0.79% | 13 |
+| 10-P | rg | 8.690 | 8.930 | 920.6 | 895.9 | 6.35% | 17 |
+| 10-P | GNU grep | 6.963 | 7.143 | 1149.0 | 1119.9 | 4.80% | 18 |
+
+Throughput for 64 files in MiB/s, one # per 50 MiB/s.
+
+```text
+9-regex   gg        ###########################              1354.2
+9-regex   rg        #####################                    1058.5
+9-regex   GNU grep  ###################                       960.6
+9-F       gg        ############                              578.7
+9-F       rg        #######################################  1926.8
+9-F       GNU grep  ##########################               1277.6
+9-P       gg        ####                                      196.8
+9-P       rg        ##################                        923.5
+9-P       GNU grep  #######################                  1131.5
+10-regex  gg        ##########################               1280.2
+10-regex  rg        ####################                     1011.6
+10-regex  GNU grep  ##################                        899.0
+10-F      gg        ###########                               570.4
+10-F      rg        ####################################     1821.0
+10-F      GNU grep  #########################                1262.2
+10-P      gg        ####                                      201.6
+10-P      rg        ##################                        895.9
+10-P      GNU grep  ######################                   1119.9
+```
+
+All 864 timed launches passed. For gg, regex elapsed time rose
+3.54–5.89% and fixed rose 0.40–5.15% by paired medians. PCRE
+moved in opposite directions (−0.75% and +0.79%) and was slower
+in 24 of 48 pairs overall. Separate time medians can differ in
+direction from paired changes.
+
+On both layouts gg led for regex, while rg exceeded 3× gg's fixed
+throughput and 4× its PCRE throughput. The two gaps already exist
+at four files. Profile the matching paths before changing directory
+handling. This measures whole commands including per-file setup,
+reads and matching. It does not isolate directory enumeration.
