@@ -8109,3 +8109,66 @@ on one build. No scanner change was tested.
 - All 30 cases matched stdout and status across tools, sorting whole
   records only for tree counts. Verify each timed output against the
   warmup outside timing. All 1080 timed launches passed.
+
+## Empty-first whole-word fix controls (2026-12-30)
+
+Compared the correctness fix with 46b583c on the same two-literal
+workloads and dense controls described in the fixed-pair trial above.
+The rejected scanner change remains excluded. No speedup is claimed.
+The fixed input for the reported bug has different correct output, so
+it is covered by CLI tests instead of a throughput comparison.
+
+All 18 corpus cases and both dense controls matched rg and GNU grep
+on output and status, sorting whole recursive count records only.
+CPU 9, regular file output, randomized pairs with one warmup, equal
+PCRE2 helpers. Throughput uses median elapsed time. Paired time is
+the median of per-pair percentage changes, positive for slower runs.
+
+| Run | Mode | Old MiB/s | New MiB/s | Wins | Paired time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| matrix | sparse-fixed | 274.7 | 278.1 | 14/24 | -1.64% |
+| matrix | sparse-regex | 683.1 | 678.9 | 11/24 | 0.77% |
+| matrix | sparse-context | 695.8 | 710.5 | 15/24 | -0.82% |
+| matrix | sparse-pcre | 100.0 | 92.6 | 7/24 | 4.29% |
+| matrix | sparse-recursive | 333.7 | 332.9 | 11/24 | 0.48% |
+| matrix | sparse-fixedcontext | 307.4 | 308.5 | 14/24 | -0.66% |
+| matrix | dense-fixed | 272.8 | 274.7 | 13/24 | -1.65% |
+| matrix | dense-regex | 446.2 | 455.3 | 15/24 | -1.21% |
+| matrix | dense-context | 279.9 | 282.2 | 15/24 | -0.29% |
+| matrix | dense-pcre | 74.6 | 74.7 | 10/24 | 0.40% |
+| matrix | dense-recursive | 304.6 | 298.4 | 12/24 | -0.05% |
+| matrix | dense-fixedcontext | 218.8 | 219.8 | 15/24 | -0.46% |
+| matrix | miss-fixed | 370.6 | 371.3 | 11/24 | 0.49% |
+| matrix | miss-regex | 718.9 | 735.6 | 17/24 | -2.39% |
+| matrix | miss-context | 729.9 | 741.2 | 14/24 | -3.37% |
+| matrix | miss-pcre | 108.0 | 108.5 | 10/24 | 0.80% |
+| matrix | miss-recursive | 288.6 | 292.2 | 12/24 | -0.52% |
+| matrix | miss-fixedcontext | 274.1 | 295.7 | 12/24 | -0.31% |
+| dense | dense-control | 173.8 | 174.5 | 22/48 | 1.12% |
+| dense | dense-literal | 190.5 | 190.5 | 21/48 | 1.01% |
+| follow | sparse-regex | 755.9 | 759.9 | 45/72 | -1.78% |
+| follow | sparse-pcre | 101.8 | 103.8 | 43/72 | -0.84% |
+| follow | sparse-recursive | 319.5 | 316.8 | 40/72 | -0.70% |
+| follow | dense-pcre | 70.9 | 69.2 | 34/72 | 0.07% |
+| follow | dense-recursive | 276.7 | 279.4 | 36/72 | 0.07% |
+| follow | miss-fixed | 332.8 | 344.8 | 40/72 | -0.87% |
+| follow | miss-pcre | 99.2 | 102.7 | 37/72 | -0.26% |
+
+The largest initial slowdown, sparse -P (+4.29%), reversed in the
+72-pair check (-0.84%). Dense -P and dense recursive count each had
+a +0.07% follow-up median. The 24-file dense regex and fixed context
+controls had +1.12% and +1.01% paired changes, with little difference
+in median throughput. These short runs cannot rule out small effects.
+
+Follow-up median paired elapsed change, one block per 0.1 percentage
+point rounded, with the sign shown for each mode.
+
+```text
+sparse-regex       -##################
+sparse-pcre        -########
+sparse-recursive   -#######
+dense-pcre         +#
+dense-recursive    +#
+miss-fixed         -#########
+miss-pcre          -###
+```

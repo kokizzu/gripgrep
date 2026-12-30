@@ -10,6 +10,43 @@ binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+# Empty fixed alternatives can fail the word boundary at a position
+# where the next literal succeeds. Preserve rg's empty output records.
+printf '\nx\n' > "$TASK_TMP/empty-first"
+printf 'x\n\n' > "$TASK_TMP/empty-last"
+for order in first last; do
+    for source in args file; do
+        args=(-e '' -e x)
+        if [[ $order == last ]]; then args=(-e x -e ''); fi
+        if [[ $source == file ]]; then args=(-f "$TASK_TMP/empty-$order"); fi
+        for line in x 'x x' ' x ' xx '' '!' 'é'; do
+            printf '%s\n' "$line" > "$TASK_TMP/word-input"
+            for mode in -wo -w -o; do
+                rg_status=0
+                gg_status=0
+                rg -F "$mode" "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/rg-word" || rg_status=$?
+                "$binary" -F "$mode" "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/gg-word" || gg_status=$?
+                if (( rg_status > 1 || gg_status != rg_status )) || ! cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"; then
+                    printf 'Empty %s via %s %s input <%s>: rg=%d gg=%d\n' "$order" "$source" "$mode" "$line" "$rg_status" "$gg_status" >&2
+                    exit 1
+                fi
+            done
+        done
+    done
+done
+
+# A punctuation alternative must stay behind the empty branch. A Unicode
+# word can still match at the same position as a rejected empty branch.
+printf '!\né\nx\n' > "$TASK_TMP/word-input"
+printf '\n!\né\nx\n' > "$TASK_TMP/mixed-words"
+for source in args file; do
+    args=(-e '' -e '!' -e 'é' -e x)
+    if [[ $source == file ]]; then args=(-f "$TASK_TMP/mixed-words"); fi
+    rg -F -w -o "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/rg-word"
+    "$binary" -F -w -o "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/gg-word"
+    cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"
+done
+
 # Trimming the displayed text must preserve source columns in both printers.
 columns="$TASK_TMP/trim-columns.txt"
 printf '  needle\r\nx\r\n\tneedle\r\n  prefix needle' > "$columns"

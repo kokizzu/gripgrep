@@ -259,29 +259,32 @@ independently. Neither codec library is a `gg` runtime dependency.
   composed types, `--type-clear`, and `--type-list`. The built-in type registry
   contains all 231 names and their patterns from the pinned ripgrep registry.
 
+For fixed whole-word searches, an empty first pattern can match an empty
+position without hiding a standalone word. With `LC_ALL=C`, both
+`-F -w -o -e '' -e x input` and `-F -w -o -f patterns input` give the
+following results when the pattern file contains the three bytes `\nx\n`.
+Each cell gives exact stdout and exit status. Here `\n` denotes LF and
+`""` denotes zero bytes.
+
+| Input | gg and ripgrep 16.0.0 | GNU grep 3.11 |
+| --- | --- | --- |
+| `x\n` | `x\n`, 0 | `x\n`, 0 |
+| `x x\n` | `x\nx\n`, 0 | `x\nx\n`, 0 |
+| `xx\n` | `""`, 1 | `""`, 1 |
+| `\n` | `\n`, 0 | `""`, 0 |
+| `!\n` | `\n\n`, 0 | `""`, 0 |
+
+On `x\n`, removing `-w` gives `\n\n` in gg and ripgrep and `x\n` in
+GNU grep, all with status 0. GNU grep suppresses empty matches with `-o`.
+Run `make test-search-chunk-boundary` to check both pattern sources and
+orders against ripgrep.
+
 This is an early port with known compatibility gaps:
 
-- With an empty fixed pattern before `x`, whole-word search can skip a
-  standalone `x`. The word filter advances past a rejected empty match
-  before trying the nonempty alternative at the same position. Reproduced
-  on `1528a12` with `LC_ALL=C`, using either `-F -w -o -e '' -e x input`
-  or `-F -w -o -f patterns input` where `patterns` contains the three
-  bytes `\nx\n`. Each cell gives exact stdout and exit status. Here
-  `\n` denotes LF and `""` denotes zero bytes.
-
-  | Input | gg | ripgrep 16.0.0 | GNU grep 3.11 |
-  | --- | --- | --- | --- |
-  | `x\n` | `""`, 1 | `x\n`, 0 | `x\n`, 0 |
-  | `x x\n` | `""`, 1 | `x\nx\n`, 0 | `x\nx\n`, 0 |
-  | `xx\n` | `""`, 1 | `""`, 1 | `""`, 1 |
-  | `\n` | `\n`, 0 | `\n`, 0 | `""`, 0 |
-  | `!\n` | `\n\n`, 0 | `\n\n`, 0 | `""`, 0 |
-
-  On `x\n`, putting `x` first restores `x\n` and status 0 in all three
-  tools. Keeping the empty pattern first and dropping `-o` still exposes
-  the miss. Dropping `-w` instead gives `\n\n` in gg and ripgrep and
-  `x\n` in GNU grep, all with status 0. Use ripgrep as the compatibility
-  reference for empty matches. GNU grep suppresses their output with `-o`.
+- A failed word boundary can still hide a later alternative at the same
+  position when a shorter literal precedes a longer one (for example,
+  `-F -w -e '' -e x -e xy` on `xy`) or when the empty pattern follows
+  punctuation (`-F -w -e '!' -e '' -e x` on `x`).
 - The default regex engine is byte-oriented; use PCRE2 for look-around and
   backreferences when its runtime library is available. Regex literal
   case-insensitive matching uses Unicode simple folding from the pinned

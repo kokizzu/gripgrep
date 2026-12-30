@@ -10296,7 +10296,12 @@ fn find_word_regex_match(
         let start, end = find_line_regex_match(text, search_from, options, expression);
         if start < 0 { return -1, -1; }
         if has_word_boundaries(text, start, end, options) { return start, end; }
-        search_from = start + 1;
+        if start >= text.len { return -1, -1; }
+        // Retrying a rejected empty match inside a UTF-8 word character
+        // would create a spurious boundary between continuation bytes.
+        let advance = if start == end && regex_word_unicode_enabled(options)
+            { utf8_sequence_length(text, start) } else { 1 };
+        search_from = start + advance;
     }
     return -1, -1;
 }
@@ -18567,6 +18572,31 @@ fn single_fixed_literal(
     return pattern;
 }
 
+// The word filter checks boundaries after the regex chooses an alternative.
+// An empty match before a word character must fail its right boundary.
+// Let word-initial literals try that position first, retaining priority
+// among them and leaving punctuation behind the empty alternative.
+fn order_fixed_word_patterns(
+    options: SearchOptions&, data: const u8[:], refs: PatternRef[>..]&,
+) {
+    if refs.len < 2 || refs[0].Length != 0 { return; }
+    if !options.NoUnicode {
+        options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
+    }
+    var deferred: PatternRef[>..] = [];
+    var next = 0;
+    for index in refs.len {
+        let ref = refs[index];
+        if ref.Length > 0 && regex_word_at(data, ref.Start, false, options, !options.NoUnicode) {
+            refs[next] = ref;
+            next += 1;
+        } else {
+            deferred.push(ref);
+        }
+    }
+    for i in deferred.len { refs[next + i] = deferred[i]; }
+}
+
 fn append_pattern_set(
     pattern_data:             const u8[:], patterns: const PatternRef[:], fixed_strings: bool,
     unicode_case_insensitive: bool, unicode_enabled: bool, expression: u8[>..]&,
@@ -19675,6 +19705,10 @@ fn main() {
                 }
                 options.IgnoreCase = smart_case_ignore_case(smart_case_pattern);
             }
+            if options.FixedStrings && options.WordRegexp && !options.LineRegexp
+                && options.RegexEngine == REGEX_ENGINE_DEFAULT {
+                order_fixed_word_patterns(options, pattern_data, pattern_refs);
+            }
             append_pattern_set(
                 pattern_data, pattern_refs, options.FixedStrings,
                 options.IgnoreCase && !options.NoUnicode, !options.NoUnicode, options.PatternStorage,
@@ -19689,7 +19723,7 @@ fn main() {
     }
     normalize_outer_word_boundaries(options);
     normalize_absolute_start_anchor(options);
-    if regex_word_unicode_enabled(options)
+    if options.UnicodeWordRanges.len == 0 && regex_word_unicode_enabled(options)
         && (options.WordRegexp || options.RegexStartBoundary != 0 || options.RegexEndBoundary != 0) {
         options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
     }
