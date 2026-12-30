@@ -10898,3 +10898,81 @@ The sample totals are small relative to wall time. Treat the shares
 as directional. Both profiles point to the native matcher and its
 callees. Next test whether a cheap rejection check can safely avoid
 calls on near misses. No scanner change was tested here.
+
+## Full lines and context on the 86000a3 boundary fixtures
+
+Reuse both verified 8 MiB inputs, binary versions, three engines,
+recursive flags and paired 24-round schedule above. Drop `-o` for
+default regex (R), two fixed literals (F) and PCRE (P). For FC
+and PC add `-C1` to F and P. Require 48 pairs of full rows (6144
+bytes) or the same 48 context groups (12429 bytes), exit 0 and
+empty stderr. Check d0 separately for empty output and exit 1.
+Check exact bytes after every timed capture. Rates use unrounded
+median seconds. Change is median paired elapsed time from short
+to long lines. Slower counts rounds out of 24.
+
+| CPU-mode | Tool | Short ms | Long ms | Short MiB/s | Long MiB/s | Change | Slower |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 9-R | gg | 5.424 | 5.526 | 1474.8 | 1447.6 | -0.01% | 12 |
+| 9-R | rg | 7.165 | 7.223 | 1116.5 | 1107.6 | 1.23% | 16 |
+| 9-R | GNU grep | 7.894 | 6.939 | 1013.4 | 1152.8 | -12.56% | 0 |
+| 9-F | gg | 13.178 | 8.209 | 607.1 | 974.5 | -38.09% | 0 |
+| 9-F | rg | 3.976 | 3.864 | 2011.9 | 2070.6 | -1.56% | 11 |
+| 9-F | GNU grep | 5.781 | 5.718 | 1383.9 | 1399.0 | 0.22% | 12 |
+| 9-P | gg | 39.907 | 29.126 | 200.5 | 274.7 | -24.58% | 2 |
+| 9-P | rg | 8.260 | 5.169 | 968.6 | 1547.8 | -39.18% | 0 |
+| 9-P | GNU grep | 6.730 | 3.898 | 1188.8 | 2052.5 | -41.38% | 0 |
+| 9-FC | gg | 14.806 | 8.548 | 540.3 | 935.9 | -42.97% | 0 |
+| 9-FC | rg | 3.966 | 4.081 | 2016.9 | 1960.1 | 1.22% | 12 |
+| 9-FC | GNU grep | 5.690 | 5.781 | 1406.0 | 1383.8 | 0.55% | 13 |
+| 9-PC | gg | 38.749 | 28.312 | 206.5 | 282.6 | -26.33% | 0 |
+| 9-PC | rg | 8.088 | 5.118 | 989.1 | 1563.1 | -38.16% | 0 |
+| 9-PC | GNU grep | 6.635 | 3.952 | 1205.7 | 2024.5 | -40.93% | 0 |
+| 10-R | gg | 6.637 | 7.001 | 1205.3 | 1142.7 | 3.72% | 16 |
+| 10-R | rg | 8.522 | 8.034 | 938.7 | 995.7 | -1.73% | 11 |
+| 10-R | GNU grep | 9.325 | 7.630 | 857.9 | 1048.5 | -15.23% | 2 |
+| 10-F | gg | 15.017 | 9.427 | 532.7 | 848.6 | -36.64% | 0 |
+| 10-F | rg | 4.909 | 4.559 | 1629.5 | 1754.8 | -7.04% | 10 |
+| 10-F | GNU grep | 6.669 | 6.504 | 1199.5 | 1230.0 | -0.87% | 11 |
+| 10-P | gg | 39.947 | 29.909 | 200.3 | 267.5 | -26.32% | 0 |
+| 10-P | rg | 8.522 | 5.213 | 938.7 | 1534.6 | -40.01% | 0 |
+| 10-P | GNU grep | 6.455 | 3.848 | 1239.4 | 2079.2 | -43.00% | 0 |
+| 10-FC | gg | 16.191 | 9.347 | 494.1 | 855.9 | -42.26% | 0 |
+| 10-FC | rg | 4.248 | 4.262 | 1883.4 | 1876.9 | -3.73% | 11 |
+| 10-FC | GNU grep | 6.052 | 6.208 | 1321.8 | 1288.7 | 0.02% | 12 |
+| 10-PC | gg | 38.626 | 29.303 | 207.1 | 273.0 | -24.84% | 2 |
+| 10-PC | rg | 8.314 | 5.293 | 962.2 | 1511.4 | -36.76% | 0 |
+| 10-PC | GNU grep | 6.554 | 3.862 | 1220.6 | 2071.3 | -41.69% | 0 |
+
+gg throughput in MiB/s, one # per 50 MiB/s.
+
+```text
+9-R     short #############################   1474.8
+9-R     long  #############################   1447.6
+9-F     short ############                     607.1
+9-F     long  ###################              974.5
+9-P     short ####                             200.5
+9-P     long  #####                            274.7
+9-FC    short ###########                      540.3
+9-FC    long  ###################              935.9
+9-PC    short ####                             206.5
+9-PC    long  ######                           282.6
+10-R    short ########################        1205.3
+10-R    long  #######################         1142.7
+10-F    short ###########                      532.7
+10-F    long  #################                848.6
+10-P    short ####                             200.3
+10-P    long  #####                            267.5
+10-FC   short ##########                       494.1
+10-FC   long  #################                855.9
+10-PC   short ####                             207.1
+10-PC   long  #####                            273.0
+```
+
+All 1440 timed launches passed. On long lines gg led both references
+for default regex, though paired time rose 3.72% on CPU 10 and
+was flat on CPU 9. Two-literal time fell 36.64–38.09% and fixed
+context fell 42.26–42.97%. PCRE time fell 24.58–26.32% without
+context and 24.84–26.33% with it. In both PCRE modes rg still
+exceeded 5× gg throughput on long lines. This gap persists when
+printing entire lines, so match extraction alone cannot explain it.
