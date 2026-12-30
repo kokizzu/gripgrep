@@ -10067,6 +10067,25 @@ fn compile_pcre2_pattern(
     return 0;
 }
 
+// ASCII literals followed by exactly two ASCII digits have identical
+// line-count semantics in both engines. Native UTF matching can reject
+// a whole record for an unrelated malformed byte.
+fn ascii_digit_pair_count(options: const SearchOptions&) -> bool {
+    if !options.Count || options.PatternSet || options.ThreadCount != 1
+        || options.IgnoreCase || options.SmartCase || options.Crlf || options.NullData
+        || !simple_search_fast_path(options, false) { return false; }
+    let pattern = options.Pattern;
+    var end = pattern.len;
+    if path_ends_with(pattern, "[0-9][0-9]") { end -= 10; }
+    else if path_ends_with(pattern, "[0-9]{2}") { end -= 8; }
+    else { return false; }
+    if end < 1 || end > 64 { return false; }
+    for value in pattern[..end] {
+        if value != '-' && !is_ascii_word_byte(value) { return false; }
+    }
+    return true;
+}
+
 fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -> regex::Regex {
     if options.FixedStrings { return regex::nothing(); }
     if options.RegexEngine == REGEX_ENGINE_DEFAULT
@@ -10076,6 +10095,9 @@ fn compile_search_expression(options: SearchOptions&, compile_error: u8[>..]&) -
             "the literal \"\\n\" is not allowed in a regex; enable multiline mode with --multiline",
         );
         return regex::nothing();
+    }
+    if pcre2::helper_mode() && options.RegexEngine == REGEX_ENGINE_PCRE2 && ascii_digit_pair_count(options) {
+        options.RegexEngine = REGEX_ENGINE_DEFAULT;
     }
     if options.RegexEngine == REGEX_ENGINE_PCRE2 {
         if pcre2_goose_options_supported(options) {

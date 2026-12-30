@@ -136,6 +136,18 @@ cp -- "$BINARY" "$TASK_TMP/real/gg"
 cp -- "${BINARY}-pcre2" "$TASK_TMP/real/gg-pcre2"
 cp -- "${BINARY}-pcre2-unversioned" "$TASK_TMP/real/gg-pcre2-unversioned"
 
+# An invalid byte elsewhere in the record must not hide an ASCII match.
+printf '\377target-42\ntarget-42\377\ntarget-4x\ntarget-42 target-43\n' > "$TASK_TMP/digit-lines"
+for pattern in 'target-[0-9][0-9]' 'target-[0-9]{2}'; do
+    for engine in "$TASK_TMP/real/gg" rg; do
+        "$engine" -j1 --no-mmap -P -c --include-zero "$pattern" "$TASK_TMP/digit-lines" \
+            > "$TASK_TMP/actual" 2> "$TASK_TMP/error" || fail "digit count failed for $pattern"
+        printf '3\n' > "$TASK_TMP/expected"
+        diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+        [[ ! -s "$TASK_TMP/error" ]] || fail "unexpected digit count diagnostic for $pattern"
+    done
+done
+
 UNVERSIONED_PCRE2_AVAILABLE=true
 if ! "$TASK_TMP/real/gg-pcre2-unversioned" --pcre2-version \
     > "$TASK_TMP/unversioned-version" 2> "$TASK_TMP/unversioned-error"; then

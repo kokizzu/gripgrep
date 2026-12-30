@@ -8565,3 +8565,153 @@ and 226.2 / 965.0 / 1240.5 burst. Paired changes use the median of
   and exit status (1 on misses, 0 otherwise), with empty stderr. Sort
   whole tree count records only. Validate counts and context hit totals
   before timing. Rates include startup and use 8 MiB per launch.
+
+## PCRE2 counts with an ASCII prefix and two digits (2026-12-30)
+
+For eligible single-worker `-P -c` searches the Goose helper now uses
+the ordinary regex scanner for a prefix of 1–64 ASCII letters, digits,
+underscores or hyphens followed by `[0-9][0-9]` or `[0-9]{2}`. The CLI
+still dispatches the helper. Case folding, sets, multiline, explicit
+line or word boundaries and other complex searches skip this route.
+
+The two spellings won all 384 pairs against e21412d. This result
+does not generalize to arbitrary PCRE2 expressions. The earlier
+singleton-class optimization remains excluded.
+
+### Correctness
+
+With a raw FF byte before or after target-42 on the same line, the
+baseline UTF matcher missed the hit (count 0, exit 1). Both spellings
+now produce count 1 and exit 0 like rg. The helper regression fixture
+counts three matching lines including two malformed records. The
+144-case comparison against rg and GNU grep covered four prefix
+lengths, both spellings, default and byte modes, and nine inputs
+including empty files, non-ASCII digits and a 1 MiB split. All passed,
+including 16 corrections to the baseline. This does not resolve
+malformed UTF-8 handling for general PCRE2 patterns.
+
+### Matched CLI results
+
+Use the preceding match-spacing inputs and flags. Compare the same
+commands on baseline and trial, checking each against rg and GNU grep.
+Add two -P counts, braced for `target-[0-9]{2}` and alt for
+`target-(?:42|39)`. The latter stays on native PCRE2. Use one warmup,
+then shuffle equal copies of both build orders with Python Random(63019)
+per run. For each pair shuffle the four layouts and run the same order
+for both builds. Check all 8,064 timed launches for exact stdout
+(sorting recursive count records only), empty stderr and status 0
+or 1 as appropriate. All passed. Rates use 8 MiB divided by median
+elapsed seconds. Paired time is the median of 100 × (trial / baseline
+elapsed − 1). Negative values mean less time.
+
+CPU 9, 24 pairs per layout. One # represents 0.2× baseline throughput.
+
+```text
+pcre-steady     ##################    3.57x
+pcre-burst      ###################   3.72x
+pcre-dense      #################     3.42x
+pcre-miss       ###################   3.82x
+braced-steady   ###################   3.79x
+braced-burst    ###################   3.89x
+braced-dense    ###################   3.71x
+braced-miss     ##################    3.61x
+```
+
+| Workload | e21412d MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-steady | 1558.1 | 1706.7 | -0.59% | 13/24 |
+| fixed-burst | 1527.7 | 1568.7 | -0.98% | 13/24 |
+| fixed-dense | 1414.4 | 1475.4 | +2.32% | 11/24 |
+| fixed-miss | 1596.7 | 1668.6 | -4.31% | 18/24 |
+| regex-steady | 1028.1 | 1013.6 | +1.16% | 10/24 |
+| regex-burst | 1011.1 | 1050.2 | -2.63% | 13/24 |
+| regex-dense | 895.6 | 880.0 | -0.89% | 14/24 |
+| regex-miss | 1050.0 | 1025.2 | +1.89% | 10/24 |
+| context-steady | 769.5 | 762.8 | +1.18% | 9/24 |
+| context-burst | 792.1 | 790.0 | +4.67% | 8/24 |
+| context-dense | 451.3 | 458.3 | -1.54% | 13/24 |
+| context-miss | 1061.4 | 1077.1 | -0.03% | 12/24 |
+| pcre-steady | 220.5 | 787.2 | -72.78% | 24/24 |
+| pcre-burst | 214.8 | 799.5 | -73.57% | 24/24 |
+| pcre-dense | 211.6 | 723.0 | -69.77% | 24/24 |
+| pcre-miss | 215.7 | 823.3 | -72.65% | 24/24 |
+| tree-steady | 1803.1 | 1733.2 | +0.07% | 12/24 |
+| tree-burst | 1758.6 | 1783.0 | -0.83% | 14/24 |
+| tree-dense | 1614.5 | 1619.7 | -0.20% | 12/24 |
+| tree-miss | 1812.4 | 1778.5 | +1.67% | 8/24 |
+| alt-steady | 216.4 | 206.9 | +3.89% | 7/24 |
+| alt-burst | 214.2 | 207.7 | +1.25% | 11/24 |
+| alt-dense | 196.9 | 199.2 | -2.25% | 16/24 |
+| alt-miss | 210.3 | 215.7 | -1.48% | 15/24 |
+| braced-steady | 217.2 | 823.3 | -73.53% | 24/24 |
+| braced-burst | 214.3 | 834.0 | -75.14% | 24/24 |
+| braced-dense | 194.7 | 723.1 | -73.93% | 24/24 |
+| braced-miss | 221.2 | 798.9 | -72.92% | 24/24 |
+
+### Control checks
+
+The initial screen overlapped the final helper build. With compilation
+finished, repeat controls on CPU 10, 72 pairs each. Dense context time
+moved from −1.54% to +0.92%. The initial +4.67% burst context and
++3.89% steady alternation losses did not repeat at that magnitude.
+
+| Workload | e21412d MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-steady | 1700.9 | 1672.4 | -0.77% | 38/72 |
+| fixed-burst | 1676.1 | 1697.1 | -0.57% | 38/72 |
+| fixed-dense | 1548.1 | 1549.1 | +0.12% | 36/72 |
+| fixed-miss | 1687.0 | 1717.8 | -0.37% | 37/72 |
+| regex-steady | 1091.5 | 1126.9 | -0.96% | 37/72 |
+| regex-burst | 1105.6 | 1148.1 | -3.77% | 45/72 |
+| regex-dense | 933.0 | 958.3 | -0.76% | 38/72 |
+| regex-miss | 1131.3 | 1157.1 | -0.50% | 38/72 |
+| context-steady | 766.4 | 733.4 | +0.50% | 34/72 |
+| context-burst | 755.5 | 770.9 | -1.70% | 40/72 |
+| context-dense | 442.2 | 421.3 | +0.92% | 32/72 |
+| context-miss | 1021.6 | 986.3 | +0.95% | 32/72 |
+| tree-steady | 1633.1 | 1654.8 | +1.46% | 35/72 |
+| tree-burst | 1676.1 | 1654.5 | -0.89% | 38/72 |
+| tree-dense | 1521.8 | 1502.5 | +0.84% | 28/72 |
+| tree-miss | 1632.1 | 1653.3 | +1.24% | 33/72 |
+| alt-steady | 210.4 | 213.2 | +0.07% | 36/72 |
+| alt-burst | 212.0 | 212.1 | -0.30% | 37/72 |
+| alt-dense | 201.5 | 196.0 | -0.54% | 36/72 |
+| alt-miss | 212.8 | 213.8 | +2.46% | 34/72 |
+
+Next, pair the two builds back to back within each layout on CPU 9
+with equal-length executable paths, seed 21412 and 144 pairs each.
+Dense context improved 0.70%. The largest remaining paired slowdown
+was 0.53% for context misses (61 wins in 144). No repeatable material
+loss emerged, though sub-percent changes remain uncertain.
+
+| Workload | e21412d MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| context-steady | 793.0 | 812.4 | -1.34% | 85/144 |
+| context-burst | 818.7 | 818.1 | +0.01% | 72/144 |
+| context-dense | 463.6 | 466.1 | -0.70% | 81/144 |
+| context-miss | 1120.0 | 1110.0 | +0.53% | 61/144 |
+| tree-steady | 1668.3 | 1665.2 | +0.36% | 69/144 |
+| tree-burst | 1664.7 | 1699.0 | -0.58% | 77/144 |
+| tree-dense | 1527.0 | 1513.8 | -0.10% | 74/144 |
+| tree-miss | 1648.4 | 1667.0 | -0.30% | 74/144 |
+| alt-steady | 216.3 | 217.8 | -0.70% | 76/144 |
+| alt-burst | 216.2 | 216.3 | -0.08% | 75/144 |
+| alt-dense | 205.4 | 205.3 | -0.32% | 79/144 |
+| alt-miss | 218.2 | 221.8 | -0.09% | 73/144 |
+
+### Target confirmation after compilation
+
+Use back-to-back launches on CPU 9, 24 pairs per layout and seed
+63020 with the completed binaries. Both spellings retained the gain
+across all four layouts (3.23–3.74× baseline throughput).
+
+| Workload | e21412d MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| pcre-steady | 203.5 | 715.4 | -71.30% | 24/24 |
+| pcre-burst | 208.9 | 757.0 | -72.71% | 24/24 |
+| pcre-dense | 199.5 | 644.1 | -70.03% | 24/24 |
+| pcre-miss | 203.8 | 762.1 | -72.40% | 24/24 |
+| braced-steady | 209.4 | 723.5 | -69.70% | 24/24 |
+| braced-burst | 208.3 | 770.0 | -71.98% | 24/24 |
+| braced-dense | 183.5 | 644.1 | -70.46% | 24/24 |
+| braced-miss | 208.3 | 777.6 | -72.24% | 24/24 |
