@@ -8837,3 +8837,86 @@ the same binaries and helpers at equal-length paths.
 | native-burst | 197.9 | 200.5 | +0.23% | 35/72 |
 | native-dense | 184.8 | 183.3 | +1.04% | 33/72 |
 | native-miss | 196.5 | 197.9 | -1.03% | 42/72 |
+
+## Searching tracked source at two sizes (2026-12-30)
+
+On 36c3388 the largest dense-input gap to rg was in PCRE2 counts.
+The gap persisted with eight times the input and the same file count.
+These are end-to-end measurements of the published build. No engine
+change or previously rejected alternation trial is involved.
+
+### Median throughput in MiB/s
+
+Each cell lists gg / rg / GNU grep. The right column repeats each
+file eight times before concatenation or traversal.
+
+| Workload | Original | Eight copies per file |
+|---|---:|---:|
+| field-fixed | 614.8 / 1056.0 / 1499.4 | 2004.1 / 3146.1 / 2771.4 |
+| field-regex | 548.7 / 960.9 / 1323.2 | 2119.9 / 3495.4 / 3013.7 |
+| field-context | 510.8 / 898.8 / 1194.7 | 1879.1 / 2723.7 / 2541.7 |
+| field-pcre | 259.1 / 583.3 / 797.4 | 619.1 / 1193.2 / 1395.0 |
+| field-tree | 490.7 / 823.8 / 1214.3 | 2183.7 / 3500.7 / 3123.3 |
+| field-tree-regex | 510.6 / 821.5 / 1217.0 | 2410.5 / 3789.2 / 3313.1 |
+| field-tree-pcre | 225.7 / 492.3 / 690.2 | 603.0 / 1173.5 / 1382.4 |
+| dense-fixed | 498.5 / 754.5 / 1038.3 | 1412.1 / 1656.7 / 1754.6 |
+| dense-regex | 466.0 / 745.7 / 1045.1 | 1404.0 / 1719.5 / 1811.2 |
+| dense-context | 311.7 / 343.8 / 429.8 | 545.4 / 493.2 / 580.5 |
+| dense-pcre | 175.5 / 495.2 / 675.1 | 290.6 / 998.2 / 1163.8 |
+| dense-tree | 390.5 / 590.5 / 817.6 | 1249.9 / 1397.4 / 1685.2 |
+| dense-tree-regex | 331.0 / 508.7 / 736.4 | 1198.8 / 1349.7 / 1599.0 |
+| dense-tree-pcre | 151.4 / 438.6 / 622.1 | 270.2 / 846.1 / 1032.2 |
+| miss-fixed | 559.5 / 966.1 / 1504.8 | 2958.4 / 4562.3 / 4413.2 |
+| miss-regex | 574.9 / 1047.3 / 1633.3 | 2039.2 / 3644.6 / 3873.5 |
+| miss-context | 573.4 / 1048.1 / 1626.4 | 2311.9 / 3966.8 / 3865.0 |
+| miss-pcre | 261.9 / 555.7 / 790.1 | 738.7 / 1139.2 / 1326.6 |
+| miss-tree | 430.2 / 707.3 / 1135.9 | 2238.7 / 2990.6 / 3532.5 |
+| miss-tree-regex | 454.0 / 786.0 / 1185.2 | 2044.6 / 3269.3 / 3373.9 |
+| miss-tree-pcre | 246.2 / 481.0 / 692.6 | 688.2 / 1031.1 / 1247.8 |
+
+### Equivalent PCRE2 spellings
+
+On CPU 10 compare one ASCII space followed by `{4}` with four literal
+spaces, both under -P. Both return 278368 matching lines across 51
+files. Only the spelling changes within each pair.
+
+| Search | Quantified | Literal |
+|---|---:|---:|
+| dense-pcre | 290.1 / 921.5 / 1077.6 | 1140.7 / 996.4 / 1098.2 |
+| dense-tree-pcre | 208.4 / 681.7 / 814.5 | 991.1 / 695.0 / 798.6 |
+
+gg MiB/s on the larger input, one # per 50 MiB/s.
+
+```text
+dense-pcre quantified         ######                   290.1
+dense-pcre literal            #######################  1140.7
+dense-tree-pcre quantified    ####                     208.4
+dense-tree-pcre literal       ####################     991.1
+```
+
+### Reproduction
+
+- Read Git blobs in recursive ls-tree order at 36c3388 under src and
+  tests ending in .goose and under scripts ending in .sh. Preserve
+  relative paths below tree. All 54 files end in LF. Concatenate for
+  flat searches. The original has 3202748 bytes and 46756 lines,
+  SHA-256 `65a7a65eef01c6659d165fcfa6a3a739951a97daf3d957443cec035921ac5180`.
+- Field searches use `options.`, dense uses four consecutive spaces
+  and miss uses `options.NoSuchFieldXYZ`. Escape the dot for regex
+  and use a space followed by `{4}` for dense regex. The original
+  counts are 1504, 34796 and 0. Use -c except for ordinary regex
+  context (-C1). Fixed and tree use -F. Tree-regex and tree-pcre
+  count per file. Use -P for pcre, -E for ordinary GNU grep regex
+  and -r for GNU grep traversal. Set LC_ALL=C, gg and rg 16.0.0
+  -j1 --no-mmap and --include-zero for counts. GNU grep is 3.11.
+- Warm commands, shuffle four copies of all six tool orders on CPU 9
+  with Python Random(363388) for the original and two for the larger
+  run. Iterate in table order. For the spelling check use four copies,
+  shuffling both spellings per tool in each round. Time launch through
+  exit with regular-file output opened beforehand. Divide input MiB by
+  median elapsed time. Keep the sizes separate because startup cost
+  and cache effects are included.
+- All 2556 timed launches passed. Require status 1 for misses and 0
+  otherwise with empty stderr. Check exact output against independent
+  literal line counts or GNU grep context bytes, sorting only complete
+  recursive count records.
