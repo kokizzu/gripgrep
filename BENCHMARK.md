@@ -7665,3 +7665,183 @@ other confirmations. Timed paired comparisons write to memory files.
 | 12187718 | mixed-context-4 | 14.918 → 14.523 | 779 → 800 | 40/72 | -0.5% |
 | 12187718 | mixed-regex-count-4-self | 14.688 → 14.741 | 791 → 788 | 41/72 | -1.1% |
 | 12187718 | mixed-regex-count-4 | 14.644 → 14.518 | 794 → 801 | 38/72 | -0.5% |
+
+## Adjacent POSIX digit classes (2026-12-30)
+
+Against a8bc0d5, the candidate won all 144 target pairs. Median paired
+elapsed time fell 33.0–47.4%. Dense regex context took 1.4% less time
+on CPU 9 and 0.2% less on CPU 10. The slower mixed-corpus medians below
+did not show a consistent slowdown in randomized follow-ups.
+
+All 440 edge cases matched both references and the baseline on stdout
+bytes and exit status. For counts we used `--include-zero` on gg and rg
+to match GNU grep. Both gg builds used the same PCRE2 helper.
+
+The guarded scan now recognizes two adjacent POSIX digit classes. The
+prefix, case and fallback checks are unchanged.
+
+### Mixed directory corpus
+
+Both builds with mmap disabled, CPUs 8–15, 24 files of 25000 rows, seven
+runs per build after warmup. Fixed needle, regex needle|target-[0-9][0-9],
+197231 target-4x near misses. Compare sorted output and counts.
+
+| Mode | Old ms | Trial ms | Old MiB/s | Trial MiB/s |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed string -j1 | 9.976 | 9.936 | 1165.1 | 1169.8 |
+| Fixed string -j4 | 16.465 | 16.903 | 705.9 | 687.6 |
+| Fixed string default (-j1) | 11.519 | 10.919 | 1009.1 | 1064.5 |
+| Regex -j1 | 12.790 | 11.770 | 908.8 | 987.5 |
+| Regex -j4 | 16.705 | 17.220 | 695.8 | 675.0 |
+| Regex default (-j1) | 13.268 | 13.568 | 876.0 | 856.7 |
+| Context (-C 1) -j1 | 12.723 | 13.026 | 913.5 | 892.3 |
+| Context (-C 1) -j4 (uses -j4) | 16.248 | 16.912 | 715.4 | 687.3 |
+| Context (-C 1) default (uses -j1) | 13.363 | 13.602 | 869.8 | 854.5 |
+| Count-only fixed -j1 | 10.738 | 9.805 | 1082.5 | 1185.4 |
+| Count-only fixed -j4 | 16.296 | 15.223 | 713.3 | 763.5 |
+| Count-only fixed default (-j1) | 10.993 | 11.807 | 1057.3 | 984.4 |
+| Count-only regex -j1 | 12.166 | 11.781 | 955.3 | 986.6 |
+| Count-only regex -j4 | 16.547 | 17.013 | 702.4 | 683.2 |
+| Count-only regex default (-j1) | 12.899 | 13.234 | 901.1 | 878.3 |
+
+### POSIX digit comparisons
+
+CPU 9, one thread, C locale, 24 alternating pairs per case. One file with
+250000 LF-terminated rows, target-4x except every 101st (sparse) or second
+(dense) row starting at zero, alternating target-42 and needle. Search
+`needle|target-[[:digit:]][[:digit:]]` with plain output, -b or -c. Compare raw
+stdout and exit status with rg 16.0.0 and GNU grep 3.11 -E.
+Negative paired elapsed change means faster.
+
+| Mode | Old ms | Trial ms | rg ms | grep ms | Old MiB/s | Trial MiB/s | rg MiB/s | grep MiB/s | Wins | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| sparse-plain | 9.767 | 5.369 | 11.324 | 5.675 | 244 | 443 | 210 | 420 | 24/24 | -46.6% |
+| sparse-offset | 9.432 | 5.103 | 11.200 | 5.819 | 252 | 466 | 213 | 409 | 24/24 | -47.4% |
+| sparse-count | 9.287 | 5.091 | 10.722 | 5.573 | 256 | 468 | 222 | 427 | 24/24 | -44.4% |
+| dense-plain | 15.818 | 10.590 | 20.994 | 11.152 | 139 | 208 | 105 | 198 | 24/24 | -33.5% |
+| dense-offset | 18.393 | 12.275 | 27.488 | 20.024 | 120 | 180 | 80 | 110 | 24/24 | -33.0% |
+| dense-count | 12.046 | 7.139 | 16.629 | 8.482 | 183 | 309 | 133 | 260 | 24/24 | -41.4% |
+
+Throughput relative to a8bc0d5 (one block ≈ 0.1×)
+
+```text
+sparse-plain        ██████████████████ 1.82×
+sparse-offset       ██████████████████ 1.85×
+sparse-count        ██████████████████ 1.82×
+dense-plain         ███████████████ 1.49×
+dense-offset        ███████████████ 1.50×
+dense-count         █████████████████ 1.69×
+```
+
+### Controls
+
+Plain fixed, explicit -e, fixed context, -i, regex nee[dx]le with and
+without context, -P needle and fixed directory traversal. For unordered
+multi-hit directory output compare sorted complete lines including LF.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11988120 | sparse-exact | 10.403 → 10.554 | 1099 → 1083 | 13/24 | -0.2% |
+| 11988120 | sparse-explicit | 10.311 → 10.045 | 1109 → 1138 | 15/24 | -6.2% |
+| 11988120 | sparse-context | 11.558 → 11.018 | 989 → 1038 | 17/24 | -3.1% |
+| 11988120 | sparse-fold | 11.323 → 11.664 | 1010 → 980 | 11/24 | 1.2% |
+| 11988120 | sparse-regex | 10.326 → 9.999 | 1107 → 1143 | 15/24 | -5.0% |
+| 11988120 | sparse-regex-context | 11.460 → 11.503 | 998 → 994 | 12/24 | 0.7% |
+| 11400000 | dense-exact | 33.078 → 32.172 | 329 → 338 | 12/24 | -0.4% |
+| 11400000 | dense-explicit | 29.189 → 28.280 | 372 → 384 | 18/24 | -2.8% |
+| 11400000 | dense-context | 63.559 → 65.055 | 171 → 167 | 11/24 | 0.4% |
+| 11400000 | dense-fold | 31.317 → 29.939 | 347 → 363 | 18/24 | -2.1% |
+| 11400000 | dense-regex | 33.285 → 34.077 | 327 → 319 | 9/24 | 1.1% |
+| 11400000 | dense-regex-context | 72.284 → 68.739 | 150 → 158 | 13/24 | -0.9% |
+| 11988120 | sparse-pcre | 11.618 → 11.455 | 984 → 998 | 15/24 | -1.6% |
+| 11988120 | sparse-walk | 8.686 → 8.370 | 1316 → 1366 | 13/24 | -0.7% |
+| 11400000 | dense-pcre | 33.623 → 34.366 | 323 → 316 | 13/24 | -1.6% |
+| 11400000 | dense-walk | 28.250 → 28.208 | 385 → 385 | 15/24 | -2.1% |
+
+### Randomized checks
+
+CPU 9 for the first fixed and regex context checks, CPU 10 for the second
+regex context check, CPUs 8–15 for mixed workloads and CPU 10 for the rest.
+Times are medians per build. Paired changes are medians of per-pair
+ratios, which can differ from the ratio of the individual medians.
+72 pairs interleaved with 72 baseline-only self pairs per case.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 11400000 | dense-context-self | 62.203 → 62.947 | 175 → 173 | 34/72 | 1.2% |
+| 11400000 | dense-context | 62.151 → 62.698 | 175 → 173 | 36/72 | 0.0% |
+| 11400000 | dense-regex-context-self | 71.471 → 71.674 | 152 → 152 | 29/72 | 3.1% |
+| 11400000 | dense-regex-context | 71.602 → 71.902 | 152 → 151 | 39/72 | -1.4% |
+| 11400000 | dense-regex-context-self | 69.466 → 70.754 | 157 → 154 | 37/72 | -0.1% |
+| 11400000 | dense-regex-context | 70.548 → 69.646 | 154 → 156 | 36/72 | -0.2% |
+| 12187718 | mixed-fixed-1-self | 9.181 → 9.327 | 1266 → 1246 | 33/72 | 1.8% |
+| 12187718 | mixed-fixed-1 | 9.200 → 9.103 | 1263 → 1277 | 43/72 | -1.8% |
+| 12187718 | mixed-regex-1-self | 10.779 → 10.683 | 1078 → 1088 | 37/72 | -0.1% |
+| 12187718 | mixed-regex-1 | 11.022 → 10.865 | 1055 → 1070 | 40/72 | -2.0% |
+| 12187718 | mixed-fixed-count-1-self | 8.836 → 8.987 | 1315 → 1293 | 29/72 | 1.7% |
+| 12187718 | mixed-fixed-count-1 | 8.908 → 8.634 | 1305 → 1346 | 38/72 | -1.6% |
+| 12187718 | mixed-regex-count-1-self | 9.861 → 9.728 | 1179 → 1195 | 37/72 | -1.1% |
+| 12187718 | mixed-regex-count-1 | 9.469 → 9.595 | 1228 → 1211 | 35/72 | 0.4% |
+| 12187718 | mixed-fixed-4-self | 14.195 → 14.213 | 819 → 818 | 32/72 | 0.6% |
+| 12187718 | mixed-fixed-4 | 14.398 → 14.345 | 807 → 810 | 32/72 | 1.2% |
+| 12187718 | mixed-context-default-self | 12.354 → 12.127 | 941 → 958 | 43/72 | -2.8% |
+| 12187718 | mixed-context-default | 12.121 → 12.035 | 959 → 966 | 35/72 | 0.0% |
+| 11988120 | sparse-regex-context-self | 11.394 → 11.463 | 1003 → 997 | 38/72 | -0.3% |
+| 11988120 | sparse-regex-context | 11.407 → 11.122 | 1002 → 1028 | 42/72 | -1.5% |
+| 11400000 | dense-exact-self | 27.321 → 27.823 | 398 → 391 | 37/72 | -0.1% |
+| 11400000 | dense-exact | 27.596 → 27.739 | 394 → 392 | 35/72 | 0.1% |
+| 11400000 | dense-explicit-self | 29.093 → 29.293 | 374 → 371 | 34/72 | 0.1% |
+| 11400000 | dense-explicit | 30.329 → 30.234 | 358 → 360 | 40/72 | -0.5% |
+| 11400000 | dense-regex-self | 33.336 → 33.905 | 326 → 321 | 30/72 | 1.3% |
+| 11400000 | dense-regex | 33.163 → 33.362 | 328 → 326 | 34/72 | 0.1% |
+| 11988120 | sparse-explicit-self | 7.710 → 7.724 | 1483 → 1480 | 36/72 | -0.1% |
+| 11988120 | sparse-explicit | 7.351 → 7.453 | 1555 → 1534 | 38/72 | -1.0% |
+| 11988120 | sparse-context-self | 9.911 → 9.798 | 1154 → 1167 | 42/72 | -1.3% |
+| 11988120 | sparse-context | 9.968 → 9.619 | 1147 → 1189 | 40/72 | -0.7% |
+| 11400000 | dense-context-self | 63.904 → 64.583 | 170 → 168 | 35/72 | 0.6% |
+| 11400000 | dense-context | 66.054 → 64.842 | 165 → 168 | 42/72 | -1.6% |
+| 11400000 | dense-walk-self | 30.253 → 30.705 | 359 → 354 | 35/72 | 0.1% |
+| 11400000 | dense-walk | 29.365 → 29.959 | 370 → 363 | 31/72 | 0.8% |
+| 12187718 | mixed-context-4-self | 14.229 → 13.881 | 817 → 837 | 46/72 | -1.3% |
+| 12187718 | mixed-context-4 | 14.197 → 13.957 | 819 → 833 | 40/72 | -1.0% |
+| 12187718 | mixed-regex-count-4-self | 15.299 → 15.464 | 760 → 752 | 41/72 | -1.2% |
+| 12187718 | mixed-regex-count-4 | 15.601 → 15.128 | 745 → 768 | 38/72 | -0.4% |
+| 11988120 | sparse-pcre-self | 10.747 → 10.730 | 1064 → 1065 | 41/72 | -1.1% |
+| 11988120 | sparse-pcre | 11.026 → 10.577 | 1037 → 1081 | 48/72 | -2.6% |
+| 11988120 | sparse-walk-self | 8.089 → 8.255 | 1413 → 1385 | 34/72 | 1.2% |
+| 11988120 | sparse-walk | 8.329 → 8.360 | 1373 → 1368 | 37/72 | -0.2% |
+| 11400000 | dense-pcre-self | 33.062 → 31.989 | 329 → 340 | 45/72 | -1.4% |
+| 11400000 | dense-pcre | 33.236 → 32.235 | 327 → 337 | 42/72 | -2.0% |
+| 11988120 | sparse-fold-self | 8.281 → 8.240 | 1381 → 1388 | 39/72 | -0.8% |
+| 11988120 | sparse-fold | 8.403 → 8.128 | 1361 → 1407 | 43/72 | -1.3% |
+| 11988120 | sparse-regex-self | 8.488 → 8.595 | 1347 → 1330 | 36/72 | 0.0% |
+| 11988120 | sparse-regex | 8.354 → 8.319 | 1369 → 1374 | 50/72 | -2.0% |
+| 11400000 | dense-fold-self | 30.427 → 30.274 | 357 → 359 | 41/72 | -1.2% |
+| 11400000 | dense-fold | 30.359 → 30.205 | 358 → 360 | 38/72 | -0.5% |
+
+### Mixed-corpus follow-up
+
+For the nine slower medians, repeat the same corpus, thread settings and
+null output sink on CPUs 8–15. Verify sorted output bytes and exit status
+before timing. Each case interleaves 72 pairs with 72 baseline self pairs.
+
+| Bytes | Case | Median ms | MiB/s | Wins | Paired change |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 12187718 | null-context-1-self | 11.478 → 11.319 | 1013 → 1027 | 37/72 | -0.6% |
+| 12187718 | null-context-1 | 11.432 → 11.655 | 1017 → 997 | 37/72 | -0.4% |
+| 12187718 | null-fixed-4-self | 13.287 → 13.242 | 875 → 878 | 38/72 | -0.1% |
+| 12187718 | null-fixed-4 | 13.391 → 13.279 | 868 → 875 | 50/72 | -1.6% |
+| 12187718 | null-regex-4-self | 14.857 → 14.776 | 782 → 787 | 43/72 | -1.4% |
+| 12187718 | null-regex-4 | 14.699 → 14.593 | 791 → 796 | 36/72 | 0.0% |
+| 12187718 | null-context-4-self | 13.886 → 13.851 | 837 → 839 | 38/72 | -0.4% |
+| 12187718 | null-context-4 | 13.736 → 13.645 | 846 → 852 | 37/72 | -0.2% |
+| 12187718 | null-regex-count-4-self | 14.492 → 14.403 | 802 → 807 | 43/72 | -2.0% |
+| 12187718 | null-regex-count-4 | 14.390 → 14.501 | 808 → 802 | 37/72 | -0.5% |
+| 12187718 | null-regex-default-self | 10.307 → 10.495 | 1128 → 1107 | 34/72 | 0.2% |
+| 12187718 | null-regex-default | 10.166 → 10.186 | 1143 → 1141 | 36/72 | -0.0% |
+| 12187718 | null-context-default-self | 10.627 → 10.348 | 1094 → 1123 | 32/72 | 2.8% |
+| 12187718 | null-context-default | 10.481 → 10.468 | 1109 → 1110 | 34/72 | 0.6% |
+| 12187718 | null-fixed-count-default-self | 6.717 → 6.786 | 1730 → 1713 | 37/72 | -1.1% |
+| 12187718 | null-fixed-count-default | 6.861 → 6.842 | 1694 → 1699 | 34/72 | 0.5% |
+| 12187718 | null-regex-count-default-self | 9.069 → 8.869 | 1282 → 1311 | 35/72 | 0.3% |
+| 12187718 | null-regex-count-default | 8.716 → 8.778 | 1334 → 1324 | 37/72 | -0.3% |

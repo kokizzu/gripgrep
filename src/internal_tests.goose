@@ -4715,6 +4715,14 @@ fn test_mmap_simple_search_fast_path() {
     if options.RegexTailDistance != 4 || !use_tail_filter(options, sample) {
         fail_line_test(ID, "POSIX digit pair missed the guarded scan");
     }
+    options.Pattern = "needle|target-[[:digit:]][[:digit:]]";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 4 || !use_tail_filter(options, sample) {
+        fail_line_test(ID, "adjacent POSIX digits missed the guarded scan");
+    }
+    options.Pattern = "needle|target-[[:digit:]][1-9]";
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexTailDistance != 0 { fail_line_test(ID, "restricted second digit needs regex"); }
     options.Pattern = "needle|target-[0-9][1-9]";
     prepare_regex_chunk_candidate_scan(options);
     if options.RegexTailDistance != 0 { fail_line_test(ID, "different digit ranges need regex"); }

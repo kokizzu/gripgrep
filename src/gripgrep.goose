@@ -12742,6 +12742,7 @@ fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
     if path_ends_with(pattern, "[0-9]{2}") { end -= 8; }
     else if path_ends_with(pattern, "[0-9][0-9]") { end -= 10; }
     else if path_ends_with(pattern, "[[:digit:]]{2}") { end -= 14; }
+    else if path_ends_with(pattern, "[[:digit:]][[:digit:]]") { end -= 22; }
     else { return; }
     let split = find(pattern, "|");
     if split < 3 || end < split + 4 { return; }
