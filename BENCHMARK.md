@@ -8715,3 +8715,125 @@ across all four layouts (3.23–3.74× baseline throughput).
 | braced-burst | 208.3 | 770.0 | -71.98% | 24/24 |
 | braced-dense | 183.5 | 644.1 | -70.46% | 24/24 |
 | braced-miss | 208.3 | 777.6 | -72.24% | 24/24 |
+
+## PCRE2 counts with literal alternatives (rejected, 2026-12-30)
+
+The f113040 alternation control `-P -c 'target-(?:42|39)'` remained on
+native PCRE2. A trial reused the Goose scanner for the preceding
+single-worker count subset with a trailing noncapturing group of
+2–8 nonempty ASCII word or hyphen literals (128 pattern bytes maximum).
+It won all 96 target pairs. Reject it because three unrelated slowdowns
+repeated on another CPU: dense regex (+6.80%, +3.56%), burst traversal
+(+4.93%, +4.45%) and dense braced digit counts (+4.09%, +2.20%).
+The measurements do not establish the cause. Keep f113040 unchanged.
+
+### Parity and remaining differences
+
+- On the timed inputs all 5,568 launches matched rg and GNU grep
+  stdout and status, with no stderr. Sort only recursive count records.
+  Require status 1 for misses and 0 otherwise.
+- In 360 additional cases the trial agreed with both references,
+  correcting 40 baseline errors. Use target-, X, a9_B and 64 copies
+  of a as prefixes. Cross them with the preceding nine
+  input shapes and two Unicode settings with suffixes `(?:42|39)`,
+  `(?:4|42)`, `(?:42|4)`, `(?:00|7|42|N|2|-|_|y)` and `(?:42|42)`.
+  Use 3x as the near miss. In C locale compare gg and rg with explicit
+  byte mode as well as defaults against GNU grep in the same locale.
+- Reproduce the unresolved count error with five LF-terminated lines:
+  `\xFFtarget-42`, `target-39\xFF`, `target-43`, `target-42 target-39`,
+  `target-390`. Each \xFF denotes one raw byte. With the alternation
+  above f113040 counts 2 and the references count 4. With only the
+  first line f113040 exits 1, while the references exit 0.
+- The trial preserved all 84 fallback comparisons with baseline.
+  Two pre-existing `-P -c -w` differences remain. Use these LF lines
+  in order: target-42, target-39, target-4, target-, target-43,
+  Target-42, pretarget-42x. For `target-(?:|39)` gg counts 1 versus 2,
+  and for `target-(?:42||39)` it counts 2 versus 3. All exit 0.
+
+### Paired measurements
+
+Use the preceding 8 MiB match-spacing layouts, flags and rate
+definitions. Add native `-P -c 'target-(?:4[2]|39)'` as an unchanged
+fallback control. Warm each command once. Shuffle equal numbers of
+both build orders using Python Random(63019) per run, then shuffle
+the four layouts within each pair. Launch builds back to back per
+layout with regular-file output. Positive paired time means slower.
+
+CPU 9, 24 pairs. Trial alternation throughput relative to f113040,
+one # per 0.2×.
+
+```text
+alt-steady   #################    3.34x
+alt-burst    ##################   3.70x
+alt-dense    ################     3.23x
+alt-miss     #################    3.47x
+```
+
+| Workload | f113040 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-steady | 1278.5 | 1244.4 | +0.50% | 11/24 |
+| fixed-burst | 1304.8 | 1228.1 | +2.36% | 9/24 |
+| fixed-dense | 1171.3 | 1185.5 | +3.68% | 9/24 |
+| fixed-miss | 1280.6 | 1249.6 | +2.87% | 11/24 |
+| regex-steady | 916.7 | 914.3 | +1.82% | 8/24 |
+| regex-burst | 946.6 | 980.2 | -1.31% | 14/24 |
+| regex-dense | 834.1 | 772.4 | +6.80% | 7/24 |
+| regex-miss | 984.3 | 948.6 | -0.48% | 15/24 |
+| context-steady | 743.3 | 745.2 | +2.52% | 9/24 |
+| context-burst | 736.1 | 734.7 | -1.58% | 14/24 |
+| context-dense | 431.5 | 425.9 | +2.70% | 11/24 |
+| context-miss | 1032.4 | 1029.0 | +0.30% | 10/24 |
+| pcre-steady | 742.0 | 758.2 | -1.94% | 15/24 |
+| pcre-burst | 752.4 | 727.7 | +2.22% | 8/24 |
+| pcre-dense | 661.7 | 649.6 | +0.36% | 12/24 |
+| pcre-miss | 756.8 | 740.4 | +1.64% | 10/24 |
+| tree-steady | 1494.2 | 1481.5 | +0.67% | 11/24 |
+| tree-burst | 1428.0 | 1404.2 | +4.93% | 7/24 |
+| tree-dense | 1290.2 | 1333.6 | -1.54% | 13/24 |
+| tree-miss | 1474.1 | 1515.5 | -3.78% | 19/24 |
+| alt-steady | 195.2 | 652.9 | -71.43% | 24/24 |
+| alt-burst | 187.6 | 693.4 | -72.20% | 24/24 |
+| alt-dense | 182.7 | 589.5 | -68.98% | 24/24 |
+| alt-miss | 198.8 | 688.9 | -72.06% | 24/24 |
+| braced-steady | 643.6 | 650.9 | -0.60% | 14/24 |
+| braced-burst | 678.7 | 664.3 | +2.57% | 9/24 |
+| braced-dense | 620.9 | 584.5 | +4.09% | 6/24 |
+| braced-miss | 674.6 | 656.9 | +4.15% | 9/24 |
+| native-steady | 184.6 | 185.5 | +2.69% | 9/24 |
+| native-burst | 184.6 | 181.3 | -0.37% | 13/24 |
+| native-dense | 180.5 | 175.1 | +1.13% | 10/24 |
+| native-miss | 187.4 | 176.0 | +2.38% | 9/24 |
+
+CPU 10, 72 pairs for all seven controls. Use byte-verified copies of
+the same binaries and helpers at equal-length paths.
+
+| Workload | f113040 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed-steady | 1538.4 | 1486.7 | +2.55% | 26/72 |
+| fixed-burst | 1491.9 | 1521.6 | -1.02% | 39/72 |
+| fixed-dense | 1419.5 | 1405.4 | +1.35% | 25/72 |
+| fixed-miss | 1556.9 | 1536.4 | +1.32% | 35/72 |
+| regex-steady | 980.4 | 966.8 | +1.20% | 31/72 |
+| regex-burst | 974.6 | 990.0 | -1.88% | 43/72 |
+| regex-dense | 861.0 | 847.6 | +3.56% | 26/72 |
+| regex-miss | 1005.7 | 1016.5 | +0.10% | 36/72 |
+| context-steady | 770.9 | 727.0 | +2.77% | 28/72 |
+| context-burst | 764.2 | 775.0 | -0.60% | 39/72 |
+| context-dense | 431.8 | 435.2 | +0.43% | 34/72 |
+| context-miss | 1053.3 | 1040.2 | +2.79% | 31/72 |
+| pcre-steady | 741.9 | 725.8 | +2.55% | 29/72 |
+| pcre-burst | 752.4 | 723.5 | +2.91% | 26/72 |
+| pcre-dense | 662.0 | 656.1 | +2.75% | 26/72 |
+| pcre-miss | 760.7 | 744.5 | +2.02% | 29/72 |
+| tree-steady | 1290.9 | 1242.2 | +3.69% | 21/72 |
+| tree-burst | 1300.4 | 1239.0 | +4.45% | 20/72 |
+| tree-dense | 1188.7 | 1151.7 | +0.36% | 33/72 |
+| tree-miss | 1380.4 | 1361.1 | +3.15% | 26/72 |
+| braced-steady | 688.7 | 675.1 | +1.77% | 35/72 |
+| braced-burst | 693.3 | 674.1 | +1.93% | 27/72 |
+| braced-dense | 609.1 | 596.3 | +2.20% | 24/72 |
+| braced-miss | 710.8 | 700.7 | +0.34% | 34/72 |
+| native-steady | 196.6 | 201.9 | -2.30% | 44/72 |
+| native-burst | 197.9 | 200.5 | +0.23% | 35/72 |
+| native-dense | 184.8 | 183.3 | +1.04% | 33/72 |
+| native-miss | 196.5 | 197.9 | -1.03% | 42/72 |
