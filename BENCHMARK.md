@@ -9206,3 +9206,128 @@ and short records, unterminated lines, UTF-8 and UTF-16 BOMs, a
 1 MiB boundary and 32 byte limits. All 42 input cases and 32 limit
 cases passed. The project chunk suite retains eight known whole-word
 differences unrelated to this change.
+
+## UTF-8 leading ASCII copy (rejected, 2026-12-30)
+
+The raw stdin change left explicit UTF-8 decoding untouched. A trial
+copied the leading ASCII run in bulk when the decoder had no pending
+sequence. Reject the trial despite the explicit UTF-8 gains. With
+automatic encoding on ASCII input, steady fixed counts took 3.75%
+and 4.73% longer on CPUs 9 and 10. Dense recursive fixed counts took
+7.43% and 4.59% longer. The timings do not establish why performance
+changed outside the decoder.
+
+Dense explicit UTF-8 throughput on CPU 10, one # per 25 MiB/s.
+
+```text
+dense-fixed-utf8     #######################  568.7 (was 324.3)
+dense-fixed-stdin    ###################      486.1 (was 298.8)
+dense-regex-utf8     ##################       447.4 (was 276.8)
+dense-context-utf8   ##########               238.9 (was 170.8)
+dense-pcre-utf8      #############            312.7 (was 229.8)
+dense-tree-utf8      #####################    527.3 (was 305.5)
+```
+
+### Matched workloads
+
+- Start with the preceding input delivery recipe and halve each flat
+  file to 65536 rows (4 MiB). Use eight identical 8192-row shards.
+  Steady has 4096 hits, dense 32768 and miss zero. Mixed uses dense
+  hits with the UTF-8 word café instead of payload, retaining the
+  space before the word and right-padding each row to 63 bytes plus LF.
+- Raw uses automatic encoding without a BOM. UTF8 uses explicit
+  --encoding utf-8. Stdin uses the explicit encoding and an open
+  regular file redirected to a dash operand. Tree uses recursive
+  counts without filenames. Compare gg builds and rg 16.0.0 with
+  identical flags. GNU grep 3.11 reads the same valid bytes directly
+  as a correctness reference under LC_ALL=C. Keep the preceding
+  fixed, regex, context and -P patterns and count flags.
+- Verify equal-length binary path copies, warm each command, then
+  shuffle equal numbers of both build orders with Random(50388) per
+  run. Shuffle input routes per round. Run the builds back to back.
+  Compare raw stdout against expected counts or GNU grep context
+  bytes without sorting. Require empty stderr and status 1 on misses
+  or 0 otherwise. All 3552 timed launches passed.
+- Divide 4 MiB by median launch-to-exit seconds. Paired time is the
+  median of 100 × (trial seconds / baseline seconds − 1). Positive
+  values mean slower. The CPU 9 screen uses 16 pairs per workload.
+
+| Workload | e8397a2 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| steady-fixed-raw | 769.3 | 748.9 | +3.75% | 4/16 |
+| steady-fixed-utf8 | 274.0 | 497.8 | -44.25% | 16/16 |
+| steady-fixed-stdin | 237.1 | 420.0 | -40.70% | 16/16 |
+| steady-regex-raw | 647.1 | 664.5 | -0.17% | 9/16 |
+| steady-regex-utf8 | 276.3 | 451.7 | -38.79% | 16/16 |
+| steady-context-raw | 482.1 | 442.7 | +3.46% | 5/16 |
+| steady-context-utf8 | 238.8 | 361.9 | -33.10% | 15/16 |
+| steady-pcre-raw | 467.7 | 489.4 | -1.48% | 10/16 |
+| steady-pcre-utf8 | 258.1 | 371.0 | -31.94% | 16/16 |
+| steady-tree-raw | 814.7 | 826.2 | +0.37% | 8/16 |
+| steady-tree-utf8 | 325.6 | 596.9 | -44.12% | 15/16 |
+| dense-fixed-raw | 750.6 | 739.4 | +1.37% | 7/16 |
+| dense-fixed-utf8 | 303.5 | 533.2 | -44.36% | 16/16 |
+| dense-fixed-stdin | 288.0 | 466.1 | -38.78% | 16/16 |
+| dense-regex-raw | 559.4 | 559.8 | +2.29% | 6/16 |
+| dense-regex-utf8 | 255.3 | 391.4 | -34.89% | 16/16 |
+| dense-context-raw | 321.0 | 331.6 | +1.92% | 6/16 |
+| dense-context-utf8 | 197.2 | 278.9 | -29.29% | 15/16 |
+| dense-pcre-raw | 403.8 | 390.6 | +0.48% | 7/16 |
+| dense-pcre-utf8 | 236.2 | 317.5 | -26.80% | 16/16 |
+| dense-tree-raw | 706.1 | 687.3 | +7.43% | 2/16 |
+| dense-tree-utf8 | 306.4 | 521.6 | -41.70% | 16/16 |
+| miss-fixed-raw | 841.4 | 806.4 | +5.59% | 4/16 |
+| miss-fixed-utf8 | 306.9 | 543.7 | -43.69% | 16/16 |
+| miss-fixed-stdin | 272.7 | 422.7 | -35.57% | 16/16 |
+| miss-regex-raw | 658.2 | 638.6 | +8.98% | 7/16 |
+| miss-regex-utf8 | 283.3 | 456.8 | -37.17% | 16/16 |
+| miss-context-raw | 612.2 | 587.8 | +1.38% | 6/16 |
+| miss-context-utf8 | 264.4 | 427.1 | -37.38% | 16/16 |
+| miss-pcre-raw | 451.1 | 451.2 | -1.60% | 11/16 |
+| miss-pcre-utf8 | 241.1 | 347.6 | -28.36% | 16/16 |
+| miss-tree-raw | 869.4 | 800.1 | +9.29% | 4/16 |
+| miss-tree-utf8 | 336.5 | 606.9 | -43.58% | 16/16 |
+| mixed-fixed-utf8 | 286.5 | 305.4 | -2.67% | 12/16 |
+| mixed-fixed-stdin | 276.1 | 292.3 | -3.69% | 11/16 |
+| mixed-regex-utf8 | 267.1 | 276.0 | -2.60% | 10/16 |
+| mixed-context-utf8 | 197.2 | 199.0 | +0.80% | 6/16 |
+| mixed-pcre-utf8 | 226.0 | 232.3 | -1.97% | 10/16 |
+| mixed-tree-utf8 | 314.6 | 329.9 | -3.12% | 9/16 |
+
+CPU 10, 48 pairs. Repeat dense and mixed cases plus every other
+workload where either initial timing statistic showed a loss.
+
+| Workload | e8397a2 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| steady-fixed-raw | 922.6 | 903.7 | +4.73% | 18/48 |
+| steady-context-raw | 543.2 | 555.1 | +1.80% | 17/48 |
+| steady-tree-raw | 953.3 | 948.4 | -0.70% | 25/48 |
+| dense-fixed-raw | 847.6 | 844.3 | +0.07% | 24/48 |
+| dense-fixed-utf8 | 324.3 | 568.7 | -44.95% | 48/48 |
+| dense-fixed-stdin | 298.8 | 486.1 | -40.47% | 48/48 |
+| dense-regex-raw | 615.5 | 595.6 | +1.56% | 21/48 |
+| dense-regex-utf8 | 276.8 | 447.4 | -39.01% | 48/48 |
+| dense-context-raw | 273.8 | 272.7 | +0.71% | 21/48 |
+| dense-context-utf8 | 170.8 | 238.9 | -26.01% | 45/48 |
+| dense-pcre-raw | 403.2 | 408.0 | +0.09% | 23/48 |
+| dense-pcre-utf8 | 229.8 | 312.7 | -27.64% | 48/48 |
+| dense-tree-raw | 751.8 | 719.7 | +4.59% | 17/48 |
+| dense-tree-utf8 | 305.5 | 527.3 | -41.63% | 48/48 |
+| miss-fixed-raw | 794.5 | 780.6 | +1.68% | 23/48 |
+| miss-regex-raw | 612.0 | 595.1 | +1.73% | 21/48 |
+| miss-context-raw | 614.7 | 618.4 | -0.93% | 26/48 |
+| miss-tree-raw | 598.8 | 618.1 | -3.22% | 31/48 |
+| mixed-fixed-utf8 | 317.5 | 323.0 | -1.42% | 32/48 |
+| mixed-fixed-stdin | 289.1 | 297.2 | -3.09% | 33/48 |
+| mixed-regex-utf8 | 267.6 | 268.4 | -2.25% | 26/48 |
+| mixed-context-utf8 | 199.3 | 203.0 | -0.65% | 28/48 |
+| mixed-pcre-utf8 | 241.3 | 245.4 | +0.17% | 22/48 |
+| mixed-tree-utf8 | 281.5 | 303.0 | -5.32% | 36/48 |
+
+### Decoder checks
+
+Both builds matched rg on 64 cases across files, redirected stdin
+and pipes. These include malformed and incomplete sequences, BOMs,
+and 1 MiB boundaries. The retained stdin regression splits the
+two-byte encoding of é after the four-byte probe, checking both
+a valid continuation and an ASCII byte after the pending lead.

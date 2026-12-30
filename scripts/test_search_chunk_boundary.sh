@@ -913,6 +913,15 @@ for max_bytes in 1048582 1048583; do
     fi
 done
 
+# The four-byte stdin probe ends inside a UTF-8 sequence. An ASCII-only
+# continuation chunk still needs to finish or replace that pending byte.
+for continuation in 'marker' '\251marker'; do
+    printf 'abc\303%b\n' "$continuation" > "$TASK_TMP/utf8-split"
+    rg --encoding utf-8 -F marker - < "$TASK_TMP/utf8-split" > "$TASK_TMP/rg-split"
+    "$binary" --encoding utf-8 -F marker - < "$TASK_TMP/utf8-split" > "$TASK_TMP/gg-split"
+    diff -u "$TASK_TMP/rg-split" "$TASK_TMP/gg-split"
+done
+
 utf16_bom="$TASK_TMP/chunk-utf16le-bom.txt"
 printf '\xff\xfen\0e\0e\0d\0l\0e\0\n\0' > "$utf16_bom"
 for max_bytes in 13 14; do
