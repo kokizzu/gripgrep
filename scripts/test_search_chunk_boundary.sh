@@ -896,6 +896,23 @@ for max_bytes in 1048578 1048579; do
     diff -u "$TASK_TMP/rg-chunk-limit.out" "$TASK_TMP/gg-chunk-limit.out"
 done
 
+# Raw stdin reads four bytes for encoding detection before the first
+# full chunk. Split a literal across that chunk and check both cutoffs.
+stdin_fixture="$TASK_TMP/raw-stdin-limit"
+head -c 1048577 /dev/zero | tr '\0' x > "$stdin_fixture"
+printf 'needle\n' >> "$stdin_fixture"
+for max_bytes in 1048582 1048583; do
+    status=0
+    "$binary" -F -bo --max-bytes="$max_bytes" -- needle - < "$stdin_fixture" \
+        > "$TASK_TMP/gg-stdin-limit.out" || status=$?
+    if [[ "$max_bytes" == 1048582 ]]; then
+        [[ "$status" == 1 && ! -s "$TASK_TMP/gg-stdin-limit.out" ]]
+    else
+        [[ "$status" == 0 ]]
+        printf '1048577:needle\n' | diff -u - "$TASK_TMP/gg-stdin-limit.out"
+    fi
+done
+
 utf16_bom="$TASK_TMP/chunk-utf16le-bom.txt"
 printf '\xff\xfen\0e\0e\0d\0l\0e\0\n\0' > "$utf16_bom"
 for max_bytes in 13 14; do

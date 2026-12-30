@@ -9084,3 +9084,125 @@ miss-fixed-pipe      #####                 356.5
   against independent counts or the GNU grep named-file context output.
   All 2268 timed launches matched stdout and status (1 on misses,
   0 otherwise) with empty stderr.
+
+## Direct reads for raw stdin (2026-12-30)
+
+After encoding detection, read raw stdin directly into the search
+buffer in the line-oriented loop. Previously the decoder copied the
+whole chunk. Encoded input, multiline search and the initial four-byte
+probe keep their previous paths. The steady fixed-count gap to named
+files narrowed but remains.
+
+On CPU 10 the trial won 138 of 144 redirected fixed-count pairs.
+Median paired elapsed time fell 11.77–15.69%. Pipe throughput also
+depends on the writer. Do not extrapolate to other input methods.
+
+Redirected fixed counts on CPU 10 in MiB/s, one # per 50 MiB/s.
+
+```text
+steady-fixed-stdin  #################   843.9 (was 715.4)
+dense-fixed-stdin   ##################  877.5 (was 749.4)
+miss-fixed-stdin    ##################  889.7 (was 786.0)
+```
+
+### Paired results
+
+Reuse the preceding three layouts and command lines. Check the bytes
+of both builds and their helpers after copying to equal-length paths.
+Warm all four tools, timing only baseline and trial. Shuffle equal
+numbers of both build orders with Python Random(50388) per run.
+Shuffle routes within each round and run the builds back to back.
+Paired time is the median of 100 × (trial seconds / baseline seconds − 1).
+Positive values mean slower. Rates use median launch-to-exit times.
+All 3528 timed launches matched exact stdout, empty stderr and expected
+exit status, including unsorted traversal output.
+
+CPU 9, 18 pairs per workload.
+
+| Workload | 2c29c96 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| steady-fixed-file | 1475.1 | 1450.4 | +0.35% | 9/18 |
+| steady-fixed-stdin | 774.6 | 867.4 | -9.35% | 18/18 |
+| steady-fixed-pipe | 360.4 | 367.3 | -3.66% | 17/18 |
+| steady-regex-file | 1058.1 | 1057.6 | +0.40% | 8/18 |
+| steady-regex-stdin | 923.2 | 1085.2 | -10.98% | 16/18 |
+| steady-regex-pipe | 393.1 | 412.6 | -5.41% | 13/18 |
+| steady-context-file | 816.1 | 776.6 | +3.07% | 4/18 |
+| steady-context-stdin | 735.4 | 815.0 | -10.59% | 15/18 |
+| steady-context-pipe | 389.1 | 396.5 | -2.33% | 11/18 |
+| steady-pcre-file | 793.5 | 736.8 | +2.07% | 8/18 |
+| steady-pcre-stdin | 673.5 | 732.2 | -9.41% | 16/18 |
+| steady-pcre-pipe | 340.4 | 360.6 | -4.57% | 15/18 |
+| steady-tree-explicit | 1287.4 | 1277.6 | -0.35% | 9/18 |
+| steady-tree-recursive | 1360.0 | 1406.4 | -0.89% | 11/18 |
+| dense-fixed-file | 1383.8 | 1449.2 | -2.57% | 13/18 |
+| dense-fixed-stdin | 901.5 | 1031.4 | -10.93% | 16/18 |
+| dense-fixed-pipe | 386.9 | 399.1 | -5.55% | 13/18 |
+| dense-regex-file | 838.6 | 857.8 | +0.72% | 8/18 |
+| dense-regex-stdin | 762.1 | 844.8 | -11.14% | 17/18 |
+| dense-regex-pipe | 369.4 | 388.8 | -6.91% | 14/18 |
+| dense-context-file | 378.5 | 391.7 | -1.81% | 10/18 |
+| dense-context-stdin | 374.5 | 371.5 | +0.64% | 9/18 |
+| dense-context-pipe | 246.5 | 256.2 | -4.15% | 15/18 |
+| dense-pcre-file | 664.8 | 677.3 | -2.36% | 12/18 |
+| dense-pcre-stdin | 564.3 | 647.7 | -8.74% | 16/18 |
+| dense-pcre-pipe | 326.8 | 345.0 | -4.94% | 16/18 |
+| dense-tree-explicit | 1205.5 | 1170.2 | +1.31% | 9/18 |
+| dense-tree-recursive | 1204.6 | 1299.0 | -5.76% | 13/18 |
+| miss-fixed-file | 1228.4 | 1291.7 | -3.36% | 17/18 |
+| miss-fixed-stdin | 701.5 | 786.7 | -10.11% | 17/18 |
+| miss-fixed-pipe | 278.8 | 290.0 | -2.13% | 15/18 |
+| miss-regex-file | 1072.9 | 1090.8 | -1.04% | 11/18 |
+| miss-regex-stdin | 926.6 | 1089.0 | -13.21% | 16/18 |
+| miss-regex-pipe | 384.0 | 399.7 | -3.41% | 15/18 |
+| miss-context-file | 1078.1 | 1052.7 | +0.95% | 9/18 |
+| miss-context-stdin | 970.0 | 1123.5 | -12.70% | 18/18 |
+| miss-context-pipe | 392.0 | 403.0 | -2.05% | 15/18 |
+| miss-pcre-file | 797.8 | 830.8 | -3.07% | 12/18 |
+| miss-pcre-stdin | 718.9 | 830.7 | -13.64% | 15/18 |
+| miss-pcre-pipe | 343.1 | 361.9 | -4.33% | 16/18 |
+| miss-tree-explicit | 1343.0 | 1329.2 | -5.17% | 11/18 |
+| miss-tree-recursive | 1441.4 | 1503.8 | -1.61% | 11/18 |
+
+CPU 10, 48 pairs. Include redirected fixed counts, all dense context
+routes and any initial loss in either timing statistic.
+
+| Workload | 2c29c96 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| steady-fixed-file | 1403.9 | 1361.0 | +0.79% | 22/48 |
+| steady-fixed-stdin | 715.4 | 843.9 | -15.69% | 47/48 |
+| steady-regex-file | 1017.9 | 999.4 | +2.47% | 20/48 |
+| steady-context-file | 694.1 | 721.0 | -0.20% | 25/48 |
+| steady-pcre-file | 730.1 | 741.2 | -1.12% | 28/48 |
+| steady-tree-explicit | 1431.6 | 1421.6 | -0.74% | 25/48 |
+| dense-fixed-stdin | 749.4 | 877.5 | -14.20% | 44/48 |
+| dense-regex-file | 785.0 | 816.7 | -3.28% | 30/48 |
+| dense-context-file | 455.6 | 454.1 | +0.38% | 21/48 |
+| dense-context-stdin | 438.9 | 446.9 | -3.62% | 30/48 |
+| dense-context-pipe | 291.7 | 303.1 | -3.00% | 34/48 |
+| dense-tree-explicit | 1241.7 | 1251.9 | -0.40% | 26/48 |
+| miss-fixed-stdin | 786.0 | 889.7 | -11.77% | 47/48 |
+| miss-context-file | 1074.7 | 1068.3 | -0.01% | 24/48 |
+| miss-tree-explicit | 1403.6 | 1398.2 | -1.43% | 27/48 |
+
+CPU 9, seed 50389, 144 more pairs for the two steady named-file
+controls with positive paired changes in both runs.
+
+| Workload | 2c29c96 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| steady-fixed-file | 1310.4 | 1302.6 | +0.29% | 70/144 |
+| steady-regex-file | 901.0 | 907.7 | -2.47% | 86/144 |
+
+The regex change reversed. Fixed time remained slightly higher in
+all three runs (+0.35%, +0.79%, +0.29%). In the last run the trial
+won 70/144 pairs and the 60th and 85th ordered changes were −2.22%
+and +2.54%. This leaves a small fixed-file slowdown uncertain. Dense
+context on redirected input changed from +0.64% to −3.62%.
+
+### Additional checks
+
+Compare both builds to rg on redirected input and pipes for empty
+and short records, unterminated lines, UTF-8 and UTF-16 BOMs, a
+1 MiB boundary and 32 byte limits. All 42 input cases and 32 limit
+cases passed. The project chunk suite retains eight known whole-word
+differences unrelated to this change.

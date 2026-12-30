@@ -15332,16 +15332,24 @@ fn search_stdin(
             if stdin_ended { reached_end = true; break; }
             let request_size = search_read_size(raw_offset, options.MaxBytes, CHUNK_BYTES);
             if request_size == 0 { reached_end = true; break; }
-            var raw_chunk: u8[>..] = [];
-            if !read_stdin(raw_chunk, request_size) || raw_chunk.len == 0 {
-                reached_end = true;
-                break;
-            }
-            raw_offset += raw_chunk.len;
-            if !decode_text_chunk(encoding_kind, decoder, raw_chunk, chunk) {
-                report_error(str("cannot decode ", path));
-                state.HadError = true;
-                return;
+            if encoding_kind == ENCODING_RAW {
+                if !read_stdin(chunk, request_size) || chunk.len == 0 {
+                    reached_end = true;
+                    break;
+                }
+                raw_offset += chunk.len;
+            } else {
+                var raw_chunk: u8[>..] = [];
+                if !read_stdin(raw_chunk, request_size) || raw_chunk.len == 0 {
+                    reached_end = true;
+                    break;
+                }
+                raw_offset += raw_chunk.len;
+                if !decode_text_chunk(encoding_kind, decoder, raw_chunk, chunk) {
+                    report_error(str("cannot decode ", path));
+                    state.HadError = true;
+                    return;
+                }
             }
         }
         if options.Json { state.JsonFileBytesSearched += chunk.len; }
