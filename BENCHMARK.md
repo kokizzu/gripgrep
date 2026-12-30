@@ -8172,3 +8172,68 @@ dense-recursive    +#
 miss-fixed         -#########
 miss-pcre          -###
 ```
+
+## Short-record count profiles and reader flags (2026-12-30)
+
+Keep the existing defaults. On 8474250, switching gg from `--no-mmap`
+to `--mmap` reduced median paired time for dense regex counts by 6.85%
+but increased it for dense and no-match recursive counts by 6.03% and
+2.82%. For -P counts the paired change was +1.65% dense and -0.29%
+without hits. This tests the two CLI settings on text data. It does
+not establish which operating-system read mechanism handled each file.
+
+### End-to-end MiB/s
+
+B means `--no-mmap`, M means `--mmap`. Wins count faster M launches
+for gg. The last column gives median paired elapsed change for gg,
+positive for slower M runs. The rates use separate medians and can
+differ in direction from the paired statistic.
+
+| Corpus | Mode | gg B | gg M | rg B | rg M | grep | M wins | Time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dense | fixed | 1232.1 | 1263.7 | 1933.9 | 2145.8 | 3133.3 | 18/30 | -3.43% |
+| dense | regex | 835.2 | 886.9 | 1160.0 | 1353.5 | 708.2 | 24/30 | -6.85% |
+| dense | context | 911.5 | 949.8 | 1219.2 | 1406.2 | 801.5 | 14/30 | 0.89% |
+| dense | pcre | 212.7 | 211.9 | 894.4 | 987.2 | 1108.7 | 13/30 | 1.65% |
+| dense | tree | 1443.5 | 1320.1 | 1928.0 | 1857.8 | 3010.6 | 8/30 | 6.03% |
+| miss | fixed | 1482.4 | 1404.0 | 2247.0 | 2498.8 | 3708.7 | 12/30 | 4.53% |
+| miss | regex | 962.5 | 986.6 | 1336.0 | 1570.8 | 831.9 | 18/30 | -2.59% |
+| miss | context | 1008.3 | 1021.1 | 1368.1 | 1619.5 | 824.0 | 17/30 | -2.46% |
+| miss | pcre | 215.0 | 219.8 | 944.5 | 1048.8 | 1188.5 | 16/30 | -0.29% |
+| miss | tree | 1543.4 | 1447.1 | 2002.3 | 1994.8 | 3481.3 | 11/30 | 2.82% |
+
+### Native -P count samples
+
+The following bars show the inclusive share of samples in
+`pcre2_match_8` (one block per two percentage points).
+
+```text
+   64 B  #######################################       156/201  77.61%
+ 4096 B  ############################################  149/168  88.69%
+```
+
+The inclusive share for `gs_os_read_file_range` was 2.49% and 7.14%
+respectively. The match call dominates both profiles. These samples
+cannot separate invocation overhead from work inside the PCRE2 engine.
+The earlier rejected JIT and native matching changes remain excluded.
+
+### Method
+
+- Reuse the record-width recipe above with 64-byte dense and no-match
+  rows, 8 MiB each. Use the same five commands, including context
+  output and recursive fixed counts over 32 slices. CPU 9, LC_ALL=C,
+  one worker. Compare gg and rg with each flag and GNU grep as a
+  common reference. Warm each command once, then shuffle five commands
+  and rotate through all five starting positions in each of six blocks
+  (Python Random seed 748815). Time launch to exit with regular-file
+  output, checking bytes after each run. Sort only recursive count
+  records. All 1500 timed launches matched bytes and status. Counts
+  totaled 1024 or zero as expected.
+- For sampling use the dense 64- and 4096-byte inputs with the same
+  match offsets. Verify gg, its native helper, rg and GNU grep with 64
+  repeated paths, filename prefixes and `-P -c 'target-[0-9]{2}'`.
+  Profile the helper directly with `-j1 --no-mmap` and gprofng
+  `collect app -p 1`. Initial profiles yielded only 20 and 8 samples.
+  Reuse the verified files for 640 and 1280 path arguments respectively,
+  verifying all output counts. Different repeat counts serve sampling
+  only. No throughput comparison uses those collection times.
