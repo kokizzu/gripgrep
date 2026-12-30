@@ -12068,14 +12068,10 @@ fn print_line_marked(
     if color_printer_uses_crlf(options) && text.len > 0 && text[text.len - 1] == '\r' {
         text = text[..text.len - 1];
     }
-    var display_column = column_number;
     let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
-    if options.Trim {
-        if options.Column && !context_line && display_column > 0 { display_column = max(1, display_column - leading); }
-    }
     var row: u8[>..] = [];
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-        append_display_path_at(row, path, options, line_number, display_column);
+        append_display_path_at(row, path, options, line_number, column_number);
         append_path_field_separator(row, options, context_line);
     }
     if options.LineNumber {
@@ -12083,7 +12079,7 @@ fn print_line_marked(
         append_line_field_separator(row, options, context_line);
     }
     if options.Column && !context_line {
-        append_column_number(row, display_column, options);
+        append_column_number(row, column_number, options);
         append_line_field_separator(row, options, context_line);
     }
     if options.ByteOffset {
@@ -12596,12 +12592,8 @@ fn print_plain_search_line(
     let has_terminator = text.len > 0 && text[text.len - 1] == terminator;
     if has_terminator { text = text[..text.len - 1]; }
     let leading = if options.Trim { leading_ascii_whitespace_len(text) } else { 0 };
-    var display_column = column_number;
-    if options.Trim && options.Column && !context_line && display_column > 0 {
-        display_column = max(1, display_column - leading);
-    }
     if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-        append_display_path_at(output, path, options, line_number, display_column);
+        append_display_path_at(output, path, options, line_number, column_number);
         append_path_field_separator(output, options, context_line);
     }
     if options.LineNumber {
@@ -12609,7 +12601,7 @@ fn print_plain_search_line(
         append_line_field_separator(output, options, context_line);
     }
     if options.Column && !context_line {
-        append_column_number(output, display_column, options);
+        append_column_number(output, column_number, options);
         append_line_field_separator(output, options, context_line);
     }
     if options.ByteOffset {

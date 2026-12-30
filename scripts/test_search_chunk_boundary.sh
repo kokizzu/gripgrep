@@ -10,6 +10,18 @@ binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+# Trimming the displayed text must preserve source columns in both printers.
+columns="$TASK_TMP/trim-columns.txt"
+printf '  needle\r\nx\r\n\tneedle\r\n  prefix needle' > "$columns"
+for mode in -F --no-fixed-strings; do
+    for sep in --no-heading --field-match-separator=::; do
+        args=("$mode" "$sep" --trim --column -H needle "$columns")
+        rg "${args[@]}" > "$TASK_TMP/rg-columns.out"
+        "$binary" "${args[@]}" > "$TASK_TMP/gg-columns.out"
+        diff -u "$TASK_TMP/rg-columns.out" "$TASK_TMP/gg-columns.out"
+    done
+done
+
 # Group zero must use the original match, even when input contains the
 # same byte sequence as the internal padding used for line anchors.
 anchors="$TASK_TMP/anchors.txt"
