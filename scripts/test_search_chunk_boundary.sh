@@ -47,6 +47,43 @@ for source in args file; do
     cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"
 done
 
+# A rejected branch must not hide a valid word at the same offset.
+check_word_alternatives() {
+    local name=$1 line=$2
+    shift 2
+    local pattern source mode status
+    local -a args=()
+    printf '%s\n' "$line" > "$TASK_TMP/word-input"
+    printf '%s\n' "$@" > "$TASK_TMP/word-patterns"
+    for pattern in "$@"; do args+=(-e "$pattern"); done
+    for source in args file; do
+        if [[ $source == file ]]; then args=(-f "$TASK_TMP/word-patterns"); fi
+        for mode in -w -wo -o; do
+            rg -F "$mode" "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/rg-word"
+            if [[ $mode != -o ]]; then cmp "$TASK_TMP/word-input" "$TASK_TMP/rg-word"; fi
+            status=0
+            "$binary" -F "$mode" "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/gg-word" 2> "$TASK_TMP/gg-error" || status=$?
+            if [[ -s $TASK_TMP/gg-error ]]; then cat "$TASK_TMP/gg-error" >&2; exit 1; fi
+            if (( status == 0 )); then
+                cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"
+            elif [[ $mode != -o && ( $name == short-first || $name == punctuation-first ) &&
+                    $status == 1 && ! -s $TASK_TMP/gg-word ]]; then
+                printf 'Known difference: %s via %s %s missed %s\n' "$name" "$source" "$mode" "$line"
+                differences=$((differences + 1))
+            else
+                printf 'Unexpected status %d for %s via %s %s\n' "$status" "$name" "$source" "$mode" >&2
+                exit 1
+            fi
+        done
+    done
+}
+differences=0
+check_word_alternatives short-first xy '' x xy
+check_word_alternatives long-first xy '' xy x
+check_word_alternatives punctuation-first x '!' '' x
+check_word_alternatives empty-first x '' '!' x
+if (( differences )) && [[ ${GG_STRICT_WORD_ALTERNATIVES:-0} == 1 ]]; then exit 1; fi
+
 # Trimming the displayed text must preserve source columns in both printers.
 columns="$TASK_TMP/trim-columns.txt"
 printf '  needle\r\nx\r\n\tneedle\r\n  prefix needle' > "$columns"
@@ -1255,4 +1292,4 @@ for encoding_fixture in "$utf8_bom" "$utf16le_bom"; do
     done
 done
 
-printf '%s\n' 'Search chunk-boundary parity passed (fixed and regex, including context and plain output).'
+printf 'Search chunk-boundary checks passed. Whole-word alternatives: %d known differences.\n' "$differences"

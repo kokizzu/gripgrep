@@ -281,10 +281,25 @@ orders against ripgrep.
 
 This is an early port with known compatibility gaps:
 
-- A failed word boundary can still hide a later alternative at the same
-  position when a shorter literal precedes a longer one (for example,
-  `-F -w -e '' -e x -e xy` on `xy`) or when the empty pattern follows
-  punctuation (`-F -w -e '!' -e '' -e x` on `x`).
+- A failed word boundary can hide another alternative at the same
+  position. On `73193c7`, both `-F -w` and `-F -w -o` gave the results
+  below for repeated `-e` and for `-f` with one pattern per line.
+  A blank line in the pattern file supplies the empty literal.
+
+  | Patterns in order | Input | gg stdout, status | ripgrep 16.0.0 stdout, status |
+  | --- | --- | --- | --- |
+  | `''`, `x`, `xy` | `xy\n` | `""`, 1 | `xy\n`, 0 |
+  | `''`, `xy`, `x` | `xy\n` | `xy\n`, 0 | `xy\n`, 0 |
+  | `!`, `''`, `x` | `x\n` | `""`, 1 | `x\n`, 0 |
+  | `''`, `!`, `x` | `x\n` | `x\n`, 0 | `x\n`, 0 |
+
+  In the first case, `x` ends inside `xy`. In the third, the empty
+  match before `x` fails its right boundary. In both cases the word
+  filter advances past the starting position before trying the next
+  alternative. All eight `-F -o` controls without `-w` matched ripgrep.
+  Run `make test-search-chunk-boundary GG_STRICT_WORD_ALTERNATIVES=1`
+  to fail on the eight known misses. The default check reports them
+  and fails on any unexpected output or status.
 - The default regex engine is byte-oriented; use PCRE2 for look-around and
   backreferences when its runtime library is available. Regex literal
   case-insensitive matching uses Unicode simple folding from the pinned
