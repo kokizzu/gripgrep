@@ -10571,3 +10571,71 @@ and clear `FixedStrings`. The PCRE pattern goes through
 `dispatch_pcre2_helper`. Profile candidate checks in these separate
 paths before changing either. These measurements do not identify
 a specific hot function or establish a change between revisions.
+
+## Default regex and context prefix sensitivity on 2b8d947
+
+Extend the previous 24-round protocol with two new commands.
+Use `needle|target-[0-9][0-9]` with and without `-C1`, retaining
+`-j1 --no-mmap -I` for gg and rg and using `-E` for GNU grep.
+Keep the same payloads, sizes, tool and input ordering, CPU pins,
+locale and output checks. In addition to the all-matching fixture,
+check 11 near-miss rows with matches at zero-based rows 2 and 8.
+Require those two rows alone for regex and rows 1–3 and 7–9 with
+a `--` separator line for context, exit 0 and empty stderr.
+
+Median elapsed ms and 12 MiB near throughput from the same runs.
+
+| CPU-mode | Tool | Empty | 2 far | 2 near | 12 far | 12 near | Near MiB/s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 9-regex | gg | 2.889 | 3.314 | 3.405 | 5.274 | 5.681 | 2112.3 |
+| 9-regex | rg | 2.146 | 2.156 | 3.065 | 3.627 | 8.962 | 1339.0 |
+| 9-regex | grep | 0.955 | 2.083 | 2.539 | 7.677 | 10.560 | 1136.3 |
+| 9-C1 | gg | 3.018 | 3.694 | 4.037 | 5.432 | 8.765 | 1369.1 |
+| 9-C1 | rg | 2.395 | 2.246 | 3.161 | 3.815 | 9.101 | 1318.5 |
+| 9-C1 | grep | 1.149 | 2.140 | 2.603 | 7.929 | 10.856 | 1105.4 |
+| 10-regex | gg | 3.870 | 4.678 | 4.276 | 7.099 | 7.991 | 1501.7 |
+| 10-regex | rg | 2.713 | 2.720 | 3.467 | 4.569 | 10.138 | 1183.6 |
+| 10-regex | grep | 1.374 | 2.646 | 3.232 | 8.784 | 12.669 | 947.2 |
+| 10-C1 | gg | 3.184 | 3.871 | 4.184 | 5.856 | 8.927 | 1344.3 |
+| 10-C1 | rg | 2.606 | 2.305 | 3.270 | 4.053 | 9.541 | 1257.7 |
+| 10-C1 | grep | 1.143 | 2.203 | 2.765 | 8.591 | 11.148 | 1076.4 |
+
+Incremental ms/MiB and paired changes as defined above.
+
+| CPU-mode | Tool | Far | Near | ta − za | tx − zx |
+|---|---|---:|---:|---:|---:|
+| 9-regex | gg | 0.188 | 0.209 | 0.034 | 0.103 |
+| 9-regex | rg | 0.145 | 0.589 | 0.444 | 0.003 |
+| 9-regex | grep | 0.565 | 0.799 | 0.235 | 0.032 |
+| 9-C1 | gg | 0.170 | 0.447 | 0.279 | 0.125 |
+| 9-C1 | rg | 0.150 | 0.588 | 0.432 | 0.003 |
+| 9-C1 | grep | 0.577 | 0.811 | 0.219 | 0.023 |
+| 10-regex | gg | 0.242 | 0.285 | 0.053 | 0.162 |
+| 10-regex | rg | 0.188 | 0.676 | 0.472 | 0.002 |
+| 10-regex | grep | 0.649 | 0.951 | 0.284 | 0.040 |
+| 10-C1 | gg | 0.203 | 0.495 | 0.307 | 0.092 |
+| 10-C1 | rg | 0.178 | 0.617 | 0.447 | -0.005 |
+| 10-C1 | grep | 0.617 | 0.843 | 0.210 | 0.016 |
+
+Extra gg time per MiB, one # per 0.01 ms.
+
+```text
+9-regex   ta  ###                              0.034
+9-regex   tx  ##########                       0.103
+9-C1      ta  ############################     0.279
+9-C1      tx  #############                    0.125
+10-regex  ta  #####                            0.053
+10-regex  tx  ################                 0.162
+10-C1     ta  ###############################  0.307
+10-C1     tx  #########                        0.092
+```
+
+All 2592 timed searches returned empty stdout and stderr and exit 1.
+The paired near penalty was positive in 37/48 gg regex rounds and
+47/48 context rounds. With no selected lines to print, context
+still added sensitivity to the repeated prefix on both CPUs.
+On gg the second-byte mismatch cost more than the longer near
+match in plain regex. The repeated `target-` prefix can activate
+`use_tail_filter`, while `txrget-` cannot. Context bypasses this
+guard. This is a reason to profile the context candidate scan.
+These timings do not establish guard activation or a revision regression.
