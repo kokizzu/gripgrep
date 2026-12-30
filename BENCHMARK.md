@@ -8920,3 +8920,99 @@ dense-tree-pcre literal       ####################     991.1
   otherwise with empty stderr. Check exact output against independent
   literal line counts or GNU grep context bytes, sorting only complete
   recursive count records.
+
+## Single-character exact repetition counts (rejected, 2026-12-30)
+
+A trial routed eligible single-worker -P line counts for one printable
+ASCII literal with an exact repetition of 1–9 through the ordinary
+Goose regex scanner. The four-space pattern won all 132 pairs.
+Reject this change because dense recursive regex counts slowed on
+both CPUs (+2.03%, +1.64%). Flat PCRE2 misses also took longer
+(+2.40%, +1.15%). These timings are a conservative rejection gate.
+They do not establish a cause for changes outside the selected route.
+
+### Parity
+
+The trial passed all 511 targeted comparisons with rg and GNU grep in
+C locale. Test each of 81 printable non-metacharacters at 1, 4 and 9
+repetitions on normal and malformed input, plus nine misses, nine
+1 MiB boundary cases and seven fallback expressions. The baseline
+missed 243 malformed cases. This issue remains open. To reproduce,
+use four LF records with the following bytes, where FF is a raw byte:
+
+```text
+FF 20 20 20 20 78
+78 20 20 20 20 FF
+20 20 20
+20 20 20 20 20 20 20 20 20
+```
+
+For `-P -c ' {4}'`, gg reports 1 and both references report 3.
+With just the first record gg exits 1 and the references exit 0.
+
+### Equivalent workloads
+
+Reuse the preceding 54-file, eight-copy corpus from 36c3388 with
+exactly the same patterns, flags and validation. Compare 6eb2372
+with the trial at equal-length paths. Check binary copies before
+timing, warm both builds and both references, then shuffle equal
+copies of both launch orders with Random(363388) per run. Check
+stdout, stderr and status after every launch. All 2100 timed launches
+passed, sorting only whole recursive count records. Compute paired time
+as the median of 100 × (trial seconds / baseline seconds − 1).
+Positive values mean slower.
+
+Quantified four-space throughput relative to baseline, one # per 0.2×.
+
+```text
+CPU 9  dense-pcre       ###################### 4.31x
+CPU 9  dense-tree-pcre  #####################  4.20x
+CPU 10 dense-pcre       ####################   4.10x
+CPU 10 dense-tree-pcre  ####################   3.97x
+```
+
+CPU 9, 18 pairs per workload.
+
+| Workload | 6eb2372 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| field-fixed | 2475.4 | 2484.6 | -1.41% | 10/18 |
+| field-regex | 2580.5 | 2659.6 | -1.82% | 11/18 |
+| field-context | 2032.6 | 2058.8 | -0.23% | 10/18 |
+| field-pcre | 608.1 | 606.2 | +1.71% | 8/18 |
+| field-tree | 2175.0 | 2192.2 | -1.06% | 11/18 |
+| field-tree-regex | 2328.2 | 2338.1 | -0.35% | 10/18 |
+| field-tree-pcre | 603.2 | 605.8 | -0.21% | 10/18 |
+| dense-fixed | 1459.0 | 1463.7 | +0.78% | 8/18 |
+| dense-regex | 1423.9 | 1494.4 | +1.27% | 8/18 |
+| dense-context | 578.3 | 588.4 | -0.23% | 9/18 |
+| dense-pcre | 321.3 | 1386.1 | -76.73% | 18/18 |
+| dense-tree | 1284.1 | 1306.8 | -2.23% | 12/18 |
+| dense-tree-regex | 1283.3 | 1219.1 | +2.03% | 7/18 |
+| dense-tree-pcre | 294.0 | 1234.7 | -76.06% | 18/18 |
+| miss-fixed | 3643.2 | 3612.5 | +0.04% | 9/18 |
+| miss-regex | 3030.9 | 3009.6 | -0.92% | 10/18 |
+| miss-context | 2641.3 | 2742.0 | +0.86% | 7/18 |
+| miss-pcre | 721.4 | 714.7 | +2.40% | 8/18 |
+| miss-tree | 2458.4 | 2479.1 | -0.87% | 10/18 |
+| miss-tree-regex | 2560.5 | 2533.4 | +0.16% | 8/18 |
+| miss-tree-pcre | 689.5 | 677.9 | -0.59% | 9/18 |
+
+CPU 10, 48 pairs per workload. Include all dense controls and any
+other workload where either initial timing statistic showed a loss.
+
+| Workload | 6eb2372 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| field-pcre | 560.9 | 558.4 | -0.25% | 26/48 |
+| dense-fixed | 1410.1 | 1416.9 | -0.04% | 25/48 |
+| dense-regex | 1430.3 | 1431.7 | +0.28% | 22/48 |
+| dense-context | 549.3 | 551.4 | +0.85% | 22/48 |
+| dense-pcre | 278.4 | 1141.1 | -75.77% | 48/48 |
+| dense-tree | 1305.5 | 1257.6 | +3.67% | 16/48 |
+| dense-tree-regex | 1293.1 | 1263.4 | +1.64% | 16/48 |
+| dense-tree-pcre | 278.5 | 1106.8 | -74.71% | 48/48 |
+| miss-fixed | 2767.3 | 2741.5 | +0.97% | 20/48 |
+| miss-regex | 2646.4 | 2578.8 | +0.20% | 23/48 |
+| miss-context | 2470.7 | 2463.8 | +0.51% | 21/48 |
+| miss-pcre | 731.5 | 717.4 | +1.15% | 22/48 |
+| miss-tree-regex | 2191.0 | 2184.9 | +0.91% | 22/48 |
+| miss-tree-pcre | 680.7 | 680.7 | -0.08% | 24/48 |
