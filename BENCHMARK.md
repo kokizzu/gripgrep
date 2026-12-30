@@ -8237,3 +8237,79 @@ The earlier rejected JIT and native matching changes remain excluded.
   Reuse the verified files for 640 and 1280 path arguments respectively,
   verifying all output counts. Different repeat counts serve sampling
   only. No throughput comparison uses those collection times.
+
+## Unicode mode and PCRE2 count cost (2026-12-30)
+
+Keep Unicode enabled by default. On 2c14c58, byte mode reduced median
+paired elapsed time for gg PCRE2 counts by 21.06% on dense ASCII records
+and 19.48% on misses, winning all 60 pairs. Even in byte mode, gg trailed
+rg on these counts. Changing the default would break compatibility.
+For a UTF-8 file containing `é` and LF, both gg and rg printed the line
+and exited 0 with `--unicode -P '^\w$'`. With `--no-unicode` both printed
+nothing and exited 1. Exclude that unequal workload from timing.
+
+### Five-mode ASCII controls
+
+U and B mean `--unicode` and `--no-unicode`. Rates in MiB/s use median
+elapsed times. Wins and time change compare B against U within each gg
+pair. Positive means slower. Separate medians and paired changes can
+differ in direction. No consistent benefit appeared outside -P.
+
+| Corpus | Mode | gg U | gg B | rg U | rg B | grep | B wins | Paired time |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dense | fixed | 1422.5 | 1413.4 | 2204.5 | 2046.5 | 3544.5 | 16/30 | -0.37% |
+| dense | regex | 1039.2 | 1037.9 | 1388.5 | 1374.4 | 856.4 | 11/30 | 0.98% |
+| dense | context | 1076.9 | 1110.5 | 1422.3 | 1417.8 | 878.3 | 18/30 | -3.77% |
+| dense | pcre | 204.3 | 266.7 | 913.8 | 908.7 | 1139.8 | 30/30 | -21.06% |
+| dense | tree | 1608.1 | 1596.5 | 2177.0 | 2195.2 | 3524.9 | 16/30 | -1.27% |
+| miss | fixed | 1415.2 | 1433.6 | 2137.5 | 2185.3 | 3714.2 | 20/30 | -3.87% |
+| miss | regex | 957.0 | 986.2 | 1429.0 | 1365.5 | 850.5 | 17/30 | -2.62% |
+| miss | context | 1056.4 | 1058.9 | 1480.7 | 1402.8 | 889.9 | 13/30 | 0.31% |
+| miss | pcre | 196.6 | 247.3 | 871.7 | 873.0 | 1088.6 | 30/30 | -19.48% |
+| miss | tree | 1530.4 | 1527.4 | 2066.6 | 2103.4 | 3411.8 | 15/30 | -0.74% |
+
+### Separating UTF decoding from Unicode character properties
+
+For gg `-P -c`, compare the default with four `--no-unicode` runs using
+the same expression and one of four prefixes (none, `(*UTF)`, `(*UCP)`,
+`(*UTF)(*UCP)`). Values are MiB/s. The last column compares plain byte
+mode to default, using median paired elapsed time.
+
+| Corpus | Row bytes | Default | Byte | UTF only | UCP only | Both | Paired time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| dense | 64 | 196.5 | 241.5 | 193.4 | 237.0 | 193.6 | -19.56% |
+| dense | 4096 | 377.5 | 491.4 | 379.0 | 499.7 | 373.9 | -24.42% |
+| miss | 64 | 216.4 | 268.9 | 213.7 | 265.4 | 216.6 | -20.12% |
+| miss | 4096 | 301.2 | 390.1 | 295.4 | 389.8 | 298.2 | -22.67% |
+
+Dense 64-byte PCRE2 count throughput, one block per 10 MiB/s.
+
+```text
+Default   ####################      196.5
+Byte      ########################  241.5
+UTF only  ###################       193.4
+UCP only  ########################  237.0
+Both      ###################       193.6
+```
+
+Across all four inputs, the throughput difference tracked the UTF flag.
+These runs do not distinguish validation from other UTF processing.
+The expression uses ASCII digits explicitly. This comparison cannot
+establish the cost of property lookups for Unicode character classes.
+
+### Reproduction
+
+Use the 8 MiB dense and no-match inputs from the record-width recipe
+above. Repeat the preceding five-mode reader experiment with 64-byte
+records, fixing `--no-mmap` and varying Unicode mode instead. Keep GNU
+grep 3.11 as a single common reference. Use CPU 9, LC_ALL=C, one
+worker, regular-file output and 30 runs per command after warmup.
+Shuffle and rotate the five launch positions as before, with seed 21458.
+Check exact bytes and exit status outside timing, sorting only whole
+recursive count records. All 1500 launches passed.
+
+For the flag comparison, repeat the launch protocol on 64- and 4096-byte
+records. Use `target-[0-9]{2}` with filename output disabled by the single
+input path. Include zero counts on gg and rg 16.0.0. Check rg and GNU
+grep before timing each input. All 600 timed gg launches printed 1024
+with status 0 for dense input or 0 with status 1 for misses.
