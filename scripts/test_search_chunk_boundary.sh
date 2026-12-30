@@ -400,6 +400,25 @@ for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}' \
     done
 done
 
+# A header hides the recurring prefix. Exercise both a productive
+# midpoint sample and one followed by many false endings.
+for body in target-4x eeeeeeeeee; do
+    awk -v body="$body" 'BEGIN {
+        for (i = 0; i < 4096; i++) {
+            text = (i < 64 ? "header" : body)
+            if (i == 2048 || i == 2049) text = "target-4x"
+            if (i == 128) text = "needle"
+            if (i == 4000) text = "target-42"
+            printf "%-63s\n", text
+        }
+    }' > "$TASK_TMP/header"
+    for mode in --count --no-heading --byte-offset; do
+        rg "$mode" 'needle|target-[0-9][0-9]' "$TASK_TMP/header" > "$TASK_TMP/rg-header"
+        "$binary" "$mode" 'needle|target-[0-9][0-9]' "$TASK_TMP/header" > "$TASK_TMP/gg-header"
+        cmp "$TASK_TMP/rg-header" "$TASK_TMP/gg-header"
+    done
+done
+
 # The eighth false ending lands inside the literal or on the first
 # digit of the longest branch. Keep the whole line and its byte offset.
 for suffix in 'e--needle' 'tareet-42'; do

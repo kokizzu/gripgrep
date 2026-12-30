@@ -9747,3 +9747,114 @@ hit              ##########################   1.276x
 | flat-context | 12.523 | 12.497 | +0.21% | 94/192 |
 | flat-pcre | 26.926 | 27.030 | -0.55% | 100/192 |
 | pcre | 24.251 | 24.107 | -0.23% | 100/192 |
+
+## Header placement and prefix sampling on 18d36fb
+
+On the published build, moving a 4 KiB block from the end to the
+start of each file hid the recurring numeric prefix from the first
+KiB. The same lines, match positions and count outputs produced the
+following times on CPU 9 (seed 181, 24 alternating-order pairs shuffled
+in equal proportions). Paired time compares header to footer.
+
+| Regex count | Footer ms | Header ms | Paired time | Header wins |
+|---|---:|---:|---:|---:|
+| regex | 7.106 | 8.377 | +16.25% | 0/24 |
+| dense | 7.652 | 8.861 | +13.80% | 2/24 |
+| absent | 7.327 | 8.336 | +15.66% | 1/24 |
+
+The trial checks a second 1 KiB sample starting halfway through a
+chunk of at least 64 KiB only when the first sample fails. It requires
+two occurrences within one sample. The eight-false-pair budget and
+overlap-safe restart stay unchanged.
+
+* Use the 4 MiB layout, C locale, flags and output checks from the
+  preceding fallback experiment. Each file contains 4096 space-padded
+  64-byte rows including LF. Fill with `target-4x` and replace the first
+  64 rows with `header` (last 64 for footer). Sparse adds `needle` at
+  zero-based row 128 and `target-42` at 2176. Dense alternates those
+  matches every fourth row from 128 through 3996. Absent has neither.
+* Plain replaces all sparse nonmatches with `nothing`. Trap starts
+  with 2048 such rows, two prefix misses and then 2046 rows of ten
+  lowercase e bytes. Fallback adds `e---0` to absent in place of every
+  512th row. Miss, absent, trap and fallback exit 1, others exit 0.
+* Compare builds on identical bytes, command flags and regular-file
+  output, with warm caches and balanced shuffled order. The tables give
+  median elapsed ms and median paired changes, negative favoring the
+  trial. Check stdout bytes and exit status against rg with empty
+  stderr, plus GNU grep for all searches except sorted file listing.
+
+**Rejected.** Header regex counts took 13.07% and 13.64% less
+time in the two runs. But a misleading midpoint (trap) cost 2.96%
+and 3.22%, losing 62 of 88 pairs. PCRE also took 2.24% and 2.35%
+longer, though these runs do not establish a cause. Keep the original
+first-KiB selector and the new regression fixtures.
+
+All 2784 timed launches passed output and status checks, including
+144 in the placement screen. Another 96 checks compared both builds,
+rg and GNU grep on four digit spellings with counts, byte offsets,
+lines and context at 64 KiB and 1 MiB and one byte on either side.
+The chunk-boundary suite passed on both builds with the same eight
+previously recorded whole-word differences.
+
+### CPU 9, seed 182
+
+| Workload | 18d36fb ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 5.141 | 5.330 | +2.40% | 10/24 |
+| regex | 7.132 | 6.113 | -13.07% | 24/24 |
+| context | 5.705 | 5.492 | -0.48% | 13/24 |
+| pcre | 23.593 | 23.906 | +2.24% | 9/24 |
+| walk | 5.127 | 4.584 | -11.88% | 24/24 |
+| dense | 5.722 | 4.830 | -16.01% | 24/24 |
+| dense-context | 12.403 | 12.002 | -2.36% | 15/24 |
+| miss | 4.479 | 4.424 | -0.18% | 13/24 |
+| list | 2.694 | 2.672 | -1.93% | 15/24 |
+| absent | 5.618 | 4.986 | -14.02% | 22/24 |
+| footer | 4.415 | 4.481 | +1.38% | 8/24 |
+| dense-footer | 4.605 | 4.675 | -1.18% | 13/24 |
+| plain | 4.232 | 4.222 | +0.33% | 11/24 |
+| trap | 4.251 | 4.565 | +2.96% | 6/24 |
+| fallback | 5.819 | 4.952 | -14.60% | 24/24 |
+
+### CPU 10, seed 183
+
+| Workload | 18d36fb ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 6.395 | 6.403 | +0.96% | 28/64 |
+| regex | 8.629 | 7.496 | -13.64% | 59/64 |
+| context | 6.602 | 6.447 | -2.29% | 35/64 |
+| pcre | 25.064 | 26.251 | +2.35% | 28/64 |
+| walk | 5.983 | 5.079 | -13.99% | 59/64 |
+| dense | 6.635 | 5.612 | -15.23% | 63/64 |
+| dense-context | 12.078 | 11.586 | -0.25% | 32/64 |
+| miss | 5.527 | 5.553 | +1.59% | 29/64 |
+| list | 3.413 | 3.402 | -0.59% | 34/64 |
+| absent | 6.893 | 5.931 | -10.96% | 59/64 |
+| footer | 5.061 | 5.084 | +0.93% | 26/64 |
+| dense-footer | 5.436 | 5.370 | -0.68% | 35/64 |
+| plain | 5.453 | 5.403 | -2.31% | 36/64 |
+| trap | 5.778 | 6.102 | +3.22% | 20/64 |
+| fallback | 6.745 | 6.118 | -9.61% | 57/64 |
+
+### CPU 10 throughput relative to 18d36fb
+
+Ratio of median elapsed times for identical work, 0.05x per #.
+
+```text
+baseline         ####################       1.000x
+fixed            ####################       0.999x
+regex            #######################    1.151x
+context          ####################       1.024x
+pcre             ###################        0.955x
+walk             ########################   1.178x
+dense            ########################   1.182x
+dense-context    #####################      1.042x
+miss             ####################       0.995x
+list             ####################       1.003x
+absent           #######################    1.162x
+footer           ####################       0.995x
+dense-footer     ####################       1.012x
+plain            ####################       1.009x
+trap             ###################        0.947x
+fallback         ######################     1.102x
+```
