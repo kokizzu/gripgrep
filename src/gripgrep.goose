@@ -12829,7 +12829,12 @@ fn next_tail_line_hit(
             return end - literal.len, end;
         }
         budget -= 1;
-        if budget == 0 { break; }
+        if budget == 0 {
+            // Every ending through end - 1 has been checked. The next
+            // possible match can overlap by at most longest - 1 bytes.
+            let longest = max(literal.len, prefix.len + 2);
+            return -1, max(start, end + 1 - longest);
+        }
         scan += offset + 1;
     }
     return -1, -1;
@@ -13135,9 +13140,9 @@ fn process_sparse_candidate_chunk(
         } else {
             if tail_budget > 0 {
                 candidate, candidate_end = next_tail_line_hit(options, chunk, search_from, tail_budget);
+                // On exhaustion the second result is the safe restart offset.
+                if tail_budget == 0 { search_from = candidate_end; }
             }
-            // Retry from the original offset on exhaustion, including a
-            // possible match overlapping the last rejected pair.
             if tail_budget == 0 {
                 candidate, candidate_end = next_regex_chunk_candidate(expression, chunk, search_from);
             }

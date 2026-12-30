@@ -400,6 +400,18 @@ for pattern in 'needle|target-[0-9]{2}' 'pebble|planet-[0-9]{2}' \
     done
 done
 
+# The eighth false ending lands inside the literal or on the first
+# digit of the longest branch. Keep the whole line and its byte offset.
+for suffix in 'e--needle' 'tareet-42'; do
+    printf 'tareet-xx tareet-xx\nneedle\ne---0 e---0 e---0 e---0 e---0 e---0 e---0 %s\n' \
+        "$suffix" > "$TASK_TMP/overlap"
+    for mode in --count --no-heading --byte-offset; do
+        rg "$mode" 'needle|tareet-[0-9][0-9]' "$TASK_TMP/overlap" > "$TASK_TMP/rg-overlap"
+        "$binary" "$mode" 'needle|tareet-[0-9][0-9]' "$TASK_TMP/overlap" > "$TASK_TMP/gg-overlap"
+        cmp "$TASK_TMP/rg-overlap" "$TASK_TMP/gg-overlap"
+    done
+done
+
 # Straddle the false-pair limits before both literal and numeric matches.
 for pairs in 7 8 9 31 32 33; do
     awk -v pairs="$pairs" 'BEGIN {

@@ -9613,3 +9613,137 @@ late             ########################################     0.996x
 burst32          ########################################     0.991x
 spread           ######################################       0.959x
 ```
+
+## Overlapping fallback on 9eca184
+
+Keep the eight-pair budget. The trial records the exclusive end E of
+the eighth rejected pair. All matches through that ending have been
+ruled out, so the earliest remaining start is E + 1 minus the longer
+branch length, clamped to the original search offset. Line extraction
+still uses the full chunk. The numeric branch can start exactly at this
+limit when its first digit forms the rejected ending.
+
+Use the preceding 4 MiB matrix and flags on identical inputs for both
+builds. Spread repeats a false pair every 128 rows. Spread8 moves to
+one every 512 rows, putting the eighth near EOF. Hit replaces its last
+false row with `e--needle`, so an actual match overlaps the rejected
+pair. All three otherwise use `target-4x`. Check stdout byte for byte,
+empty stderr and exit status on every launch against rg and, except for
+listing, GNU grep. Fixed miss, bursts, spread and spread8 exit 1.
+All other cases exit 0. Time one process per sample to a regular file
+with warm caches and balanced shuffled build order. Report medians in
+ms and median within-pair time changes. Negative favors the trial.
+
+Keep the bounded restart. In the two full runs it reduced paired
+time by 19.66–20.81% for spread8, 19.01–21.38% for hit and
+4.75–5.78% for spread. These gains apply to late exhaustion.
+Early exhaustion gives little room to skip work. The first PCRE
+losses did not persist in the longer controls. Flat context paired
+time rose 0.23% and 0.21%, with 63/128 and 94/192 wins respectively
+and opposite median-time directions. No clear unrelated regression
+emerged. No general speedup is inferred.
+
+Flat controls use a single 4 MiB file containing 65536 rows of
+`event target-42 payload` padded to the same width. Flat fixed
+searches for `needle` and exits 1. All 7264 timed processes passed
+the output and status checks. Another 96 cases compared counts,
+lines, offsets and context across four digit spellings and six
+padding lengths (0, 1, 31, 63, 4095 and 1048573). Both builds agreed
+with rg and GNU grep. The boundary suite retained its eight known
+whole-word differences outside this scan.
+
+### CPU 9, seed 9409
+
+| Workload | 9eca184 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 6.102 | 5.986 | -1.55% | 13/24 |
+| regex | 7.678 | 7.333 | -3.74% | 15/24 |
+| context | 6.298 | 6.159 | +0.30% | 12/24 |
+| pcre | 24.249 | 24.156 | +0.31% | 9/24 |
+| walk | 7.251 | 6.823 | -1.79% | 13/24 |
+| dense | 7.371 | 7.391 | -0.91% | 14/24 |
+| dense-context | 11.778 | 11.749 | -1.23% | 14/24 |
+| miss | 4.048 | 4.012 | +0.69% | 10/24 |
+| late | 4.888 | 4.948 | +2.15% | 9/24 |
+| seven | 4.952 | 4.852 | +1.51% | 11/24 |
+| sixteen | 6.019 | 6.357 | +3.28% | 10/24 |
+| burst32 | 5.652 | 6.032 | +0.74% | 11/24 |
+| burst33 | 5.677 | 5.684 | +0.58% | 11/24 |
+| burst128 | 5.138 | 5.198 | +2.13% | 9/24 |
+| list | 2.587 | 2.599 | -2.00% | 15/24 |
+| spread | 5.579 | 5.079 | -5.78% | 20/24 |
+| spread8 | 5.591 | 4.502 | -20.81% | 24/24 |
+| hit | 6.266 | 5.001 | -19.01% | 24/24 |
+
+### CPU 10, seed 9410
+
+| Workload | 9eca184 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 4.095 | 4.074 | -1.48% | 36/64 |
+| regex | 5.315 | 5.220 | -1.18% | 40/64 |
+| context | 5.143 | 5.167 | +0.01% | 32/64 |
+| pcre | 21.855 | 22.151 | +1.09% | 24/64 |
+| walk | 5.260 | 5.214 | +0.52% | 28/64 |
+| dense | 6.041 | 5.950 | -0.88% | 37/64 |
+| dense-context | 10.331 | 10.558 | +0.22% | 30/64 |
+| miss | 4.425 | 4.458 | -0.15% | 32/64 |
+| late | 4.537 | 4.524 | +0.18% | 30/64 |
+| seven | 4.668 | 4.666 | +0.17% | 32/64 |
+| sixteen | 6.335 | 6.393 | +0.33% | 29/64 |
+| burst32 | 5.390 | 5.335 | -1.01% | 36/64 |
+| burst33 | 5.139 | 5.049 | -0.82% | 39/64 |
+| burst128 | 5.086 | 5.017 | -1.28% | 38/64 |
+| list | 2.574 | 2.566 | -1.30% | 35/64 |
+| spread | 5.868 | 5.499 | -4.75% | 53/64 |
+| spread8 | 5.383 | 4.299 | -19.66% | 62/64 |
+| hit | 5.070 | 3.973 | -21.38% | 63/64 |
+
+### CPU 10 throughput compared with 9eca184 (seed 9410)
+
+Median baseline time divided by median trial time, 0.05x per #.
+
+```text
+baseline         ####################         1.000x
+fixed            ####################         1.005x
+regex            ####################         1.018x
+context          ####################         0.995x
+pcre             ####################         0.987x
+walk             ####################         1.009x
+dense            ####################         1.015x
+dense-context    ####################         0.978x
+miss             ####################         0.993x
+late             ####################         1.003x
+seven            ####################         1.000x
+sixteen          ####################         0.991x
+burst32          ####################         1.010x
+burst33          ####################         1.018x
+burst128         ####################         1.014x
+list             ####################         1.003x
+spread           #####################        1.067x
+spread8          #########################    1.252x
+hit              ##########################   1.276x
+```
+
+### CPU 9 controls, seed 9411
+
+| Workload | 9eca184 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| pcre | 23.247 | 23.242 | -0.50% | 66/128 |
+| walk | 5.386 | 5.434 | -0.00% | 64/128 |
+| dense-context | 11.320 | 11.466 | -0.20% | 66/128 |
+| late | 6.616 | 6.557 | -0.98% | 69/128 |
+| seven | 5.492 | 5.382 | -0.21% | 66/128 |
+| sixteen | 6.338 | 6.274 | -0.56% | 73/128 |
+| flat-fixed | 4.029 | 4.054 | -0.83% | 70/128 |
+| flat-regex | 5.784 | 5.821 | +0.03% | 63/128 |
+| flat-context | 11.564 | 11.607 | +0.23% | 63/128 |
+| flat-pcre | 26.526 | 26.412 | +0.55% | 55/128 |
+
+### CPU 10 controls, seed 9412
+
+| Workload | 9eca184 ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| flat-regex | 7.578 | 7.584 | -1.49% | 109/192 |
+| flat-context | 12.523 | 12.497 | +0.21% | 94/192 |
+| flat-pcre | 26.926 | 27.030 | -0.55% | 100/192 |
+| pcre | 24.251 | 24.107 | -0.23% | 100/192 |
