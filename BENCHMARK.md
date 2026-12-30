@@ -10182,3 +10182,73 @@ CPU 9 and 47 of 48 on CPU 10. Median paired elapsed time fell
 16.90% and 16.39% respectively against the ordinary scan. Retain
 the existing guard. These figures cover the complete recursive
 count command and do not isolate directory traversal cost.
+
+## Mixed-chunk regex byte offsets and context on 24125d2
+
+Reuse the 16 MiB mixed-chunk count input from 3ae4ecf, verified by
+SHA-256, and the same ordinary (guard disabled) and published builds.
+Run `-b` and `-C1` separately with `needle|target-[0-9][0-9]` in the
+C locale. Both gg builds and rg use `-j1 --no-mmap -I`. GNU grep
+uses `-E`. Byte offsets exercise the guard on repeated prefixes.
+Context follows a separate path and serves as a regression control.
+
+For each selected row i, expect the decimal value of 64 × i, a colon
+and the original row for `-b` (1188992 bytes). For `-C1`, take the
+union of selected rows and their immediate neighbors in file order,
+inserting `--` and LF between disjoint groups (3197997 bytes).
+Require exact output, exit 0 and empty stderr. Also check empty output,
+exit 1 and empty stderr on the third MiB alone before timing.
+
+Warm each tool once per mode and CPU. Shuffle two copies of all 24
+tool orders with Python Random(5200 + CPU) for each mode. Time each
+process through output capture and validate every result afterward.
+Rates use 16 MiB divided by unrounded median seconds.
+
+| CPU-mode | Tool | Median ms | MiB/s |
+|---|---|---:|---:|
+| 9-offset | gg ordinary | 12.402 | 1290.1 |
+| 9-offset | gg guarded | 9.593 | 1667.9 |
+| 9-offset | rg | 15.905 | 1006.0 |
+| 9-offset | GNU grep | 16.301 | 981.5 |
+| 9-context | gg ordinary | 15.761 | 1015.2 |
+| 9-context | gg guarded | 15.767 | 1014.8 |
+| 9-context | rg | 18.430 | 868.2 |
+| 9-context | GNU grep | 19.970 | 801.2 |
+| 10-offset | gg ordinary | 13.233 | 1209.1 |
+| 10-offset | gg guarded | 10.563 | 1514.7 |
+| 10-offset | rg | 16.733 | 956.2 |
+| 10-offset | GNU grep | 17.126 | 934.3 |
+| 10-context | gg ordinary | 16.350 | 978.6 |
+| 10-context | gg guarded | 16.317 | 980.6 |
+| 10-context | rg | 18.907 | 846.2 |
+| 10-context | GNU grep | 20.519 | 779.8 |
+
+Throughput in MiB/s, rounded to one # per 50 MiB/s.
+
+```text
+9-offset   gg ordinary  ##########################          1290.1
+9-offset   gg guarded   #################################   1667.9
+9-offset   rg           ####################                1006.0
+9-offset   GNU grep     ####################                 981.5
+9-context  gg ordinary  ####################                1015.2
+9-context  gg guarded   ####################                1014.8
+9-context  rg           #################                    868.2
+9-context  GNU grep     ################                     801.2
+10-offset  gg ordinary  ########################            1209.1
+10-offset  gg guarded   ##############################      1514.7
+10-offset  rg           ###################                  956.2
+10-offset  GNU grep     ###################                  934.3
+10-context gg ordinary  ####################                 978.6
+10-context gg guarded   ####################                 980.6
+10-context rg           #################                    846.2
+10-context GNU grep     ################                     779.8
+```
+
+All 768 timed launches passed. For offsets the guarded build won
+47/48 and 41/48 rounds on CPUs 9 and 10. Median paired elapsed time
+fell 22.02% and 20.13%. Context wins were 25/48 and 30/48 with
+paired changes of −0.14% and −1.09%. CPU 9's separate context
+medians show a 0.006 ms slowdown, reversed on CPU 10. No consistent
+context regression or guard benefit is evident there. Keep the
+existing implementation and limit the speedup claim to offsets
+on this input.
