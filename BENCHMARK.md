@@ -10807,3 +10807,94 @@ and 4.48–4.50× in PCRE. The paired gg time increases for match-only
 output were at most 1.61%. Profile match extraction and the engine
 paths before attributing these gaps to file count. The changed
 block contents preclude a direct timing comparison with full lines.
+
+## Recursive line-boundary sensitivity on 1fc52d1
+
+Use the preceding 8 MiB match-only and context workload with two
+1 MiB files in each of four directories. Keep the same patterns,
+candidate positions, output, flags and 24-round paired schedule
+(Random seed 8400 + CPU), varying line boundaries instead of file
+count. The short input has the previous SHA-256 and 131072 lines.
+Within each 2048-row block preserve rows 1016 through 1031 and
+replace LF with space on all other rows except every eighth row
+(zero-based index 7 modulo 8). This yields 17280 lines, mostly
+512 bytes, with SHA-256
+`28e51cefdcc210a7b7c16cbe59a3230bbce014152149873ffdba1d456f1fa34d`.
+
+Require 816 exact bytes for match-only modes and 12429 for context,
+exit 0 and empty stderr after each timed capture. Check d0 alone
+for empty output and exit 1 before timing. Rates use 8 MiB divided
+by median seconds. Time change is the median paired change from
+short to long, with slower rounds out of 24.
+
+| CPU-mode | Tool | Short ms | Long ms | Short MiB/s | Long MiB/s | Time change | Slower |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 9-o | gg | 17.766 | 10.244 | 450.3 | 780.9 | -41.97% | 0 |
+| 9-o | rg | 8.894 | 8.855 | 899.5 | 903.5 | 0.99% | 14 |
+| 9-o | GNU grep | 9.620 | 8.579 | 831.6 | 932.6 | -12.34% | 1 |
+| 9-Fo | gg | 14.775 | 9.047 | 541.5 | 884.3 | -40.54% | 0 |
+| 9-Fo | rg | 4.183 | 4.133 | 1912.5 | 1935.8 | -0.29% | 11 |
+| 9-Fo | GNU grep | 5.844 | 5.968 | 1368.8 | 1340.6 | 0.10% | 12 |
+| 9-Po | gg | 38.598 | 29.236 | 207.3 | 273.6 | -23.99% | 0 |
+| 9-Po | rg | 8.144 | 5.190 | 982.3 | 1541.3 | -37.86% | 0 |
+| 9-Po | GNU grep | 6.465 | 3.866 | 1237.3 | 2069.4 | -40.38% | 0 |
+| 9-C1 | gg | 7.767 | 7.711 | 1030.0 | 1037.4 | -2.28% | 9 |
+| 9-C1 | rg | 7.484 | 7.663 | 1068.9 | 1044.0 | -0.97% | 11 |
+| 9-C1 | GNU grep | 8.017 | 7.148 | 997.9 | 1119.2 | -11.83% | 0 |
+| 10-o | gg | 14.239 | 8.472 | 561.8 | 944.3 | -40.84% | 0 |
+| 10-o | rg | 7.183 | 7.179 | 1113.7 | 1114.4 | 1.43% | 15 |
+| 10-o | GNU grep | 7.873 | 6.944 | 1016.2 | 1152.0 | -11.74% | 0 |
+| 10-Fo | gg | 13.899 | 8.128 | 575.6 | 984.3 | -41.36% | 0 |
+| 10-Fo | rg | 3.712 | 3.801 | 2155.3 | 2104.9 | 1.13% | 13 |
+| 10-Fo | GNU grep | 5.565 | 5.619 | 1437.4 | 1423.7 | 0.64% | 14 |
+| 10-Po | gg | 36.844 | 27.478 | 217.1 | 291.1 | -24.96% | 1 |
+| 10-Po | rg | 7.792 | 5.105 | 1026.7 | 1567.0 | -37.69% | 0 |
+| 10-Po | GNU grep | 6.356 | 3.683 | 1258.7 | 2172.4 | -42.40% | 0 |
+| 10-C1 | gg | 7.616 | 7.502 | 1050.4 | 1066.3 | 1.03% | 14 |
+| 10-C1 | rg | 7.382 | 7.270 | 1083.6 | 1100.4 | -0.02% | 12 |
+| 10-C1 | GNU grep | 7.851 | 6.788 | 1019.0 | 1178.6 | -12.90% | 0 |
+
+gg throughput in MiB/s, one # per 50 MiB/s.
+
+```text
+9-o     short #########                450.3
+9-o     long  ################         780.9
+9-Fo    short ###########              541.5
+9-Fo    long  ##################       884.3
+9-Po    short ####                     207.3
+9-Po    long  #####                    273.6
+9-C1    short #####################   1030.0
+9-C1    long  #####################   1037.4
+10-o    short ###########              561.8
+10-o    long  ###################      944.3
+10-Fo   short ############             575.6
+10-Fo   long  ####################     984.3
+10-Po   short ####                     217.1
+10-Po   long  ######                   291.1
+10-C1   short #####################   1050.4
+10-C1   long  #####################   1066.3
+```
+
+All 1152 timed launches passed. Fewer line boundaries reduced gg
+paired time by 40.84–41.97% for regex match-only, 40.54–41.36%
+for fixed match-only and 23.99–24.96% for PCRE match-only.
+Context moved in opposite directions across CPUs. PCRE still
+trailed rg by more than 5× on long lines. Reducing the number
+of line boundaries alone does not close that gap.
+
+Separately sample the published PCRE2 helper directly on CPU 9 with
+`gprofng collect app -p 1` and `display text -functions`. Pass the
+same recursive Po arguments with each tree repeated 768 times per
+launch. Verify exit 0, empty stderr and 626688 exact output bytes
+after separating the profiler banner. Exclude these instrumented
+runs from the timing table.
+
+| Layout | Reported sample total | Inclusive pcre2_match_8 | Exclusive process_line |
+|---|---:|---:|---:|
+| Short | 0.259 s | 69.88% | 8.88% |
+| Long | 0.171 s | 91.23% | 0.00% |
+
+The sample totals are small relative to wall time. Treat the shares
+as directional. Both profiles point to the native matcher and its
+callees. Next test whether a cheap rejection check can safely avoid
+calls on near misses. No scanner change was tested here.
