@@ -10068,3 +10068,66 @@ word           ####################      0.990x
 empty          ####################      1.018x
 pcword         ####################      1.000x
 ```
+
+## Mixed-chunk regex count on 3ae4ecf
+
+Measure the existing guarded scan against an ordinary-scan control
+on one 16 MiB file. The control uses the same Goose build recipe and
+source except that `use_tail_filter` returns false for every valid
+distance. The published build retains the first-KiB guard, eight
+false pairs and overlap-safe restart. This comparison includes any
+code layout effects from compiling the control.
+
+* Write 262144 rows of 64 bytes. Begin each with the zero-based row
+  number as six decimal digits and a space, append the payload, pad
+  to 63 bytes with spaces and terminate with LF. Repeat this sequence
+  of four 1 MiB blocks four times, indexing rows within each from zero.
+  1. Fill with `target-4x`, replacing rows 128 and 8320 with
+     `needle` and `target-42` respectively.
+  2. Use `ordinary row` with those same replacements.
+  3. Fill with `target-4x` and replace every 2048th row starting
+     at 2047 with `e---0`. The eighth false pair is in the final row.
+  4. Fill with `target-4x`. Replace every fourth row starting at
+     zero with `needle` in the first half and `target-42` in the second.
+* SHA-256 of the input is
+  `f854b89bd404125787e4fbbc9d9b8feb23deb9fd9ecb31113de9270aa141cca0`.
+* In the C locale search for `needle|target-[0-9][0-9]`. Use
+  `-j1 --no-mmap -I -c --include-zero` for gg and rg 16.0.0 and
+  `-E -c` for GNU grep 3.11. Before timing require identical selected
+  lines in order (1049600 bytes), count 16400 with status 0, and
+  count 0 with status 1 on block three alone. Require empty stderr.
+* Warm each tool once per CPU. Shuffle all 24 four-tool orders twice
+  as one list with Python Random(3100 + CPU). Time end-to-end launches
+  with captured output. Check exact count bytes and exit status on
+  every run. Report median elapsed ms and MiB/s from unrounded medians.
+
+| CPU | Tool | Median ms | MiB/s |
+|---:|---|---:|---:|
+| 9 | gg ordinary | 11.053 | 1447.5 |
+| 9 | gg guarded | 8.613 | 1857.7 |
+| 9 | rg | 11.960 | 1337.8 |
+| 9 | GNU grep | 12.559 | 1274.0 |
+| 10 | gg ordinary | 11.303 | 1415.6 |
+| 10 | gg guarded | 8.808 | 1816.4 |
+| 10 | rg | 12.011 | 1332.1 |
+| 10 | GNU grep | 12.591 | 1270.8 |
+
+Throughput in MiB/s, rounded to one # per 50 MiB/s.
+
+```text
+ 9  gg ordinary  #############################            1447.5
+ 9  gg guarded   #####################################    1857.7
+ 9  rg           ###########################              1337.8
+ 9  GNU grep     #########################                1274.0
+10  gg ordinary  ############################             1415.6
+10  gg guarded   ####################################     1816.4
+10  rg           ###########################              1332.1
+10  GNU grep     #########################                1270.8
+```
+
+All 384 timed launches passed. The published guard won 47 of 48
+paired rounds on each CPU. Median within-round elapsed time fell
+21.33% on CPU 9 and 21.60% on CPU 10 relative to the ordinary scan.
+Keep the existing implementation. This measures the combined effect
+on this file, without attributing the gain to an individual block or
+extrapolating to other search modes.
