@@ -10252,3 +10252,74 @@ medians show a 0.006 ms slowdown, reversed on CPU 10. No consistent
 context regression or guard benefit is evident there. Keep the
 existing implementation and limit the speedup claim to offsets
 on this input.
+
+## Filename and line-number output on d8fc799
+
+Use the SHA-256 verified 16 MiB mixed file from 3ae4ecf and the
+same guard-disabled control build. Search `mixed` in the C locale
+for `needle|target-[0-9][0-9]`. Add either `-H` or `-n` to
+`-j1 --no-mmap -I` for gg and rg and to `-E` for GNU grep.
+Filename output can use the guarded scan. Line numbering prevents
+sparse skipping and serves as a cross-mode control.
+
+Prefix each of the 16400 expected rows with `mixed:` (1148000 bytes
+total) or its one-based decimal line number and a colon (1160293
+bytes). Require byte equality, exit 0 and empty stderr. Before timing,
+check the third MiB alone for empty stdout and stderr and exit 1.
+
+Use the d8fc799 protocol on each CPU and mode. Warm each tool once,
+shuffle two copies of all 24 tool orders with Python Random(5200 + CPU)
+and measure through output capture. Verify each result outside timing.
+Throughput uses the unrounded median of 48 launches per tool.
+
+| CPU-mode | Tool | Median ms | MiB/s |
+|---|---|---:|---:|
+| 9-H | gg ordinary | 12.366 | 1293.9 |
+| 9-H | gg guarded | 9.942 | 1609.4 |
+| 9-H | rg | 14.791 | 1081.7 |
+| 9-H | GNU grep | 15.541 | 1029.5 |
+| 9-n | gg ordinary | 12.893 | 1241.0 |
+| 9-n | gg guarded | 12.924 | 1238.0 |
+| 9-n | rg | 16.391 | 976.2 |
+| 9-n | GNU grep | 17.290 | 925.4 |
+| 10-H | gg ordinary | 12.828 | 1247.3 |
+| 10-H | gg guarded | 10.404 | 1537.8 |
+| 10-H | rg | 15.113 | 1058.7 |
+| 10-H | GNU grep | 16.197 | 987.8 |
+| 10-n | gg ordinary | 12.711 | 1258.7 |
+| 10-n | gg guarded | 12.705 | 1259.3 |
+| 10-n | rg | 16.403 | 975.4 |
+| 10-n | GNU grep | 17.116 | 934.8 |
+
+Throughput in MiB/s, rounded to one # per 50 MiB/s.
+
+```text
+9-H    gg ordinary  ##########################          1293.9
+9-H    gg guarded   ################################    1609.4
+9-H    rg           ######################              1081.7
+9-H    GNU grep     #####################               1029.5
+9-n    gg ordinary  #########################           1241.0
+9-n    gg guarded   #########################           1238.0
+9-n    rg           ####################                 976.2
+9-n    GNU grep     ###################                  925.4
+10-H   gg ordinary  #########################           1247.3
+10-H   gg guarded   ###############################     1537.8
+10-H   rg           #####################               1058.7
+10-H   GNU grep     ####################                 987.8
+10-n   gg ordinary  #########################           1258.7
+10-n   gg guarded   #########################           1259.3
+10-n   rg           ####################                 975.4
+10-n   GNU grep     ###################                  934.8
+```
+
+All 768 timed launches passed. For `-H` the guard won 48/48 and
+46/48 rounds on CPUs 9 and 10. Median paired elapsed time fell
+19.72% and 18.16% respectively.
+
+For `-n` the guarded build won only 22/48 and 21/48 rounds.
+Median paired elapsed time rose 0.76% and 1.06%. The middle 16
+paired changes spanned −1.80% to +3.01% and −1.29% to +2.92%.
+Treat this as a possible small regression. The separate tool
+medians move in opposite directions across CPUs, and this path
+bypasses the guard, so the cause remains uncertain. Keep the
+scanner unchanged and limit the gain to filename output here.
