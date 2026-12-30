@@ -8030,3 +8030,82 @@ Compare the two means within each block. Median paired time still rose
 regression, but the trial did not clear the cross-mode acceptance gate.
 The dense regex context result changed sign on CPU 10. Keep the existing
 scanner selection. Do not retry this guard alone without new evidence.
+
+## Record width on 748f815 (2026-12-30)
+
+The same gg binary searched 8 MiB at two record widths with identical
+match offsets. Across the six inputs, -P count had the largest proportional throughput
+gap to rg in every input. For dense matches gg reached 204 and 375 MiB/s
+with -P, versus 899 and 1892 for rg. This suggests profiling PCRE2 count
+on short records. The experiment does not isolate per-record costs from
+other engine or startup costs.
+
+### Median end-to-end MiB/s
+
+| Input | Mode | gg 64 B | rg 64 B | grep 64 B | gg 4096 B | rg 4096 B | grep 4096 B |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sparse | fixed | 1197 | 1704 | 2819 | 1210 | 1840 | 2919 |
+| sparse | regex | 723 | 978 | 634 | 776 | 1061 | 785 |
+| sparse | context | 840 | 1229 | 838 | 896 | 1071 | 880 |
+| sparse | pcre | 192 | 785 | 1026 | 243 | 1374 | 1786 |
+| sparse | tree | 1082 | 1588 | 2497 | 1062 | 1511 | 2605 |
+| dense | fixed | 1483 | 2221 | 3757 | 1436 | 2245 | 3581 |
+| dense | regex | 1047 | 1398 | 869 | 1218 | 1808 | 1694 |
+| dense | context | 938 | 1149 | 789 | 707 | 727 | 611 |
+| dense | pcre | 204 | 899 | 1148 | 375 | 1892 | 2535 |
+| dense | tree | 1280 | 1710 | 2936 | 1289 | 1870 | 2640 |
+| miss | fixed | 1229 | 1871 | 3209 | 1265 | 1891 | 3377 |
+| miss | regex | 959 | 1319 | 854 | 985 | 1327 | 1070 |
+| miss | context | 899 | 1268 | 827 | 899 | 1362 | 1044 |
+| miss | pcre | 209 | 896 | 1085 | 306 | 1619 | 2120 |
+| miss | tree | 1591 | 2073 | 3582 | 1531 | 2231 | 3678 |
+
+### gg throughput relative to rg
+
+Each block represents approximately five percentage points, rounded.
+Columns show 64-byte and 4096-byte rows respectively.
+
+```text
+sparse fixed    ##############        | #############
+sparse regex    ###############       | ###############
+sparse context  ##############        | #################
+sparse pcre     #####                 | ####
+sparse tree     ##############        | ##############
+dense fixed     #############         | #############
+dense regex     ###############       | #############
+dense context   ################      | ###################
+dense pcre      #####                 | ####
+dense tree      ###############       | ##############
+miss fixed      #############         | #############
+miss regex      ###############       | ###############
+miss context    ##############        | #############
+miss pcre       #####                 | ####
+miss tree       ###############       | ##############
+```
+
+### Interpretation and reproduction
+
+Wider dense records changed gg fixed count from 1483 to 1436 MiB/s
+and regex count from 1047 to 1218 MiB/s. Dense context fell from 938 to
+707 MiB/s while output grew from 199677 to 8388608 bytes. The latter
+includes the cost of writing more data. These are workload comparisons
+on one build. No scanner change was tested.
+
+- Repeat `event target-4x` plus 49 spaces 131072 times. Replace the x
+  with 2 starting at zero-based block 64, then every 2048 blocks for
+  sparse or 128 for dense. Miss has no substitutions. Set the last byte
+  of each 64- or 4096-byte record to LF. Expected counts are 64, 1024
+  and 0 respectively.
+- Fixed uses `-F -c target-42`. Regex uses `-c 'target-[0-9]{2}'`
+  with -E for GNU grep. Context replaces -c with -C1. PCRE adds -P
+  to regex count in place of -E. Tree uses recursive fixed count on
+  32 consecutive 256 KiB slices, eight per directory. Use -r for grep
+  and --include-zero on all gg and rg counts.
+- CPU 9, LC_ALL=C, gg and rg 16.0.0 with -j1 --no-mmap, GNU grep 3.11.
+  Warm each command once. Shuffle two copies of all six tool orders
+  and balance which width runs first (Python Random seed 748815).
+  Time launch through exit to a regular file opened before timing.
+  Divide 8 MiB by median seconds over 12 runs per tool and input.
+- All 30 cases matched stdout and status across tools, sorting whole
+  records only for tree counts. Verify each timed output against the
+  warmup outside timing. All 1080 timed launches passed.
