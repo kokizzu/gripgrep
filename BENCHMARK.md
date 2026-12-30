@@ -11053,3 +11053,105 @@ lines containing first, needle and third. All three agreed with
 `-P -C1`. The combined spelling is excluded from the timing claims.
 The subsequent parser fix is covered by `make test-pcre2-helper`,
 which checks both spellings against rg and GNU grep.
+
+## Dense match position on 771b62c
+
+The preceding sparse boundary tests left a large PCRE gap. Keep
+their four directories, two 1 MiB files per directory, C locale,
+single-worker recursive flags and balanced 24-round schedule.
+Use 2048 lines per file, each 512 bytes with one match. For global
+line number i starting at zero, concatenate eight 64-byte slots,
+each starting with i as six decimal digits and a space, followed
+by its payload and space padding. Replace the final space with LF.
+Seven payloads are `target-4x`. Place the remaining payload
+(`needle` on even lines and `target-42` on odd lines) in slot
+zero or seven. Thus the match moves from byte 7 to 455 without
+changing the line length, payload multiset or expected output.
+
+The input hashes use SHA-256 in directory and file order.
+
+* Early `b3d74d8f246657e2d74c5262261c05c6e730a372bbe3b9ecf4db77bf0529d8a6`
+* Late `4a582e682e732bcf740b4f386f33e77a85cc468e08a34a5e69b92ab9e6ea0d57`
+
+Use `needle|target-[0-9][0-9]` with default regex (R, GNU grep
+`-E`) or PCRE (P, `-P`), and `-F -e needle -e target-42` for F.
+Append c for `-c` with `--include-zero` on gg and rg, or o for `-o`.
+Use `-j1 --no-mmap -I --no-filename` for gg and rg and `-r -h`
+for GNU grep. Check eight LF-terminated counts of 2048 (40 bytes)
+or 8192 pairs of LF-terminated matches (139264 bytes), exit 0
+and empty stderr after every timed launch. Before timing, check
+one all-miss row for exit 1 and either a zero count or empty output.
+
+Warm each tool and layout once. Per CPU and mode shuffle two copies
+of all six tool orders crossed with both input orders using Python
+Random(8400 + CPU). Time each tool's pair consecutively through
+output capture. Report 8 MiB divided by unrounded median seconds,
+median paired elapsed change from early to late, and slower rounds.
+
+| CPU-mode | Tool | Early MiB/s | Late MiB/s | Change | Slower / 24 |
+|---|---|---:|---:|---:|---:|
+| 9-Rc | gg | 1611.8 | 1081.8 | 55.18% | 24 |
+| 9-Rc | rg | 2106.7 | 1023.7 | 104.94% | 24 |
+| 9-Rc | GNU grep | 3139.6 | 1224.0 | 159.13% | 24 |
+| 9-Fc | gg | 1339.2 | 982.7 | 36.35% | 24 |
+| 9-Fc | rg | 2376.3 | 1857.1 | 29.71% | 24 |
+| 9-Fc | GNU grep | 3567.8 | 1393.1 | 161.84% | 24 |
+| 9-Pc | gg | 607.2 | 308.9 | 97.28% | 24 |
+| 9-Pc | rg | 2513.5 | 1815.2 | 33.13% | 24 |
+| 9-Pc | GNU grep | 3357.6 | 2429.6 | 42.37% | 24 |
+| 9-Ro | gg | 806.7 | 665.9 | 20.96% | 24 |
+| 9-Ro | rg | 773.5 | 558.3 | 38.60% | 24 |
+| 9-Ro | GNU grep | 579.3 | 447.5 | 29.29% | 24 |
+| 9-Fo | gg | 765.1 | 652.2 | 19.33% | 24 |
+| 9-Fo | rg | 1273.6 | 1153.2 | 11.55% | 23 |
+| 9-Fo | GNU grep | 1123.5 | 761.4 | 50.46% | 24 |
+| 9-Po | gg | 208.7 | 167.7 | 23.84% | 24 |
+| 9-Po | rg | 1254.5 | 1035.2 | 19.28% | 24 |
+| 9-Po | GNU grep | 1540.0 | 1219.3 | 25.32% | 24 |
+| 10-Rc | gg | 1589.6 | 1076.2 | 53.79% | 24 |
+| 10-Rc | rg | 2050.0 | 1021.7 | 101.26% | 24 |
+| 10-Rc | GNU grep | 3039.4 | 1220.6 | 151.16% | 24 |
+| 10-Fc | gg | 1313.7 | 959.8 | 37.83% | 24 |
+| 10-Fc | rg | 2224.6 | 1771.1 | 26.75% | 22 |
+| 10-Fc | GNU grep | 3331.7 | 1359.9 | 151.89% | 24 |
+| 10-Pc | gg | 579.8 | 301.3 | 90.17% | 24 |
+| 10-Pc | rg | 2247.0 | 1698.5 | 32.44% | 24 |
+| 10-Pc | GNU grep | 3115.0 | 2287.1 | 38.55% | 24 |
+| 10-Ro | gg | 822.9 | 666.7 | 21.70% | 23 |
+| 10-Ro | rg | 786.1 | 568.0 | 39.50% | 24 |
+| 10-Ro | GNU grep | 583.4 | 453.8 | 28.91% | 24 |
+| 10-Fo | gg | 807.6 | 675.0 | 20.48% | 24 |
+| 10-Fo | rg | 1359.1 | 1195.9 | 15.72% | 24 |
+| 10-Fo | GNU grep | 1176.5 | 779.5 | 50.67% | 24 |
+| 10-Po | gg | 207.5 | 169.5 | 23.61% | 23 |
+| 10-Po | rg | 1216.6 | 1035.3 | 19.82% | 23 |
+| 10-Po | GNU grep | 1513.8 | 1230.5 | 26.06% | 24 |
+
+Paired gg time increase, one # per three percentage points.
+
+```text
+9-Rc    ##################                 55.18%
+9-Fc    ############                       36.35%
+9-Pc    ################################   97.28%
+9-Ro    #######                            20.96%
+9-Fo    ######                             19.33%
+9-Po    ########                           23.84%
+10-Rc   ##################                 53.79%
+10-Fc   #############                      37.83%
+10-Pc   ##############################     90.17%
+10-Ro   #######                            21.70%
+10-Fo   #######                            20.48%
+10-Po   ########                           23.61%
+```
+
+All 1728 timed searches passed. PCRE counts showed the largest
+relative increase for gg (90.17–97.28% versus 32.44–33.13% for rg).
+With late matches rg achieved 5.6–5.9× gg throughput for PCRE
+counts and over 6× for PCRE match-only output. In default regex
+match-only mode gg led both references on both layouts.
+
+For match-only output, `process_line` selects via `matches_line`,
+then `print_only_matching` repeats the initial search at offset zero.
+Test reusing the first span separately. This does not account for
+the count gap. These measurements compare inputs within one build
+and do not measure a scanner change.
