@@ -8387,3 +8387,125 @@ CPU 10 tree           ##|                   -0.42%
   afterward, sorting whole recursive count records only. Require status
   0 on dense input and 1 on misses, with count totals of 1024 and 0.
   All 1800 timed launches and 576 follow-up launches passed.
+
+## PCRE2 singleton ASCII classes (2026-12-30)
+
+**Rejected.** Decoding printable single-member classes and routing
+eligible positional literals through fixed search won all 288 pairs
+for `-P 'target-[4][2]'`. Dense two-pattern fixed context took 3.33%
+longer in the screen and 2.96% longer on follow-up. Sparse regex
+context also slowed twice. Regex misses reversed direction. Keep the
+8009858 implementation. These measurements do not establish why the
+unrelated modes changed.
+
+### End-to-end results
+
+Rates use median launch-to-exit time. Paired time is the median of
+100 × (trial seconds / baseline seconds − 1) within each pair.
+Negative means faster. The two statistics can differ in direction.
+
+| Workload | 8009858 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| sparse-fixed | 342.1 | 334.8 | +1.28% | 8/24 |
+| sparse-regex | 591.4 | 598.8 | -1.00% | 13/24 |
+| sparse-context | 643.2 | 644.5 | +1.62% | 10/24 |
+| sparse-pcre | 99.9 | 96.2 | +0.90% | 10/24 |
+| sparse-recursive | 299.1 | 296.6 | +3.01% | 7/24 |
+| sparse-fixedcontext | 287.3 | 285.6 | -1.71% | 14/24 |
+| sparse-single | 244.3 | 866.7 | -72.38% | 24/24 |
+| sparse-singlecount | 242.8 | 813.2 | -71.17% | 24/24 |
+| sparse-singlectx | 215.1 | 566.3 | -62.09% | 24/24 |
+| sparse-direct | 232.0 | 1240.4 | -81.69% | 24/24 |
+| dense-fixed | 263.0 | 268.0 | +1.19% | 10/24 |
+| dense-regex | 422.8 | 418.3 | +0.96% | 11/24 |
+| dense-context | 262.6 | 266.8 | -1.87% | 14/24 |
+| dense-pcre | 66.8 | 67.3 | +1.70% | 10/24 |
+| dense-recursive | 301.5 | 286.8 | +4.49% | 7/24 |
+| dense-fixedcontext | 197.3 | 194.6 | +3.33% | 10/24 |
+| dense-single | 133.0 | 556.6 | -77.94% | 24/24 |
+| dense-singlecount | 191.1 | 696.1 | -72.19% | 24/24 |
+| dense-singlectx | 110.6 | 254.6 | -57.82% | 24/24 |
+| dense-direct | 120.1 | 702.0 | -81.68% | 24/24 |
+| miss-fixed | 341.9 | 347.2 | +0.44% | 10/24 |
+| miss-regex | 581.1 | 562.5 | +3.91% | 2/24 |
+| miss-context | 660.2 | 681.8 | +0.96% | 12/24 |
+| miss-pcre | 92.7 | 96.9 | -1.92% | 14/24 |
+| miss-recursive | 311.3 | 305.2 | +2.83% | 5/24 |
+| miss-fixedcontext | 253.6 | 272.1 | -3.94% | 17/24 |
+| miss-single | 230.5 | 805.0 | -72.54% | 24/24 |
+| miss-singlecount | 224.1 | 748.0 | -71.33% | 24/24 |
+| miss-singlectx | 219.9 | 709.5 | -69.28% | 24/24 |
+| miss-direct | 222.4 | 1167.2 | -81.09% | 24/24 |
+| dense-control | 177.0 | 174.6 | +1.04% | 23/48 |
+| dense-literal | 178.1 | 178.0 | +1.37% | 20/48 |
+
+Singleton throughput relative to baseline, one # per 0.25×.
+
+```text
+sparse-single       ##############            3.55x
+sparse-singlecount  #############             3.35x
+sparse-singlectx    ###########               2.63x
+sparse-direct       #####################     5.35x
+dense-single        #################         4.18x
+dense-singlecount   ###############           3.64x
+dense-singlectx     #########                 2.30x
+dense-direct        #######################   5.85x
+miss-single         ##############            3.49x
+miss-singlecount    #############             3.34x
+miss-singlectx      #############             3.23x
+miss-direct         #####################     5.25x
+```
+
+### Follow-up
+
+Repeat the 24-pair workloads where either statistic indicated a loss.
+Keep the original measurements separate.
+
+| Workload | 8009858 MiB/s | Trial MiB/s | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| sparse-fixed | 347.9 | 348.3 | +0.33% | 35/72 |
+| sparse-context | 727.6 | 712.3 | +1.74% | 26/72 |
+| sparse-pcre | 104.2 | 107.3 | +0.36% | 34/72 |
+| sparse-recursive | 321.8 | 316.7 | +0.97% | 27/72 |
+| sparse-fixedcontext | 262.9 | 264.8 | -0.39% | 41/72 |
+| dense-fixed | 286.8 | 285.8 | +0.47% | 35/72 |
+| dense-regex | 440.3 | 442.6 | -0.08% | 36/72 |
+| dense-pcre | 66.5 | 65.7 | +0.84% | 34/72 |
+| dense-recursive | 282.0 | 283.9 | +0.55% | 35/72 |
+| dense-fixedcontext | 175.3 | 172.7 | +2.96% | 27/72 |
+| miss-fixed | 359.0 | 355.2 | +1.24% | 24/72 |
+| miss-regex | 711.8 | 731.6 | -2.80% | 43/72 |
+| miss-context | 748.5 | 755.2 | -0.59% | 40/72 |
+| miss-recursive | 322.9 | 320.6 | +0.44% | 34/72 |
+
+### Reproduction and correctness
+
+- Compare 8009858 and the trial with their own matching PCRE2 helpers.
+  Exclude a preliminary run that reused an old helper. Pin CPU 9,
+  `LC_ALL=C`, `RIPGREP_THREADS=1` for the flat and tree matrix.
+  Shuffle each pair with Python Random(724221) after seeding once
+  per run, including one discarded warm-up pair per workload.
+  Open a regular output file before timing and check it afterward.
+- Generate 192,000 LF lines of `00000000 event target-4x payload`
+  (6,336,000 bytes). Starting at index zero replace target-4x every
+  101st row (sparse), every second row (dense) or never (miss).
+  Alternate needle padded with three spaces and target-42, needle first.
+- Use `-j1 --no-mmap` on gg and rg except direct. Fixed uses
+  `-F -e needle -e target-42`, regex uses `needle|target-42` (grep -E),
+  pcre adds -P to the alternation. Context and fixedcontext add -C1
+  to regex and fixed respectively. Recursive counts fixed matches on
+  six directories of eight 4,000-line files each. Use grep -r and
+  request --include-zero on gg and rg for counts.
+- Single uses the singleton pattern above. Singlecount adds -c with
+  zero counts, singlectx adds -C1 and direct uses only -P and the
+  pattern. Dense-control and dense-literal instead use 24 explicit
+  files with 25,000 rows each (11,400,000 bytes). Format rows 1 to
+  600,000 as `row-%06d %s` plus LF, needle on even rows and haystack
+  on odd rows. Use -n -C1 with `nee[dx]le` or `-F needle` respectively,
+  adding -j1 --no-heading for gg and rg.
+- Both builds matched rg and GNU grep stdout and status on every
+  workload, sorting only recursive count records. Require empty
+  stderr, status 1 for misses and 0 otherwise. All 3,648 timed
+  launches matched. Another 485 class/flag cases matched all four
+  tools and 104 boundary cases matched both builds and rg. The
+  existing eight whole-word differences remain outside this matrix.
