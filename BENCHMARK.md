@@ -7512,3 +7512,20 @@ pairs per case. Dense fixed and regex context on CPU 9 changed
 −1.2% and −0.6% (baseline-only −0.1% and +0.1%). On CPU 10 the
 dense braces, exact, explicit, positional regex and sparse explicit
 controls changed −1.0%, −1.7%, −0.1%, −1.0% and −1.9%.
+
+## Anchored whole-match replacement (2026-12-30)
+
+The old build at 20a872f emitted internal anchor bytes in group zero.
+Its timing is excluded because its output differed. The corrected build
+matched ripgrep 16.0.0 on all 440 recorded cases and 250 additional checks.
+
+CPU 9, one thread, one warmup and 24 alternating pairs per tool.
+Input repeats the LF-terminated lines `needle` and `other` 12500 times
+(162500 bytes). Both tools ran `-j1 -r '$0' -- '^(needle)$'` on one file.
+Each run had to exit 0 and write exactly 12500 copies of `needle\n`
+to a pipe. GNU grep has no equivalent replacement command.
+
+| Tool | Median ms | MiB/s | Approximate MiB/s (one block per unit) |
+| --- | ---: | ---: | --- |
+| grip/gg | 10.798 | 14.35 | ██████████████ |
+| rg | 6.082 | 25.48 | █████████████████████████ |

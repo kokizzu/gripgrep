@@ -10,6 +10,24 @@ binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+# Group zero must use the original match, even when input contains the
+# same byte sequence as the internal padding used for line anchors.
+anchors="$TASK_TMP/anchors.txt"
+printf 'needle\nneedle\002\001\001\001\001\001\001\001\n\002\001\001\001\001\001\001\001needle\n' > "$anchors"
+for pattern in '^(needle)' '(needle)$' '^(needle)$' '(needle)' '^(.+)$'; do
+    for replacement in '$0' 'x${0}z' '$1:$0' '$$'; do
+        rg -r "$replacement" -- "$pattern" "$anchors" > "$TASK_TMP/rg-anchors.out"
+        "$binary" -r "$replacement" -- "$pattern" "$anchors" > "$TASK_TMP/gg-anchors.out"
+        cmp "$TASK_TMP/rg-anchors.out" "$TASK_TMP/gg-anchors.out"
+    done
+done
+
+for pattern in '^(needle)' '(needle)$' '^(needle)$' '^(.+)$'; do
+    rg -U -r '$1:$0' -- "$pattern" "$anchors" > "$TASK_TMP/rg-anchors.out"
+    "$binary" -U -r '$1:$0' -- "$pattern" "$anchors" > "$TASK_TMP/gg-anchors.out"
+    cmp "$TASK_TMP/rg-anchors.out" "$TASK_TMP/gg-anchors.out"
+done
+
 # Explicit fixed patterns must stay literal, including leading dashes
 # and regex punctuation. Keep multiple patterns and files distinct.
 literal="$TASK_TMP/explicit.txt"

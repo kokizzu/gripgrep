@@ -9920,6 +9920,22 @@ fn regex_has_suffix_anchor(pattern: const u8[:]) -> bool {
     return slashes % 2 == 0;
 }
 
+// Reuse the line matcher for anchored replacements that cannot consume
+// a newline. It checks the marker against each record and preserves offsets.
+fn replacement_anchors_are_line_local(options: const SearchOptions&) -> bool {
+    if !options.ReplacementSet || options.MultilineDotall || options.NullData || options.Crlf {
+        return false;
+    }
+    let pattern = options.Pattern;
+    let start, end, valid = analyze_line_anchors(pattern);
+    if !valid || (!start && !end) || find(pattern, "(?") >= 0 { return false; }
+    // Escapes and classes can include LF, even without a literal newline.
+    for byte in pattern {
+        if byte == '\\' || byte == '[' || byte == '\n' { return false; }
+    }
+    return true;
+}
+
 fn regex_pattern_has_line_anchors(pattern: const u8[:]) -> bool {
     let body = regex_pattern_body(pattern);
     var index = 0;
@@ -10446,7 +10462,8 @@ fn capture_name_index(name: const u8[:], options: const SearchOptions&) -> i64 {
 }
 
 fn append_replacement_template(
-    output: u8[>..]&, template: const u8[:], captures: regex::Captures, options: const SearchOptions&,
+    output:       u8[>..]&, template: const u8[:], captures: regex::Captures, options: const SearchOptions&,
+    matched_text: const u8[:],
 ) {
     var index = 0;
     while index < template.len {
@@ -10489,7 +10506,11 @@ fn append_replacement_template(
         }
         if !numeric { group_index = capture_name_index(token, options); }
         else if !numeric_valid { group_index = -1; }
-        if group_index >= 0 && group_index * 2 + 1 < captures.slots.len {
+        // Capture lookup may use padded input for anchors. Group zero is
+        // the original match, including any real bytes resembling padding.
+        if group_index == 0 {
+            output.append(matched_text);
+        } else if group_index > 0 && group_index * 2 + 1 < captures.slots.len {
             let value = regex::group(captures, group_index);
             if options.MultilineAnchors {
                 var unmarked: u8[>..] = [];
@@ -10514,14 +10535,15 @@ fn append_replacement_template(
 }
 
 fn append_replacement_from_capture_text(
-    output: u8[>..]&, capture_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+    output:       u8[>..]&, capture_text: const u8[:], options: const SearchOptions&, expression: regex::Regex&,
+    matched_text: const u8[:],
 ) -> bool {
     if options.Pcre2Handle != 0 {
         var slots: i64[>..] = [];
         let count = gripgrep_pcre2_captures(options.Pcre2Handle, capture_text, slots);
         if count > 0 && slots.len >= 2 && slots[0] == 0 && slots[1] == capture_text.len {
             let captures = regex::Captures { text: capture_text, slots: slots };
-            append_replacement_template(output, options.Replacement, captures, options);
+            append_replacement_template(output, options.Replacement, captures, options, matched_text);
             return true;
         }
         return false;
@@ -10529,7 +10551,7 @@ fn append_replacement_from_capture_text(
     var captures_found = false;
     regex::each_captures(expression, capture_text) { captures =>
         if !captures_found && captures.slots[0] == 0 && captures.slots[1] == capture_text.len {
-            append_replacement_template(output, options.Replacement, captures, options);
+            append_replacement_template(output, options.Replacement, captures, options, matched_text);
             captures_found = true;
         }
     };
@@ -10551,23 +10573,23 @@ fn append_replacement_for_match(
                 padded_capture_text.append(options.BoundaryMarker);
             }
             captures_found = append_replacement_from_capture_text(
-                output, padded_capture_text, options, expression);
-        } else if options.StartAnchor || options.EndAnchor {
+                output, padded_capture_text, options, expression, matched_text);
+        } else if options.Pcre2Handle == 0 && (options.StartAnchor || options.EndAnchor) {
             var padded_capture_text: u8[>..] = [];
             if options.StartAnchor { padded_capture_text.append(options.BoundaryMarker); }
             padded_capture_text.append(matched_text);
             if options.EndAnchor { padded_capture_text.append(options.BoundaryMarker); }
             captures_found = append_replacement_from_capture_text(
-                output, padded_capture_text, options, expression);
+                output, padded_capture_text, options, expression, matched_text);
         } else {
             captures_found = append_replacement_from_capture_text(
-                output, matched_text, options, expression);
+                output, matched_text, options, expression, matched_text);
         }
     }
     if !captures_found {
         let slots: i64[2] = [0, matched_text.len];
         let fallback = regex::Captures { text: matched_text, slots: slots };
-        append_replacement_template(output, options.Replacement, fallback, options);
+        append_replacement_template(output, options.Replacement, fallback, options, matched_text);
     }
 }
 
@@ -19740,7 +19762,8 @@ fn main() {
         options.EndAnchor = true;
         options.BoundaryMarker = default_boundary_marker(true, true);
     } else if !options.FixedStrings && !options.PatternSet {
-        if options.Multiline && !options.AbsoluteStartAnchor && regex_pattern_has_line_anchors(options.Pattern) {
+        if options.Multiline && !options.AbsoluteStartAnchor && regex_pattern_has_line_anchors(options.Pattern)
+            && !replacement_anchors_are_line_local(options) {
             options.MultilineAnchors = true;
             options.MultilineAnchorExactOffsets = !regex_pattern_has_scoped_multiline_flag(options.Pattern);
             options.BoundaryMarker = default_boundary_marker(true, true);

@@ -7827,6 +7827,12 @@ printf 'foo 42\nxoyz\ncat\tdog\nfoo\n' > "$TASK_TMP/data/engine-pcre2-lookahead.
 run_isolated_gg --pcre2-version > "$TASK_TMP/actual"
 rg -q '^PCRE2 [0-9]+(\.[0-9]+)+ is available \(JIT is (available|not available)\)$' "$TASK_TMP/actual"
 
+for pattern in '^(Sherlock)' '(Watson)$' '^(.+)$'; do
+    run_isolated_rg -P -r '$1:$0' "$pattern" "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/expected"
+    run_isolated_gg -P -r '$1:$0' "$pattern" "$TASK_TMP/data/engine-pcre2.txt" > "$TASK_TMP/actual"
+    cmp "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
 # PCRE2 is an optional runtime dependency: ordinary startup and the default
 # regex engine still work if both supported sonames cannot be loaded.
 mkdir -p "$TASK_TMP/pcre2-unavailable"
