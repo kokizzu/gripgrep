@@ -7933,3 +7933,100 @@ fast as two fixed arguments. The CLI also sets `PatternSet` for multiple
 patterns, excluding them from `regex_chunk_candidate_scan`. Isolate that
 guard before attributing the whole gap to it. Keep multiline disabled
 for any such experiment and check dense context before accepting changes.
+
+## Two fixed literals through the grouped scanner (2026-12-30)
+
+Against 789a672, the candidate kept the compiled grouped expression and
+allowed it through the ordinary regex search gates for exactly two nonempty
+printable ASCII fixed patterns. The trial excluded case folding, CRLF,
+NUL records, multiline and non-default engines.
+
+The candidate won all 216 pairs on the two-literal fixed, fixed-context
+and recursive count workloads. Median paired elapsed time fell 33–53%
+for fixed output, 22–59% for fixed context and 46–55% for recursive counts.
+These results do not establish a speedup in other modes.
+
+### Checks and controls
+
+Use the previous two-literal corpus, regular-file sink and CPU 9 protocol.
+Time only the two gg builds in random order after warmup. Add fixed context
+with -C1. Verify output bytes and status against both references before
+timing and against the expected output on each run. Compare whole recursive
+count records after sorting. The 18 workloads passed, as did the two extra
+dense controls with 24 explicit files, 25000 rows each, alternating
+`row-000001 haystack` and `row-000002 needle` with increasing six-digit
+indices. Use -n -C1, default mmap policy and either `nee[dx]le` (control)
+or `-F needle` (literal).
+
+All 480 CLI edge comparisons preserved baseline bytes and exit status.
+Twelve cases differed from at least one reference with an empty pattern
+followed by x, using -o or -w via repeated -e or a pattern file. In
+particular, -w can miss a standalone x and return 1 instead of 0.
+These cases are outside the changed path.
+
+The table reports MiB/s from median run times, candidate wins and median
+paired elapsed change. A positive change is slower. Follow-ups on CPU 9
+cover all lower initial rates on the two-literal corpus. CPU 10 repeats
+the dense regex context and dense -P checks alongside baseline pairs
+(self). Both builds use identical PCRE2 helper binaries.
+
+| Run | Mode | Baseline | Trial | Wins | Paired time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Initial | sparse-fixed | 278.6 | 557.0 | 24/24 | -52.79% |
+| Initial | sparse-regex | 653.1 | 689.9 | 14/24 | -1.33% |
+| Initial | sparse-context | 651.2 | 668.3 | 14/24 | -0.19% |
+| Initial | sparse-pcre | 95.6 | 101.4 | 16/24 | -2.58% |
+| Initial | sparse-recursive | 318.9 | 717.9 | 24/24 | -55.07% |
+| Initial | sparse-fixedcontext | 281.8 | 671.2 | 24/24 | -58.40% |
+| Initial | dense-fixed | 281.8 | 425.1 | 24/24 | -33.38% |
+| Initial | dense-regex | 434.6 | 436.5 | 13/24 | -1.10% |
+| Initial | dense-context | 264.3 | 268.6 | 15/24 | -0.96% |
+| Initial | dense-pcre | 67.9 | 66.2 | 9/24 | 2.06% |
+| Initial | dense-recursive | 281.0 | 519.0 | 24/24 | -45.53% |
+| Initial | dense-fixedcontext | 210.4 | 267.3 | 24/24 | -21.60% |
+| Initial | miss-fixed | 328.7 | 693.3 | 24/24 | -53.38% |
+| Initial | miss-regex | 738.5 | 727.8 | 9/24 | 3.62% |
+| Initial | miss-context | 796.4 | 790.9 | 13/24 | -0.75% |
+| Initial | miss-pcre | 102.3 | 100.2 | 10/24 | 0.52% |
+| Initial | miss-recursive | 292.7 | 664.5 | 24/24 | -54.42% |
+| Initial | miss-fixedcontext | 301.1 | 726.5 | 24/24 | -59.24% |
+| Dense | dense-control | 173.4 | 172.8 | 22/48 | 0.56% |
+| Dense | dense-literal | 177.2 | 186.6 | 30/48 | -2.02% |
+| Follow-up | dense-pcre | 69.2 | 67.5 | 31/72 | 1.40% |
+| Follow-up | miss-regex | 746.1 | 758.2 | 34/72 | 0.40% |
+| Follow-up | miss-context | 749.6 | 757.6 | 41/72 | -0.46% |
+| Follow-up | miss-pcre | 101.5 | 100.4 | 36/72 | 0.05% |
+| CPU 10 | dense-control-self | 184.5 | 181.5 | 31/72 | 0.80% |
+| CPU 10 | dense-control-trial | 186.5 | 185.3 | 38/72 | -0.07% |
+| CPU 10 | dense-pcre-self | 70.2 | 68.1 | 28/72 | 1.76% |
+| CPU 10 | dense-pcre-trial | 67.9 | 66.4 | 31/72 | 0.57% |
+| Balanced | pcre-balanced-9 | 68.4 | 68.4 | 26/60 | 1.78% |
+| Balanced | pcre-balanced-10 | 69.6 | 69.0 | 30/60 | 0.17% |
+
+Fixed workloads only, baseline on the left and trial on the right.
+One block represents approximately 25 MiB/s.
+
+```text
+sparse-fixed         ###########     | ######################
+sparse-recursive     #############   | #############################
+sparse-fixedcontext  ###########     | ###########################
+dense-fixed          ###########     | #################
+dense-recursive      ###########     | #####################
+dense-fixedcontext   ########        | ###########
+miss-fixed           #############   | ############################
+miss-recursive       ############    | ###########################
+miss-fixedcontext    ############    | #############################
+```
+
+### Decision
+
+Rejected. Dense -P median paired time increased in the initial run
+(+2.06%), follow-up (+1.40%) and CPU 10 trial (+0.57%). Baseline
+versus baseline also varied (+1.76% on CPU 10). For the final dense -P
+check, put both builds and identical helpers in the same directory and
+balance launch order with 30 ABBA and 30 BAAB blocks per CPU, shuffled.
+Compare the two means within each block. Median paired time still rose
+1.78% on CPU 9 and 0.17% on CPU 10. This does not isolate a causal
+regression, but the trial did not clear the cross-mode acceptance gate.
+The dense regex context result changed sign on CPU 10. Keep the existing
+scanner selection. Do not retry this guard alone without new evidence.

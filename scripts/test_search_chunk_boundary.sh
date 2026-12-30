@@ -330,6 +330,12 @@ done
 offset_tail="$TASK_TMP/offset-tail.txt"
 printf 'target-xx\ntarget-4x\n%*starget-42\nneedle\ntarget-01' 1048550 '' > "$offset_tail"
 for reader in --mmap --no-mmap; do
+    # Check two explicit literals when the second match spans a chunk boundary.
+    for mode in --no-heading --count -nb -C1; do
+        rg "$reader" "$mode" -F -e needle -e target-42 "$offset_tail" > "$TASK_TMP/rg-pair.out"
+        "$binary" "$reader" "$mode" -F -e needle -e target-42 "$offset_tail" > "$TASK_TMP/gg-pair.out"
+        cmp "$TASK_TMP/rg-pair.out" "$TASK_TMP/gg-pair.out"
+    done
     for pattern in 'needle|target-[0-9]{2}' 'needle|target-[0-9][0-9]' \
         'needle|target-[[:digit:]]{2}' 'needle|target-[[:digit:]][[:digit:]]'; do
         rg "$reader" -b -- "$pattern" "$offset_tail" > "$TASK_TMP/rg-tail.out"
