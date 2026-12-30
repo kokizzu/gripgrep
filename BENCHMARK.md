@@ -7845,3 +7845,91 @@ before timing. Each case interleaves 72 pairs with 72 baseline self pairs.
 | 12187718 | null-fixed-count-default | 6.861 → 6.842 | 1694 → 1699 | 34/72 | 0.5% |
 | 12187718 | null-regex-count-default-self | 9.069 → 8.869 | 1282 → 1311 | 35/72 | 0.3% |
 | 12187718 | null-regex-count-default | 8.716 → 8.778 | 1334 → 1324 | 37/72 | -0.3% |
+
+## Two literal patterns on 72c4221 (2026-12-30)
+
+gg trailed ripgrep in all 15 cases. It exceeded GNU grep in dense regex
+and in no-match regex with and without context. These results cover only
+the two literals below. No search code changed in this measurement.
+
+### Median end-to-end throughput in MiB/s
+
+| Input | Search | gg | rg 16.0.0 | GNU grep 3.11 |
+| --- | --- | ---: | ---: | ---: |
+| sparse | fixed | 237.6 | 854.0 | 510.2 |
+| sparse | regex | 508.6 | 1031.1 | 541.2 |
+| sparse | context | 547.2 | 1062.3 | 554.4 |
+| sparse | pcre | 94.0 | 521.2 | 642.7 |
+| sparse | recursive | 313.0 | 1110.0 | 705.3 |
+| dense | fixed | 256.5 | 446.9 | 400.6 |
+| dense | regex | 408.2 | 433.2 | 392.3 |
+| dense | context | 255.9 | 290.2 | 296.5 |
+| dense | pcre | 65.6 | 345.0 | 412.1 |
+| dense | recursive | 274.2 | 698.5 | 608.7 |
+| miss | fixed | 308.2 | 1186.3 | 685.3 |
+| miss | regex | 611.2 | 1285.6 | 565.4 |
+| miss | context | 674.9 | 1284.3 | 565.5 |
+| miss | pcre | 91.4 | 489.8 | 625.2 |
+| miss | recursive | 258.3 | 950.5 | 505.8 |
+
+Each block represents approximately 50 MiB/s, rounded to the nearest block.
+The order within each row is gg, rg, GNU grep.
+
+```text
+sparse fixed     #####                     | #################         | ##########
+sparse regex     ##########                | #####################     | ###########
+sparse context   ###########               | #####################     | ###########
+sparse pcre      ##                        | ##########                | #############
+sparse recursive ######                    | ######################    | ##############
+dense fixed      #####                     | #########                 | ########
+dense regex      ########                  | #########                 | ########
+dense context    #####                     | ######                    | ######
+dense pcre       #                         | #######                   | ########
+dense recursive  #####                     | ##############            | ############
+miss fixed       ######                    | ########################  | ##############
+miss regex       ############              | ##########################| ###########
+miss context     #############             | ##########################| ###########
+miss pcre        ##                        | ##########                | #############
+miss recursive   #####                     | ###################       | ##########
+```
+
+### Workload and validation
+
+Use CPU 9, LC_ALL=C, one worker and --no-mmap for gg and rg. Each input
+has 192000 rows of 33 bytes (6336000 bytes total). Start each row with
+`00000000 event `, append `target-4x`, then ` payload` and LF.
+For sparse and dense inputs replace the middle field every 101 or 2 rows
+respectively, starting at row zero and alternating `needle   ` (three
+trailing spaces) with `target-42`. Miss keeps every near miss unchanged.
+
+- Fixed uses `-F -e needle -e target-42`. Regex uses `needle|target-42`
+  with -E for grep. Context adds -C1 to regex. PCRE uses -P on all tools.
+- Recursive uses the fixed arguments and -c on six directories of eight
+  consecutive 4000-row files each. Add -r for grep and --include-zero
+  for gg and rg. This measures traversal with search and count output.
+- Compare stdout bytes and status before timing, sorting whole count
+  records only for traversal. All cases passed (status 0 for matches,
+  1 for miss). Verify bytes and status again on every timed run.
+- Randomize tool order (Python Random seed 724221), discard one warmup
+  per tool, then take the median of 12 launches including startup and
+  output to a regular file. Open and truncate before timing. Exclude
+  verification and corpus generation. Discard the initial null-sink
+  screen because GNU grep could avoid output work.
+
+### Isolating the fixed-pattern gap
+
+The same gg binary on the same inputs, randomized again with the same
+protocol, produced identical bytes and statuses for all three forms.
+
+| Input | Two fixed -e | Grouped regex | Plain regex |
+| --- | ---: | ---: | ---: |
+| sparse | 215.7 | 438.1 | 450.0 |
+| dense | 239.0 | 373.8 | 385.8 |
+| miss | 304.4 | 680.9 | 628.8 |
+
+The grouped regex `(?:(?:needle)|(?:target-42))` matches the expression
+built by `append_pattern_set` for these literals. It ran 1.56–2.24× as
+fast as two fixed arguments. The CLI also sets `PatternSet` for multiple
+patterns, excluding them from `regex_chunk_candidate_scan`. Isolate that
+guard before attributing the whole gap to it. Keep multiline disabled
+for any such experiment and check dense context before accepting changes.
