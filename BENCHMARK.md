@@ -9971,3 +9971,100 @@ pcre             ####################             0.993x
 | Workload | c5f52a8 ms | Trial ms | Paired time | Trial wins |
 |---|---:|---:|---:|---:|
 | pcre | 21.000 | 20.948 | +0.25% | 93/192 |
+
+## Whole-word alternative correctness controls on 6a27a6a
+
+Use separate correctness and timing inputs. The old binary misses
+matches on the reported inputs, so comparing its time on those inputs
+would reward doing less work. Require the same stdout bytes and status
+as rg before and during timing. All timed cases exit 0 with empty stderr.
+
+* C locale, `-j1 --no-mmap -I`, output to a regular file, warm caches.
+  Each 2 MiB file has 32768 rows padded to 63 bytes plus LF.
+  Write `needle target-42` every 256 rows on sparse and every four on
+  dense, starting at zero. Other rows contain `target-4x`.
+* Sparse uses fixed `-F -c needle`, regex `-c 'needle|target-[0-9][0-9]'`
+  and pcre `-P -c 'target-(?:42|39)'`. Dense uses the regex with
+  `-C1` instead of counting, word `-F -wc -e needle -e target` and
+  pcword `-P -wc 'target-(?:42|39)'`. Empty uses
+  `-F -wc -e '' -e x` on 1024 repetitions of `x\n!\nxx\nx x\n`.
+* Balanced shuffled pairs. Report median wall time in ms and median
+  within-pair elapsed time changes. Negative favors the candidate.
+
+Reject the unconditional literal retry and PCRE assertion. Word,
+empty and pcword rose 2.00%, 3.78% and 4.45% on CPU 9 and 2.15%,
+2.64% and 5.81% on CPU 10. The next version narrowed the retry but
+retained 14 Unicode discrepancies in the extended comparison and
+slowed dense context by 4.37% and 1.23%. Both screens used 32 pairs
+on CPU 9 and 64 on CPU 10 (seeds 232 and 233).
+
+A third trial fixed the Unicode retry but raised PCRE count time
+by 2.81% and 3.42% (96 and 128 pairs, seeds 236 and 237). Reject
+that layout. The final version places the new fields after existing
+fields, with an additional guard for case-insensitive PCRE alternatives.
+These measurements do not isolate the effect of field placement.
+
+The final version matched rg in all 282 additional cases, correcting
+133 baseline differences. These cover fixed sets via repeated -e and
+-f, empty and nonempty branches, Unicode, parallel counts, and PCRE
+alternation. The two previously recorded PCRE empty-arm counts now
+give 2 and 3. Strict chunk tests include the eight former misses.
+
+On the final version all 4864 timed launches matched the reference.
+The main PCRE control changed by −1.48% and +1.70%. In a separate
+CPU 10 run, shuffle all six orders of baseline, candidate and a
+byte-identical baseline copy 32 times each. The paired changes
+for the candidate were smaller in magnitude than the differences
+between the baseline copies on each control. The PCRE result still
+leans slower on CPU 10. Small effects remain uncertain. Treat this
+as a correctness fix without a speed claim.
+
+### CPU 9, seed 238
+
+| Workload | 6a27a6a ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 3.533 | 3.445 | -2.87% | 64/96 |
+| regex | 3.479 | 3.393 | -1.80% | 62/96 |
+| context | 6.457 | 6.426 | -0.19% | 50/96 |
+| pcre | 11.546 | 11.421 | -1.48% | 56/96 |
+| word | 5.931 | 5.991 | +0.48% | 46/96 |
+| empty | 2.835 | 2.755 | -1.93% | 65/96 |
+| pcword | 12.645 | 12.646 | +0.82% | 42/96 |
+
+### CPU 10, seed 239
+
+| Workload | 6a27a6a ms | Trial ms | Paired time | Trial wins |
+|---|---:|---:|---:|---:|
+| fixed | 3.826 | 3.725 | -1.62% | 77/128 |
+| regex | 3.804 | 3.657 | -1.84% | 78/128 |
+| context | 6.620 | 6.553 | -0.72% | 70/128 |
+| pcre | 12.099 | 12.077 | +1.70% | 53/128 |
+| word | 5.881 | 5.943 | +0.46% | 58/128 |
+| empty | 2.982 | 2.930 | -2.49% | 74/128 |
+| pcword | 11.806 | 11.808 | +0.91% | 53/128 |
+
+### CPU 10, seed 240, shared baseline per triple
+
+| Workload | 6a27a6a ms | Compared ms | Paired time | Compared wins |
+|---|---:|---:|---:|---:|
+| word-trial | 6.429 | 6.411 | +0.23% | 93/192 |
+| word-copy | 6.429 | 6.288 | -1.91% | 115/192 |
+| pcword-trial | 12.542 | 12.598 | +0.05% | 96/192 |
+| pcword-copy | 12.542 | 12.419 | -0.73% | 105/192 |
+| pcre-trial | 11.581 | 11.752 | +0.94% | 81/192 |
+| pcre-copy | 11.581 | 11.431 | -1.23% | 116/192 |
+
+### CPU 10 throughput relative to 6a27a6a (seed 239)
+
+Median baseline time divided by median candidate time, 0.05x per #.
+
+```text
+baseline       ####################      1.000x
+fixed          #####################     1.027x
+regex          #####################     1.040x
+context        ####################      1.010x
+pcre           ####################      1.002x
+word           ####################      0.990x
+empty          ####################      1.018x
+pcword         ####################      1.000x
+```

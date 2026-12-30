@@ -47,6 +47,16 @@ for source in args file; do
     cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"
 done
 
+# Rejecting a nonempty alternative must skip the whole UTF-8 character.
+printf 'éy\n' > "$TASK_TMP/word-input"
+for source in args file; do
+    args=(-e '' -e '!' -e 'é' -e x)
+    if [[ $source == file ]]; then args=(-f "$TASK_TMP/mixed-words"); fi
+    status=0
+    "$binary" -F -wo "${args[@]}" "$TASK_TMP/word-input" > "$TASK_TMP/gg-word" || status=$?
+    [[ $status == 1 && ! -s $TASK_TMP/gg-word ]] || { printf 'Unexpected UTF-8 retry via %s\n' "$source" >&2; exit 1; }
+done
+
 # A rejected branch must not hide a valid word at the same offset.
 check_word_alternatives() {
     local name=$1 line=$2
@@ -66,10 +76,6 @@ check_word_alternatives() {
             if [[ -s $TASK_TMP/gg-error ]]; then cat "$TASK_TMP/gg-error" >&2; exit 1; fi
             if (( status == 0 )); then
                 cmp "$TASK_TMP/rg-word" "$TASK_TMP/gg-word"
-            elif [[ $mode != -o && ( $name == short-first || $name == punctuation-first ) &&
-                    $status == 1 && ! -s $TASK_TMP/gg-word ]]; then
-                printf 'Known difference: %s via %s %s missed %s\n' "$name" "$source" "$mode" "$line"
-                differences=$((differences + 1))
             else
                 printf 'Unexpected status %d for %s via %s %s\n' "$status" "$name" "$source" "$mode" >&2
                 exit 1
@@ -77,12 +83,20 @@ check_word_alternatives() {
         done
     done
 }
-differences=0
 check_word_alternatives short-first xy '' x xy
 check_word_alternatives long-first xy '' xy x
 check_word_alternatives punctuation-first x '!' '' x
 check_word_alternatives empty-first x '' '!' x
-if (( differences )) && [[ ${GG_STRICT_WORD_ALTERNATIVES:-0} == 1 ]]; then exit 1; fi
+check_word_alternatives nonempty xy x xy
+check_word_alternatives unicode éy '' é éy
+
+# Each worker must receive the same literal alternatives as the caller.
+printf 'xy\n' > "$TASK_TMP/word-worker"
+printf '1\n1\n1\n1\n' > "$TASK_TMP/expected-workers"
+"$binary" -j2 -I -F -wc -e '' -e x -e xy \
+    "$TASK_TMP/word-worker" "$TASK_TMP/word-worker" "$TASK_TMP/word-worker" "$TASK_TMP/word-worker" \
+    > "$TASK_TMP/word-workers"
+cmp "$TASK_TMP/expected-workers" "$TASK_TMP/word-workers"
 
 # Trimming the displayed text must preserve source columns in both printers.
 columns="$TASK_TMP/trim-columns.txt"
@@ -1382,4 +1396,4 @@ for encoding_fixture in "$utf8_bom" "$utf16le_bom"; do
     done
 done
 
-printf 'Search chunk-boundary checks passed. Whole-word alternatives: %d known differences.\n' "$differences"
+printf 'Search chunk-boundary and whole-word alternative checks passed.\n'

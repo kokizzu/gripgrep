@@ -4879,6 +4879,8 @@ root struct SearchOptions {
     GlobCaseInsensitive:         bool,
     IgnoreFiles:                 const u8[:][>..],
     CaptureNames:                CaptureName[>..],
+    // NUL-delimited original alternatives, only for fixed whole-word retries.
+    WordLiterals: const u8[:],
 }
 
 struct ParallelJob {
@@ -4984,6 +4986,7 @@ struct ParallelSearchConfig {
     MaxColumns:                  i64,
     PathSeparator:               u8,
     PathSeparatorSet:            bool,
+    WordLiteralBytes:            i64,
 }
 
 root struct SearchState {
@@ -10032,6 +10035,33 @@ fn search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
     return pattern;
 }
 
+// Only skip the assertion for demonstrably disjoint literal arms at
+// the end of a simple pattern. Other alternations can need backtracking.
+fn word_alternatives_overlap(body: const u8[:]) -> bool {
+    if find(body, "|") < 0 { return false; }
+    let group = find(body, "(?:");
+    if group < 0 || body[body.len - 1] != ')' { return true; }
+    for c in body[..group] {
+        if !is_ascii_word_byte(c) && c != '-' { return true; }
+    }
+    var seen: bool[256] = [false; 256];
+    var first = true;
+    for c in body[group + 3..body.len - 1] {
+        if c == '|' {
+            if first { return true; }
+            first = true;
+        } else {
+            if !is_ascii_word_byte(c) && c != '-' { return true; }
+            if first {
+                if seen[c] { return true; }
+                seen[c] = true;
+                first = false;
+            }
+        }
+    }
+    return first;
+}
+
 fn pcre2_search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
     var pattern: u8[>..] = [];
     let body = regex_pattern_body(options.Pattern);
@@ -10039,6 +10069,14 @@ fn pcre2_search_expression_pattern(options: const SearchOptions&) -> u8[>..] {
         pattern.append("^(?:");
         pattern.append(body);
         pattern.append(")$");
+    } else if options.WordRegexp && (word_alternatives_overlap(body) || (options.IgnoreCase && find(body, "|") >= 0))
+        && find(body, "(*") < 0 && find(body, "\\Q") < 0 && find(body, "#") < 0 {
+        // Keep the right boundary inside the match so PCRE2 can retry
+        // alternatives at the same position. Leave directives, quotes
+        // and extended-mode comments in their original context.
+        pattern.append("(?:");
+        pattern.append(body);
+        pattern.append(")(?!\\w)");
     } else {
         pattern.append(body);
     }
@@ -10318,10 +10356,25 @@ fn find_word_regex_match(
         let start, end = find_line_regex_match(text, search_from, options, expression);
         if start < 0 { return -1, -1; }
         if has_word_boundaries(text, start, end, options) { return start, end; }
+        // The regex chose one literal before checking its right edge.
+        // A different literal at this same offset can still be a word.
+        if options.WordLiterals.len > 0 && !regex_word_at(text, start, true, options, regex_word_unicode_enabled(options)) {
+            var rest = options.WordLiterals;
+            while rest.len > 0 {
+                let size = find(rest, "\x00");
+                if size < 0 { break; }
+                if size != end - start && size <= text.len - start
+                    && text[start..start + size] == rest[..size]
+                    && has_word_boundaries(text, start, start + size, options) {
+                    return start, start + size;
+                }
+                rest = rest[size + 1..];
+            }
+        }
         if start >= text.len { return -1, -1; }
-        // Retrying a rejected empty match inside a UTF-8 word character
-        // would create a spurious boundary between continuation bytes.
-        let advance = if start == end && regex_word_unicode_enabled(options)
+        // Retrying inside a UTF-8 character can create a spurious
+        // empty match even when the rejected alternative was nonempty.
+        let advance = if text[start] >= 128 && regex_word_unicode_enabled(options)
             { utf8_sequence_length(text, start) } else { 1 };
         search_from = start + advance;
     }
@@ -15474,12 +15527,14 @@ fn parallel_search_supported(options: const SearchOptions&) -> bool {
 fn copy_parallel_search_config(
     options: const SearchOptions&, config: ParallelSearchConfig&,
 ) -> bool {
-    if options.Pattern.len > config.Pattern.len || options.BoundaryMarker.len > config.BoundaryMarker.len
+    if options.Pattern.len + options.WordLiterals.len > config.Pattern.len || options.BoundaryMarker.len > config.BoundaryMarker.len
         || options.ContextSeparator.len > config.ContextSeparator.len {
         return false;
     }
     config.PatternLength = options.Pattern.len;
     for index in options.Pattern.len { config.Pattern[index] = options.Pattern[index]; }
+    config.WordLiteralBytes = options.WordLiterals.len;
+    for i in options.WordLiterals.len { config.Pattern[options.Pattern.len + i] = options.WordLiterals[i]; }
     config.PatternSet = options.PatternSet;
     config.NoPatterns = options.NoPatterns;
     config.FixedStrings = options.FixedStrings;
@@ -15551,8 +15606,9 @@ fn copy_parallel_search_config(
 }
 
 fn initialize_parallel_search_options(config: ParallelSearchConfig, options: SearchOptions&) {
-    options.PatternStorage.append(config.Pattern[..config.PatternLength]);
-    options.Pattern = options.PatternStorage;
+    options.PatternStorage.append(config.Pattern[..config.PatternLength + config.WordLiteralBytes]);
+    options.Pattern = options.PatternStorage[..config.PatternLength];
+    options.WordLiterals = options.PatternStorage[config.PatternLength..];
     options.PatternSet = config.PatternSet;
     options.NoPatterns = config.NoPatterns;
     options.FixedStrings = config.FixedStrings;
@@ -18614,7 +18670,26 @@ fn single_fixed_literal(
 fn order_fixed_word_patterns(
     options: SearchOptions&, data: const u8[:], refs: PatternRef[>..]&,
 ) {
-    if refs.len < 2 || refs[0].Length != 0 { return; }
+    if refs.len < 2 { return; }
+    // Disjoint initial bytes cannot compete at a single start. With
+    // an empty first arm, the stable partition below handles the
+    // empty/word choice. Keep the original bytes for other conflicts.
+    if !options.IgnoreCase && !options.Multiline {
+        var seen: bool[256] = [false; 256];
+        var retry = false;
+        for ref in refs {
+            if ref.Length == 0 {
+                if refs[0].Length != 0 { retry = true; }
+            } else {
+                let initial = data[ref.Start];
+                if seen[initial] { retry = true; }
+                seen[initial] = true;
+                if find(data[ref.Start..ref.Start + ref.Length], "\x00") >= 0 { retry = false; break; }
+            }
+        }
+        if retry { options.WordLiterals = data; }
+    }
+    if refs[0].Length != 0 { return; }
     if !options.NoUnicode {
         options.UnicodeWordRanges = unicode_class_perl_ranges(2, false, false);
     }

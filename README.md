@@ -279,27 +279,23 @@ GNU grep, all with status 0. GNU grep suppresses empty matches with `-o`.
 Run `make test-search-chunk-boundary` to check both pattern sources and
 orders against ripgrep.
 
+For case-sensitive single-line fixed sets, a rejected whole-word
+alternative can now yield to another literal at the same position.
+For example, `-F -wo -e '' -e x -e xy` prints `xy` on a line containing
+`xy`. With `-F -wo -e '!' -e '' -e x`, a line containing `x` prints
+`x`. A pattern file with those same literals in order gives the same
+results. The chunk-boundary suite requires exact output and status for
+both sources. Folded, multiline and embedded-NUL sets keep their
+previous matching paths.
+
+For PCRE2 whole-word searches, a right-edge assertion lets the engine
+retry an overlapping or empty branch. For example, `-P -w 'target-(?:|39)'`
+matches both `target-` and `target-39` on separate lines. Patterns
+containing `(*`, `\Q` or `#` retain the previous handling to avoid
+changing directive, quoting or comment syntax.
+
 This is an early port with known compatibility gaps:
 
-- A failed word boundary can hide another alternative at the same
-  position. On `73193c7`, both `-F -w` and `-F -w -o` gave the results
-  below for repeated `-e` and for `-f` with one pattern per line.
-  A blank line in the pattern file supplies the empty literal.
-
-  | Patterns in order | Input | gg stdout, status | ripgrep 16.0.0 stdout, status |
-  | --- | --- | --- | --- |
-  | `''`, `x`, `xy` | `xy\n` | `""`, 1 | `xy\n`, 0 |
-  | `''`, `xy`, `x` | `xy\n` | `xy\n`, 0 | `xy\n`, 0 |
-  | `!`, `''`, `x` | `x\n` | `""`, 1 | `x\n`, 0 |
-  | `''`, `!`, `x` | `x\n` | `x\n`, 0 | `x\n`, 0 |
-
-  In the first case, `x` ends inside `xy`. In the third, the empty
-  match before `x` fails its right boundary. In both cases the word
-  filter advances past the starting position before trying the next
-  alternative. All eight `-F -o` controls without `-w` matched ripgrep.
-  Run `make test-search-chunk-boundary GG_STRICT_WORD_ALTERNATIVES=1`
-  to fail on the eight known misses. The default check reports them
-  and fails on any unexpected output or status.
 - The default regex engine is byte-oriented; use PCRE2 for look-around and
   backreferences when its runtime library is available. Regex literal
   case-insensitive matching uses Unicode simple folding from the pinned

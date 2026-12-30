@@ -335,4 +335,12 @@ else
     fail "ldconfig is required to verify the unversioned PCRE2 soname fallback"
 fi
 
+# A trailing word assertion must let PCRE2 backtrack past an empty arm.
+printf '%s\n' target-42 target-39 target-4 target- target-43 Target-42 pretarget-42x > "$TASK_TMP/words"
+for pattern in 'target-(?:|39)' 'target-(?:42||39)'; do
+    rg -P -c -w "$pattern" "$TASK_TMP/words" > "$TASK_TMP/expected"
+    "$TASK_TMP/real/gg" -P -c -w "$pattern" "$TASK_TMP/words" > "$TASK_TMP/actual"
+    diff -u "$TASK_TMP/expected" "$TASK_TMP/actual"
+done
+
 printf '%s\n' 'Goose PCRE2 helper and optional-loading checks passed.'
