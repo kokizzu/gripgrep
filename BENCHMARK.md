@@ -11345,3 +11345,104 @@ misses increased gg elapsed time by 43.62–48.58% for P and
 and 11.21–12.92% for GNU grep. Even with Z, gg PC lost throughput
 when moving matches later. Investigate PCRE candidate rejection
 first. These are workload sensitivities within one build.
+
+## False prefix length at constant byte frequencies on a21fc47
+
+Use the preceding 16-file recursive workload with matches at byte
+263 (fifth slot, zero-based). Change only the eight payloads on
+each unprinted line. Within each slot permute the same nine bytes
+to share 1, 4, 7 or 8 leading bytes with `target-42`. C fails
+on the first required digit and D on the second. All four
+inputs have the same number of candidate initial bytes and the
+same expected output, including context. The test measures elapsed
+time for each input without assuming how the engines reject it.
+
+| Input | Payload | SHA-256 of 8 MiB |
+|---|---|---|
+| A | `txrget-4a` | `17964b587c859ddd6c1a997e7964e5e35cb49843e6907dc9b44e26872faf8f8c` |
+| B | `targxt-4e` | `003cea786446c59840647e75bea9c8014b1c2f8510b2de91c6134af160af9e02` |
+| C | `target-x4` | `56cc365aaa106e982cba0770b3528113d9a9e43028490751ba1ce18a38da2d52` |
+| D | `target-4x` | `3ca874e027e79499af0aa9db360cd6f6ff6db3e44124a9e3e3b4ff92a96754af` |
+
+Use the same flags, tools and parity checks as above. Shuffle tool
+orders then all permutations of ABCD with Python Random(9300 + CPU).
+Report median-based MiB/s and median paired elapsed changes for
+24 rounds per CPU. Positive means slower.
+
+| CPU-mode | Tool | A | B | C | D | A→B | B→C | C→D | A→D |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9-R | gg | 1060.1 | 999.5 | 942.8 | 1164.2 | 6.69% | 4.21% | -19.75% | -9.21% |
+| 9-R | rg | 1303.5 | 1220.2 | 846.3 | 837.8 | 7.67% | 42.45% | 2.06% | 59.05% |
+| 9-R | GNU grep | 975.4 | 858.1 | 856.2 | 815.4 | 14.96% | -1.15% | 5.91% | 19.91% |
+| 9-F | gg | 1055.4 | 1029.1 | 974.6 | 966.4 | 3.13% | 5.79% | -0.24% | 8.55% |
+| 9-F | rg | 1802.9 | 1664.8 | 1669.0 | 1635.2 | 7.55% | 0.28% | 0.61% | 8.00% |
+| 9-F | GNU grep | 1362.4 | 1327.8 | 1284.5 | 1148.7 | 2.78% | 3.30% | 10.39% | 17.42% |
+| 9-P | gg | 306.6 | 305.9 | 290.0 | 287.1 | 0.85% | 5.13% | 1.72% | 7.68% |
+| 9-P | rg | 1702.3 | 1460.6 | 1463.6 | 1453.7 | 13.93% | 1.45% | 0.61% | 16.55% |
+| 9-P | GNU grep | 1965.3 | 1741.1 | 1728.0 | 1694.3 | 11.69% | -0.40% | 1.72% | 15.46% |
+| 9-RC | gg | 980.6 | 977.9 | 921.5 | 934.1 | 2.68% | 5.99% | 1.25% | 7.21% |
+| 9-RC | rg | 1125.7 | 1079.0 | 828.1 | 813.9 | 5.11% | 30.22% | 1.58% | 40.09% |
+| 9-RC | GNU grep | 890.7 | 793.7 | 792.4 | 765.1 | 12.06% | -0.51% | 3.50% | 15.70% |
+| 9-FC | gg | 953.4 | 902.2 | 869.7 | 863.3 | 5.78% | 4.90% | 0.58% | 11.86% |
+| 9-FC | rg | 1274.9 | 1178.7 | 1164.8 | 1196.2 | 7.52% | 2.56% | -1.19% | 4.65% |
+| 9-FC | GNU grep | 985.5 | 952.8 | 934.2 | 868.9 | 2.25% | 2.73% | 7.46% | 13.83% |
+| 9-PC | gg | 291.9 | 282.3 | 277.5 | 262.3 | 3.71% | 1.72% | 3.36% | 10.45% |
+| 9-PC | rg | 1170.6 | 1035.9 | 1079.7 | 1039.5 | 12.63% | -2.31% | 2.50% | 10.69% |
+| 9-PC | GNU grep | 1254.2 | 1132.2 | 1140.7 | 1109.8 | 10.14% | 0.02% | 3.31% | 12.37% |
+| 10-R | gg | 1330.8 | 1291.8 | 1196.7 | 1529.1 | 5.69% | 6.54% | -19.94% | -10.30% |
+| 10-R | rg | 1625.9 | 1523.3 | 1061.7 | 1026.3 | 5.29% | 42.59% | 2.46% | 57.49% |
+| 10-R | GNU grep | 1252.1 | 1089.8 | 1094.2 | 1027.4 | 15.61% | 0.07% | 6.11% | 21.81% |
+| 10-F | gg | 1097.1 | 1091.1 | 1006.8 | 997.1 | 4.04% | 7.62% | 0.54% | 11.41% |
+| 10-F | rg | 1762.1 | 1672.9 | 1665.0 | 1678.2 | 6.14% | 1.12% | -1.49% | 5.24% |
+| 10-F | GNU grep | 1382.8 | 1349.3 | 1298.0 | 1184.6 | 1.53% | 3.35% | 11.48% | 17.57% |
+| 10-P | gg | 316.0 | 300.8 | 292.5 | 285.6 | 3.18% | 3.49% | 1.14% | 10.95% |
+| 10-P | rg | 1647.5 | 1427.5 | 1430.7 | 1441.9 | 14.12% | -0.13% | 1.37% | 14.02% |
+| 10-P | GNU grep | 1934.9 | 1722.0 | 1710.4 | 1717.9 | 13.15% | -0.49% | 0.50% | 14.45% |
+| 10-RC | gg | 1033.6 | 1013.3 | 956.5 | 980.2 | 5.04% | 5.34% | -0.08% | 10.10% |
+| 10-RC | rg | 1136.6 | 1092.3 | 832.7 | 811.3 | 4.65% | 30.24% | 2.52% | 40.48% |
+| 10-RC | GNU grep | 892.6 | 805.4 | 808.6 | 765.9 | 11.32% | 0.11% | 5.28% | 17.08% |
+| 10-FC | gg | 944.5 | 898.9 | 856.3 | 863.5 | 3.77% | 4.18% | 1.87% | 10.24% |
+| 10-FC | rg | 1228.1 | 1154.8 | 1155.6 | 1157.8 | 5.65% | -0.36% | 0.69% | 5.83% |
+| 10-FC | GNU grep | 960.3 | 940.9 | 905.9 | 864.3 | 2.14% | 3.84% | 7.47% | 13.19% |
+| 10-PC | gg | 307.0 | 294.6 | 278.6 | 279.1 | 3.70% | 5.82% | -0.83% | 9.36% |
+| 10-PC | rg | 1186.6 | 1078.1 | 1077.7 | 1074.2 | 9.02% | 1.05% | -0.05% | 9.91% |
+| 10-PC | GNU grep | 1286.4 | 1169.3 | 1141.8 | 1155.3 | 10.69% | 0.75% | -0.24% | 11.40% |
+
+gg throughput for A and D, one # per 50 MiB/s.
+
+```text
+9-R A     #####################             1060.1
+9-R D     #######################           1164.2
+9-F A     #####################             1055.4
+9-F D     ###################                966.4
+9-P A     ######                             306.6
+9-P D     ######                             287.1
+9-RC A    ####################               980.6
+9-RC D    ###################                934.1
+9-FC A    ###################                953.4
+9-FC D    #################                  863.3
+9-PC A    ######                             291.9
+9-PC D    #####                              262.3
+10-R A    ###########################       1330.8
+10-R D    ###############################   1529.1
+10-F A    ######################            1097.1
+10-F D    ####################               997.1
+10-P A    ######                             316.0
+10-P D    ######                             285.6
+10-RC A   #####################             1033.6
+10-RC D   ####################               980.2
+10-FC A   ###################                944.5
+10-FC D   #################                  863.5
+10-PC A   ######                             307.0
+10-PC D   ######                             279.1
+```
+
+All 3456 timed launches matched expected bytes, exit 0 and empty
+stderr. All negative controls returned 1 with empty streams.
+Moving from A to D increased gg time by 7.68–10.95% for P and
+9.36–10.45% for PC. Even A took over five times as long for gg
+as for rg in P by median duration. Investigate the cost of scanning
+frequent candidate starts before specializing later digit checks.
+The default regex path was sensitive to digit order. From C to D
+gg time fell 19.75–19.94% without context, while context changes
+ranged from −0.08% to +1.25%. This comparison varies inputs only.
