@@ -12694,3 +12694,454 @@ across both trials and confirmations passed output and status checks.
 Keep the eight failures open. Before another implementation, isolate
 the count cost with the same files passed explicitly and recursively,
 then compare the affected code paths.
+
+## Separating traversal from fixed counts on 59ad403
+
+Rebuild trial B from the shared-line experiment for a new comparison.
+Its original 660-case parity result stands. Compare the same 24 files
+by explicit paths and by their parent directory. Keep filenames off
+and require 24 copies of `12500\n`. Tree is the preceding 11.4 MB
+fixture. Suffix replaces the space before needle with an exclamation
+point after it, keeping row lengths and counts fixed. Use the same
+timing protocol, CPU pins, C locale, single worker, PCRE helpers and
+balanced order as above. Base and trial columns report median MiB/s,
+positive paired time changes mean slower. Self pairs run the baseline
+twice.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | tree-explicit-self | 11400000 | 144 | 1379.0 | 1398.2 | 27/48 | -0.32% |
+| 9 | tree-explicit | 11400000 | 144 | 1358.5 | 1342.5 | 18/48 | 0.77% |
+| 9 | tree-recursive-self | 11400000 | 144 | 1665.8 | 1667.6 | 20/48 | 0.93% |
+| 9 | tree-recursive | 11400000 | 144 | 1641.3 | 1594.5 | 12/48 | 2.97% |
+| 10 | tree-explicit-self | 11400000 | 144 | 1585.6 | 1572.9 | 24/48 | 0.00% |
+| 10 | tree-explicit | 11400000 | 144 | 1564.8 | 1511.2 | 10/48 | 2.95% |
+| 10 | tree-recursive-self | 11400000 | 144 | 1620.7 | 1626.1 | 30/48 | -0.46% |
+| 10 | tree-recursive | 11400000 | 144 | 1606.3 | 1575.6 | 7/48 | 2.48% |
+| 9 | suffix-explicit-self | 11400000 | 144 | 1568.4 | 1571.4 | 25/48 | -0.10% |
+| 9 | suffix-explicit | 11400000 | 144 | 1558.5 | 1533.2 | 8/48 | 2.30% |
+| 9 | suffix-recursive-self | 11400000 | 144 | 1707.5 | 1701.8 | 17/48 | 0.59% |
+| 9 | suffix-recursive | 11400000 | 144 | 1713.3 | 1668.0 | 9/48 | 2.71% |
+| 10 | suffix-explicit-self | 11400000 | 144 | 1561.4 | 1552.2 | 26/48 | -0.24% |
+| 10 | suffix-explicit | 11400000 | 144 | 1560.6 | 1535.3 | 9/48 | 2.15% |
+| 10 | suffix-recursive-self | 11400000 | 144 | 1734.3 | 1727.1 | 26/48 | -0.29% |
+| 10 | suffix-recursive | 11400000 | 144 | 1746.9 | 1705.4 | 9/48 | 1.96% |
+
+B slowed down with explicit files too, including +2.30% and +2.15%
+on suffix. Directory enumeration alone cannot explain these losses.
+
+### Trial C
+
+Keep B's multiline changes. In the fixed count candidate loop, skip
+the verified literal, check for a separator at its end and one byte
+later, then scan the remaining suffix if necessary. The selector
+already excludes literals containing the record separator. Add a
+longer control with hits formatted as `needle %06d row\n` and the
+same misses. All three layouts have equal byte and match counts.
+
+The combined trial matched rg in all 660 cases and passed the CLI
+suite. Separately compare 180 fixed count cases to rg and the
+baseline with two mapping settings, LF, CRLF and NUL, three literal
+lengths, five suffix lengths and both final terminator states.
+Require 7203 with the corresponding separator. Check every timed
+output and exit status as above.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.7 | 28.2 | 12/12 | -94.03% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 39.7 | 12/12 | -97.69% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.6 | 24.7 | 12/12 | -93.28% |
+| 9 | dense-R-col | 212500 | 281949 | 1.7 | 28.1 | 12/12 | -93.84% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.8 | 38.6 | 12/12 | -97.88% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 23.9 | 12/12 | -93.08% |
+| 9 | sparse-F-col | 249259 | 5575 | 63.2 | 64.5 | 30/48 | -1.79% |
+| 9 | sparse-F-inv | 249259 | 247530 | 15.8 | 39.2 | 48/48 | -60.13% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 61.2 | 61.2 | 25/48 | -0.32% |
+| 9 | sparse-R-col | 249259 | 5575 | 60.4 | 61.9 | 29/48 | -1.37% |
+| 9 | sparse-R-inv | 249259 | 247530 | 16.6 | 41.1 | 48/48 | -59.01% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 61.9 | 63.2 | 27/48 | -0.82% |
+| 9 | regex-context-self | 11400000 | 26133525 | 188.5 | 188.9 | 25/48 | -0.16% |
+| 9 | regex-context | 11400000 | 26133525 | 187.6 | 188.8 | 33/48 | -1.84% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 198.1 | 198.3 | 28/48 | -0.42% |
+| 9 | fixed-context | 11400000 | 26133525 | 198.8 | 199.4 | 28/48 | -0.54% |
+| 10 | regex-context-self | 11400000 | 26133525 | 188.9 | 187.8 | 20/48 | 0.43% |
+| 10 | regex-context | 11400000 | 26133525 | 189.9 | 192.9 | 36/48 | -1.49% |
+| 10 | fixed-context-self | 11400000 | 26133525 | 195.7 | 195.6 | 23/48 | 0.04% |
+| 10 | fixed-context | 11400000 | 26133525 | 195.7 | 195.0 | 31/48 | -0.42% |
+| 9 | fixed | 11400000 | 11100000 | 430.1 | 428.5 | 10/24 | 0.46% |
+| 9 | regex | 11400000 | 11100000 | 377.5 | 384.3 | 19/24 | -2.54% |
+| 9 | PCRE | 11400000 | 11100000 | 77.6 | 77.2 | 13/24 | -0.72% |
+| 9 | tree-explicit-count-self | 11400000 | 144 | 1359.8 | 1375.7 | 25/48 | -0.19% |
+| 9 | tree-explicit-count | 11400000 | 144 | 1394.5 | 1483.6 | 40/48 | -8.33% |
+| 9 | tree-recursive-count-self | 11400000 | 144 | 1438.5 | 1453.9 | 25/48 | -0.15% |
+| 9 | tree-recursive-count | 11400000 | 144 | 1415.7 | 1552.6 | 41/48 | -10.49% |
+| 10 | tree-explicit-count-self | 11400000 | 144 | 1328.3 | 1321.0 | 26/48 | -0.99% |
+| 10 | tree-explicit-count | 11400000 | 144 | 1438.4 | 1573.7 | 46/48 | -9.01% |
+| 10 | tree-recursive-count-self | 11400000 | 144 | 1539.2 | 1535.8 | 25/48 | -0.07% |
+| 10 | tree-recursive-count | 11400000 | 144 | 1510.8 | 1672.8 | 43/48 | -9.33% |
+| 9 | suffix-explicit-count-self | 11400000 | 144 | 1361.8 | 1344.5 | 23/48 | 0.34% |
+| 9 | suffix-explicit-count | 11400000 | 144 | 1327.9 | 1438.9 | 44/48 | -7.76% |
+| 9 | suffix-recursive-count-self | 11400000 | 144 | 1588.4 | 1593.7 | 28/48 | -1.07% |
+| 9 | suffix-recursive-count | 11400000 | 144 | 1574.2 | 1726.7 | 41/48 | -6.88% |
+| 10 | suffix-explicit-count-self | 11400000 | 144 | 1443.9 | 1439.9 | 24/48 | -0.12% |
+| 10 | suffix-explicit-count | 11400000 | 144 | 1472.9 | 1564.4 | 40/48 | -6.76% |
+| 10 | suffix-recursive-count-self | 11400000 | 144 | 1592.4 | 1576.5 | 24/48 | 0.08% |
+| 10 | suffix-recursive-count | 11400000 | 144 | 1606.4 | 1734.0 | 42/48 | -7.22% |
+| 9 | long-explicit-count-self | 11400000 | 144 | 1254.9 | 1221.2 | 25/48 | -0.46% |
+| 9 | long-explicit-count | 11400000 | 144 | 1283.2 | 1204.9 | 8/48 | 4.34% |
+| 9 | long-recursive-count-self | 11400000 | 144 | 1543.8 | 1523.1 | 23/48 | 0.16% |
+| 9 | long-recursive-count | 11400000 | 144 | 1520.2 | 1484.2 | 12/48 | 4.38% |
+| 10 | long-explicit-count-self | 11400000 | 144 | 1314.0 | 1268.9 | 23/48 | 0.37% |
+| 10 | long-explicit-count | 11400000 | 144 | 1354.5 | 1298.4 | 7/48 | 4.01% |
+| 10 | long-recursive-count-self | 11400000 | 144 | 1576.1 | 1552.4 | 24/48 | 0.00% |
+| 10 | long-recursive-count | 11400000 | 144 | 1583.2 | 1506.1 | 5/48 | 5.76% |
+
+Reject C. It reduced recursive count time by 9.33–10.49% on
+the original files and 6.88–7.22% with the one-byte suffix.
+The longer suffix cost 4.38–5.76% more time recursively and
+4.01–4.34% more on explicit files. For these and subsequent
+cross-mode rows the explicit paths include the tree subdirectories.
+This changes printed path lengths from the previous section equally
+for both executables.
+
+### Trial D
+
+Replace the short-suffix branches with one single-byte search
+between the end of the verified literal and the end of the last
+complete record. Preserve the original tail handling. Use the same
+fixed-count, multiline and cross-mode inputs as C.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.5 | 24.2 | 12/12 | -93.88% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 33.9 | 12/12 | -97.48% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.7 | 24.3 | 12/12 | -93.25% |
+| 9 | dense-R-col | 212500 | 281949 | 1.7 | 26.3 | 12/12 | -93.80% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.9 | 34.6 | 12/12 | -97.33% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.6 | 23.3 | 12/12 | -92.80% |
+| 9 | sparse-F-col | 249259 | 5575 | 71.1 | 70.9 | 25/48 | -0.54% |
+| 9 | sparse-F-inv | 249259 | 247530 | 17.0 | 44.5 | 48/48 | -61.45% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 65.7 | 66.9 | 31/48 | -1.91% |
+| 9 | sparse-R-col | 249259 | 5575 | 62.9 | 63.5 | 32/48 | -3.16% |
+| 9 | sparse-R-inv | 249259 | 247530 | 16.1 | 38.5 | 48/48 | -56.60% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 66.2 | 66.5 | 26/48 | -1.37% |
+| 9 | regex-context-self | 11400000 | 26133525 | 184.3 | 182.6 | 21/48 | 0.49% |
+| 9 | regex-context | 11400000 | 26133525 | 181.9 | 182.9 | 29/48 | -0.28% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 193.3 | 193.2 | 19/48 | 0.56% |
+| 9 | fixed-context | 11400000 | 26133525 | 192.6 | 188.7 | 10/48 | 2.37% |
+| 10 | regex-context-self | 11400000 | 26133525 | 179.7 | 177.6 | 22/48 | 0.65% |
+| 10 | regex-context | 11400000 | 26133525 | 179.2 | 179.4 | 23/48 | 0.13% |
+| 10 | fixed-context-self | 11400000 | 26133525 | 191.6 | 192.3 | 21/48 | 0.52% |
+| 10 | fixed-context | 11400000 | 26133525 | 191.9 | 188.1 | 9/48 | 2.50% |
+| 9 | fixed | 11400000 | 11100000 | 422.7 | 424.8 | 12/24 | -0.06% |
+| 9 | regex | 11400000 | 11100000 | 375.9 | 381.8 | 13/24 | -1.49% |
+| 9 | PCRE | 11400000 | 11100000 | 78.1 | 78.3 | 12/24 | -0.15% |
+| 9 | tree-explicit-count-self | 11400000 | 144 | 1435.2 | 1443.7 | 24/48 | 0.04% |
+| 9 | tree-explicit-count | 11400000 | 144 | 1405.1 | 1336.5 | 8/48 | 5.31% |
+| 9 | tree-recursive-count-self | 11400000 | 144 | 1352.2 | 1342.8 | 25/48 | -0.36% |
+| 9 | tree-recursive-count | 11400000 | 144 | 1387.9 | 1297.2 | 7/48 | 5.40% |
+| 10 | tree-explicit-count-self | 11400000 | 144 | 1373.5 | 1334.4 | 21/48 | 0.14% |
+| 10 | tree-explicit-count | 11400000 | 144 | 1384.1 | 1301.1 | 6/48 | 6.37% |
+| 10 | tree-recursive-count-self | 11400000 | 144 | 1436.7 | 1460.1 | 26/48 | -0.21% |
+| 10 | tree-recursive-count | 11400000 | 144 | 1433.1 | 1352.3 | 10/48 | 6.99% |
+| 9 | suffix-explicit-count-self | 11400000 | 144 | 1163.1 | 1174.7 | 19/48 | 1.24% |
+| 9 | suffix-explicit-count | 11400000 | 144 | 1275.3 | 1099.2 | 6/48 | 10.06% |
+| 9 | suffix-recursive-count-self | 11400000 | 144 | 1505.9 | 1490.3 | 24/48 | 0.20% |
+| 9 | suffix-recursive-count | 11400000 | 144 | 1496.3 | 1356.4 | 4/48 | 9.49% |
+| 10 | suffix-explicit-count-self | 11400000 | 144 | 1356.2 | 1333.5 | 23/48 | 0.16% |
+| 10 | suffix-explicit-count | 11400000 | 144 | 1369.5 | 1250.1 | 6/48 | 9.42% |
+| 10 | suffix-recursive-count-self | 11400000 | 144 | 1309.5 | 1309.1 | 24/48 | -0.09% |
+| 10 | suffix-recursive-count | 11400000 | 144 | 1320.2 | 1225.2 | 6/48 | 8.70% |
+| 9 | long-explicit-count-self | 11400000 | 144 | 1172.8 | 1169.7 | 24/48 | -0.14% |
+| 9 | long-explicit-count | 11400000 | 144 | 1170.0 | 940.2 | 2/48 | 23.91% |
+| 9 | long-recursive-count-self | 11400000 | 144 | 1533.8 | 1516.5 | 18/48 | 1.46% |
+| 9 | long-recursive-count | 11400000 | 144 | 1520.7 | 1200.8 | 1/48 | 26.31% |
+| 10 | long-explicit-count-self | 11400000 | 144 | 1396.1 | 1413.0 | 30/48 | -1.43% |
+| 10 | long-explicit-count | 11400000 | 144 | 1391.5 | 1091.7 | 0/48 | 24.12% |
+| 10 | long-recursive-count-self | 11400000 | 144 | 1421.7 | 1430.9 | 27/48 | -0.69% |
+| 10 | long-recursive-count | 11400000 | 144 | 1455.8 | 1135.6 | 0/48 | 26.67% |
+
+Reject D despite passing the same 660 multiline and 180 count cases
+and CLI suite. The long layout cost 26.31–26.67% more recursive
+time. Fixed context also cost 2.37–2.50% more.
+
+### Trial E
+
+Count the first verified hit and then check for a separator between
+consecutive nonoverlapping hits. When the previous literal ends at
+a separator or the next starts immediately after one, skip the gap
+search. Check repeated hits and interior hits on 120000 copies of
+`needle needle\n` and `before needle after\n`, respectively.
+Keep the three tree layouts and all prior controls.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.7 | 27.5 | 12/12 | -93.98% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 40.1 | 12/12 | -97.63% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.6 | 22.6 | 12/12 | -92.79% |
+| 9 | dense-R-col | 212500 | 281949 | 1.7 | 28.6 | 12/12 | -94.12% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.9 | 36.7 | 12/12 | -97.69% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 25.4 | 12/12 | -93.27% |
+| 9 | sparse-F-col | 249259 | 5575 | 65.4 | 65.5 | 26/48 | -0.57% |
+| 9 | sparse-F-inv | 249259 | 247530 | 15.9 | 38.7 | 48/48 | -58.25% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 62.2 | 63.1 | 30/48 | -2.01% |
+| 9 | sparse-R-col | 249259 | 5575 | 66.9 | 66.3 | 21/48 | 0.85% |
+| 9 | sparse-R-inv | 249259 | 247530 | 15.8 | 37.7 | 48/48 | -58.03% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 65.6 | 66.7 | 27/48 | -0.72% |
+| 9 | regex-context-self | 11400000 | 26133525 | 186.9 | 187.9 | 29/48 | -0.27% |
+| 9 | regex-context | 11400000 | 26133525 | 185.7 | 186.1 | 29/48 | -0.32% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 196.3 | 196.1 | 27/48 | -0.44% |
+| 9 | fixed-context | 11400000 | 26133525 | 196.8 | 194.5 | 12/48 | 1.16% |
+| 10 | regex-context-self | 11400000 | 26133525 | 186.3 | 186.4 | 19/48 | 0.75% |
+| 10 | regex-context | 11400000 | 26133525 | 188.4 | 188.5 | 25/48 | -0.13% |
+| 10 | fixed-context-self | 11400000 | 26133525 | 200.0 | 200.6 | 26/48 | -0.13% |
+| 10 | fixed-context | 11400000 | 26133525 | 199.9 | 196.2 | 16/48 | 0.92% |
+| 9 | fixed | 11400000 | 11100000 | 453.1 | 448.6 | 14/24 | -0.78% |
+| 9 | regex | 11400000 | 11100000 | 402.1 | 406.9 | 15/24 | -0.85% |
+| 9 | PCRE | 11400000 | 11100000 | 82.5 | 81.9 | 8/24 | 1.19% |
+| 9 | tree-explicit-count-self | 11400000 | 144 | 1546.4 | 1564.7 | 25/48 | -0.11% |
+| 9 | tree-explicit-count | 11400000 | 144 | 1552.5 | 1700.1 | 47/48 | -9.60% |
+| 9 | tree-recursive-count-self | 11400000 | 144 | 1659.9 | 1639.3 | 22/48 | 0.33% |
+| 9 | tree-recursive-count | 11400000 | 144 | 1651.8 | 1835.3 | 46/48 | -10.91% |
+| 10 | tree-explicit-count-self | 11400000 | 144 | 1471.9 | 1463.4 | 23/48 | 0.48% |
+| 10 | tree-explicit-count | 11400000 | 144 | 1472.4 | 1657.6 | 44/48 | -10.04% |
+| 10 | tree-recursive-count-self | 11400000 | 144 | 1463.7 | 1451.1 | 23/48 | 0.24% |
+| 10 | tree-recursive-count | 11400000 | 144 | 1397.1 | 1566.2 | 43/48 | -9.40% |
+| 9 | suffix-explicit-count-self | 11400000 | 144 | 1115.1 | 1153.4 | 28/48 | -1.85% |
+| 9 | suffix-explicit-count | 11400000 | 144 | 1136.9 | 1155.0 | 20/48 | 1.48% |
+| 9 | suffix-recursive-count-self | 11400000 | 144 | 1464.5 | 1464.7 | 25/48 | -0.29% |
+| 9 | suffix-recursive-count | 11400000 | 144 | 1465.2 | 1439.0 | 21/48 | 1.43% |
+| 10 | suffix-explicit-count-self | 11400000 | 144 | 1367.9 | 1327.7 | 22/48 | 0.99% |
+| 10 | suffix-explicit-count | 11400000 | 144 | 1312.2 | 1324.3 | 24/48 | -0.04% |
+| 10 | suffix-recursive-count-self | 11400000 | 144 | 1536.8 | 1545.5 | 20/48 | 0.48% |
+| 10 | suffix-recursive-count | 11400000 | 144 | 1506.8 | 1471.9 | 17/48 | 1.49% |
+| 9 | long-explicit-count-self | 11400000 | 144 | 1173.0 | 1165.7 | 24/48 | 0.18% |
+| 9 | long-explicit-count | 11400000 | 144 | 1162.8 | 1281.4 | 42/48 | -8.61% |
+| 9 | long-recursive-count-self | 11400000 | 144 | 1425.5 | 1437.5 | 22/48 | 0.68% |
+| 9 | long-recursive-count | 11400000 | 144 | 1409.4 | 1551.5 | 44/48 | -9.35% |
+| 10 | long-explicit-count-self | 11400000 | 144 | 1380.3 | 1376.1 | 21/48 | 0.54% |
+| 10 | long-explicit-count | 11400000 | 144 | 1409.4 | 1549.5 | 44/48 | -8.99% |
+| 10 | long-recursive-count-self | 11400000 | 144 | 1655.2 | 1645.4 | 24/48 | 0.15% |
+| 10 | long-recursive-count | 11400000 | 144 | 1648.2 | 1832.0 | 47/48 | -10.07% |
+| 9 | repeat-count-self | 1680000 | 7 | 291.4 | 290.2 | 21/48 | 0.50% |
+| 9 | repeat-count | 1680000 | 7 | 291.6 | 283.5 | 16/48 | 3.19% |
+| 10 | repeat-count-self | 1680000 | 7 | 304.4 | 304.6 | 22/48 | 0.35% |
+| 10 | repeat-count | 1680000 | 7 | 298.1 | 291.0 | 13/48 | 3.13% |
+| 9 | middle-count-self | 2400000 | 7 | 408.5 | 406.6 | 20/48 | 0.72% |
+| 9 | middle-count | 2400000 | 7 | 409.3 | 393.5 | 19/48 | 1.17% |
+| 10 | middle-count-self | 2400000 | 7 | 411.5 | 408.1 | 23/48 | 0.37% |
+| 10 | middle-count | 2400000 | 7 | 408.8 | 402.6 | 16/48 | 1.39% |
+
+Reject E. The original and long recursive cases improved by
+9.35–10.91%, but one-byte suffixes took 1.43–1.49% longer.
+Repeated hits took 3.13–3.19% longer, and fixed context took
+0.92–1.16% longer.
+
+### Trial F
+
+Keep E's gap test, check for a separator one byte after a hit too,
+and avoid reconstructing a line's start in the fallback count loop.
+The fallback already has a verified hit and a record end. This
+matters when the offset array overflows. Use E's exact inputs.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.6 | 27.0 | 12/12 | -94.07% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 36.3 | 12/12 | -97.59% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.7 | 25.7 | 12/12 | -93.48% |
+| 9 | dense-R-col | 212500 | 281949 | 1.7 | 27.5 | 12/12 | -93.94% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.9 | 34.7 | 12/12 | -97.45% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 23.9 | 12/12 | -93.28% |
+| 9 | sparse-F-col | 249259 | 5575 | 69.2 | 69.9 | 33/48 | -1.24% |
+| 9 | sparse-F-inv | 249259 | 247530 | 17.2 | 45.3 | 48/48 | -62.26% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 68.7 | 70.3 | 29/48 | -1.44% |
+| 9 | sparse-R-col | 249259 | 5575 | 67.7 | 70.1 | 34/48 | -1.75% |
+| 9 | sparse-R-inv | 249259 | 247530 | 17.2 | 43.6 | 48/48 | -59.90% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 66.7 | 67.7 | 25/48 | -0.63% |
+| 9 | regex-context-self | 11400000 | 26133525 | 183.8 | 182.7 | 28/48 | -0.32% |
+| 9 | regex-context | 11400000 | 26133525 | 185.5 | 186.3 | 30/48 | -0.26% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 188.9 | 189.5 | 29/48 | -0.80% |
+| 9 | fixed-context | 11400000 | 26133525 | 190.3 | 188.8 | 13/48 | 1.24% |
+| 10 | regex-context-self | 11400000 | 26133525 | 176.7 | 175.4 | 20/48 | 0.62% |
+| 10 | regex-context | 11400000 | 26133525 | 177.5 | 180.0 | 28/48 | -0.88% |
+| 10 | fixed-context-self | 11400000 | 26133525 | 195.3 | 195.5 | 21/48 | 0.35% |
+| 10 | fixed-context | 11400000 | 26133525 | 196.4 | 194.5 | 17/48 | 0.68% |
+| 9 | fixed | 11400000 | 11100000 | 449.8 | 448.8 | 14/24 | -0.15% |
+| 9 | regex | 11400000 | 11100000 | 378.5 | 380.4 | 16/24 | -0.90% |
+| 9 | PCRE | 11400000 | 11100000 | 82.4 | 82.4 | 9/24 | 0.22% |
+| 9 | tree-explicit-count-self | 11400000 | 144 | 1432.9 | 1450.2 | 26/48 | -0.13% |
+| 9 | tree-explicit-count | 11400000 | 144 | 1448.0 | 1598.2 | 42/48 | -8.47% |
+| 9 | tree-recursive-count-self | 11400000 | 144 | 1665.3 | 1682.2 | 21/48 | 0.70% |
+| 9 | tree-recursive-count | 11400000 | 144 | 1690.0 | 1891.7 | 47/48 | -10.95% |
+| 10 | tree-explicit-count-self | 11400000 | 144 | 1496.2 | 1475.1 | 19/48 | 0.90% |
+| 10 | tree-explicit-count | 11400000 | 144 | 1519.0 | 1725.8 | 46/48 | -10.63% |
+| 10 | tree-recursive-count-self | 11400000 | 144 | 1543.0 | 1549.5 | 22/48 | 0.16% |
+| 10 | tree-recursive-count | 11400000 | 144 | 1554.0 | 1726.6 | 47/48 | -9.27% |
+| 9 | suffix-explicit-count-self | 11400000 | 144 | 1241.0 | 1229.5 | 24/48 | -0.01% |
+| 9 | suffix-explicit-count | 11400000 | 144 | 1265.4 | 1370.9 | 40/48 | -6.55% |
+| 9 | suffix-recursive-count-self | 11400000 | 144 | 1695.6 | 1676.8 | 24/48 | -0.02% |
+| 9 | suffix-recursive-count | 11400000 | 144 | 1698.7 | 1855.5 | 44/48 | -8.65% |
+| 10 | suffix-explicit-count-self | 11400000 | 144 | 1425.0 | 1452.0 | 24/48 | -0.01% |
+| 10 | suffix-explicit-count | 11400000 | 144 | 1454.9 | 1574.4 | 43/48 | -8.97% |
+| 10 | suffix-recursive-count-self | 11400000 | 144 | 1497.7 | 1497.7 | 24/48 | -0.21% |
+| 10 | suffix-recursive-count | 11400000 | 144 | 1482.2 | 1617.2 | 40/48 | -7.42% |
+| 9 | long-explicit-count-self | 11400000 | 144 | 1318.8 | 1324.6 | 27/48 | -0.25% |
+| 9 | long-explicit-count | 11400000 | 144 | 1332.0 | 1482.6 | 45/48 | -8.46% |
+| 9 | long-recursive-count-self | 11400000 | 144 | 1506.9 | 1499.9 | 27/48 | -0.75% |
+| 9 | long-recursive-count | 11400000 | 144 | 1524.0 | 1682.2 | 47/48 | -9.87% |
+| 10 | long-explicit-count-self | 11400000 | 144 | 1329.8 | 1356.8 | 28/48 | -1.40% |
+| 10 | long-explicit-count | 11400000 | 144 | 1370.5 | 1525.3 | 43/48 | -9.45% |
+| 10 | long-recursive-count-self | 11400000 | 144 | 1591.5 | 1597.4 | 23/48 | 0.55% |
+| 10 | long-recursive-count | 11400000 | 144 | 1598.7 | 1763.4 | 48/48 | -9.63% |
+| 9 | repeat-count-self | 1680000 | 7 | 286.8 | 286.8 | 24/48 | 0.05% |
+| 9 | repeat-count | 1680000 | 7 | 282.4 | 289.6 | 37/48 | -1.99% |
+| 10 | repeat-count-self | 1680000 | 7 | 275.3 | 278.3 | 22/48 | 0.33% |
+| 10 | repeat-count | 1680000 | 7 | 282.7 | 287.1 | 38/48 | -2.98% |
+| 9 | middle-count-self | 2400000 | 7 | 397.8 | 395.6 | 21/48 | 1.89% |
+| 9 | middle-count | 2400000 | 7 | 408.1 | 426.9 | 43/48 | -4.23% |
+| 10 | middle-count-self | 2400000 | 7 | 394.8 | 392.9 | 25/48 | -0.26% |
+| 10 | middle-count | 2400000 | 7 | 402.2 | 421.1 | 36/48 | -4.37% |
+
+All count rows improved, including the repeated and interior
+controls. Confirm fixed context and PCRE with seed prefix `check`.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | fixed-context-self | 11400000 | 26133525 | 193.6 | 194.8 | 35/72 | 0.07% |
+| 10 | fixed-context | 11400000 | 26133525 | 194.4 | 193.9 | 24/72 | 0.68% |
+| 10 | PCRE-self | 11400000 | 11100000 | 81.7 | 82.1 | 13/24 | -0.44% |
+| 10 | PCRE | 11400000 | 11100000 | 82.4 | 81.9 | 10/24 | 0.89% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 184.7 | 186.6 | 37/72 | -0.12% |
+| 9 | fixed-context | 11400000 | 26133525 | 184.1 | 183.6 | 34/72 | 0.46% |
+| 9 | PCRE-self | 11400000 | 11100000 | 78.2 | 79.2 | 13/24 | -0.26% |
+| 9 | PCRE | 11400000 | 11100000 | 78.8 | 77.0 | 8/24 | 1.92% |
+
+Reject F. Fixed context took 0.46–0.68% longer on confirmation.
+PCRE took 0.89–1.92% longer even with identical helper binaries.
+These measurements do not establish the cause of that difference.
+
+### Trial G
+
+Keep F and reuse the end of a fixed match in the one-line
+before-context path when the backward walk places it on the current
+line and the next byte is LF. Otherwise retain the separator scan.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.6 | 27.8 | 12/12 | -94.27% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 38.6 | 12/12 | -97.82% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.7 | 24.4 | 12/12 | -93.19% |
+| 9 | dense-R-col | 212500 | 281949 | 1.7 | 27.0 | 12/12 | -93.71% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.9 | 35.8 | 12/12 | -97.55% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 23.7 | 12/12 | -92.94% |
+| 9 | sparse-F-col | 249259 | 5575 | 62.1 | 61.4 | 29/48 | -0.71% |
+| 9 | sparse-F-inv | 249259 | 247530 | 16.7 | 42.1 | 48/48 | -59.97% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 61.3 | 61.3 | 29/48 | -1.94% |
+| 9 | sparse-R-col | 249259 | 5575 | 62.7 | 64.9 | 28/48 | -1.83% |
+| 9 | sparse-R-inv | 249259 | 247530 | 15.5 | 38.2 | 48/48 | -59.38% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 56.0 | 56.5 | 31/48 | -0.94% |
+| 9 | regex-context-self | 11400000 | 26133525 | 179.1 | 181.4 | 29/48 | -0.56% |
+| 9 | regex-context | 11400000 | 26133525 | 184.1 | 182.4 | 21/48 | 0.42% |
+| 9 | fixed-context-self | 11400000 | 26133525 | 191.3 | 192.4 | 24/48 | -0.03% |
+| 9 | fixed-context | 11400000 | 26133525 | 194.0 | 196.9 | 36/48 | -1.64% |
+| 10 | regex-context-self | 11400000 | 26133525 | 186.3 | 187.2 | 25/48 | -0.10% |
+| 10 | regex-context | 11400000 | 26133525 | 186.8 | 187.5 | 32/48 | -0.58% |
+| 10 | fixed-context-self | 11400000 | 26133525 | 189.2 | 187.7 | 28/48 | -1.00% |
+| 10 | fixed-context | 11400000 | 26133525 | 192.8 | 193.2 | 32/48 | -1.23% |
+| 9 | fixed | 11400000 | 11100000 | 413.0 | 420.3 | 12/24 | 0.03% |
+| 9 | regex | 11400000 | 11100000 | 338.8 | 343.9 | 17/24 | -3.99% |
+| 9 | PCRE | 11400000 | 11100000 | 76.9 | 72.4 | 9/24 | 0.45% |
+| 9 | tree-explicit-count-self | 11400000 | 144 | 1458.7 | 1449.7 | 23/48 | 0.19% |
+| 9 | tree-explicit-count | 11400000 | 144 | 1472.9 | 1627.8 | 46/48 | -9.38% |
+| 9 | tree-recursive-count-self | 11400000 | 144 | 1590.0 | 1585.2 | 29/48 | -0.69% |
+| 9 | tree-recursive-count | 11400000 | 144 | 1553.8 | 1736.0 | 47/48 | -10.60% |
+| 10 | tree-explicit-count-self | 11400000 | 144 | 1416.9 | 1396.2 | 27/48 | -0.39% |
+| 10 | tree-explicit-count | 11400000 | 144 | 1460.7 | 1626.3 | 44/48 | -10.55% |
+| 10 | tree-recursive-count-self | 11400000 | 144 | 1416.4 | 1411.1 | 27/48 | -0.83% |
+| 10 | tree-recursive-count | 11400000 | 144 | 1378.0 | 1538.5 | 42/48 | -10.76% |
+| 9 | suffix-explicit-count-self | 11400000 | 144 | 1411.2 | 1414.9 | 20/48 | 0.46% |
+| 9 | suffix-explicit-count | 11400000 | 144 | 1406.6 | 1497.8 | 45/48 | -7.39% |
+| 9 | suffix-recursive-count-self | 11400000 | 144 | 1637.6 | 1633.1 | 22/48 | 0.44% |
+| 9 | suffix-recursive-count | 11400000 | 144 | 1629.8 | 1790.4 | 48/48 | -8.45% |
+| 10 | suffix-explicit-count-self | 11400000 | 144 | 1356.2 | 1341.2 | 26/48 | -0.45% |
+| 10 | suffix-explicit-count | 11400000 | 144 | 1365.5 | 1471.4 | 44/48 | -8.68% |
+| 10 | suffix-recursive-count-self | 11400000 | 144 | 1618.0 | 1624.4 | 27/48 | -0.40% |
+| 10 | suffix-recursive-count | 11400000 | 144 | 1609.0 | 1776.4 | 46/48 | -8.98% |
+| 9 | long-explicit-count-self | 11400000 | 144 | 1501.8 | 1503.8 | 26/48 | -0.36% |
+| 9 | long-explicit-count | 11400000 | 144 | 1489.6 | 1655.5 | 48/48 | -10.21% |
+| 9 | long-recursive-count-self | 11400000 | 144 | 1579.8 | 1577.3 | 25/48 | -0.23% |
+| 9 | long-recursive-count | 11400000 | 144 | 1557.2 | 1744.6 | 48/48 | -10.18% |
+| 10 | long-explicit-count-self | 11400000 | 144 | 1039.1 | 1063.7 | 28/48 | -2.10% |
+| 10 | long-explicit-count | 11400000 | 144 | 1057.5 | 1148.0 | 36/48 | -7.76% |
+| 10 | long-recursive-count-self | 11400000 | 144 | 1417.7 | 1420.4 | 25/48 | -0.52% |
+| 10 | long-recursive-count | 11400000 | 144 | 1387.1 | 1580.0 | 43/48 | -9.82% |
+| 9 | repeat-count-self | 1680000 | 7 | 262.6 | 256.6 | 25/48 | -0.12% |
+| 9 | repeat-count | 1680000 | 7 | 270.4 | 286.8 | 33/48 | -3.30% |
+| 10 | repeat-count-self | 1680000 | 7 | 295.6 | 297.8 | 25/48 | -0.17% |
+| 10 | repeat-count | 1680000 | 7 | 294.2 | 298.7 | 35/48 | -2.66% |
+| 9 | middle-count-self | 2400000 | 7 | 378.1 | 366.0 | 19/48 | 0.70% |
+| 9 | middle-count | 2400000 | 7 | 366.8 | 389.3 | 40/48 | -4.68% |
+| 10 | middle-count-self | 2400000 | 7 | 422.1 | 415.7 | 16/48 | 1.34% |
+| 10 | middle-count | 2400000 | 7 | 417.3 | 438.5 | 42/48 | -4.45% |
+
+Confirmation with seed prefix `validate` for the small apparent
+losses on CPU 9, including self comparisons on both CPUs.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | regex-context-self | 11400000 | 26133525 | 184.5 | 185.1 | 38/72 | -0.12% |
+| 10 | regex-context | 11400000 | 26133525 | 184.5 | 184.8 | 38/72 | -0.13% |
+| 10 | fixed-self | 11400000 | 11100000 | 434.2 | 438.0 | 25/48 | -0.15% |
+| 10 | fixed | 11400000 | 11100000 | 437.4 | 442.2 | 27/48 | -0.72% |
+| 10 | PCRE-self | 11400000 | 11100000 | 81.5 | 81.7 | 28/48 | -0.80% |
+| 10 | PCRE | 11400000 | 11100000 | 81.7 | 81.7 | 25/48 | -0.24% |
+| 9 | regex-context-self | 11400000 | 26133525 | 183.2 | 183.0 | 41/72 | -0.55% |
+| 9 | regex-context | 11400000 | 26133525 | 185.6 | 186.1 | 39/72 | -0.13% |
+| 9 | fixed-self | 11400000 | 11100000 | 454.7 | 453.5 | 22/48 | 0.54% |
+| 9 | fixed | 11400000 | 11100000 | 454.3 | 454.1 | 23/48 | 0.05% |
+| 9 | PCRE-self | 11400000 | 11100000 | 80.9 | 81.4 | 26/48 | -0.52% |
+| 9 | PCRE | 11400000 | 11100000 | 81.0 | 80.3 | 21/48 | 0.09% |
+
+Recursive count time saved in G, about 0.5 percentage points per block.
+
+```text
+ 9 tree-recursive-count   █████████████████████ -10.60%
+10 tree-recursive-count   ██████████████████████ -10.76%
+ 9 suffix-recursive-count █████████████████ -8.45%
+10 suffix-recursive-count ██████████████████ -8.98%
+ 9 long-recursive-count   ████████████████████ -10.18%
+10 long-recursive-count   ████████████████████ -9.82%
+```
+
+Retain G. All 16 paired count comparisons improved, with recursive
+time down 8.45–10.76%. Fixed context improved 1.23–1.64%. Dense
+multiline time fell 92.94–97.82%. The initial CPU 9 regex context
+loss reversed on confirmation. CPU 9 fixed and PCRE changes on
+confirmation (+0.05% and +0.09%) were smaller than self variation
+and went the other way on CPU 10. Treat these as inconclusive.
+No consistent cross-mode regression remained on these inputs.
+
+All 25632 timed invocations passed byte and exit checks. Each of C–G
+passed the 660 multiline cases and 180 count cases against rg.
+G also passed 48 context cases. The original eight failures are
+covered by the chunk-boundary CLI test. These findings concern
+standard multiline output with explicit line breaks. JSON and
+general nullable or anchored patterns are outside the correction.
+
+### Production rebuild
+
+The standard build passed all 660 cases. Raw launcher text differed
+from G. All 257114 disassembled instructions matched after removing
+comments and normalizing RIP-relative displacements. For PCRE, G
+used the original helpers. Check the production build including its
+rebuilt helpers against G with seed prefix `rebuilt`. The extra
+192 timed calls passed parity. The paired differences have opposite
+signs across CPUs, with 11 and 16 wins in 24 comparisons. No PCRE
+speedup is claimed.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | PCRE-self | 11400000 | 11100000 | 84.2 | 83.9 | 12/24 | 0.07% |
+| 10 | PCRE | 11400000 | 11100000 | 83.8 | 82.9 | 16/24 | -0.77% |
+| 9 | PCRE-self | 11400000 | 11100000 | 80.0 | 77.7 | 10/24 | 0.36% |
+| 9 | PCRE | 11400000 | 11100000 | 78.3 | 77.8 | 11/24 | 1.02% |

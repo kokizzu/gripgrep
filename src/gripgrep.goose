@@ -11877,16 +11877,37 @@ fn search_multiline_standard(
     var matches: MultiLineMatch[>..]  = [];
     var groups:  MultiLineGroup[>..]  = [];
     collect_multiline_records(data, options, records);
-    collect_multiline_matches(data, records, options, expression, matches);
-    if !options.InvertMatch {
-        let limited_matches = limit_multiline_matches(matches, options.MaxCount);
-        matches = copy(limited_matches);
-    }
-    group_multiline_matches(matches, groups);
     var is_match:   bool[>..] = [];
     var is_context: bool[>..] = [];
     is_match.resize(records.len, false);
     is_context.resize(records.len, false);
+    let resume_record = options.InvertMatch && !options.MultilineAnchors && !options.LineRegexp
+        && !options.NullData && (if options.FixedStrings { find(options.Pattern, "\n") >= 0 }
+            else { !regex_has_prefix_anchor(options.Pattern) && !regex_has_suffix_anchor(options.Pattern)
+                && regex_pattern_contains_line_terminator_literal(options.Pattern) });
+    if resume_record {
+        // rg's inverted sink resumes after the whole record containing
+        // the end of the match. Limit successful finds before inversion.
+        var line = 0;
+        var found = 0;
+        while line < records.len && !max_count_reached(options, found) {
+            let start, end = find_search_match(data, records[line].Start, options, expression);
+            if start < 0 { break; }
+            found += 1;
+            while line < records.len && records[line].End <= start { line += 1; }
+            while line < records.len && records[line].Start < max(start + 1, end) {
+                is_match[line] = true;
+                line += 1;
+            }
+        }
+    } else {
+        collect_multiline_matches(data, records, options, expression, matches);
+        if !options.InvertMatch && options.MaxCount >= 0 {
+            let limited_matches = limit_multiline_matches(matches, options.MaxCount);
+            matches = copy(limited_matches);
+        }
+        group_multiline_matches(matches, groups);
+    }
     for group in groups {
         for line_index in group.StartLine..group.EndLine + 1 { is_match[line_index] = true; }
         if !options.InvertMatch {
@@ -11905,7 +11926,7 @@ fn search_multiline_standard(
         for line_index in records.len {
             if is_match[line_index] {
                 is_match[line_index] = false;
-            } else if max_count_reached(options, selected_lines) {
+            } else if !resume_record && max_count_reached(options, selected_lines) {
                 is_match[line_index] = false;
             } else {
                 is_match[line_index] = true;
@@ -11990,6 +12011,7 @@ fn search_multiline_standard(
             for line_index in group.StartLine + 1..group.EndLine + 1 { skip_merged_group_line[line_index] = true; }
         }
     }
+    var column_group = 0;
     var preview_match_index = 0;
     var context = ContextState { .. };
     for line_index in records.len {
@@ -12022,11 +12044,21 @@ fn search_multiline_standard(
                 }
             } else {
                 var column = 0;
-                for matched in matches {
-                    if matched.StartLine <= line_index && matched.EndLine >= line_index {
-                        column = matched.Start - records[matched.StartLine].Start + 1;
-                        break;
+                if !options.InvertMatch && (options.Column || options.HyperlinkActive) {
+                    while groups[column_group].EndLine < line_index { column_group += 1; }
+                    let group = groups[column_group];
+                    var matched = matches[group.FirstMatch];
+                    // Spanning groups share their first column. Otherwise
+                    // use the first match touching this particular line.
+                    if !options.Column || matched.StartLine == matched.EndLine {
+                        for index in group.FirstMatch..group.MatchEnd {
+                            if matches[index].EndLine >= line_index {
+                                matched = matches[index];
+                                break;
+                            }
+                        }
                     }
+                    column = matched.Start - records[matched.StartLine].Start + 1;
                 }
                 var preview_remaining_matches = -1;
                 if options.MaxColumnsPreview && options.MaxColumns > 0 && !options.InvertMatch {
@@ -13068,23 +13100,26 @@ fn count_fixed_candidate_lines(
     options:                 const SearchOptions&,
     fixed_candidate_offsets: const u32[:], fixed_candidate_count: i64,
 ) -> i64 {
-    var search_from = start;
+    var previous_end = -1;
     var line_matches = 0;
+    let separator = record_terminator(options);
     for candidate_index in fixed_candidate_count {
         let pair_offset = fixed_candidate_offsets[candidate_index] as i64;
         let candidate = pair_offset - options.FixedPairFirstIndex;
-        if candidate < search_from || candidate < start { continue; }
+        if candidate < previous_end || candidate < start { continue; }
         if candidate >= tail_start { break; }
         if candidate + options.Pattern.len > chunk.len
             || chunk[candidate..candidate + options.Pattern.len] != options.Pattern {
             continue;
         }
-        let relative_terminator = find_record_terminator(chunk, candidate, options);
-        if relative_terminator < 0 { continue; }
-        let terminator = candidate + relative_terminator;
-        if terminator >= tail_start { continue; }
-        line_matches += 1;
-        search_from = terminator + 1;
+        // The selector excludes separators inside the literal. Two hits
+        // count separately only if a separator lies in the gap between them.
+        if previous_end < 0 || chunk[previous_end] == separator || chunk[candidate - 1] == separator
+            || (previous_end + 1 < candidate && chunk[previous_end + 1] == separator)
+            || find_record_terminator(chunk[..candidate], previous_end, options) >= 0 {
+            line_matches += 1;
+        }
+        previous_end = candidate + options.Pattern.len;
     }
     return line_matches;
 }
@@ -13222,6 +13257,13 @@ fn process_sparse_candidate_chunk(
             return;
         }
 
+        // Counts need no prefix or output slice after the candidate
+        // and its terminator have been verified, including on overflow.
+        if options.Count {
+            file_matches += 1;
+            search_from = terminator + 1;
+            continue;
+        }
         var line_start = candidate;
         while line_start > start && chunk[line_start - 1] != record_terminator(options) {
             line_start -= 1;
@@ -13756,6 +13798,7 @@ fn process_sparse_context_candidate_chunk(
                 candidate_preceding_lines);
             return;
         }
+        var known_end = -1;
         if candidates_enabled && candidate >= start
             && options.BeforeContext == 1
             && next_line > context.AfterUntil {
@@ -13764,7 +13807,12 @@ fn process_sparse_context_candidate_chunk(
                 && chunk[candidate_line_start - 1] != record_terminator(options) {
                 candidate_line_start -= 1;
             }
-            if candidate_line_start > start {
+            // The backward walk already proved that the match belongs
+            // to this record. A fixed literal cannot include a separator.
+            if candidate_line_start == start && options.FixedStrings {
+                let after = candidate + options.Pattern.len;
+                if after < chunk.len && chunk[after] == '\n' { known_end = after; }
+            } else if candidate_line_start > start {
                 let relative_candidate_terminator = find_record_terminator(chunk, candidate, options);
                 if relative_candidate_terminator >= 0 {
                     let candidate_terminator = candidate + relative_candidate_terminator;
@@ -13785,7 +13833,8 @@ fn process_sparse_context_candidate_chunk(
                 }
             }
         }
-        let relative_terminator = find_record_terminator(chunk, start, options);
+        let relative_terminator = if known_end >= 0 { known_end - start }
+            else { find_record_terminator(chunk, start, options) };
         if relative_terminator < 0 {
             line.append(chunk[start..]);
             break;

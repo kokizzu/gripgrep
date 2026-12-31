@@ -10,6 +10,53 @@ binary="$1"
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-search-chunk-boundary.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+# The second match starts on the last line of the first match.
+span="$TASK_TMP/span.txt"
+printf ' aa\nbb aa\nbb\ngap\ngap\naa\nbb' > "$span"
+for mode in -v -vn -vc --column; do
+    for pattern in $'aa\nbb' 'aa\nbb'; do
+        args=(-a -U "$mode")
+        if [[ "$pattern" == *$'\n'* ]]; then args+=(-F); fi
+        rg "${args[@]}" -- "$pattern" "$span" > "$TASK_TMP/rg-span.out"
+        "$binary" "${args[@]}" -- "$pattern" "$span" > "$TASK_TMP/gg-span.out"
+        diff -u "$TASK_TMP/rg-span.out" "$TASK_TMP/gg-span.out"
+    done
+done
+
+# Resuming at the next record must still find a new spanning match there.
+printf 'aa\nbb aa\nbb\naa\nbb\nkeep' > "$span"
+rg -a -U -F -vn -C1 -- $'aa\nbb' "$span" > "$TASK_TMP/rg-span.out"
+"$binary" -a -U -F -vn -C1 -- $'aa\nbb' "$span" > "$TASK_TMP/gg-span.out"
+cmp "$TASK_TMP/rg-span.out" "$TASK_TMP/gg-span.out"
+
+for pattern in 'aa\nbb' 'aa'; do
+    rg -a -U -v -m1 -- "$pattern" "$span" > "$TASK_TMP/rg-span.out"
+    "$binary" -a -U -v -m1 -- "$pattern" "$span" > "$TASK_TMP/gg-span.out"
+    diff -u "$TASK_TMP/rg-span.out" "$TASK_TMP/gg-span.out"
+done
+
+# Dense fixed counts must skip subsequent hits on the same record,
+# even when the last hit sits directly before the record separator.
+awk 'BEGIN {for(i=0;i<12500;i++) printf "needle needle\nneedlex\nneedle\nmiss\n"; printf "needle"}' > "$TASK_TMP/count-lf"
+for sep in lf nul; do
+    flags=()
+    input="$TASK_TMP/count-lf"
+    if [[ $sep == nul ]]; then
+        tr '\n' '\000' < "$input" > "$TASK_TMP/count-nul"
+        input="$TASK_TMP/count-nul"
+        flags=(--null-data)
+    fi
+    rg -Fc "${flags[@]}" needle "$input" > "$TASK_TMP/rg-count.out"
+    "$binary" -Fc "${flags[@]}" needle "$input" > "$TASK_TMP/gg-count.out"
+    cmp "$TASK_TMP/rg-count.out" "$TASK_TMP/gg-count.out"
+done
+
+# Preserve context when a verified fixed hit ends at LF or has a suffix.
+printf 'a\nb\nc needle\nd\nNEEDLE\ngap\nneedle!\nneedle' > "$TASK_TMP/fixed-context"
+rg -i -F -n -C1 needle "$TASK_TMP/fixed-context" > "$TASK_TMP/rg-context.out"
+"$binary" -i -F -n -C1 needle "$TASK_TMP/fixed-context" > "$TASK_TMP/gg-context.out"
+cmp "$TASK_TMP/rg-context.out" "$TASK_TMP/gg-context.out"
+
 # Empty fixed alternatives can fail the word boundary at a position
 # where the next literal succeeds. Preserve rg's empty output records.
 printf '\nx\n' > "$TASK_TMP/empty-first"
