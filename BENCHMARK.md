@@ -12500,3 +12500,197 @@ fixed full-line output also slowed by 3.25% and 1.32%. The results
 do not isolate the cause of these cross-mode losses. A future
 experiment should isolate count dispatch from the shared chunk
 loop and avoid growing the shared options structure.
+
+## Shared-line multiline parity against 01d1bae
+
+With `-a -U`, compare fixed `aa` + LF + `bb` and regex `aa\nbb`
+on ` aa\nbb aa\nbb\ngap\ngap\naa\nbb` (no trailing LF).
+Both patterns fail four ways in the baseline. The second match
+starts on the final excluded record of the first match. Inverted
+output should resume on line 3, retaining `bb` before both gap
+lines. Numbered inversion should start with `3:bb`, and inverted
+count should be 3 instead of 2. The first spanning match sets
+column 2 for the entire group, including line 3 where gg prints 4.
+All eight commands exit 0 in both tools.
+
+Trial A extended the shared match collector with record-based
+resume for inverted standard output and tracked the column group
+while printing. JSON retained its original search semantics.
+Trial B kept the collector untouched, advanced a single record
+cursor to mark exclusions directly and skipped two copies of the
+match list for unlimited searches. Both restrict record resume to
+explicit line breaks outside anchored, whole-line and NUL modes.
+The tests cover standard output, without a claim for arbitrary
+nullable patterns or JSON.
+
+### Matched workloads
+
+Use one worker in the C locale. For multiline, write 25000 pairs of
+lines, numbered from 1. Every second (dense) or 101st (sparse) pair
+is ` aa\nbb\n`, the rest `other\nrow\n`. Use the two patterns above
+(F and R), with `--column`, `-v` or `-n -C1`. These timed inputs
+give identical output across builds. Keep the eight mismatches
+out of timing.
+
+Controls use 24 explicit files of 25000 consecutive rows starting
+at 1, formatted as `row-%06d %s\n`, alternating haystack and needle.
+Use fixed needle or regex `nee[dx]le`, adding `-n -C 1` for context
+or `-P` for PCRE. Recursive count uses four directories of six
+files each with `-F -c --no-filename needle`. Keep the PCRE helpers
+identical. Warm each workload against rg and also GNU grep for
+non-multiline controls. Require byte-identical stdout, empty stderr
+and exit 0 on every timed invocation.
+
+Pin each row to the listed CPU, shuffle balanced pairs using Python
+Random seeded with CPU digits followed by workload name, and time
+launch through process exit with output to a memory file. Read back
+bytes outside timing. Self rows compare the baseline with itself.
+Rates are MiB/s from median wall times. Wins count faster second
+builds. Positive median paired time changes indicate slowdowns.
+
+### Trial A and confirmation
+
+Against rg the baseline failed 40/96 targeted cases, 8/480 broader
+cases and 28/84 resume and limit cases. A passed all 660 and the
+chunk-boundary CLI suite. Both compiled sparse-context variants
+shifted by 0x7b0 with unchanged sizes and instruction counts.
+Dense regex context did not reproduce the previous slowdown.
+Recursive counts did regress, including on confirmation with
+self-controls. Reject A.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.4 | 24.0 | 12/12 | -94.09% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.9 | 30.0 | 12/12 | -97.06% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.7 | 23.9 | 12/12 | -92.97% |
+| 9 | dense-R-col | 212500 | 281949 | 1.6 | 26.4 | 12/12 | -94.07% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.9 | 29.3 | 12/12 | -96.93% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 24.0 | 12/12 | -93.17% |
+| 9 | sparse-F-col | 249259 | 5575 | 62.8 | 60.0 | 3/12 | 4.05% |
+| 9 | sparse-F-inv | 249259 | 247530 | 16.9 | 41.8 | 12/12 | -59.87% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 61.4 | 61.3 | 3/12 | 1.09% |
+| 9 | sparse-R-col | 249259 | 5575 | 63.8 | 64.0 | 4/12 | 1.26% |
+| 9 | sparse-R-inv | 249259 | 247530 | 16.0 | 38.8 | 12/12 | -59.12% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 65.1 | 65.0 | 6/12 | -0.03% |
+| 9 | regex-context-self | 11400000 | 21933525 | 192.0 | 191.3 | 21/48 | 0.41% |
+| 9 | regex-context | 11400000 | 21933525 | 191.9 | 193.0 | 29/48 | -0.60% |
+| 9 | fixed-context | 11400000 | 21933525 | 207.4 | 204.5 | 7/24 | 0.77% |
+| 10 | regex-context-self | 11400000 | 21933525 | 193.3 | 193.3 | 27/48 | -0.20% |
+| 10 | regex-context | 11400000 | 21933525 | 192.7 | 192.4 | 29/48 | -0.72% |
+| 10 | fixed-context | 11400000 | 21933525 | 190.3 | 184.8 | 7/24 | 2.65% |
+| 9 | fixed | 11400000 | 9000000 | 372.5 | 364.0 | 14/24 | -0.36% |
+| 9 | regex | 11400000 | 9000000 | 363.7 | 374.7 | 11/24 | 0.60% |
+| 9 | PCRE | 11400000 | 9000000 | 81.9 | 81.1 | 14/24 | -1.23% |
+| 9 | recursive-count | 11400000 | 144 | 1507.4 | 1490.4 | 7/24 | 3.05% |
+
+Confirmation on the identical fixtures, with extra pairs and self
+controls on both CPUs for the initial slower cases.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | fixed-context-self | 11400000 | 21933525 | 202.2 | 202.8 | 27/48 | -0.25% |
+| 10 | fixed-context | 11400000 | 21933525 | 200.3 | 198.7 | 17/48 | 0.43% |
+| 10 | recursive-count-self | 11400000 | 144 | 1569.8 | 1557.5 | 18/48 | 1.63% |
+| 10 | recursive-count | 11400000 | 144 | 1582.3 | 1533.2 | 7/48 | 2.70% |
+| 10 | regex-self | 11400000 | 9000000 | 403.7 | 408.6 | 23/36 | -0.46% |
+| 10 | regex | 11400000 | 9000000 | 409.1 | 410.5 | 25/36 | -0.63% |
+| 10 | sparse-F-col-self | 249259 | 5575 | 69.5 | 69.3 | 34/72 | 0.52% |
+| 10 | sparse-F-col | 249259 | 5575 | 68.7 | 68.6 | 31/72 | 1.02% |
+| 10 | sparse-F-ctx-self | 249259 | 10653 | 69.0 | 69.2 | 32/72 | 0.88% |
+| 10 | sparse-F-ctx | 249259 | 10653 | 69.3 | 68.7 | 35/72 | 0.30% |
+| 10 | sparse-R-col-self | 249259 | 5575 | 68.8 | 68.2 | 28/72 | 0.95% |
+| 10 | sparse-R-col | 249259 | 5575 | 68.0 | 66.2 | 20/72 | 2.40% |
+| 10 | sparse-R-ctx-self | 249259 | 10653 | 63.9 | 63.3 | 31/72 | 0.71% |
+| 10 | sparse-R-ctx | 249259 | 10653 | 63.1 | 61.8 | 24/72 | 2.66% |
+| 9 | fixed-context-self | 11400000 | 21933525 | 194.4 | 196.0 | 28/48 | -0.83% |
+| 9 | fixed-context | 11400000 | 21933525 | 194.7 | 190.9 | 14/48 | 2.17% |
+| 9 | recursive-count-self | 11400000 | 144 | 1648.9 | 1627.8 | 18/48 | 0.67% |
+| 9 | recursive-count | 11400000 | 144 | 1637.0 | 1590.6 | 11/48 | 3.14% |
+| 9 | regex-self | 11400000 | 9000000 | 393.7 | 391.0 | 16/36 | 0.34% |
+| 9 | regex | 11400000 | 9000000 | 393.8 | 393.3 | 19/36 | -0.48% |
+| 9 | sparse-F-col-self | 249259 | 5575 | 61.5 | 61.1 | 35/72 | 0.57% |
+| 9 | sparse-F-col | 249259 | 5575 | 62.4 | 59.9 | 26/72 | 2.56% |
+| 9 | sparse-F-ctx-self | 249259 | 10653 | 64.7 | 64.9 | 36/72 | -0.03% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 65.6 | 66.0 | 30/72 | 1.44% |
+| 9 | sparse-R-col-self | 249259 | 5575 | 66.7 | 66.6 | 40/72 | -0.50% |
+| 9 | sparse-R-col | 249259 | 5575 | 66.1 | 64.8 | 34/72 | 1.47% |
+| 9 | sparse-R-ctx-self | 249259 | 10653 | 67.6 | 68.1 | 42/72 | -0.45% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 66.3 | 66.2 | 32/72 | 0.36% |
+
+### Trial B and confirmation
+
+B also passed the 660 cases and the CLI suite. Both sparse-context
+variants shifted by 0x610 with unchanged sizes and instruction counts.
+The address shifts alone do not explain the timing differences.
+The dense multiline improvements held for fixed and regex. Neither
+CPU showed a dense regex context slowdown. Recursive fixed counts
+were slower again. Check these and other apparent losses with a
+fresh order (prefix the seed with `confirm`).
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 9 | dense-F-col | 212500 | 281949 | 1.6 | 27.9 | 12/12 | -94.13% |
+| 9 | dense-F-inv | 212500 | 125000 | 0.8 | 38.8 | 12/12 | -97.89% |
+| 9 | dense-F-ctx | 212500 | 501386 | 1.7 | 25.3 | 12/12 | -93.24% |
+| 9 | dense-R-col | 212500 | 281949 | 1.5 | 26.5 | 12/12 | -94.35% |
+| 9 | dense-R-inv | 212500 | 125000 | 0.8 | 36.9 | 12/12 | -97.73% |
+| 9 | dense-R-ctx | 212500 | 501386 | 1.7 | 24.1 | 12/12 | -92.98% |
+| 9 | sparse-F-col | 249259 | 5575 | 71.6 | 72.9 | 36/48 | -1.79% |
+| 9 | sparse-F-inv | 249259 | 247530 | 16.2 | 39.8 | 48/48 | -59.17% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 62.0 | 61.8 | 23/48 | 0.14% |
+| 9 | sparse-R-col | 249259 | 5575 | 60.2 | 60.8 | 27/48 | -0.69% |
+| 9 | sparse-R-inv | 249259 | 247530 | 17.0 | 43.3 | 48/48 | -59.59% |
+| 9 | sparse-R-ctx | 249259 | 10653 | 68.1 | 69.0 | 31/48 | -1.53% |
+| 9 | regex-context-self | 11400000 | 21933525 | 195.0 | 194.3 | 28/48 | -0.35% |
+| 9 | regex-context | 11400000 | 21933525 | 193.9 | 195.9 | 34/48 | -1.09% |
+| 9 | fixed-context-self | 11400000 | 21933525 | 195.8 | 196.4 | 22/48 | 0.12% |
+| 9 | fixed-context | 11400000 | 21933525 | 196.9 | 196.5 | 21/48 | 0.60% |
+| 10 | regex-context-self | 11400000 | 21933525 | 189.7 | 188.2 | 22/48 | 0.79% |
+| 10 | regex-context | 11400000 | 21933525 | 186.7 | 191.6 | 32/48 | -1.25% |
+| 10 | fixed-context-self | 11400000 | 21933525 | 197.8 | 196.4 | 26/48 | -0.21% |
+| 10 | fixed-context | 11400000 | 21933525 | 192.6 | 189.3 | 21/48 | 0.49% |
+| 9 | fixed | 11400000 | 9000000 | 442.5 | 430.6 | 9/24 | 1.23% |
+| 9 | regex | 11400000 | 9000000 | 392.2 | 406.6 | 19/24 | -2.10% |
+| 9 | PCRE | 11400000 | 9000000 | 81.2 | 81.4 | 13/24 | -0.02% |
+| 9 | recursive-count-self | 11400000 | 144 | 1544.2 | 1551.7 | 28/48 | -0.81% |
+| 9 | recursive-count | 11400000 | 144 | 1528.7 | 1522.8 | 16/48 | 1.87% |
+| 10 | recursive-count-self | 11400000 | 144 | 1255.4 | 1249.9 | 21/48 | 0.26% |
+| 10 | recursive-count | 11400000 | 144 | 1221.6 | 1232.9 | 23/48 | 0.26% |
+
+Confirmation with 96 trial pairs per CPU for recursive counts.
+
+| CPU | Case | Input B | Output B | Base | Trial | Wins | Time change |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 10 | fixed-context-self | 11400000 | 21933525 | 196.8 | 199.1 | 26/48 | -0.51% |
+| 10 | fixed-context | 11400000 | 21933525 | 200.0 | 199.2 | 21/48 | 0.56% |
+| 10 | recursive-count-self | 11400000 | 144 | 1512.6 | 1506.4 | 47/96 | 0.08% |
+| 10 | recursive-count | 11400000 | 144 | 1493.0 | 1454.7 | 27/96 | 2.67% |
+| 10 | fixed-self | 11400000 | 9000000 | 465.0 | 464.8 | 26/48 | -0.33% |
+| 10 | fixed | 11400000 | 9000000 | 456.7 | 462.8 | 30/48 | -0.87% |
+| 10 | sparse-F-ctx-self | 249259 | 10653 | 62.4 | 61.1 | 32/72 | 1.03% |
+| 10 | sparse-F-ctx | 249259 | 10653 | 59.9 | 59.5 | 27/72 | 1.71% |
+| 9 | fixed-context-self | 11400000 | 21933525 | 193.4 | 193.5 | 26/48 | -0.09% |
+| 9 | fixed-context | 11400000 | 21933525 | 193.6 | 193.9 | 25/48 | -0.06% |
+| 9 | recursive-count-self | 11400000 | 144 | 1562.5 | 1542.7 | 45/96 | 0.32% |
+| 9 | recursive-count | 11400000 | 144 | 1552.5 | 1514.1 | 28/96 | 1.99% |
+| 9 | fixed-self | 11400000 | 9000000 | 441.1 | 441.6 | 24/48 | -0.04% |
+| 9 | fixed | 11400000 | 9000000 | 447.5 | 434.0 | 22/48 | 0.35% |
+| 9 | sparse-F-ctx-self | 249259 | 10653 | 68.1 | 68.1 | 40/72 | -0.79% |
+| 9 | sparse-F-ctx | 249259 | 10653 | 67.5 | 66.4 | 34/72 | 0.72% |
+
+Recursive count confirmation, extra median paired time (0.1% per block).
+
+```text
+A CPU 10  ███████████████████████████ +2.70%
+A CPU  9  ███████████████████████████████ +3.14%
+B CPU 10  ███████████████████████████ +2.67%
+B CPU  9  ████████████████████ +1.99%
+```
+
+Reject B as well. Recursive counts lost 68/96 and 69/96 pairs
+on CPUs 9 and 10, with paired slowdowns of 1.99% and 2.67%
+against self changes of +0.32% and +0.08%. All 8448 timed calls
+across both trials and confirmations passed output and status checks.
+Keep the eight failures open. Before another implementation, isolate
+the count cost with the same files passed explicitly and recursively,
+then compare the affected code paths.
