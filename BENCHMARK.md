@@ -13145,3 +13145,150 @@ speedup is claimed.
 | 10 | PCRE | 11400000 | 11100000 | 83.8 | 82.9 | 16/24 | -0.77% |
 | 9 | PCRE-self | 11400000 | 11100000 | 80.0 | 77.7 | 10/24 | 0.36% |
 | 9 | PCRE | 11400000 | 11100000 | 78.3 | 77.8 | 11/24 | 1.02% |
+
+## Match-only throughput across sparse high-collision and dense controls
+
+Date: 2026-12-31 Asia/Singapore. Build: `2df306d` (`grip/gg 0.1.0`).
+Comparators: ripgrep 16.0.0 (rev `669cb4c755`) and GNU grep 3.11.
+Locale inherited by all tools: `LC_ALL=C.UTF-8`, `LANG=en_CA.UTF-8`.
+
+### Corpus and commands
+
+Each case is a recursive tree with 16 files in four directories, 8192 64-byte rows per file, and 8 MiB total input. Rows start with a six-digit decimal index and a space. A and D2 are sparse high-collision cases with 128 total `e---0` false-pair rows; A puts eight in each file, while D2 puts 15 in files 0 and 8 and seven in the others. `dense-v2` has an alternating `needle`/`target-42` match on every row. `miss` has no matches.
+
+All four trees are fresh deterministic fixtures. A and D2 have the intended historical layouts, but their hashes differ from the old A/D corpus; this report makes no before/after claim against the historical timings. All three tools in each row scanned identical bytes. Exact fixture hashes:
+
+| Tree | SHA-256 |
+|---|---|
+| A | `ae1de8e3b69dc712bbf355cee26242188aa23d464f97bdcf6d9f091f574765d1` |
+| D2 | `dc2633ba171d829b6ea6569550579063db7f336246ada72a23276cc9c1d9290f` |
+| dense-v2 | `4d853b03f3821d533c1f9d9b64cd274bf5c4833fdbf3cf2ddde03d6e5101dd86` |
+| miss | `32d6f2848b2a69989d981457c91ae20e421fccccc4a678f06c589cacf405d078` |
+
+Patterns: fixed `needle` and `target-42`; default regex `needle|target-[0-9][0-9]`; PCRE `-P needle|target-[0-9][0-9]`. Mode labels use F for fixed, R for default regex and P for PCRE; `-o` emits matches, while `-nbo` adds `-n -b`. gg and rg used one worker and `--no-mmap`; GNU grep used recursive `-r -h -o`. All outputs, stderr and exit statuses were checked against an independent fixture oracle. Sparse output is 8704 bytes for `-o` and 20640 bytes for `-n -b -o`; dense output is 1,114,112 and 2,641,440 bytes respectively.
+
+Each case was warmed once per CPU. Then 24 randomized rounds used all six tool orders, repeated four times, with the process pinned to CPU 9 or CPU 10. Rates are 8 MiB divided by median launch-to-captured-output time. Paired change is median `(gg elapsed / comparator elapsed - 1)` over 24 rounds; positive means gg was slower. Every timed launch rechecked exact stdout, empty stderr and status.
+
+The first timing batch used an incorrect D distribution (114, not 128, false-pair rows); those D results were discarded. The corrected D2 case was verified and measured separately. A, dense and miss rows from the first batch passed the oracle unchanged.
+
+### Measured throughput
+
+| CPU | Tree | Mode | gg MiB/s | rg MiB/s | GNU grep MiB/s | elapsed Δ vs rg | elapsed Δ vs grep |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 9 | A | `F-o` | 584.9 | 2093.6 | 1368.2 | +254.78% | +135.72% |
+| 9 | A | `R-o` | 572.7 | 1084.1 | 914.6 | +90.25% | +60.68% |
+| 9 | A | `P-o` | 228.2 | 1009.2 | 705.0 | +343.22% | +209.35% |
+| 9 | A | `F-nbo` | 593.5 | 2024.7 | 1245.3 | +238.62% | +110.22% |
+| 9 | A | `R-nbo` | 610.8 | 1139.1 | 908.8 | +86.28% | +47.62% |
+| 9 | A | `P-nbo` | 234.5 | 992.8 | 684.2 | +326.19% | +191.91% |
+| 9 | D2 | `F-o` | 491.9 | 1578.9 | 1103.9 | +214.56% | +127.31% |
+| 9 | D2 | `R-o` | 480.8 | 870.8 | 773.1 | +81.32% | +61.97% |
+| 9 | D2 | `P-o` | 214.2 | 891.7 | 647.6 | +313.56% | +204.31% |
+| 9 | D2 | `F-nbo` | 549.5 | 1712.6 | 1127.2 | +210.29% | +106.42% |
+| 9 | D2 | `R-nbo` | 552.0 | 996.6 | 808.6 | +80.09% | +47.44% |
+| 9 | D2 | `P-nbo` | 210.4 | 875.0 | 608.3 | +306.93% | +191.50% |
+| 9 | dense-v2 | `F-o` | 366.9 | 396.8 | 574.5 | +8.61% | +55.90% |
+| 9 | dense-v2 | `R-o` | 361.4 | 253.7 | 109.6 | -30.49% | -69.79% |
+| 9 | dense-v2 | `P-o` | 161.1 | 372.3 | 232.7 | +131.49% | +45.68% |
+| 9 | dense-v2 | `F-nbo` | 323.3 | 267.7 | 296.8 | -17.36% | -7.96% |
+| 9 | dense-v2 | `R-nbo` | 322.3 | 190.7 | 90.0 | -40.95% | -71.98% |
+| 9 | dense-v2 | `P-nbo` | 140.5 | 229.9 | 164.7 | +67.42% | +13.88% |
+| 9 | miss | `F-o` | 534.5 | 1705.1 | 1216.0 | +221.55% | +128.71% |
+| 9 | miss | `R-o` | 549.3 | 1033.6 | 947.3 | +88.84% | +70.95% |
+| 9 | miss | `P-o` | 218.3 | 963.5 | 681.7 | +337.90% | +211.30% |
+| 9 | miss | `F-nbo` | 586.4 | 2013.8 | 1242.5 | +251.50% | +113.86% |
+| 9 | miss | `R-nbo` | 572.2 | 1117.7 | 934.6 | +92.40% | +62.90% |
+| 9 | miss | `P-nbo` | 225.9 | 964.1 | 673.5 | +327.37% | +195.24% |
+| 10 | A | `F-o` | 544.3 | 1792.7 | 1248.0 | +234.67% | +134.17% |
+| 10 | A | `R-o` | 496.5 | 920.6 | 802.8 | +86.48% | +62.55% |
+| 10 | A | `P-o` | 227.6 | 975.4 | 685.1 | +328.84% | +204.92% |
+| 10 | A | `F-nbo` | 584.9 | 1829.8 | 1207.1 | +225.89% | +105.94% |
+| 10 | A | `R-nbo` | 571.3 | 1049.1 | 864.4 | +84.81% | +51.30% |
+| 10 | A | `P-nbo` | 233.9 | 1001.1 | 675.0 | +329.31% | +189.53% |
+| 10 | D2 | `F-o` | 545.3 | 1742.0 | 1258.8 | +230.55% | +127.86% |
+| 10 | D2 | `R-o` | 541.6 | 996.2 | 869.4 | +85.03% | +60.38% |
+| 10 | D2 | `P-o` | 220.5 | 934.3 | 670.5 | +322.79% | +203.34% |
+| 10 | D2 | `F-nbo` | 576.8 | 1814.9 | 1191.3 | +214.91% | +106.81% |
+| 10 | D2 | `R-nbo` | 567.5 | 1034.7 | 837.5 | +82.79% | +47.50% |
+| 10 | D2 | `P-nbo` | 221.7 | 909.6 | 636.3 | +315.63% | +186.07% |
+| 10 | dense-v2 | `F-o` | 369.5 | 403.5 | 577.2 | +9.57% | +56.83% |
+| 10 | dense-v2 | `R-o` | 363.9 | 250.2 | 112.2 | -30.93% | -69.27% |
+| 10 | dense-v2 | `P-o` | 160.7 | 373.8 | 232.3 | +133.05% | +45.04% |
+| 10 | dense-v2 | `F-nbo` | 322.9 | 265.1 | 296.6 | -17.38% | -7.82% |
+| 10 | dense-v2 | `R-nbo` | 319.2 | 186.9 | 88.0 | -41.25% | -72.53% |
+| 10 | dense-v2 | `P-nbo` | 146.8 | 245.6 | 164.2 | +69.14% | +12.70% |
+| 10 | miss | `F-o` | 594.9 | 2093.9 | 1373.1 | +251.22% | +131.54% |
+| 10 | miss | `R-o` | 609.3 | 1202.2 | 1051.9 | +98.25% | +73.07% |
+| 10 | miss | `P-o` | 231.5 | 1004.3 | 722.3 | +335.52% | +211.19% |
+| 10 | miss | `F-nbo` | 593.1 | 2010.9 | 1248.1 | +237.66% | +112.31% |
+| 10 | miss | `R-nbo` | 584.0 | 1093.9 | 941.8 | +87.84% | +62.05% |
+| 10 | miss | `P-nbo` | 233.1 | 996.3 | 689.5 | +328.10% | +195.26% |
+
+### gg throughput chart
+
+One `#` per 50 MiB/s, generated from the same medians above.
+
+```text
+CPU9 A        F-o    ############                             584.9
+CPU9 A        R-o    ###########                              572.7
+CPU9 A        P-o    #####                                    228.2
+CPU9 A        F-nbo  ############                             593.5
+CPU9 A        R-nbo  ############                             610.8
+CPU9 A        P-nbo  #####                                    234.5
+CPU9 D2       F-o    ##########                               491.9
+CPU9 D2       R-o    ##########                               480.8
+CPU9 D2       P-o    ####                                     214.2
+CPU9 D2       F-nbo  ###########                              549.5
+CPU9 D2       R-nbo  ###########                              552.0
+CPU9 D2       P-nbo  ####                                     210.4
+CPU9 dense-v2 F-o    #######                                  366.9
+CPU9 dense-v2 R-o    #######                                  361.4
+CPU9 dense-v2 P-o    ###                                      161.1
+CPU9 dense-v2 F-nbo  ######                                   323.3
+CPU9 dense-v2 R-nbo  ######                                   322.3
+CPU9 dense-v2 P-nbo  ###                                      140.5
+CPU9 miss     F-o    ###########                              534.5
+CPU9 miss     R-o    ###########                              549.3
+CPU9 miss     P-o    ####                                     218.3
+CPU9 miss     F-nbo  ############                             586.4
+CPU9 miss     R-nbo  ###########                              572.2
+CPU9 miss     P-nbo  #####                                    225.9
+CPU10 A        F-o    ###########                              544.3
+CPU10 A        R-o    ##########                               496.5
+CPU10 A        P-o    #####                                    227.6
+CPU10 A        F-nbo  ############                             584.9
+CPU10 A        R-nbo  ###########                              571.3
+CPU10 A        P-nbo  #####                                    233.9
+CPU10 D2       F-o    ###########                              545.3
+CPU10 D2       R-o    ###########                              541.6
+CPU10 D2       P-o    ####                                     220.5
+CPU10 D2       F-nbo  ############                             576.8
+CPU10 D2       R-nbo  ###########                              567.5
+CPU10 D2       P-nbo  ####                                     221.7
+CPU10 dense-v2 F-o    #######                                  369.5
+CPU10 dense-v2 R-o    #######                                  363.9
+CPU10 dense-v2 P-o    ###                                      160.7
+CPU10 dense-v2 F-nbo  ######                                   322.9
+CPU10 dense-v2 R-nbo  ######                                   319.2
+CPU10 dense-v2 P-nbo  ###                                      146.8
+CPU10 miss     F-o    ############                             594.9
+CPU10 miss     R-o    ############                             609.3
+CPU10 miss     P-o    #####                                    231.5
+CPU10 miss     F-nbo  ############                             593.1
+CPU10 miss     R-nbo  ############                             584.0
+CPU10 miss     P-nbo  #####                                    233.1
+```
+
+### Findings
+
+On both sparse high-collision trees, gg trailed both comparators in every measured mode. Across `-o` and `-n -b -o`, fixed throughput was about 3.1–3.6× below rg and 2.1–2.4× below GNU grep. PCRE was about 4.1–4.4× below rg and 2.9–3.1× below GNU grep. Default regex was about 1.8–1.9× below rg and 1.5–1.6× below GNU grep.
+
+On dense input, gg default-regex `-o` throughput was about 1.4× rg and 3.2× grep; with `-n -b`, it was about 1.7× rg and 3.6× grep. Fixed and PCRE match-only remained slower on dense input. Adding line and byte prefixes did not close the sparse-case gaps. gg also trailed on the all-miss control, so these fixed and PCRE gaps are not limited to false-pair rows.
+
+No implementation changed in this measurement. The result identifies fixed and PCRE scanning on sparse and all-miss recursive inputs as follow-up profiling targets. Require dense controls and exact parity for any candidate. Do not extrapolate these fixture-specific rates to other patterns or input sizes.
+
+### Timing
+
+- Fixture generation and all 72 untimed oracle checks: 2.17 s.
+- Valid measured launches: 3456, each checked for parity; first batch 71.29 s including the discarded D records, corrected D2 batch 12.43 s.
+- Full process output capture used `memfd`, so result checks did not depend on output truncation in the terminal.
