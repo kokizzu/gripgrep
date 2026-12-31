@@ -11250,3 +11250,98 @@ gg throughput in PCRE context. Fixed context had mixed position
 effects (−2.37% to +2.99%). Prioritize the PCRE matching path.
 These sparse timings cannot isolate density effects against the
 previous dense cases because output modes also changed.
+
+## Near misses outside printed lines on 108b7c1
+
+Keep the preceding sparse 8 MiB corpus, byte positions E (7) and
+L (455), commands, parity checks and balanced timing order. Split
+each corpus into 16 files of 512 KiB across four directories.
+Leave matches and their immediate neighbors unchanged. On each
+of the 13312 unprinted lines, either keep all eight `target-4x`
+slots (N) or replace them with `zzzzzz-4x` (Z). This isolates
+106496 false prefixes at constant line length, traversal and output.
+Assert identical expected bytes between Z and N for each position.
+
+The N hashes match the preceding section. Z SHA-256 values follow.
+
+* E `a106528aa7c86bb8daf707492d807241cfef60ced5b2d1c4f00e5758e2d6e145`
+* L `4035fc865f3721b442fa7f0dd1fcfdc2cd97c97f45151d8f4d1d8ed3bfd92754`
+
+All rates in MiB/s. The final four columns show median paired
+elapsed changes for moving the match later or adding near misses.
+Positive means slower.
+
+| CPU-mode | Tool | ZE | ZL | NE | NL | Late (Z) | Late (N) | Near (E) | Near (L) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9-R | gg | 1331.4 | 1271.0 | 1367.4 | 1351.4 | 2.16% | 0.22% | 0.08% | -3.50% |
+| 9-R | rg | 1458.2 | 1450.0 | 981.6 | 926.3 | 2.22% | 1.99% | 53.83% | 52.30% |
+| 9-R | GNU grep | 1882.3 | 1803.1 | 980.6 | 938.1 | 6.70% | 3.24% | 96.76% | 91.91% |
+| 9-F | gg | 1227.4 | 1221.5 | 1014.3 | 1015.8 | 2.49% | 0.35% | 24.64% | 22.33% |
+| 9-F | rg | 1812.7 | 1823.2 | 1736.7 | 1693.5 | 0.22% | 3.25% | 6.97% | 8.28% |
+| 9-F | GNU grep | 1838.5 | 1782.1 | 1218.5 | 1188.4 | 4.97% | 2.59% | 53.87% | 51.94% |
+| 9-P | gg | 443.1 | 403.1 | 302.1 | 280.2 | 9.13% | 7.14% | 48.58% | 44.24% |
+| 9-P | rg | 1730.6 | 1690.5 | 1483.9 | 1473.8 | 1.88% | 0.11% | 16.44% | 16.56% |
+| 9-P | GNU grep | 2002.7 | 2020.1 | 1756.4 | 1745.0 | 0.20% | 1.66% | 15.11% | 16.66% |
+| 9-RC | gg | 1168.5 | 1106.0 | 978.0 | 934.3 | 7.40% | 3.33% | 22.90% | 19.25% |
+| 9-RC | rg | 1135.5 | 1083.1 | 816.3 | 799.3 | 1.05% | 3.24% | 37.18% | 39.23% |
+| 9-RC | GNU grep | 1275.3 | 1255.9 | 773.3 | 752.0 | 3.66% | 3.67% | 64.54% | 64.83% |
+| 9-FC | gg | 1010.5 | 986.9 | 846.8 | 839.0 | 2.07% | 1.41% | 18.11% | 15.34% |
+| 9-FC | rg | 1246.9 | 1235.8 | 1186.5 | 1150.1 | 2.13% | 1.27% | 5.72% | 5.90% |
+| 9-FC | GNU grep | 1175.3 | 1137.5 | 849.5 | 823.2 | 1.43% | 3.67% | 35.80% | 38.54% |
+| 9-PC | gg | 414.7 | 385.4 | 283.4 | 271.4 | 7.41% | 5.52% | 43.51% | 41.76% |
+| 9-PC | rg | 1242.2 | 1175.5 | 1090.3 | 1080.1 | 5.13% | 0.59% | 10.69% | 8.72% |
+| 9-PC | GNU grep | 1295.0 | 1308.6 | 1161.3 | 1152.6 | -0.64% | 0.43% | 11.54% | 12.92% |
+| 10-R | gg | 1448.1 | 1383.7 | 1460.1 | 1447.7 | 6.77% | 0.92% | 2.38% | -2.49% |
+| 10-R | rg | 1582.5 | 1494.1 | 1013.8 | 983.9 | 5.04% | 2.36% | 54.84% | 51.06% |
+| 10-R | GNU grep | 2038.4 | 1912.2 | 1002.6 | 973.1 | 7.54% | 3.44% | 102.54% | 96.32% |
+| 10-F | gg | 1322.5 | 1294.0 | 1059.9 | 1038.0 | 2.78% | 2.57% | 25.51% | 24.24% |
+| 10-F | rg | 1899.5 | 1872.3 | 1785.1 | 1748.7 | 0.98% | 1.57% | 7.56% | 7.61% |
+| 10-F | GNU grep | 1929.1 | 1820.5 | 1243.6 | 1200.2 | 4.98% | 4.42% | 54.54% | 51.20% |
+| 10-P | gg | 441.0 | 411.1 | 301.2 | 285.9 | 9.07% | 5.58% | 47.23% | 43.62% |
+| 10-P | rg | 1721.0 | 1709.3 | 1477.4 | 1447.9 | 2.45% | 1.35% | 15.92% | 16.29% |
+| 10-P | GNU grep | 2000.2 | 2000.1 | 1754.3 | 1738.3 | -0.06% | 0.63% | 15.08% | 15.25% |
+| 10-RC | gg | 1203.0 | 1185.6 | 993.3 | 947.5 | 4.42% | 5.96% | 21.12% | 24.30% |
+| 10-RC | rg | 1169.5 | 1116.5 | 835.8 | 817.9 | 3.97% | 1.88% | 40.04% | 36.98% |
+| 10-RC | GNU grep | 1327.5 | 1258.1 | 790.6 | 772.1 | 4.88% | 2.14% | 68.99% | 63.27% |
+| 10-FC | gg | 1148.6 | 1110.6 | 938.3 | 937.6 | 3.56% | -0.57% | 22.20% | 18.85% |
+| 10-FC | rg | 1375.9 | 1340.2 | 1287.4 | 1268.9 | 2.34% | 1.88% | 6.10% | 5.17% |
+| 10-FC | GNU grep | 1298.0 | 1261.3 | 931.1 | 907.8 | 3.66% | 2.26% | 41.02% | 39.49% |
+| 10-PC | gg | 407.6 | 376.5 | 288.9 | 271.7 | 8.75% | 7.07% | 43.82% | 40.36% |
+| 10-PC | rg | 1204.2 | 1194.4 | 1081.6 | 1041.1 | 0.36% | 1.50% | 10.75% | 13.14% |
+| 10-PC | GNU grep | 1284.5 | 1265.5 | 1158.7 | 1143.7 | 1.17% | 0.12% | 11.32% | 11.21% |
+
+gg throughput with late matches, one # per 50 MiB/s.
+
+```text
+9-R Z     #########################                 1271.0
+9-R N     ###########################               1351.4
+9-F Z     ########################                  1221.5
+9-F N     ####################                      1015.8
+9-P Z     ########                                   403.1
+9-P N     ######                                     280.2
+9-RC Z    ######################                    1106.0
+9-RC N    ###################                        934.3
+9-FC Z    ####################                       986.9
+9-FC N    #################                          839.0
+9-PC Z    ########                                   385.4
+9-PC N    #####                                      271.4
+10-R Z    ############################              1383.7
+10-R N    #############################             1447.7
+10-F Z    ##########################                1294.0
+10-F N    #####################                     1038.0
+10-P Z    ########                                   411.1
+10-P N    ######                                     285.9
+10-RC Z   ########################                  1185.6
+10-RC N   ###################                        947.5
+10-FC Z   ######################                    1110.6
+10-FC N   ###################                        937.6
+10-PC Z   ########                                   376.5
+10-PC N   #####                                      271.7
+```
+
+All 3456 timed launches passed byte and status checks. Adding near
+misses increased gg elapsed time by 43.62–48.58% for P and
+40.36–43.82% for PC. For PC the increases were 8.72–13.14% for rg
+and 11.21–12.92% for GNU grep. Even with Z, gg PC lost throughput
+when moving matches later. Investigate PCRE candidate rejection
+first. These are workload sensitivities within one build.
