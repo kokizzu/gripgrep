@@ -12274,57 +12274,60 @@ fn print_only_matching(
             match_start, match_end = find_search_match(text, search_from, options, expression);
             if match_start < 0 { break; }
         }
-        var row: u8[>..] = [];
+        let output_row_start = output.len;
         if (show_filename || options.Vimgrep) && !options.SuppressFilename && !options.Heading {
-            append_display_path_at(row, path, options, line_number, match_start + 1);
-            append_path_field_separator(row, options, context_line);
+            append_display_path_at(output, path, options, line_number, match_start + 1);
+            append_path_field_separator(output, options, context_line);
         }
         if options.LineNumber {
-            append_line_number(row, line_number, options);
-            append_line_field_separator(row, options, context_line);
+            append_line_number(output, line_number, options);
+            append_line_field_separator(output, options, context_line);
         }
         if options.Column {
-            append_column_number(row, match_start + 1, options);
-            append_line_field_separator(row, options, context_line);
+            append_column_number(output, match_start + 1, options);
+            append_line_field_separator(output, options, context_line);
         }
         if options.ByteOffset {
-            append_column_number(row, absolute_offset + match_start, options);
-            append_line_field_separator(row, options, context_line);
+            append_column_number(output, absolute_offset + match_start, options);
+            append_line_field_separator(output, options, context_line);
         }
         let matched_text = text[match_start..match_end];
         let leading = if options.Trim { leading_ascii_whitespace_len(matched_text) } else { 0 };
         if !options.ReplacementSet && options.MaxColumns > 0 && matched_text.len > options.MaxColumns {
             if options.MaxColumnsPreview {
-                append_counted_preview(row, matched_text, options, expression);
+                append_counted_preview(output, matched_text, options, expression);
             } else {
-                row.append("[Omitted long matching line]");
+                output.append("[Omitted long matching line]");
             }
         } else if options.ReplacementSet {
             if options.ColorEnabled && !options.ColorMatchDisabled
                 && terminal_color_spec_active(options.ColorMatchSpec) {
-                append_color_spec_start(row, options.ColorMatchSpec);
-                append_replacement_for_match(row, matched_text, options, expression);
-                append_color_spec_end(row);
-                if options.ColorMatchBackground && match_end < text.len { row.append("\x1b[K"); }
+                append_color_spec_start(output, options.ColorMatchSpec);
+                append_replacement_for_match(output, matched_text, options, expression);
+                append_color_spec_end(output);
+                if options.ColorMatchBackground && match_end < text.len { output.append("\x1b[K"); }
             } else {
-                append_replacement_for_match(row, matched_text, options, expression);
+                append_replacement_for_match(output, matched_text, options, expression);
             }
         } else {
             if options.ColorEnabled && !options.ColorMatchDisabled
                 && terminal_color_spec_active(options.ColorMatchSpec) {
-                append_color_spec_start(row, options.ColorMatchSpec);
-                row.append(matched_text[leading..]);
-                append_color_spec_end(row);
+                append_color_spec_start(output, options.ColorMatchSpec);
+                output.append(matched_text[leading..]);
+                append_color_spec_end(output);
             } else {
-                row.append(matched_text[leading..]);
+                output.append(matched_text[leading..]);
             }
         }
         if options.Crlf {
-            row.append("\r\n");
+            output.append("\r\n");
         } else {
-            row.push(record_terminator(options));
+            output.push(record_terminator(options));
         }
-        append_output(output, row);
+        if plain_stats_enabled && !parallel_worker_mode {
+            plain_stats_bytes_printed += output.len - output_row_start;
+        }
+        if stdout_line_buffered || output.len >= OUTPUT_FLUSH_BYTES { flush_output(output); }
         offset = match_end;
         last_end = match_end;
     }

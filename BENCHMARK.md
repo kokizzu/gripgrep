@@ -13332,3 +13332,57 @@ discarded. The final PCRE runs profiled the same built helper directly after
 both launcher and helper passed exact output/status checks. Valid profile
 collection and display took 77.14 s; the invalid attempts took 0.77 s and
 5.95 s.
+
+## Match-only shared-buffer row append (2026-12-31)
+
+From `49c91d4`, the candidate removes the per-match temporary row in
+`print_only_matching`: it appends the existing path, line, column, byte, match,
+and terminator fields to the shared output buffer, then accounts the same row
+length for `--stats` and uses the same flush threshold. Matching and multiline
+paths are unchanged. The prior generic printer and marked-printer row-buffer
+trials remain rejected; this candidate is limited to the profiled `-o` printer.
+
+The candidate passed the published match-only characterization plus a new
+`--stats` case that compares deterministic counters and checks the known 41
+printed bytes. `make -s format-check test-match-only-output test-pcre2-helper`
+passed; the PCRE2 helper suite passed 204 semantic cases. The fixed multiline
+chunk-boundary suite was not rerun.
+
+Compare baseline `49c91d4` with the candidate source SHA-256
+`cd9b9c7183f1bfac82a6d01b0e03a3c627357f06df4438c5dca65d7519b08987` on the
+same four 16-file, 8 MiB recursive trees (A, D2, dense-v2, miss). The 24
+match-only cases covered fixed, default regex, and PCRE with and without
+line/byte prefixes; 12 `-C1` cases without `-o` served as controls. CPUs 9 and
+10 each ran all 24 tool-order permutations for each case. Every timed launch
+matched baseline, ripgrep 16.0.0, and GNU grep 3.11 on stdout bytes, empty
+stderr, and exit status: 6,912 launches total. The timing phase was 137.90 s;
+the coordinated target took 141.38 s with no queue wait.
+
+Median paired elapsed-time change by mode across both CPUs and all four trees
+(negative is faster):
+
+| Mode | Change |
+|---|---:|
+| fixed `-o` | -0.49% |
+| default regex `-o` | -0.68% |
+| PCRE `-o` | -0.58% |
+| fixed `-n -b -o` | -0.02% |
+| default regex `-n -b -o` | -0.89% |
+| PCRE `-n -b -o` | -0.50% |
+| fixed `-C1` control | -0.38% |
+| default regex `-C1` control | -4.00% |
+| PCRE `-C1` control | +0.56% |
+
+On dense-v2, all 12 CPU/mode paired medians improved by 1.5–3.1%; their
+aggregate median change was -2.18%. Sparse A/D2 and miss match-only results
+were mixed and generally near zero, so no sparse-case gain is claimed. The
+non-match-only controls bypass `print_only_matching`; their small/mixed timing
+movement is control noise, not a claimed effect. This is a modest dense,
+multi-hit improvement with no measured cross-mode regression, so retain the
+candidate. Do not generalize these fixture-specific rates to other input sizes
+or patterns.
+
+Full per-case table and raw launch records:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/row-buffer-report-20261231-r1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/row-buffer-raw-20261231-r1.jsonl`.

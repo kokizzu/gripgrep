@@ -51,6 +51,41 @@ run_pair() {
     fi
 }
 
+run_stats_pair() {
+    local label="$1"
+    shift
+    local rg_status=0 gg_status=0
+
+    if "$rg_binary" -j1 --stats "$@" > "$TASK_TMP/rg.stats" 2> "$TASK_TMP/rg.stats.err"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if "$binary" -j1 --stats "$@" > "$TASK_TMP/gg.stats" 2> "$TASK_TMP/gg.stats.err"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+
+    if [[ "$rg_status" -ne "$gg_status" ]]; then
+        printf '%s: status rg=%d gg=%d\n' "$label" "$rg_status" "$gg_status" >&2
+        fail "$label exit status"
+    fi
+    sed -E '/^[0-9]+([.][0-9]+)? seconds (spent searching|total)$/d' "$TASK_TMP/rg.stats" > "$TASK_TMP/rg.stats.normalized"
+    sed -E '/^[0-9]+([.][0-9]+)? seconds (spent searching|total)$/d' "$TASK_TMP/gg.stats" > "$TASK_TMP/gg.stats.normalized"
+    if ! cmp -s -- "$TASK_TMP/rg.stats.normalized" "$TASK_TMP/gg.stats.normalized"; then
+        diff -u -- "$TASK_TMP/rg.stats.normalized" "$TASK_TMP/gg.stats.normalized" >&2 || true
+        fail "$label deterministic stats bytes"
+    fi
+    if ! cmp -s -- "$TASK_TMP/rg.stats.err" "$TASK_TMP/gg.stats.err"; then
+        diff -u -- "$TASK_TMP/rg.stats.err" "$TASK_TMP/gg.stats.err" >&2 || true
+        fail "$label stderr bytes"
+    fi
+    if ! rg -q '^41 bytes printed$' "$TASK_TMP/gg.stats.normalized"; then
+        fail "$label expected printed-byte count"
+    fi
+}
+
 printf 'needle target-42 needle!\ntarget-42needle\nmiss\n' > "$TASK_TMP/first.txt"
 printf 'target-42\nneedle needle\n' > "$TASK_TMP/second.txt"
 printf 'before\nneedle needle\nbetween\nend\n' > "$TASK_TMP/context.txt"
@@ -59,6 +94,7 @@ printf 'needle\000target-42\000miss\000' > "$TASK_TMP/nul.txt"
 printf '  needle target-42  \n' > "$TASK_TMP/trim.txt"
 
 run_pair 'dense fixed multi-hit rows' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
+run_stats_pair 'match-only plain stats byte accounting' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_pair 'variable match lengths and path/line/byte prefixes' -F -H -n -b -o -e needle -e target-42 "$TASK_TMP/first.txt" "$TASK_TMP/second.txt"
 run_pair 'no-match status' -F -o absent "$TASK_TMP/first.txt"
 run_pair 'match-only context records' -F -o -C1 -e needle "$TASK_TMP/context.txt"
