@@ -11155,3 +11155,98 @@ then `print_only_matching` repeats the initial search at offset zero.
 Test reusing the first span separately. This does not account for
 the count gap. These measurements compare inputs within one build
 and do not measure a scanner change.
+
+## Sparse recursive match position and context on c327662
+
+Extend the preceding dense count and match-only measurements with
+whole lines and actual context neighbors. Keep the 512-byte line
+and slot format. Repeat a 256-line block 64 times. Restart numbering
+at zero in each block. Use eight `target-4x` slots on nonmatching
+lines. On lines 8, 24, …, 248 replace one slot with alternating
+`needle` and `target-42`, starting with `needle`. Move that slot
+from first (E, byte 7) to last (L, byte 455). Split the same 8 MiB
+into eight 1 MiB files or 64 files of 128 KiB, evenly distributed
+across four directories. Each file contains complete blocks.
+
+* Early SHA-256 `3669d117be25fee7258411e0b588d3032ab4c290b14ad86d30d90d676bee4625`
+* Late SHA-256 `14d4f4153bc8c4c00d2d6e93be367c8be918b168856706d9f0000ae836caaf48`
+
+Use the preceding recursive R, F and P commands without count or
+match-only flags. C adds `-C1`. Check each captured result against
+the corresponding input's 1024 matching lines (524288 bytes) or
+1024 three-line groups joined by 1023 separator lines (1575933
+bytes). The identical blocks remove dependence on file order.
+Require exit 0 and empty stderr. Check one all-miss line for exit 1
+and empty streams. Warm every case once per CPU before timing.
+
+Per CPU and mode, use Python Random(8400 + CPU) to shuffle four
+copies of all six tool orders, then all 24 permutations of 8E, 8L,
+64E and 64L. Each tool runs all four layouts consecutively per
+round. Rates are 8 MiB divided by unrounded median seconds.
+The last four columns are median paired elapsed changes. Move
+from E to L at fixed file count, then from eight to 64 files at
+fixed match position. Positive means slower.
+
+| CPU-mode | Tool | 8E MiB/s | 8L | 64E | 64L | Late (8) | Late (64) | More files (E) | More files (L) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9-R | gg | 1448.3 | 1370.7 | 1317.9 | 1301.2 | 3.97% | 2.53% | 8.75% | 6.37% |
+| 9-R | rg | 1023.2 | 972.6 | 947.5 | 921.3 | 2.80% | 3.65% | 7.32% | 6.34% |
+| 9-R | GNU grep | 995.2 | 965.1 | 937.1 | 901.7 | 3.35% | 2.60% | 8.15% | 6.90% |
+| 9-F | gg | 987.3 | 992.3 | 970.9 | 958.9 | 1.02% | 0.24% | 3.11% | 3.91% |
+| 9-F | rg | 1745.0 | 1788.9 | 1588.8 | 1561.5 | 0.53% | 1.39% | 12.02% | 13.15% |
+| 9-F | GNU grep | 1215.3 | 1192.3 | 1147.7 | 1115.2 | 2.43% | 4.20% | 6.09% | 7.17% |
+| 9-P | gg | 298.0 | 285.0 | 293.3 | 280.1 | 5.48% | 5.20% | 0.15% | 1.62% |
+| 9-P | rg | 1530.8 | 1524.7 | 1382.1 | 1391.1 | 1.20% | 1.04% | 9.74% | 8.90% |
+| 9-P | GNU grep | 1774.5 | 1765.8 | 1629.5 | 1607.4 | 1.64% | 0.87% | 9.91% | 9.21% |
+| 9-RC | gg | 962.1 | 902.1 | 907.2 | 857.3 | 2.93% | 3.76% | 6.22% | 7.15% |
+| 9-RC | rg | 827.3 | 811.1 | 782.9 | 761.6 | 1.72% | 3.21% | 8.04% | 6.07% |
+| 9-RC | GNU grep | 785.8 | 771.9 | 754.0 | 740.6 | 2.22% | 2.03% | 4.04% | 4.43% |
+| 9-FC | gg | 833.3 | 824.5 | 791.7 | 804.8 | 2.99% | -2.37% | 6.36% | 3.13% |
+| 9-FC | rg | 1193.7 | 1152.7 | 1066.9 | 1056.2 | 2.95% | -0.42% | 10.23% | 10.11% |
+| 9-FC | GNU grep | 888.5 | 843.4 | 828.7 | 799.7 | 3.91% | 4.66% | 5.90% | 5.27% |
+| 9-PC | gg | 271.9 | 261.0 | 274.6 | 255.8 | 6.77% | 7.02% | 0.91% | 0.68% |
+| 9-PC | rg | 1026.0 | 1050.1 | 965.6 | 959.7 | -0.81% | 0.18% | 7.54% | 10.02% |
+| 9-PC | GNU grep | 1139.4 | 1147.5 | 1044.8 | 1036.5 | -0.77% | 1.37% | 8.32% | 9.40% |
+| 10-R | gg | 1402.2 | 1416.7 | 1349.7 | 1311.3 | 1.57% | 3.58% | 3.64% | 8.60% |
+| 10-R | rg | 1063.5 | 1019.3 | 990.6 | 940.9 | 1.19% | 3.85% | 6.69% | 6.73% |
+| 10-R | GNU grep | 1050.5 | 1012.8 | 975.3 | 961.5 | 2.50% | 2.51% | 6.75% | 7.14% |
+| 10-F | gg | 985.8 | 969.6 | 967.4 | 938.6 | 1.40% | 1.70% | 3.59% | 3.04% |
+| 10-F | rg | 1757.2 | 1767.3 | 1578.2 | 1562.8 | 0.80% | 1.46% | 10.10% | 11.77% |
+| 10-F | GNU grep | 1239.1 | 1196.4 | 1145.8 | 1127.7 | 3.02% | 1.22% | 7.03% | 6.48% |
+| 10-P | gg | 301.7 | 283.3 | 297.6 | 279.0 | 5.84% | 5.64% | 0.86% | 1.28% |
+| 10-P | rg | 1498.9 | 1479.2 | 1365.4 | 1357.3 | 1.43% | -0.55% | 10.76% | 6.86% |
+| 10-P | GNU grep | 1782.4 | 1763.3 | 1617.9 | 1593.8 | 0.65% | -0.13% | 9.31% | 9.34% |
+| 10-RC | gg | 964.3 | 930.9 | 942.0 | 897.4 | 3.86% | 5.84% | 2.91% | 3.66% |
+| 10-RC | rg | 849.3 | 845.1 | 803.6 | 780.6 | 2.03% | 3.72% | 6.59% | 8.73% |
+| 10-RC | GNU grep | 811.0 | 791.4 | 775.6 | 758.7 | 1.96% | 1.88% | 4.08% | 4.36% |
+| 10-FC | gg | 883.3 | 856.7 | 840.7 | 833.4 | 0.84% | 1.44% | 4.10% | 3.89% |
+| 10-FC | rg | 1229.1 | 1224.3 | 1130.0 | 1118.9 | -0.25% | 0.76% | 9.78% | 9.91% |
+| 10-FC | GNU grep | 907.1 | 890.8 | 866.0 | 841.9 | 1.84% | 1.71% | 6.45% | 6.50% |
+| 10-PC | gg | 289.2 | 272.3 | 283.1 | 269.4 | 5.88% | 5.09% | 1.82% | 0.87% |
+| 10-PC | rg | 1105.7 | 1076.3 | 1008.9 | 1005.6 | 1.02% | 0.22% | 8.63% | 9.56% |
+| 10-PC | GNU grep | 1188.3 | 1165.9 | 1113.9 | 1093.7 | 1.81% | 0.84% | 6.14% | 7.06% |
+
+gg throughput for 64 files with late matches in MiB/s, one # per 50.
+
+```text
+9-R     ##########################   1301.2
+9-F     ###################           958.9
+9-P     ######                        280.1
+9-RC    #################             857.3
+9-FC    ################              804.8
+9-PC    #####                         255.8
+10-R    ##########################   1311.3
+10-F    ###################           938.6
+10-P    ######                        279.0
+10-RC   ##################            897.4
+10-FC   #################             833.4
+10-PC   #####                         269.4
+```
+
+All 3456 timed runs passed. For gg PCRE with context the late
+penalty was 5.09–7.02%, versus 0.68–1.82% for increasing file
+count. With 64 files and late matches, rg sustained 3.73–3.75×
+gg throughput in PCRE context. Fixed context had mixed position
+effects (−2.37% to +2.99%). Prioritize the PCRE matching path.
+These sparse timings cannot isolate density effects against the
+previous dense cases because output modes also changed.
