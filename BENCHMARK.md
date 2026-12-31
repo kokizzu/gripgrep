@@ -12106,3 +12106,138 @@ do not isolate a cause. Reject this build under the cross-mode
 regression gate. The existing internal repeated-e test also expects
 fallback after eight original-pair hits, which switching positions
 would change. Leave the original scanner and its tests intact.
+
+## Branch order at the fallback threshold on 7d56671
+
+Use two new 8 MiB trees with the preceding 16-file layout. Fill
+each file with 8192 rows of `target-4x` padded to 63 bytes plus LF.
+Replace zero-based rows 16 through 22 with `e---0`. Row 23 holds
+`e--0-` in A and `e---0` in B, keeping byte frequencies identical.
+Starting at row 32, replace every 16th row with alternating `needle`
+and `target-42`, starting with `needle`. Both trees contain 510
+matches per file. The first KiB satisfies the numeric prefix guard.
+
+* A (seven false pairs) `f1f89d3bc81797a4d7287891d8c3f1d83acd13b5bd82f071da74fb953646a875`
+* B (eight false pairs) `1e5e5863e75487b5a756a68117f53094c8df7a60463ef8432d0ab3392e15449a`
+
+Use the same recursive flags and C locale as above. Forward (+)
+uses `needle|target-[0-9][0-9]` for R and P and
+`-F -e needle -e target-42` for F. Reverse (−) swaps the two
+alternatives or the two fixed arguments. The branches are disjoint
+and the selected records are identical. Only the forward default
+regex meets the trailing digit-class requirement of
+`prepare_regex_chunk_candidate_scan`. The reversed regex also
+changes alternative order in the underlying matcher. The comparison therefore captures
+both effects.
+
+Lowercase c adds `-c` and uppercase C adds `-C1`. Require status 0,
+empty stderr and the oracle bytes for every timed search (64 bytes
+for counts, 522240 for lines and 1591197 for context). Also verify
+exit 1 and empty streams for a single miss in both orders for lines
+and context. Warm every configuration once on each CPU. For each
+mode shuffle four copies of all six tool orders then all permutations
+of A+, A−, B+, B− with Random(10000 + CPU). Each tool runs the four
+cases consecutively. Report 8 MiB divided by median elapsed seconds
+including startup and capture over 24 rounds. The last columns show
+median paired elapsed changes for reversing each tree's pattern order
+and for adding the eighth false pair with each order. Positive means
+slower.
+
+| CPU-mode | Tool | A+ MiB/s | A− | B+ | B− | Reverse A | Reverse B | Eighth + | Eighth − |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9-Rc | gg | 1481.5 | 1147.5 | 1115.2 | 1171.7 | 32.72% | -0.43% | 33.57% | 0.46% |
+| 9-Rc | rg | 1064.5 | 1072.7 | 1017.2 | 1018.3 | -0.17% | 2.02% | -0.78% | -0.24% |
+| 9-Rc | GNU grep | 1057.7 | 1062.0 | 1053.6 | 1050.8 | -1.09% | -0.44% | 0.07% | 0.24% |
+| 9-Fc | gg | 541.5 | 528.7 | 540.8 | 534.2 | 1.58% | -0.88% | -1.13% | -0.04% |
+| 9-Fc | rg | 1815.2 | 1726.1 | 1685.6 | 1731.7 | -0.91% | 0.32% | 1.49% | -3.13% |
+| 9-Fc | GNU grep | 1521.5 | 1491.7 | 1520.3 | 1535.7 | -1.08% | -1.31% | 0.42% | -0.59% |
+| 9-Pc | gg | 215.5 | 219.1 | 215.7 | 218.6 | -1.03% | 0.78% | 0.31% | -0.35% |
+| 9-Pc | rg | 936.5 | 929.4 | 927.9 | 912.3 | 0.58% | 0.52% | 1.69% | 1.88% |
+| 9-Pc | GNU grep | 1160.8 | 1141.8 | 1170.2 | 1163.4 | 2.68% | 0.61% | -1.04% | -1.40% |
+| 9-R | gg | 1228.4 | 970.7 | 941.2 | 944.5 | 24.12% | -0.05% | 26.30% | 2.37% |
+| 9-R | rg | 841.3 | 843.2 | 838.6 | 834.3 | -0.89% | -0.47% | -1.10% | 1.61% |
+| 9-R | GNU grep | 834.8 | 813.0 | 823.0 | 843.2 | -1.04% | -1.92% | -0.88% | -1.94% |
+| 9-F | gg | 572.2 | 570.2 | 576.6 | 574.9 | 0.52% | -0.46% | 0.53% | -1.01% |
+| 9-F | rg | 1495.1 | 1513.7 | 1481.9 | 1484.8 | -0.22% | 1.38% | -1.15% | 0.46% |
+| 9-F | GNU grep | 1249.4 | 1303.9 | 1281.9 | 1284.0 | -1.56% | -0.36% | -0.58% | 0.75% |
+| 9-P | gg | 209.1 | 213.0 | 209.3 | 213.8 | -1.03% | -1.48% | 0.46% | -0.35% |
+| 9-P | rg | 860.4 | 855.1 | 865.0 | 879.5 | 1.25% | -0.36% | 0.11% | -0.78% |
+| 9-P | GNU grep | 1024.6 | 1018.2 | 1019.3 | 1023.1 | -0.86% | 1.46% | -1.75% | 0.35% |
+| 9-RC | gg | 786.7 | 802.7 | 756.0 | 793.7 | 0.08% | -1.32% | 2.59% | 1.01% |
+| 9-RC | rg | 695.8 | 690.3 | 694.2 | 702.8 | -0.75% | -1.47% | -0.04% | -1.97% |
+| 9-RC | GNU grep | 661.7 | 660.3 | 667.6 | 684.9 | 0.05% | -1.05% | -0.33% | -1.38% |
+| 9-FC | gg | 467.3 | 473.5 | 482.2 | 478.2 | 0.67% | 0.83% | -0.39% | 0.43% |
+| 9-FC | rg | 1065.7 | 1058.8 | 1047.5 | 1052.5 | 0.83% | 0.04% | -1.25% | 1.39% |
+| 9-FC | GNU grep | 924.6 | 895.3 | 905.2 | 912.7 | -0.39% | -0.64% | 0.60% | 1.04% |
+| 9-PC | gg | 198.9 | 202.3 | 197.9 | 202.8 | 0.29% | -2.08% | 0.26% | -0.48% |
+| 9-PC | rg | 665.5 | 679.8 | 680.1 | 675.3 | 0.01% | -0.31% | -0.83% | -0.04% |
+| 9-PC | GNU grep | 743.2 | 738.4 | 743.1 | 735.5 | -0.76% | 1.09% | -1.71% | 0.88% |
+| 10-Rc | gg | 1493.6 | 1137.3 | 1128.5 | 1137.4 | 30.21% | 1.70% | 30.88% | 2.19% |
+| 10-Rc | rg | 1049.1 | 1067.9 | 1027.9 | 1060.5 | -0.86% | -0.12% | -0.93% | -0.56% |
+| 10-Rc | GNU grep | 1046.1 | 1042.1 | 1063.2 | 1018.9 | 1.01% | 1.69% | -1.50% | 0.51% |
+| 10-Fc | gg | 536.1 | 542.2 | 525.2 | 529.0 | -2.55% | -3.09% | 0.48% | -0.50% |
+| 10-Fc | rg | 1736.7 | 1806.2 | 1793.3 | 1783.8 | -1.25% | 1.10% | -6.00% | -1.86% |
+| 10-Fc | GNU grep | 1463.0 | 1553.7 | 1512.2 | 1602.0 | -6.76% | -3.94% | -3.98% | 1.47% |
+| 10-Pc | gg | 226.5 | 229.5 | 226.5 | 229.7 | -2.26% | -0.88% | -0.49% | -0.16% |
+| 10-Pc | rg | 1032.5 | 1024.6 | 1030.0 | 1041.2 | 0.11% | -0.12% | -0.12% | -1.55% |
+| 10-Pc | GNU grep | 1261.6 | 1249.3 | 1259.0 | 1269.2 | 1.24% | 0.55% | -0.23% | -0.56% |
+| 10-R | gg | 1474.7 | 1123.6 | 1133.2 | 1147.2 | 28.09% | -1.35% | 27.80% | -0.66% |
+| 10-R | rg | 964.9 | 970.1 | 968.3 | 963.9 | -0.73% | 1.57% | -1.04% | 0.51% |
+| 10-R | GNU grep | 923.7 | 930.9 | 923.5 | 920.5 | 0.05% | -1.20% | 0.44% | -0.78% |
+| 10-F | gg | 575.1 | 567.9 | 574.3 | 567.5 | -0.41% | -0.12% | -0.03% | 1.40% |
+| 10-F | rg | 1528.8 | 1498.7 | 1504.3 | 1538.1 | 0.24% | -2.83% | 0.92% | -0.12% |
+| 10-F | GNU grep | 1252.3 | 1236.3 | 1255.1 | 1287.9 | -0.27% | -1.68% | 0.38% | -1.28% |
+| 10-P | gg | 215.6 | 218.3 | 215.2 | 219.3 | -0.69% | -1.76% | 0.47% | 0.39% |
+| 10-P | rg | 919.3 | 913.9 | 906.7 | 902.7 | -0.73% | -0.35% | 0.15% | 1.01% |
+| 10-P | GNU grep | 1045.3 | 1062.1 | 1075.0 | 1079.0 | 0.53% | -0.82% | 0.21% | -0.37% |
+| 10-RC | gg | 883.5 | 874.7 | 867.4 | 892.3 | 2.58% | -2.38% | 1.38% | -0.50% |
+| 10-RC | rg | 749.7 | 737.0 | 746.4 | 744.6 | -1.14% | -0.30% | 0.60% | 0.11% |
+| 10-RC | GNU grep | 704.1 | 719.7 | 713.5 | 720.0 | -0.13% | 0.56% | -0.10% | -0.34% |
+| 10-FC | gg | 495.8 | 495.1 | 493.1 | 498.8 | -0.40% | -0.28% | 0.32% | -0.12% |
+| 10-FC | rg | 1112.7 | 1079.4 | 1100.6 | 1105.7 | 1.46% | 0.67% | -0.32% | -0.22% |
+| 10-FC | GNU grep | 950.3 | 962.6 | 960.2 | 963.7 | -1.05% | -0.20% | -0.95% | -0.54% |
+| 10-PC | gg | 203.6 | 204.0 | 203.7 | 205.3 | -0.52% | -1.43% | 0.02% | -0.80% |
+| 10-PC | rg | 689.5 | 700.1 | 694.0 | 680.4 | -0.61% | 1.55% | -0.84% | 0.60% |
+| 10-PC | GNU grep | 764.3 | 752.5 | 756.9 | 755.6 | 1.81% | -0.70% | 0.91% | 0.45% |
+
+gg count throughput in MiB/s, one # per 50.
+
+```text
+9-Rc A+    ##############################   1481.5
+9-Rc A-    #######################          1147.5
+9-Rc B+    ######################           1115.2
+9-Rc B-    #######################          1171.7
+9-Fc A+    ###########                       541.5
+9-Fc A-    ###########                       528.7
+9-Fc B+    ###########                       540.8
+9-Fc B-    ###########                       534.2
+9-Pc A+    ####                              215.5
+9-Pc A-    ####                              219.1
+9-Pc B+    ####                              215.7
+9-Pc B-    ####                              218.6
+10-Rc A+   ##############################   1493.6
+10-Rc A-   #######################          1137.3
+10-Rc B+   #######################          1128.5
+10-Rc B-   #######################          1137.4
+10-Fc A+   ###########                       536.1
+10-Fc A-   ###########                       542.2
+10-Fc B+   ###########                       525.2
+10-Fc B-   ###########                       529.0
+10-Pc A+   #####                             226.5
+10-Pc A-   #####                             229.5
+10-Pc B+   #####                             226.5
+10-Pc B-   #####                             229.7
+```
+
+All 5184 timed launches passed. The eighth false pair increased
+forward gg regex count time by 30.88–33.57% and full-line time by
+26.30–27.80%. Reversed count time increased only 0.46–2.19%.
+With seven false pairs, reversing the regex increased count time
+30.21–32.72%. With eight, the difference was −0.43% to +1.70%.
+
+Reversing fixed patterns changed gg count time by −3.09% to +1.58%.
+Across all four cases gg sustained 525–542 MiB/s against 1686–1815
+for rg and 1463–1602 for GNU grep. Branch order alone cannot explain
+the fixed count gap. Keep the earlier numeric-first trial
+rejected because of its context regression. The eight-pair budget
+is unchanged. These are measurements of one build only.
