@@ -11980,3 +11980,129 @@ scan. This is an input distribution effect within one build. A future
 trial could test whether a short burst of rejected pairs predicts
 the cost of scanning the rest of the chunk. Keep the eight-pair
 limit and include sustained collisions as a regression control.
+
+## Switching byte positions after four false pairs on 237318f (rejected)
+
+Use the same four 16-file trees as the distribution measurements.
+In a private launcher build, change the pair test after the fourth
+rejected ending within a scan. For `needle|target-[0-9][0-9]`
+switch from `e` four positions before the ending to `n` or `g`
+five positions before it. Start from the next unchecked ending.
+Keep full verification, the total eight-rejection budget per chunk,
+overlap-safe fallback and both published PCRE helpers. The alternate
+pair applies until this search returns. Each new line search starts
+with the original pair and the remaining budget.
+
+Compare regex counts and full lines on A through D. Include fixed,
+context and PCRE controls on A and D. Add 4 MiB single-file cases
+of 65536 rows in the same format, initially all `target-4x`.
+
+* Burst replaces rows 16 through 23 with `e---0`.
+* Sustained replaces all rows from 16 onward with `ne---0`, a
+  false positive for both pair tests.
+* Late uses `ne---0` on each 8192nd row, ending at EOF.
+* Dense uses `target-42` on every fourth row starting at index 16.
+
+Check exact stdout, empty stderr and exit status against the
+fixture oracle with rg and GNU grep. Burst, sustained and late
+exit 1, all others exit 0. Warm both builds per CPU and case, then
+shuffle 12 copies of both build orders with Random(9900 + CPU +
+zero-based case index per CPU in table order). Report MiB/s from
+median times through output capture, wins out of 24 and median
+paired elapsed changes. Positive means slower.
+
+| CPU-input-mode | Published | Trial | Wins | Change |
+|---|---:|---:|---:|---:|
+| 9-A16-Rc | 1148.0 | 1436.8 | 23 | -20.49% |
+| 9-B16-Rc | 1274.3 | 1416.2 | 21 | -9.16% |
+| 9-C16-Rc | 1327.0 | 1395.9 | 21 | -4.86% |
+| 9-D16-Rc | 1558.0 | 1606.4 | 14 | -2.27% |
+| 9-A16-Fc | 596.4 | 592.4 | 11 | 0.25% |
+| 9-D16-Fc | 603.8 | 608.4 | 13 | -0.48% |
+| 9-A16-Pc | 219.3 | 221.2 | 12 | 0.11% |
+| 9-D16-Pc | 220.4 | 222.0 | 12 | -0.16% |
+| 9-A16-R | 1201.8 | 1535.7 | 24 | -22.28% |
+| 9-B16-R | 1365.8 | 1565.8 | 24 | -13.28% |
+| 9-C16-R | 1509.4 | 1584.1 | 22 | -4.72% |
+| 9-D16-R | 1601.2 | 1636.2 | 17 | -2.94% |
+| 9-A16-F | 618.6 | 616.2 | 13 | -0.19% |
+| 9-D16-F | 639.5 | 643.6 | 15 | -0.25% |
+| 9-A16-P | 224.9 | 224.3 | 7 | 0.75% |
+| 9-D16-P | 220.7 | 221.7 | 12 | -0.17% |
+| 9-A16-RC | 1253.7 | 1136.1 | 1 | 10.24% |
+| 9-D16-RC | 1240.3 | 1126.9 | 1 | 10.09% |
+| 9-A16-FC | 535.6 | 538.0 | 15 | -0.49% |
+| 9-D16-FC | 525.8 | 524.1 | 11 | 0.25% |
+| 9-A16-PC | 207.8 | 206.5 | 11 | 0.74% |
+| 9-D16-PC | 216.5 | 219.4 | 14 | -0.30% |
+| 9-burst-R | 1083.0 | 1132.3 | 22 | -5.25% |
+| 9-sustained-R | 1000.9 | 1036.5 | 12 | 0.77% |
+| 9-dense-Rc | 951.4 | 885.4 | 3 | 9.44% |
+| 9-dense-RC | 403.6 | 402.7 | 11 | 0.91% |
+| 9-late-R | 1110.5 | 1085.4 | 10 | 1.33% |
+| 10-A16-Rc | 1257.9 | 1647.4 | 24 | -23.94% |
+| 10-B16-Rc | 1309.1 | 1462.5 | 21 | -9.71% |
+| 10-C16-Rc | 1486.4 | 1583.6 | 22 | -6.87% |
+| 10-D16-Rc | 1562.1 | 1571.2 | 19 | -3.85% |
+| 10-A16-Fc | 598.8 | 600.5 | 13 | -0.51% |
+| 10-D16-Fc | 562.7 | 551.6 | 12 | 0.29% |
+| 10-A16-Pc | 222.5 | 221.6 | 10 | 0.62% |
+| 10-D16-Pc | 216.1 | 216.6 | 11 | 0.18% |
+| 10-A16-R | 1350.7 | 1732.1 | 24 | -22.64% |
+| 10-B16-R | 1536.1 | 1740.2 | 24 | -12.18% |
+| 10-C16-R | 1666.1 | 1783.7 | 24 | -6.91% |
+| 10-D16-R | 1602.5 | 1634.6 | 17 | -2.30% |
+| 10-A16-F | 633.2 | 641.6 | 15 | -1.04% |
+| 10-D16-F | 654.1 | 659.5 | 19 | -1.05% |
+| 10-A16-P | 228.6 | 225.1 | 8 | 0.83% |
+| 10-D16-P | 222.1 | 223.9 | 13 | -0.13% |
+| 10-A16-RC | 1153.1 | 1059.7 | 2 | 8.53% |
+| 10-D16-RC | 1158.5 | 1051.5 | 1 | 9.84% |
+| 10-A16-FC | 551.5 | 553.5 | 13 | -0.25% |
+| 10-D16-FC | 549.0 | 551.9 | 10 | 0.53% |
+| 10-A16-PC | 224.5 | 224.6 | 12 | 0.03% |
+| 10-D16-PC | 225.7 | 226.3 | 12 | 0.06% |
+| 10-burst-R | 994.5 | 1078.9 | 20 | -7.51% |
+| 10-sustained-R | 1207.3 | 1252.7 | 18 | -2.98% |
+| 10-dense-Rc | 1069.5 | 1006.3 | 3 | 7.90% |
+| 10-dense-RC | 387.6 | 387.8 | 12 | 0.24% |
+| 10-late-R | 1097.8 | 1092.7 | 12 | 0.83% |
+
+Throughput for layout A and dense regex counts in MiB/s,
+one # per 50 MiB/s.
+
+```text
+9-A16-Rc base       #######################               1148.0
+9-A16-Rc trial      #############################         1436.8
+9-A16-R base        ########################              1201.8
+9-A16-R trial       ###############################       1535.7
+9-A16-RC base       #########################             1253.7
+9-A16-RC trial      #######################               1136.1
+9-dense-Rc base     ###################                    951.4
+9-dense-Rc trial    ##################                     885.4
+10-A16-Rc base      #########################             1257.9
+10-A16-Rc trial     #################################     1647.4
+10-A16-R base       ###########################           1350.7
+10-A16-R trial      ###################################   1732.1
+10-A16-RC base      #######################               1153.1
+10-A16-RC trial     #####################                 1059.7
+10-dense-Rc base    #####################                 1069.5
+10-dense-Rc trial   ####################                  1006.3
+```
+
+All 2592 timed launches passed byte and exit-status checks. Both
+builds also passed 72 CLI checks around the rejection thresholds
+and 96 checks with overlapping numeric endings, including EOF
+without LF. The latter use `needle|tareet-[0-9][0-9]` and three
+equivalent digit spellings. The first digit of `tareet-42` can
+itself trigger a rejection before the second digit completes a hit.
+
+A16 count time fell 20.49–23.94% and full-line time fell
+22.28–22.64%. But dense regex counts lost 42 of 48 pairs and
+took 7.90–9.44% longer. Recursive regex context on A and D lost
+91 of 96 pairs and took 8.53–10.24% longer. The context path
+does not use the modified pair test directly, so these results
+do not isolate a cause. Reject this build under the cross-mode
+regression gate. The existing internal repeated-e test also expects
+fallback after eight original-pair hits, which switching positions
+would change. Leave the original scanner and its tests intact.
