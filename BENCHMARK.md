@@ -13292,3 +13292,43 @@ No implementation changed in this measurement. The result identifies fixed and P
 - Fixture generation and all 72 untimed oracle checks: 2.17 s.
 - Valid measured launches: 3456, each checked for parity; first batch 71.29 s including the discarded D records, corrected D2 batch 12.43 s.
 - Full process output capture used `memfd`, so result checks did not depend on output truncation in the terminal.
+
+## Match-only profile on fixed and native PCRE paths (2026-12-31)
+
+The preceding matrix showed repeatable `-o` gaps for fixed and PCRE search on
+sparse high-collision and no-match trees. I profiled those paths on CPU 9 with
+GNU gprofng 2.42 using the same 16 explicit files and exact bytes from D2,
+dense-v2, and miss. Each of the six profiles scanned 500 repetitions of the
+8 MiB tree (4 GiB per profile); stdout went to `/dev/null`. The launcher, the
+explicit file list, repeated operand semantics, and each expected status passed
+exact checks before collection. Dense and miss inputs provide controls for the
+sparse collision case.
+
+| Tree | Mode | Sampled CPU | Largest relevant exclusive sample |
+|---|---|---:|---|
+| D2 | fixed `-F -o` | 0.055 s | `regex_find_end_g` 27.27%; `gs_scan_pair` 9.09% |
+| D2 | PCRE `-P -o` | 0.155 s | PCRE2 `pcre2_match_8` 27.10%; another PCRE2 library function 31.61% |
+| dense-v2 | fixed `-F -o` | 0.097 s | `print_only_matching` 10.31%; `process_line` 19.59% |
+| dense-v2 | PCRE `-P -o` | 0.237 s | PCRE2 `pcre2_match_8` 18.99%; `print_only_matching` 4.64% |
+| miss | fixed `-F -o` | 0.054 s | `regex_find_end_g` 29.63%; `gs_scan_any` 12.96% |
+| miss | PCRE `-P -o` | 0.158 s | PCRE2 `pcre2_match_8` 33.54%; another PCRE2 library function 27.22% |
+
+These profiles are attribution data, not throughput comparisons. They show the
+native PCRE2 engine dominates the sparse and miss PCRE samples. In the dense
+fixed case, the match-only printer is a measurable local cost, but its sample
+share alone does not establish an optimization. The next bounded experiment is
+to test a single-line match-only output-buffer path against this dense fixed
+case, with sparse and miss fixed controls and representative regex, PCRE,
+context, and traversal parity/performance controls. No multiline scanner or
+line-number behavior is part of that experiment; accept no change without exact
+byte/status parity and equivalent-workload results across controls.
+
+The full report and function tables are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-profile-confirmed-20261231.md`.
+The first profile attempt reused old gprofng experiment names and yielded no
+samples. A second attempt profiled the launcher; gprofng's archived executable
+path prevented it finding its adjacent PCRE2 helper. Both attempts were
+discarded. The final PCRE runs profiled the same built helper directly after
+both launcher and helper passed exact output/status checks. Valid profile
+collection and display took 77.14 s; the invalid attempts took 0.77 s and
+5.95 s.
