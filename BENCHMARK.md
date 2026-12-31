@@ -12385,3 +12385,118 @@ fixed arguments use `append_pattern_set` and set `PatternSet`,
 which excludes counts from `simple_search_fast_path`. The timings
 and samples support investigating overhead per nonmatching record
 in this path. They do not establish a speedup between builds.
+
+## Two-literal fixed counts against 2ff48b2
+
+Test a separate count path for two case-sensitive simple ASCII
+literals of 2–64 bytes. On complete LF chunks without a carried
+line, search for adjacent bytes from the two sets of penultimate
+and final bytes. Verify either full suffix at each candidate end,
+count at most once per line and skip to the next line on success.
+Discard the partial count and replay the original chunk after eight
+false candidates. Leave the existing guarded regex budget unchanged.
+Build only the trial launcher and reuse identical PCRE helpers.
+
+Reuse the four 8 MiB recursive trees above (same hashes and expected
+output). F uses `-F -e needle -e target-42`, R uses
+`needle|target-[0-9][0-9]` and P adds `-P`. Suffix c means `-c`,
+C means `-C1`. Use `-j1 --no-mmap -I --no-filename` in the C locale.
+The 4 MiB controls have 65536 space-padded 64-byte LF records.
+Dense repeats `target-42 needle`. False1 repeats `noodle-42` and
+miss1 repeats `target-4x`, both ending with one replacement record
+containing `needle`.
+
+Check the 28 workloads against rg, GNU grep (recursive, no filenames,
+ERE for R) and the expected bytes. Require exit 0, exact stdout and
+empty stderr on every timed run. Check status 1 separately for all
+three pattern modes. Also compare 60 stdin cases with rg and test
+20 fixed counts with 0, 1, 7, 8 or 9 false records before each probe.
+On zero hits gg and rg emit nothing while GNU grep emits `0\n`.
+All exit 1 in that case.
+
+Warm each executable once per row. Shuffle 12 pairs in each order
+with Python Random seeded by 10200 + CPU + zero-based workload index
+in table order per CPU. Include launch and output capture. Rates use
+median wall time in MiB/s. Wins count faster trials out of 24.
+Positive median paired time changes mean slower trials.
+
+| CPU-input-mode | Baseline | Trial | Wins | Time change |
+|---|---:|---:|---:|---:|
+| 9-A16-Fc | 466.3 | 1103.0 | 24 | -59.21% |
+| 9-B16-Fc | 928.1 | 1376.2 | 22 | -32.25% |
+| 9-C16-Fc | 453.4 | 1201.7 | 24 | -62.46% |
+| 9-D16-Fc | 1042.8 | 1591.6 | 24 | -35.20% |
+| 9-A16-Rc | 1625.9 | 1635.8 | 14 | -1.00% |
+| 9-B16-Rc | 1548.6 | 1538.2 | 10 | 1.03% |
+| 9-C16-Rc | 1175.3 | 1139.0 | 9 | 2.84% |
+| 9-D16-Rc | 1214.2 | 1191.1 | 6 | 2.34% |
+| 9-A16-Pc | 203.0 | 200.6 | 7 | 1.58% |
+| 9-D16-Pc | 270.4 | 271.3 | 12 | 0.15% |
+| 9-A16-R | 1292.0 | 1292.6 | 12 | -0.27% |
+| 9-D16-R | 1065.7 | 1042.6 | 9 | 1.30% |
+| 9-A16-F | 562.4 | 555.5 | 11 | 1.48% |
+| 9-D16-F | 1020.9 | 965.9 | 3 | 3.25% |
+| 9-A16-P | 200.1 | 203.1 | 11 | 0.61% |
+| 9-D16-P | 274.6 | 273.4 | 10 | 0.49% |
+| 9-A16-RC | 948.9 | 955.9 | 12 | 0.57% |
+| 9-D16-RC | 945.4 | 920.6 | 10 | 0.79% |
+| 9-A16-FC | 460.4 | 456.9 | 10 | 1.87% |
+| 9-D16-FC | 835.8 | 820.2 | 13 | -0.18% |
+| 9-A16-PC | 164.1 | 154.7 | 7 | 2.60% |
+| 9-D16-PC | 239.2 | 244.0 | 14 | -0.80% |
+| 9-dense-Fc | 364.0 | 610.6 | 24 | -40.68% |
+| 9-dense-Rc | 662.0 | 631.7 | 8 | 2.27% |
+| 9-dense-RC | 306.6 | 308.2 | 10 | 2.43% |
+| 9-dense-PC | 103.0 | 103.2 | 12 | 0.92% |
+| 9-false1-Fc | 450.3 | 455.9 | 11 | 1.51% |
+| 9-miss1-Fc | 408.9 | 724.0 | 24 | -50.46% |
+| 10-A16-Fc | 544.6 | 1466.9 | 24 | -63.16% |
+| 10-B16-Fc | 930.3 | 1386.6 | 24 | -35.22% |
+| 10-C16-Fc | 495.4 | 1273.6 | 24 | -62.46% |
+| 10-D16-Fc | 870.1 | 1330.0 | 24 | -35.33% |
+| 10-A16-Rc | 1309.2 | 1310.2 | 9 | 1.33% |
+| 10-B16-Rc | 1367.0 | 1332.0 | 8 | 3.45% |
+| 10-C16-Rc | 1025.0 | 1042.8 | 10 | 1.88% |
+| 10-D16-Rc | 1125.8 | 1136.8 | 11 | 1.14% |
+| 10-A16-Pc | 218.1 | 217.1 | 9 | 1.94% |
+| 10-D16-Pc | 287.4 | 284.8 | 10 | 0.82% |
+| 10-A16-R | 1478.6 | 1471.6 | 10 | 2.14% |
+| 10-D16-R | 1139.5 | 1124.9 | 10 | 2.12% |
+| 10-A16-F | 603.3 | 591.2 | 9 | 0.86% |
+| 10-D16-F | 936.9 | 940.7 | 9 | 1.32% |
+| 10-A16-P | 207.5 | 199.4 | 3 | 2.64% |
+| 10-D16-P | 288.7 | 292.2 | 16 | -0.54% |
+| 10-A16-RC | 1087.2 | 1083.7 | 12 | 0.21% |
+| 10-D16-RC | 1120.8 | 1118.7 | 9 | 1.01% |
+| 10-A16-FC | 495.5 | 487.8 | 11 | 0.77% |
+| 10-D16-FC | 969.2 | 954.1 | 10 | 1.20% |
+| 10-A16-PC | 210.4 | 212.8 | 16 | -1.46% |
+| 10-D16-PC | 287.8 | 288.5 | 10 | 0.35% |
+| 10-dense-Fc | 460.2 | 945.3 | 24 | -51.34% |
+| 10-dense-Rc | 793.9 | 767.5 | 8 | 2.78% |
+| 10-dense-RC | 327.2 | 327.0 | 14 | -0.93% |
+| 10-dense-PC | 113.5 | 111.2 | 8 | 2.32% |
+| 10-false1-Fc | 547.3 | 542.7 | 13 | -0.10% |
+| 10-miss1-Fc | 511.9 | 1060.0 | 24 | -54.11% |
+
+Dense count throughput from the same runs (one block ≈ 50 MiB/s).
+
+```text
+9-dense-Fc   base  ███████ 364.0
+9-dense-Fc   trial ████████████ 610.6
+9-dense-Rc   base  █████████████ 662.0
+9-dense-Rc   trial █████████████ 631.7
+10-dense-Fc  base  █████████ 460.2
+10-dense-Fc  trial ███████████████████ 945.3
+10-dense-Rc  base  ████████████████ 793.9
+10-dense-Rc  trial ███████████████ 767.5
+```
+
+Reject the trial. All 2688 timed calls passed parity. Recursive
+fixed counts took 32.25–63.16% less paired time and dense fixed
+counts took 40.68–51.34% less. Dense regex counts took 2.27% and
+2.78% longer, winning only 8/24 pairs on each CPU. Recursive D
+fixed full-line output also slowed by 3.25% and 1.32%. The results
+do not isolate the cause of these cross-mode losses. A future
+experiment should isolate count dispatch from the shared chunk
+loop and avoid growing the shared options structure.
