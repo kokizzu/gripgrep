@@ -11831,3 +11831,152 @@ All 576 launches passed the same parity checks.
 Dense PC was faster on both CPUs in this check. D16 and A16
 changed direction between CPUs, within 0.6%. No repeatable context
 regression emerged. Limit the speedup claim to match-only output.
+
+## False pairs distributed across recursive files on 1ceb5e0
+
+Keep the eight-pair budget and the shipped binaries. Compare four
+8 MiB trees with the same multiset of rows, matches and file sizes.
+Number the 16 files from 0 to 15, four per directory. Each file
+has 8192 rows padded with spaces to 63 bytes plus LF. Fill with
+`target-4x`. Starting at row 64, replace every 128th row with
+alternating `needle` and `target-42`, starting with `needle`.
+All indices are zero based.
+
+For group size g, put 7 + g copies of `e---0` starting at row 16
+in each file whose index is divisible by g. Put seven copies there
+in each other file. All layouts have 128 false pairs. The first
+KiB always contains repeated numeric prefixes. For the guarded
+default regex path the eighth false pair triggers fallback before
+the first match. Each file fits in one 1 MiB chunk. The file counts
+below are predicted from the fixture and source, without runtime
+instrumentation.
+
+| Tree | g | Files reaching eight | Concatenated SHA-256 |
+|---|---:|---:|---|
+| A | 1 | 16 | `f5d1cfb0b8e506b0ebff41d82d2fa4ebcfeab68465a68b72bcef13547da16f77` |
+| B | 2 | 8 | `2a2a897e12413c3eaae44544b2ceb8c13067f4adf15ea46e5a5df91e84297f26` |
+| C | 4 | 4 | `ca0ff95ada7d6224164f1ab94a2000a9d40cca0e2ee794eb40e61df5f7d45f81` |
+| D | 8 | 2 | `fe79a5cdbab8073839454b45dd582fe61db460ef49d1d33fe0da95fcfe683674` |
+
+Use the same recursive R, F and P commands as above. Lowercase c
+adds `-c`, uppercase C adds `-C1`. Check status 0, empty stderr
+and exact stdout on every launch. Expect 16 copies of `64\n` for
+counts, 65536 bytes for matching lines and 199677 for context.
+All files produce identical output within each mode regardless of
+traversal order. Check exit 1 and empty streams separately on one
+miss for full lines and context.
+
+Warm each case once per CPU. Use Random(9800 + CPU) to shuffle
+four copies of all six tool orders then all 24 tree permutations.
+Each tool runs all four trees in sequence per round. Report 8 MiB
+divided by median seconds including startup and output capture,
+then median paired elapsed changes from A. Positive means slower.
+
+| CPU-mode | Tool | A MiB/s | B | C | D | A→B | A→C | A→D |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 9-Rc | gg | 1151.4 | 1285.8 | 1385.6 | 1405.0 | -9.53% | -16.85% | -17.71% |
+| 9-Rc | rg | 1064.9 | 1077.8 | 1092.9 | 1061.1 | -1.16% | -0.91% | 1.27% |
+| 9-Rc | GNU grep | 1031.1 | 1010.4 | 1026.8 | 1017.9 | 0.72% | 0.85% | 0.48% |
+| 9-Fc | gg | 549.5 | 545.6 | 553.7 | 555.4 | -0.94% | -0.39% | -1.20% |
+| 9-Fc | rg | 1991.3 | 2015.8 | 1963.3 | 1997.6 | -1.02% | 2.64% | 0.22% |
+| 9-Fc | GNU grep | 1582.1 | 1563.3 | 1592.1 | 1542.9 | 1.40% | -0.62% | 1.03% |
+| 9-Pc | gg | 217.8 | 219.0 | 219.7 | 218.9 | -0.25% | -0.48% | -0.07% |
+| 9-Pc | rg | 1012.6 | 978.1 | 988.6 | 986.0 | 3.09% | 0.79% | 2.93% |
+| 9-Pc | GNU grep | 1254.0 | 1223.1 | 1231.0 | 1247.6 | 1.06% | 1.41% | -1.33% |
+| 9-R | gg | 1094.5 | 1222.0 | 1285.3 | 1367.0 | -8.86% | -15.71% | -16.28% |
+| 9-R | rg | 1048.4 | 1063.0 | 1055.0 | 1044.7 | -1.02% | 1.06% | -1.60% |
+| 9-R | GNU grep | 992.7 | 987.2 | 1000.1 | 997.3 | 0.58% | -1.02% | 0.35% |
+| 9-F | gg | 594.0 | 591.9 | 585.0 | 588.6 | 1.21% | 2.49% | 2.51% |
+| 9-F | rg | 2000.4 | 2001.0 | 1983.0 | 1969.1 | 0.11% | -1.48% | 2.01% |
+| 9-F | GNU grep | 1561.3 | 1562.6 | 1576.9 | 1549.1 | -1.53% | -1.04% | 1.28% |
+| 9-P | gg | 216.1 | 212.8 | 215.8 | 216.4 | 1.02% | 0.08% | 0.22% |
+| 9-P | rg | 966.7 | 969.7 | 948.4 | 966.5 | -1.67% | -0.45% | 0.52% |
+| 9-P | GNU grep | 1156.8 | 1183.3 | 1190.3 | 1186.4 | -1.49% | -3.38% | -2.24% |
+| 9-RC | gg | 1104.4 | 1102.2 | 1114.7 | 1131.5 | 0.23% | -1.65% | -1.20% |
+| 9-RC | rg | 1031.1 | 1037.7 | 1035.8 | 1031.6 | -0.05% | -0.12% | 0.52% |
+| 9-RC | GNU grep | 966.3 | 973.3 | 974.0 | 942.4 | -0.07% | 0.33% | 2.08% |
+| 9-FC | gg | 506.6 | 511.6 | 511.1 | 510.8 | -1.22% | 0.37% | 0.95% |
+| 9-FC | rg | 1780.9 | 1748.5 | 1784.6 | 1759.8 | 0.85% | -0.05% | 2.10% |
+| 9-FC | GNU grep | 1454.5 | 1429.3 | 1450.4 | 1429.5 | 1.01% | 1.12% | 0.77% |
+| 9-PC | gg | 209.4 | 210.6 | 208.5 | 212.5 | -0.11% | 0.80% | -0.66% |
+| 9-PC | rg | 898.2 | 904.2 | 899.5 | 911.0 | -0.94% | -0.03% | 0.37% |
+| 9-PC | GNU grep | 1061.4 | 1079.7 | 1080.5 | 1076.0 | 1.48% | -1.85% | -0.71% |
+| 10-Rc | gg | 1135.5 | 1243.1 | 1361.0 | 1432.9 | -11.04% | -17.79% | -20.38% |
+| 10-Rc | rg | 1085.9 | 1110.0 | 1082.3 | 1091.4 | -2.01% | 0.58% | -3.48% |
+| 10-Rc | GNU grep | 1031.3 | 1018.4 | 1030.6 | 1027.4 | 1.10% | 1.71% | 0.36% |
+| 10-Fc | gg | 559.8 | 562.4 | 561.1 | 563.8 | -0.07% | -0.42% | -0.49% |
+| 10-Fc | rg | 2007.3 | 2077.0 | 2020.5 | 1920.4 | 0.55% | 1.28% | 1.17% |
+| 10-Fc | GNU grep | 1628.2 | 1610.8 | 1656.2 | 1618.3 | 1.21% | -1.39% | -0.75% |
+| 10-Pc | gg | 223.7 | 223.2 | 224.2 | 220.8 | 0.87% | 0.74% | -0.26% |
+| 10-Pc | rg | 1020.3 | 1020.5 | 998.2 | 1030.3 | -0.29% | 0.01% | 0.13% |
+| 10-Pc | GNU grep | 1223.4 | 1269.8 | 1250.5 | 1257.7 | -0.33% | -0.91% | -2.84% |
+| 10-R | gg | 1176.4 | 1316.3 | 1372.9 | 1433.4 | -9.99% | -14.67% | -18.06% |
+| 10-R | rg | 1107.1 | 1089.2 | 1076.4 | 1096.7 | 1.81% | 0.68% | 1.83% |
+| 10-R | GNU grep | 1033.5 | 1040.4 | 1032.7 | 1025.0 | -0.45% | -0.74% | 0.71% |
+| 10-F | gg | 560.7 | 554.7 | 561.6 | 563.7 | 1.04% | -0.66% | 0.28% |
+| 10-F | rg | 1844.4 | 1835.8 | 1860.3 | 1857.4 | -0.12% | -0.17% | 2.97% |
+| 10-F | GNU grep | 1476.9 | 1493.9 | 1514.2 | 1519.7 | -1.29% | -0.73% | -1.50% |
+| 10-P | gg | 224.7 | 224.9 | 223.1 | 222.4 | 0.02% | 0.06% | -0.26% |
+| 10-P | rg | 1029.3 | 1001.5 | 1013.4 | 1011.2 | 2.03% | 1.24% | -0.02% |
+| 10-P | GNU grep | 1254.4 | 1256.6 | 1262.9 | 1234.2 | -1.16% | -0.91% | -0.70% |
+| 10-RC | gg | 966.4 | 994.0 | 991.3 | 950.3 | -0.23% | -1.30% | 0.36% |
+| 10-RC | rg | 965.0 | 971.7 | 965.3 | 941.9 | 0.02% | 1.14% | -0.24% |
+| 10-RC | GNU grep | 915.4 | 939.6 | 912.2 | 943.3 | -0.45% | 0.33% | -1.51% |
+| 10-FC | gg | 503.4 | 497.2 | 499.0 | 502.9 | 0.46% | -0.14% | 0.70% |
+| 10-FC | rg | 1727.0 | 1734.5 | 1733.5 | 1703.0 | -0.47% | -0.17% | 0.58% |
+| 10-FC | GNU grep | 1418.1 | 1410.0 | 1418.9 | 1398.4 | -1.88% | 1.23% | 1.75% |
+| 10-PC | gg | 207.5 | 206.1 | 206.0 | 204.9 | 1.06% | 1.09% | 0.26% |
+| 10-PC | rg | 890.8 | 886.0 | 860.8 | 859.4 | -0.19% | 2.77% | 0.80% |
+| 10-PC | GNU grep | 1026.7 | 1043.4 | 1030.8 | 1064.7 | -1.44% | -1.76% | -2.26% |
+
+gg throughput for layouts A and D, one # per 50 MiB/s.
+
+```text
+9-Rc A    #######################         1151.4
+9-Rc D    ############################    1405.0
+9-Fc A    ###########                      549.5
+9-Fc D    ###########                      555.4
+9-Pc A    ####                             217.8
+9-Pc D    ####                             218.9
+9-R A     ######################          1094.5
+9-R D     ###########################     1367.0
+9-F A     ############                     594.0
+9-F D     ############                     588.6
+9-P A     ####                             216.1
+9-P D     ####                             216.4
+9-RC A    ######################          1104.4
+9-RC D    #######################         1131.5
+9-FC A    ##########                       506.6
+9-FC D    ##########                       510.8
+9-PC A    ####                             209.4
+9-PC D    ####                             212.5
+10-Rc A   #######################         1135.5
+10-Rc D   #############################   1432.9
+10-Fc A   ###########                      559.8
+10-Fc D   ###########                      563.8
+10-Pc A   ####                             223.7
+10-Pc D   ####                             220.8
+10-R A    ########################        1176.4
+10-R D    #############################   1433.4
+10-F A    ###########                      560.7
+10-F D    ###########                      563.7
+10-P A    ####                             224.7
+10-P D    ####                             222.4
+10-RC A   ###################              966.4
+10-RC D   ###################              950.3
+10-FC A   ##########                       503.4
+10-FC D   ##########                       502.9
+10-PC A   ####                             207.5
+10-PC D   ####                             204.9
+```
+
+All 5184 timed launches passed. From A to D, gg elapsed time fell
+17.71–20.38% for regex counts and 16.28–18.06% for full lines.
+Regex context changed by −1.20% and +0.36%. Fixed and PCRE modes
+stayed within 2.51% on the same comparison. For regex counts, gg
+exceeded both references even in A. Fixed and PCRE counts still
+lagged both. The largest sensitivity was in modes using the guarded
+scan. This is an input distribution effect within one build. A future
+trial could test whether a short burst of rejected pairs predicts
+the cost of scanning the rest of the chunk. Keep the eight-pair
+limit and include sustained collisions as a regression control.
