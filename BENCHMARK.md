@@ -11672,3 +11672,162 @@ present on every line in those controls. Unchanged launcher-only
 modes also varied, so small differences may reflect noise. Reject
 the revision because the dense and miss controls consistently
 moved in the wrong direction on both CPUs. Keep the published helper.
+
+## Reuse the first match for -o against 653cb49
+
+Pass the span found during line selection to the match-only printer.
+Keep later searches and the inverted context search unchanged.
+The eight-hit budget is unchanged. The rejected required-byte
+filter remains absent.
+
+An initial helper-only screen with the original launcher passed
+2304 timed byte and status checks across the first 24 cases below.
+Dense PCRE match-only elapsed time fell 13.22–15.06% for early
+matches and 35.45–35.50% for late matches. The following tables
+use the subsequent full build, including the CRLF correction.
+
+With LF input and `--crlf -o`, gg previously printed LF where rg
+16.0.0 printed CRLF. Use the requested terminator even on the last
+unterminated line. All 106 focused cases passed, including the
+five PCRE cases that showed this difference. A separate untimed
+probe, `-P --crlf -onb 'Sherlock(?= |$)'` on
+`Sherlock Holmes Sherlock\nSherlock`, still exits 2 in both gg
+builds and 0 in rg. The anchor inside the lookahead is unsupported.
+The regression uses `(?<!x)Sherlock` to exercise PCRE output.
+
+Use the preceding 20 cases with identical flags, corpus hashes and
+output checks. Add early and late 4 MiB files with 8192 rows of
+eight 64-byte slots. Each slot starts with `target-4x` and is
+space padded. Replace the first or last slot with seven spaces and
+alternating `needle` and `target-42` starting with `needle`, pad
+and change the final byte of each row to LF. Test full lines (P)
+and match-only (Po), with matches at byte 7 or 455. The full
+build adds fixed (Fo) and default regex (Ro) match-only controls.
+Check published
+gg, rg and GNU grep against expected bytes and status before timing.
+Use the preceding 24-round procedure with Random(9600 + CPU +
+zero-based case index per CPU). Rates are MiB/s. Positive paired
+elapsed changes mean slower.
+
+| CPU-input-mode | Published | Trial | Wins | Change |
+|---|---:|---:|---:|---:|
+| 9-D16-R | 1201.6 | 1190.3 | 12 | 0.33% |
+| 9-D16-F | 1055.3 | 1050.9 | 14 | -0.99% |
+| 9-D16-P | 237.6 | 239.7 | 14 | -0.61% |
+| 9-D16-RC | 913.9 | 950.4 | 14 | -1.69% |
+| 9-D16-FC | 903.7 | 893.5 | 11 | 1.68% |
+| 9-D16-PC | 223.2 | 226.7 | 10 | 0.27% |
+| 9-D16-Po | 230.0 | 234.6 | 18 | -2.03% |
+| 9-A16-R | 1096.3 | 1144.1 | 15 | -5.15% |
+| 9-A16-F | 885.6 | 931.6 | 17 | -4.51% |
+| 9-A16-P | 372.3 | 367.3 | 14 | -1.73% |
+| 9-A16-RC | 968.6 | 977.4 | 12 | -0.06% |
+| 9-A16-FC | 940.5 | 947.4 | 15 | -0.41% |
+| 9-A16-PC | 371.1 | 374.2 | 13 | -0.96% |
+| 9-A16-Po | 360.6 | 379.7 | 22 | -4.50% |
+| 9-dense-P | 217.1 | 208.7 | 13 | -0.46% |
+| 9-dense-PC | 232.1 | 223.1 | 11 | 0.55% |
+| 9-dense-RC | 496.4 | 514.8 | 20 | -3.39% |
+| 9-miss-P | 302.6 | 304.1 | 16 | -2.98% |
+| 9-rare-P | 318.1 | 327.9 | 14 | -3.07% |
+| 9-fallback-X | 319.9 | 319.2 | 11 | 0.73% |
+| 9-early-Po | 154.3 | 180.0 | 23 | -11.97% |
+| 9-early-P | 212.1 | 213.5 | 12 | 0.68% |
+| 9-late-Po | 128.5 | 196.1 | 24 | -36.11% |
+| 9-late-P | 134.9 | 134.8 | 15 | -0.29% |
+| 9-early-Fo | 614.8 | 661.3 | 24 | -6.91% |
+| 9-early-Ro | 611.4 | 663.4 | 19 | -8.53% |
+| 9-late-Fo | 479.3 | 599.2 | 22 | -19.90% |
+| 9-late-Ro | 503.1 | 641.5 | 24 | -21.18% |
+| 10-D16-R | 1298.4 | 1293.5 | 15 | -3.57% |
+| 10-D16-F | 1177.9 | 1210.6 | 17 | -3.18% |
+| 10-D16-P | 238.2 | 238.7 | 13 | -0.44% |
+| 10-D16-RC | 1073.7 | 1096.2 | 18 | -2.98% |
+| 10-D16-FC | 967.2 | 965.5 | 14 | -1.79% |
+| 10-D16-PC | 242.3 | 240.4 | 11 | 0.09% |
+| 10-D16-Po | 243.2 | 252.8 | 23 | -3.82% |
+| 10-A16-R | 1463.0 | 1470.7 | 13 | -0.08% |
+| 10-A16-F | 1283.3 | 1286.8 | 12 | 0.22% |
+| 10-A16-P | 406.3 | 414.1 | 17 | -1.50% |
+| 10-A16-RC | 1227.7 | 1244.6 | 17 | -2.14% |
+| 10-A16-FC | 1106.9 | 1137.5 | 19 | -1.47% |
+| 10-A16-PC | 394.0 | 398.4 | 11 | 0.03% |
+| 10-A16-Po | 418.2 | 445.5 | 22 | -5.44% |
+| 10-dense-P | 240.0 | 242.5 | 13 | -1.02% |
+| 10-dense-PC | 231.6 | 239.6 | 11 | 0.95% |
+| 10-dense-RC | 564.0 | 578.6 | 13 | -1.56% |
+| 10-miss-P | 355.3 | 357.6 | 14 | -0.10% |
+| 10-rare-P | 371.3 | 373.1 | 18 | -2.08% |
+| 10-fallback-X | 378.3 | 382.2 | 15 | -1.54% |
+| 10-early-Po | 181.2 | 214.0 | 24 | -14.69% |
+| 10-early-P | 265.6 | 267.8 | 13 | -1.00% |
+| 10-late-Po | 149.9 | 234.0 | 24 | -36.57% |
+| 10-late-P | 137.0 | 137.4 | 10 | 0.48% |
+| 10-early-Fo | 569.4 | 618.1 | 21 | -6.29% |
+| 10-early-Ro | 602.3 | 647.2 | 23 | -6.73% |
+| 10-late-Fo | 500.7 | 624.4 | 24 | -20.13% |
+| 10-late-Ro | 534.0 | 669.1 | 24 | -20.25% |
+
+Full build match-only throughput, one # per 25 MiB/s.
+
+```text
+9-D16-Po base      #########                     230.0
+9-D16-Po new       #########                     234.6
+9-A16-Po base      ##############                360.6
+9-A16-Po new       ###############               379.7
+9-early-Po base    ######                        154.3
+9-early-Po new     #######                       180.0
+9-late-Po base     #####                         128.5
+9-late-Po new      ########                      196.1
+9-early-Fo base    #########################     614.8
+9-early-Fo new     ##########################    661.3
+9-early-Ro base    ########################      611.4
+9-early-Ro new     ###########################   663.4
+9-late-Fo base     ###################           479.3
+9-late-Fo new      ########################      599.2
+9-late-Ro base     ####################          503.1
+9-late-Ro new      ##########################    641.5
+10-D16-Po base     ##########                    243.2
+10-D16-Po new      ##########                    252.8
+10-A16-Po base     #################             418.2
+10-A16-Po new      ##################            445.5
+10-early-Po base   #######                       181.2
+10-early-Po new    #########                     214.0
+10-late-Po base    ######                        149.9
+10-late-Po new     #########                     234.0
+10-early-Fo base   #######################       569.4
+10-early-Fo new    #########################     618.1
+10-early-Ro base   ########################      602.3
+10-early-Ro new    ##########################    647.2
+10-late-Fo base    ####################          500.7
+10-late-Fo new     #########################     624.4
+10-late-Ro base    #####################         534.0
+10-late-Ro new     ###########################   669.1
+```
+
+All 2688 timed launches matched exact stdout, empty stderr and
+expected status. Match-only won 361 of 384 pairs. For late matches,
+reuse reduced paired elapsed time by 19.90–20.13% fixed, 20.25–21.18%
+default regex and 36.11–36.57% PCRE. Sparse recursive Po gains
+were smaller at 2.03–5.44%.
+
+### PCRE context confirmation
+
+D16 and dense PC had small paired slowdowns on both CPUs above.
+To check for drift, shuffle 12 ABBA and 12 BAAB blocks using
+Random(9700 + CPU + original case index). Average each build's
+two times within each block before applying the same statistics.
+All 576 launches passed the same parity checks.
+
+| CPU-input-mode | Published | Trial | Wins | Change |
+|---|---:|---:|---:|---:|
+| 9-D16-PC | 225.3 | 227.7 | 13 | -0.58% |
+| 9-A16-PC | 385.5 | 387.3 | 14 | -0.29% |
+| 9-dense-PC | 231.0 | 232.5 | 14 | -0.70% |
+| 10-D16-PC | 209.2 | 216.3 | 11 | 0.55% |
+| 10-A16-PC | 397.6 | 395.9 | 11 | 0.56% |
+| 10-dense-PC | 247.2 | 250.3 | 15 | -1.97% |
+
+Dense PC was faster on both CPUs in this check. D16 and A16
+changed direction between CPUs, within 0.6%. No repeatable context
+regression emerged. Limit the speedup claim to match-only output.
