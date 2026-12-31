@@ -11564,3 +11564,111 @@ stacks through pcre2_match_8 accounted for 12/17 samples on A and
 reliably apportion CPU cost. The timing evidence supports testing
 ways to reduce native work on lines with frequent false starts.
 No implementation change or speedup is claimed.
+
+## Required single byte on long PCRE lines on 9cfa24a (rejected)
+
+Keep the published launcher byte-identical. In a private versioned
+helper, look for a required byte shared by two case-sensitive ASCII
+literal alternatives where the second ends in two ASCII digit
+classes. For the preceding pattern this byte is `e`. On lines of
+at least 256 bytes at start offset zero, skip native matching if
+the byte is absent. Unlike the earlier ending-pair trial, there
+is no second position constraint. Keep the eight-hit budget.
+
+An initial private build incorrectly used index zero for automatic
+engine fallback. On a 295-byte line (254 z bytes followed by
+`needle TARGET-42 target-43 cat22 xy ty-36` and then LF),
+`--engine auto '(?=needle)needle'` exited 1 instead of 0.
+Discard that build. Default the index to −1 in the timed revision.
+Check 48 focused CLI cases and 25 more cases against rg including
+the fallback and the 255/256/257-byte boundary.
+
+Use the preceding A and D recursive fixtures and all seven modes.
+Add single-file 4 MiB controls with 8192 copies of a token padded
+to 511 bytes plus LF. Dense uses `target-42`, miss uses `target-4x`,
+rare uses `zzzzzzzz` and fallback uses `ordinary` with
+`-P 'needle|other[0-9]+'` (X). Verify against rg and GNU grep.
+Require exact stdout, empty stderr and exit 0 for positive or
+1 for negative cases on each launch. Warm both builds once per
+case. Shuffle 12 copies of both build orders with Python
+Random(9500 + CPU + zero-based case index in table order per CPU).
+Include process start and output capture. Report MiB/s from median
+time, trial wins out of 24 and median paired elapsed change.
+Positive means slower.
+
+| CPU-input-mode | Published | Trial | Wins | Change |
+|---|---:|---:|---:|---:|
+| 9-D16-R | 1258.4 | 1237.4 | 3 | 3.33% |
+| 9-D16-F | 1020.7 | 1031.2 | 13 | -0.91% |
+| 9-D16-P | 243.2 | 474.0 | 24 | -49.27% |
+| 9-D16-RC | 1135.0 | 1145.0 | 8 | 2.38% |
+| 9-D16-FC | 904.5 | 904.3 | 13 | -0.96% |
+| 9-D16-PC | 222.3 | 409.1 | 24 | -46.20% |
+| 9-D16-Po | 230.7 | 457.0 | 24 | -49.65% |
+| 9-A16-R | 1417.0 | 1387.1 | 14 | -1.42% |
+| 9-A16-F | 1058.9 | 1024.2 | 7 | 2.29% |
+| 9-A16-P | 399.9 | 497.5 | 23 | -19.22% |
+| 9-A16-RC | 1140.5 | 1126.2 | 13 | -0.84% |
+| 9-A16-FC | 990.0 | 969.6 | 10 | 1.86% |
+| 9-A16-PC | 372.0 | 447.1 | 24 | -17.26% |
+| 9-A16-Po | 411.7 | 501.3 | 24 | -18.35% |
+| 9-dense-P | 252.2 | 242.9 | 8 | 2.34% |
+| 9-dense-PC | 236.2 | 235.7 | 10 | 2.06% |
+| 9-dense-RC | 569.4 | 563.4 | 10 | 0.99% |
+| 9-miss-P | 345.3 | 340.5 | 9 | 1.03% |
+| 9-rare-P | 387.5 | 496.0 | 23 | -20.55% |
+| 9-fallback-X | 361.0 | 357.4 | 9 | 0.80% |
+| 10-D16-R | 1219.7 | 1085.0 | 10 | 0.60% |
+| 10-D16-F | 889.0 | 871.5 | 12 | 0.45% |
+| 10-D16-P | 198.6 | 370.7 | 24 | -46.46% |
+| 10-D16-RC | 909.0 | 837.7 | 8 | 4.31% |
+| 10-D16-FC | 899.0 | 888.3 | 10 | 2.89% |
+| 10-D16-PC | 248.0 | 480.2 | 24 | -48.55% |
+| 10-D16-Po | 248.5 | 478.4 | 24 | -47.98% |
+| 10-A16-R | 1459.7 | 1420.0 | 11 | 1.62% |
+| 10-A16-F | 1218.8 | 1217.2 | 11 | 0.94% |
+| 10-A16-P | 382.9 | 479.0 | 24 | -20.94% |
+| 10-A16-RC | 1053.6 | 999.0 | 12 | -0.81% |
+| 10-A16-FC | 1000.2 | 993.5 | 10 | 0.75% |
+| 10-A16-PC | 385.9 | 464.5 | 22 | -16.11% |
+| 10-A16-Po | 371.4 | 450.7 | 22 | -17.81% |
+| 10-dense-P | 230.2 | 223.9 | 10 | 1.80% |
+| 10-dense-PC | 222.6 | 214.1 | 7 | 3.97% |
+| 10-dense-RC | 421.0 | 413.6 | 13 | -1.98% |
+| 10-miss-P | 310.6 | 303.7 | 8 | 2.03% |
+| 10-rare-P | 346.7 | 424.0 | 24 | -18.76% |
+| 10-fallback-X | 381.6 | 379.2 | 13 | -0.10% |
+
+PCRE full-line throughput in MiB/s, one # per 20.
+
+```text
+9-D16-P base       ############                243.2
+9-D16-P trial      ########################    474.0
+9-A16-P base       ####################        399.9
+9-A16-P trial      #########################   497.5
+9-dense-P base     #############               252.2
+9-dense-P trial    ############                242.9
+9-miss-P base      #################           345.3
+9-miss-P trial     #################           340.5
+9-rare-P base      ###################         387.5
+9-rare-P trial     #########################   496.0
+10-D16-P base      ##########                  198.6
+10-D16-P trial     ###################         370.7
+10-A16-P base      ###################         382.9
+10-A16-P trial     ########################    479.0
+10-dense-P base    ############                230.2
+10-dense-P trial   ###########                 223.9
+10-miss-P base     ################            310.6
+10-miss-P trial    ###############             303.7
+10-rare-P base     #################           346.7
+10-rare-P trial    #####################       424.0
+```
+
+All 1920 timed launches passed. The revision won all 144 pairs
+across the three D16 PCRE modes, cutting elapsed time by
+46.20–49.65%. Dense P slowed 1.80–2.34%, dense PC slowed
+2.06–3.97% and miss P slowed 1.03–2.03%. The required byte is
+present on every line in those controls. Unchanged launcher-only
+modes also varied, so small differences may reflect noise. Reject
+the revision because the dense and miss controls consistently
+moved in the wrong direction on both CPUs. Keep the published helper.
