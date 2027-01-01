@@ -13451,3 +13451,24 @@ not an end-to-end benchmark or a comparison with rg/grep. The result makes a
 without matched listing and search controls. The syscall-profile script now
 has tested search and traversal modes. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-traversal-25000-20270101.md`.
+
+## 64 KiB directory buffer (rejected, 2027-01-01)
+
+To reduce `getdents64` calls, temporarily doubled the directory buffer from
+32,768 to 65,536 bytes. The paired `benchmark-compare-pinned` run used CPU 9,
+one worker, three alternating rounds of seven warm-cache samples, a
+25,000-entry directory listing fixture, and the same fixed, regex, and context
+search fixture. All Goose baseline/candidate and reference output and status
+checks passed. The 64 KiB candidate reduced one-root `getdents64` calls from
+32 to 17, but the traced syscall time moved only from 7.647 to 6.485 ms; total
+traced syscall time moved from 9.604 to 9.562 ms. This is not end-to-end timing.
+
+In the paired end-to-end run, the median-of-rounds changes were +11.9% fixed,
++13.1% regex, and +11.6% context; default fixed and regex moved +12.0% and
++4.8%. Ignore walking improved 1.0%, while default directory enumeration
+regressed 1.2%. The small listing movement does not compensate for search
+regressions. Rejected and reverted the 64 KiB buffer. The comparison took
+202.10 s with no scheduler wait. Full per-round measurements:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-getdents64-buffer-64k-20270101.md`.
+The candidate syscall counts are recorded at:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-traversal-25000-64k-20270101.md`.
