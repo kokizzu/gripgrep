@@ -14278,6 +14278,34 @@ by native PCRE2 and sampled no context printing, so no code change is selected.
 Full samples and tool versions:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-context-c5-sparse-125mb-20270102.md`.
 
+### Sparse regex five-line context throughput (2027-01-02)
+
+Measured default-regex context with `-n -C 5 'needle|target-[0-9]{2}'` on the
+same 24-file, 6,000,000-row, 124,906,251-byte sparse corpus as the PCRE2 C5
+comparison. `needle` appeared every 128 rows, `target-42` was disabled, and
+`nexxxxxx` occupied other rows. All tools used CPU 9, one search thread, a
+regular-file output sink, and warm-cache timing; one warm-up preceded seven
+measured runs. The clean checkout was at `d8980ac` and Make reported `build/gg`
+current.
+
+The runner verified fixed, regex, and context output across the tools. Each
+explicit operand and the concatenated regex-context output matched exactly:
+14,168,874 stdout bytes, empty stderr, and status 0 across all 24 files. The
+benchmark took 26.36 seconds.
+
+| Context `-n -C 5` tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| grip/gg default (one thread) | 328.924 ms | 315.640–429.499 ms | 362.2 MiB/s |
+| ripgrep | 159.833 ms | 152.650–199.037 ms | 745.3 MiB/s |
+| GNU grep | 255.021 ms | 246.576–286.055 ms | 467.1 MiB/s |
+
+On this output-heavy workload, gg was 2.06× slower than ripgrep and 1.29×
+slower than GNU grep. Sparse regex context at `-C 1` was near ripgrep, so this
+is a gap specific to the measured five-line window and corpus. It does not
+identify the cause; profile this path before selecting an implementation
+change. Full samples and versions:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-context-c5-sparse-125mb-20270102.md`.
+
 ### Sparse PCRE2-context CPU profile (diagnostic, 2027-01-02)
 
 Added `pcre2-context-sparse` to the existing gprofng workflow. The profile
