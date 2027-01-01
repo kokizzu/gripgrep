@@ -13598,3 +13598,65 @@ Full profile tables and run details:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-all-miss-regex-context-120mb-500x-20270101.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-all-miss-multimode-120mb-20x-20270101.md`.
+
+## Fixed single-literal `-o` sparse candidate scan (2027-01-01)
+
+The current-source profile above did not identify a new scanner primitive, but
+the end-to-end fixed `-F -o` comparison exposed a large, mode-specific gap.
+The existing sparse chunk candidate scan excluded `--only-matching`, forcing
+this narrow mode through the per-line scan. Extended its existing selector for
+case-sensitive fixed literals of at least two bytes when the normal simple
+search restrictions apply. Candidate lines still go through `process_line`
+and the existing match-only printer so repeated matches and exact output
+semantics remain unchanged. Numbered, column, count, multiline, and other
+unsupported variants remain outside the selector.
+
+Added an expected-red internal selector test and CLI characterization for
+sparse repeated matches and false prefixes across the 512 KiB chunk boundary,
+byte offsets, multiple-file filename prefixes, and an all-miss control. The
+unchanged-source internal suite failed at the new selector expectation. After
+the implementation, the focused internal suite and match-only CLI suite
+passed; full `make test` passed 99 internal tests, Unicode table checks,
+parallel search, and the upstream CLI regression suite. The final selector
+also explicitly excludes case-insensitive fixed match-only searches, because
+they use a different scan route; the internal and match-only CLI targets were
+rerun and passed after adding this guard.
+
+Compared the candidate with an exact Goose build of `b72978d`, ripgrep 16.0.0,
+and GNU grep 3.11 on CPU 9. Each tool used one thread, no mmap, `-F -o needle`,
+no filename prefixes, and the same 24 explicit files. Each case used three
+rounds of seven warm samples per tool with rotated command order. All four
+preflight runs and all 84 timed launches per case matched exact output bytes,
+empty stderr, and expected exit status.
+
+| Case | Input bytes | Output bytes | Tool | Median of round medians | MiB/s |
+|---|---:|---:|---|---:|---:|
+| Sparse, 0.990% matches | 124,881,191 | 415,835 | baseline `b72978d` | 342.377 ms | 347.9 |
+| Sparse, 0.990% matches | 124,881,191 | 415,835 | candidate | 42.825 ms | 2,781.0 |
+| Sparse, 0.990% matches | 124,881,191 | 415,835 | ripgrep | 39.940 ms | 2,981.9 |
+| Sparse, 0.990% matches | 124,881,191 | 415,835 | GNU grep | 101.661 ms | 1,171.5 |
+| Dense, 50% matches | 119,000,001 | 21,000,000 | baseline `b72978d` | 505.812 ms | 224.4 |
+| Dense, 50% matches | 119,000,001 | 21,000,000 | candidate | 354.094 ms | 320.5 |
+| Dense, 50% matches | 119,000,001 | 21,000,000 | ripgrep | 391.087 ms | 290.2 |
+| Dense, 50% matches | 119,000,001 | 21,000,000 | GNU grep | 299.804 ms | 378.5 |
+| All miss, false prefix | 125,000,001 | 0 | baseline `b72978d` | 350.418 ms | 340.2 |
+| All miss, false prefix | 125,000,001 | 0 | candidate | 37.091 ms | 3,214.0 |
+| All miss, false prefix | 125,000,001 | 0 | ripgrep | 30.905 ms | 3,857.3 |
+| All miss, false prefix | 125,000,001 | 0 | GNU grep | 98.474 ms | 1,210.6 |
+
+Against the exact Goose baseline, the candidate reduced elapsed time by
+87.90% sparse, 27.52% dense, and 89.42% all-miss. It was 6.30% and 20.02%
+slower than ripgrep on sparse and all-miss, while 4.49% faster on dense. It
+was faster than GNU grep on sparse and all-miss, and 19.04% slower on dense.
+The candidate improves every matched workload versus the baseline and has no
+dense-control regression; keep it. These measurements apply only to this
+single-literal fixed `-o` mode and do not establish a general search speedup.
+
+Full per-round measurements, corpus hashes, tool versions, and raw samples for
+the final-source repeat:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-20270101-132409.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-20270101-132409.jsonl`.
+The reusable candidate runner is `run_candidate.py` in that benchmark
+directory; its `run-candidate` Make target builds the exact baseline source,
+checks parity, measures all three controls, and removes its private scratch.

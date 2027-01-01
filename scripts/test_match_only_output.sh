@@ -95,8 +95,22 @@ printf '  needle target-42  \n' > "$TASK_TMP/trim.txt"
 printf 'abc ab zabc b\n' > "$TASK_TMP/overlap.txt"
 printf 'abc\nab\n' > "$TASK_TMP/patterns-forward.txt"
 printf 'ab\nabc\n' > "$TASK_TMP/patterns-reverse.txt"
+awk 'BEGIN { for (i = 1; i <= 40000; i++) {
+    if (i % 997 == 0) printf "row-%06d needle needle\n", i
+    else printf "row-%06d nexxxxxx\n", i
+} }' > "$TASK_TMP/sparse.txt"
+awk 'BEGIN { for (i = 1; i <= 40000; i++) printf "row-%06d nexxxxxx\n", i }' \
+    > "$TASK_TMP/sparse-miss.txt"
+printf 'needle NEEDLE nexxxxxx\n' > "$TASK_TMP/case-insensitive-sparse.txt"
 
 run_pair 'dense fixed multi-hit rows' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
+run_pair 'sparse single-pattern fixed match-only across chunks' -F -o needle "$TASK_TMP/sparse.txt"
+run_pair 'sparse single-pattern byte offsets across chunks' -F -b -o needle "$TASK_TMP/sparse.txt"
+run_pair 'sparse single-pattern filename prefixes across files' -F -H -o needle \
+    "$TASK_TMP/sparse.txt" "$TASK_TMP/sparse-miss.txt"
+run_pair 'all-miss single-pattern false-prefix match-only' -F -o needle "$TASK_TMP/sparse-miss.txt"
+run_pair 'case-insensitive fixed match-only keeps its existing route' -F -i -o needle \
+    "$TASK_TMP/case-insensitive-sparse.txt"
 run_stats_pair 'match-only plain stats byte accounting' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_pair 'variable match lengths and path/line/byte prefixes' -F -H -n -b -o -e needle -e target-42 "$TASK_TMP/first.txt" "$TASK_TMP/second.txt"
 run_pair 'no-match status' -F -o absent "$TASK_TMP/first.txt"

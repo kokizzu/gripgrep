@@ -4737,6 +4737,40 @@ fn test_mmap_simple_search_fast_path() {
     record_line_test(ID);
 }
 
+fn test_sparse_fixed_match_only_candidate_scan() {
+    const ID = "search::sparse_fixed_match_only_candidate_scan";
+    var options = SearchOptions { .. };
+    options.FixedStrings = true;
+    options.OnlyMatching = true;
+    options.Pattern = "needle";
+    options.MaxCount = -1;
+    prepare_fixed_search_tables(options);
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "plain fixed -o should select the sparse candidate scanner");
+    }
+    options.IgnoreCase = true;
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "case-insensitive fixed -o should stay outside the measured scan");
+    }
+    options.IgnoreCase = false;
+    options.LineNumber = true;
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "numbered fixed -o should keep exact per-line tracking");
+    }
+    options.LineNumber = false;
+    options.Count = true;
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "counted fixed -o should keep match-count semantics");
+    }
+    options.Count = false;
+    options.Pattern = "needle\nsuffix";
+    prepare_fixed_search_tables(options);
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "fixed -o must not use sparse scanning for multiline literals");
+    }
+    record_line_test(ID);
+}
+
 fn test_regex_candidate_prefix_skip() {
     const ID = "search::regex_candidate_prefix_skip";
     var options = SearchOptions { .. };
@@ -5429,6 +5463,7 @@ fn main() {
     test_fixed_tail_candidate_lane_mask();
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
+    test_sparse_fixed_match_only_candidate_scan();
     test_regex_candidate_prefix_skip();
     test_search_chunk_size_selection();
     test_fused_pair_nul_unroll_boundaries();
