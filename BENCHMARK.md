@@ -13861,9 +13861,8 @@ command order:
 The paired change is the median of same-round candidate/reference ratios, so a
 negative value is faster. The exact workload matrix shows large gains over the
 parent, but ripgrep remains 8.12% faster on sparse matches and 27.64% faster on
-all misses. Only the combined `-n -b -o` form was timed; the single-prefix
-forms passed selector and CLI correctness tests but have no separate rate
-claim.
+all misses. The single-prefix `-n -o` and `-b -o` forms were measured separately
+after this combined-form run; their results follow below.
 
 The full-line default-regex `-n -b` control used the same three corpora with
 five rounds × seven timed samples. All output and status checks passed. The
@@ -13893,3 +13892,52 @@ samples are in:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172327.jsonl`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172743.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172743.jsonl`
+
+## Current-source fixed `-F -o` profile after the numbered regex selector (diagnostic, 2027-01-01)
+
+Profiled source `cfe7eb4` on CPU 9 using the existing sparse high-collision
+corpus: 24 files, 6,000,000 rows, 124,881,191 bytes, 0.990% exact matches, and
+`nexxxxxx` false prefixes on 5,940,595 rows. The first run with 20 repeated
+path sets collected only 10 ms of samples in 1.122 s and was too small to rank.
+The 500-repeat follow-up took 21.649 s and collected 211 ms, but the repeated
+file arguments dominated the profile: `read` 59.72%, the AVX2 pair/NUL scan
+8.06%, and `print_only_matching` 5.21%. This profile does not establish a new
+untried CPU bottleneck or a throughput result.
+
+The first Make target took 319.04 s because its `build` prerequisite rebuilt
+all three binary variants; the follow-up reused that verified build. Reports:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-post-cfe7eb4-20270101.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-post-cfe7eb4-500x-20270101.md`.
+
+## Default-regex single-prefix match-only throughput (2027-01-01)
+
+Measured the two selector forms that were not timed in the combined `-n -b -o`
+run: `-n -o` and `-b -o`. Both use source `cfe7eb4`, exact parent `9593e3d`,
+one thread, no mmap, literal `needle`, 24 explicit files, and the same sparse,
+dense, and all-miss corpus hashes as the combined-form report. Each case used
+three rounds × seven timed samples per tool on CPU 9. All 12 preflight
+commands and 252 timed launches per mode matched exact stdout, empty stderr,
+and exit status; the all-miss status was 1.
+
+| Mode | Case | Output bytes | Parent ms | gg ms / MiB/s | rg ms | GNU grep ms | gg paired change vs parent / rg / grep |
+|---|---|---:|---:|---:|---:|---:|---|
+| `-n -o` | sparse, 0.990% matches | 805,262 | 401.719 | 53.976 / 2,206.5 | 48.030 | 142.453 | -86.21% / +12.38% / -61.83% |
+| `-n -o` | dense, 50% matches | 40,666,800 | 665.795 | 618.871 / 183.4 | 616.549 | 984.708 | -7.59% / -4.80% / -40.01% |
+| `-n -o` | all miss, false prefix | 0 | 377.986 | 41.825 / 2,850.2 | 31.808 | 120.738 | -89.17% / +35.17% / -65.20% |
+| `-b -o` | sparse, 0.990% matches | 878,380 | 408.954 | 53.397 / 2,230.4 | 43.834 | 119.914 | -86.94% / +23.38% / -55.47% |
+| `-b -o` | dense, 50% matches | 44,327,512 | 668.167 | 618.707 / 183.4 | 569.855 | 978.212 | -6.13% / +5.82% / -36.75% |
+| `-b -o` | all miss, false prefix | 0 | 430.784 | 47.110 / 2,530.4 | 31.537 | 101.042 | -89.11% / +50.88% / -52.18% |
+
+Both forms improve substantially over the parent and beat GNU grep in these
+fixtures. Ripgrep remains faster on sparse matches and all misses; the `-n -o`
+dense result is close, while `-b -o` trails ripgrep by 5.82% on dense input.
+These are mode-specific rates, not a claim that the candidate beats ripgrep
+generally. No source changed in this measurement.
+
+Full rounds, hashes, versions, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-number-20270101-175743.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-number-20270101-175743.jsonl`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-byte-offset-20270101-180156.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-byte-offset-20270101-180156.jsonl`.
