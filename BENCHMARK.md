@@ -13386,3 +13386,32 @@ Full per-case table and raw launch records:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/row-buffer-report-20261231-r1.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/row-buffer-raw-20261231-r1.jsonl`.
+
+## Direct two-literal fixed `-o` matcher (rejected, 2027-01-01)
+
+From `410dcd8`, a mode-local matcher for exactly two eligible case-sensitive
+fixed literals replaced the grouped regex end-finder with two literal searches
+per input line. It was limited to `-F -o` and fell back for unsupported flags
+and parallel search. Focused internal and CLI tests passed, including ordering,
+overlap, repeated matches, and no-match status.
+
+The equivalent comparison used the same 16-file, 8 MiB recursive A, D2,
+dense-v2, and miss trees as the preceding match-only matrix. It covered fixed,
+default-regex, and PCRE match-only output with and without line/byte prefixes,
+plus `-C1` controls, across CPUs 9 and 10. Baseline `410dcd8`, candidate,
+ripgrep 16.0.0, and GNU grep 3.11 were checked for exact stdout, empty stderr,
+and exit-status parity on every one of 6,912 timed launches. The timing phase
+took 136.09 s; the exclusive benchmark target took 139.58 s with no queue wait.
+
+The candidate regressed the target fixed modes on both CPUs and all four
+trees: median paired elapsed time was 20.04% slower for `-F -o` and 19.08%
+slower for `-F -n -b -o`. Per-case paired changes ranged from 12.83% to 23.34%
+slower for `-F -o`, and 11.78% to 20.33% slower for `-F -n -b -o`. Default
+regex, PCRE, and context controls were near baseline; they did not offset the
+fixed-path regression. Reject and remove this matcher. Keep only the
+independent CLI characterization cases for fixed pattern order and overlap.
+
+Full table and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-literal-pair-20270101/fixed-literal-pair-report-20270101-r1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-literal-pair-20270101/fixed-literal-pair-raw-20270101-r1.jsonl`.

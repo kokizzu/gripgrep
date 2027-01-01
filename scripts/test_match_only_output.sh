@@ -92,6 +92,9 @@ printf 'before\nneedle needle\nbetween\nend\n' > "$TASK_TMP/context.txt"
 printf 'needle\r\ntarget-42\r\n' > "$TASK_TMP/crlf.txt"
 printf 'needle\000target-42\000miss\000' > "$TASK_TMP/nul.txt"
 printf '  needle target-42  \n' > "$TASK_TMP/trim.txt"
+printf 'abc ab zabc b\n' > "$TASK_TMP/overlap.txt"
+printf 'abc\nab\n' > "$TASK_TMP/patterns-forward.txt"
+printf 'ab\nabc\n' > "$TASK_TMP/patterns-reverse.txt"
 
 run_pair 'dense fixed multi-hit rows' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_stats_pair 'match-only plain stats byte accounting' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
@@ -101,5 +104,11 @@ run_pair 'match-only context records' -F -o -C1 -e needle "$TASK_TMP/context.txt
 run_pair 'CRLF record terminators' --crlf -F -o -e needle -e target-42 "$TASK_TMP/crlf.txt"
 run_pair 'NUL record terminators' --null-data -F -o -e needle -e target-42 "$TASK_TMP/nul.txt"
 run_pair 'trimmed match output' --trim -F -o -e needle -e target-42 "$TASK_TMP/trim.txt"
+run_pair 'fixed alternatives preserve first-pattern priority at the same start' -F -o -e abc -e ab "$TASK_TMP/overlap.txt"
+run_pair 'fixed alternatives preserve a shorter first pattern at the same start' -F -o -e ab -e abc "$TASK_TMP/overlap.txt"
+run_pair 'fixed alternatives prefer the leftmost start over pattern order' -F -o -e b -e abc "$TASK_TMP/overlap.txt"
+run_pair 'fixed alternatives from a pattern file preserve order' -F -o -f "$TASK_TMP/patterns-forward.txt" "$TASK_TMP/overlap.txt"
+run_pair 'fixed alternatives from a reversed pattern file preserve order' -F -o -f "$TASK_TMP/patterns-reverse.txt" "$TASK_TMP/overlap.txt"
+run_pair 'fixed alternatives with no matches preserve exit status' -F -o -e absent -e missing "$TASK_TMP/overlap.txt"
 
 printf '%s\n' 'fixed match-only output characterization passed'
