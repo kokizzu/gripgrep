@@ -13430,3 +13430,13 @@ from this profile and make no throughput claim.
 The profile collection took 2.11 s after the normal build target completed;
 the full target, including build, took 5:07. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-25000-20270101.md`.
+
+A follow-up on the same 25,000-file fixture increased root repeats to 1,000.
+It collected 0.154 s of samples in 15.72 s: syscalls were 42.86%,
+`directory_names_heap_sort` 27.92%, `main` 14.29%, and writes 3.90%. The
+larger sample confirms that sorting and kernel work dominate this synthetic
+single-directory listing, but the sort is the previously rejected candidate
+and the syscall bucket does not identify a specific operation. This still
+does not justify a new traversal change or a throughput claim. The current
+build was reused. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-25000-repeat1000-20270101.md`.
