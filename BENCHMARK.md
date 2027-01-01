@@ -13534,3 +13534,39 @@ Full measurements, input hash, tool versions, parity checks, and raw samples:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-raw-20270101-r1.jsonl`.
 The reproducible runner is `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/run.py`, called by that directory's `make run` target.
+
+## Single-literal fixed `-o` density controls (2027-01-01)
+
+Ran dense-match and all-miss controls on `ea66a5a` with the same one-thread,
+no-mmap, 24-file fixed `-F -o` commands, CPU 9 affinity, and three rounds of
+seven warm samples per tool used by the sparse baseline. Every one of the 63
+timed launches in each case produced the expected exact bytes, empty stderr,
+and expected status. The dense case emitted 21,000,000 bytes with status 0;
+the all-miss case emitted no bytes with status 1.
+
+| Control | Corpus bytes | Output bytes | Tool | Median of round medians | Throughput | Round medians |
+|---|---:|---:|---|---:|---:|---|
+| Dense, 50% match | 119,000,001 | 21,000,000 | grip/gg | 461.186 ms | 246.1 MiB/s | 461.186, 451.297, 461.857 ms |
+| Dense, 50% match | 119,000,001 | 21,000,000 | ripgrep | 343.598 ms | 330.3 MiB/s | 353.261, 338.715, 343.598 ms |
+| Dense, 50% match | 119,000,001 | 21,000,000 | GNU grep | 274.813 ms | 413.0 MiB/s | 280.363, 271.787, 274.813 ms |
+| All miss, false prefix | 125,000,001 | 0 | grip/gg | 344.891 ms | 345.6 MiB/s | 344.891, 336.671, 355.987 ms |
+| All miss, false prefix | 125,000,001 | 0 | ripgrep | 29.203 ms | 4082.1 MiB/s | 29.203, 27.758, 31.657 ms |
+| All miss, false prefix | 125,000,001 | 0 | GNU grep | 94.516 ms | 1261.3 MiB/s | 96.125, 94.516, 92.438 ms |
+
+The paired median-of-rounds elapsed changes for gg were +33.24% versus rg and
++66.05% versus GNU grep on the dense case, and +1081.01% and +258.80% on the
+all-miss case. The large all-miss gap shows output volume alone does not
+explain the single-literal fixed-path deficit. These are current-source
+measurements, not candidate comparisons; no code change is selected from
+them. The cases have different byte counts because the generated match and
+false-prefix strings differ in length. Compare tools within each exact case,
+not rates between cases. The runner exposes `make run-dense` and `make run-miss`.
+
+Dense input hash, parity details, tool versions, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-dense-report-20270101-r1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-dense-raw-20270101-r1.jsonl`.
+All-miss details and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-miss-report-20270101-r1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-miss-raw-20270101-r1.jsonl`.
