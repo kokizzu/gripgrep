@@ -13660,3 +13660,39 @@ and
 The reusable candidate runner is `run_candidate.py` in that benchmark
 directory; its `run-candidate` Make target builds the exact baseline source,
 checks parity, measures all three controls, and removes its private scratch.
+
+## Fixed single-literal `-o -b` candidate controls (2027-01-01)
+
+Measured the same final-source candidate with byte-offset output enabled. The
+baseline was the exact `b72978d` Goose source; ripgrep 16.0.0 and GNU grep 3.11
+were the external references. Runs used CPU 9, one thread, no mmap, the same
+24 explicit files and corpus shapes as the plain `-F -o` comparison, and three
+rounds of seven warm samples per tool. All four preflight runs and all 84
+timed launches per case matched exact bytes, empty stderr, and exit status.
+
+| Case | Input bytes | Output bytes | Tool | Median of round medians | MiB/s |
+|---|---:|---:|---|---:|---:|
+| Sparse, 0.990% matches | 124,881,191 | 878,380 | baseline `b72978d` | 354.363 ms | 336.1 |
+| Sparse, 0.990% matches | 124,881,191 | 878,380 | candidate | 44.586 ms | 2,671.2 |
+| Sparse, 0.990% matches | 124,881,191 | 878,380 | ripgrep | 45.379 ms | 2,624.5 |
+| Sparse, 0.990% matches | 124,881,191 | 878,380 | GNU grep | 110.022 ms | 1,082.5 |
+| Dense, 50% matches | 119,000,001 | 44,327,512 | baseline `b72978d` | 525.534 ms | 215.9 |
+| Dense, 50% matches | 119,000,001 | 44,327,512 | candidate | 400.523 ms | 283.3 |
+| Dense, 50% matches | 119,000,001 | 44,327,512 | ripgrep | 556.696 ms | 203.9 |
+| Dense, 50% matches | 119,000,001 | 44,327,512 | GNU grep | 526.391 ms | 215.6 |
+| All miss, false prefix | 125,000,001 | 0 | baseline `b72978d` | 330.554 ms | 360.6 |
+| All miss, false prefix | 125,000,001 | 0 | candidate | 33.006 ms | 3,611.7 |
+| All miss, false prefix | 125,000,001 | 0 | ripgrep | 28.568 ms | 4,172.8 |
+| All miss, false prefix | 125,000,001 | 0 | GNU grep | 94.831 ms | 1,257.1 |
+
+Against `b72978d`, the candidate reduced elapsed time by 87.45% sparse,
+23.36% dense, and 89.89% all-miss. It was 1.75% faster than ripgrep sparse,
+26.78% faster dense, and 15.54% slower all-miss. It was faster than GNU grep
+in all three cases. Keep byte-offset output eligible for this scan; the
+measurement is specific to single-literal fixed `-F -o -b` and its controls.
+
+Full per-round measurements, corpus hashes, tool versions, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-byte-offset-20270101-133425.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-byte-offset-20270101-133425.jsonl`.
+The reusable runner exposes `run-byte-offset-candidate` in its local Makefile.
