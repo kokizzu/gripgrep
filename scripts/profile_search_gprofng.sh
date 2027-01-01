@@ -32,7 +32,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|regex-match-only-nbo|context|context-two-literal-fixed|pcre2|pcre2-sparse|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|regex-match-only-nbo|context|context-two-literal-fixed|pcre2|pcre2-sparse|pcre2-context-sparse|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -40,16 +40,17 @@ for mode in $PROFILE_MODES; do
     valid_modes="$valid_modes $mode"
 done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
-if [[ " $valid_modes " == *' pcre2-sparse '* ]]; then
+for sparse_mode in pcre2-sparse pcre2-context-sparse; do
+    if [[ " $valid_modes " != *" $sparse_mode "* ]]; then continue; fi
     [[ "$PROFILE_NEEDLE_EVERY" != 0 && "$PROFILE_TARGET_EVERY" == 0 && "$PROFILE_NEAR_PREFIX_EVERY" == 1 ]] || {
-        printf '%s\n' 'pcre2-sparse requires needle hits, disabled target-42, and the false-prefix on every other row' >&2
+        printf '%s requires needle hits, disabled target-42, and the false-prefix on every other row\n' "$sparse_mode" >&2
         exit 2
     }
     [[ "$PROFILE_PCRE_PATTERN" == 'needle|target-[0-9]{2}' ]] || {
-        printf '%s\n' 'pcre2-sparse requires the profiled needle/target alternation' >&2
+        printf '%s requires the profiled needle/target alternation\n' "$sparse_mode" >&2
         exit 2
     }
-fi
+done
 if [[ " $valid_modes " == *' traversal '* ]]; then
     [[ "$PROFILE_TRAVERSAL_FILES" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal file count: %s\n' "$PROFILE_TRAVERSAL_FILES" >&2; exit 2; }
     [[ "$PROFILE_TRAVERSAL_REPEATS" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal repeat count: %s\n' "$PROFILE_TRAVERSAL_REPEATS" >&2; exit 2; }
@@ -146,16 +147,24 @@ run_context_two_literal_parity() {
 }
 
 run_pcre2_sparse_parity() {
+    local context_mode="${1:-0}" mode_label='sparse PCRE2'
     local gg_status rg_status grep_status parity_started parity_finished
     local rg_bin grep_bin parity_bytes
     local -a gg_args rg_args grep_args
+    if [[ "$context_mode" == 1 ]]; then
+        mode_label='sparse PCRE2-context'
+        gg_args=(--threads 1 --no-filename -n -C 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+        rg_args=(--threads 1 --no-heading --no-filename -n -C 1 -P -- "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+        grep_args=(-h -n -C 1 -P -e "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+    else
+        gg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+        rg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+        grep_args=(-P -e "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+    fi
     rg_bin=$(command -v rg || true)
     grep_bin=$(command -v grep || true)
-    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for sparse PCRE2 profile parity' >&2; return 2; }
-    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for sparse PCRE2 profile parity' >&2; return 2; }
-    gg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
-    rg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
-    grep_args=(-P -e "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf 'ripgrep is required for %s profile parity\n' "$mode_label" >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf 'GNU grep is required for %s profile parity\n' "$mode_label" >&2; return 2; }
     parity_started=$(date +%s%N)
     if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
         > "$TASK_TMP/pcre2-parity.gg.stdout" 2> "$TASK_TMP/pcre2-parity.gg.stderr"; then
@@ -176,17 +185,17 @@ run_pcre2_sparse_parity() {
         grep_status=$?
     fi
     if [[ "$gg_status" -ne "$rg_status" || "$gg_status" -ne "$grep_status" ]]; then
-        printf 'sparse PCRE2 parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
-            "$gg_status" "$rg_status" "$grep_status" >&2
+        printf '%s parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
+            "$mode_label" "$gg_status" "$rg_status" "$grep_status" >&2
         return 1
     fi
     if [[ -s "$TASK_TMP/pcre2-parity.gg.stderr" || -s "$TASK_TMP/pcre2-parity.rg.stderr" || -s "$TASK_TMP/pcre2-parity.grep.stderr" ]]; then
-        printf '%s\n' 'sparse PCRE2 parity expected empty stderr from gg, rg, and grep' >&2
+        printf '%s parity expected empty stderr from gg, rg, and grep\n' "$mode_label" >&2
         return 1
     fi
     if ! cmp -s "$TASK_TMP/pcre2-parity.gg.stdout" "$TASK_TMP/pcre2-parity.rg.stdout" || \
        ! cmp -s "$TASK_TMP/pcre2-parity.gg.stdout" "$TASK_TMP/pcre2-parity.grep.stdout"; then
-        printf '%s\n' 'sparse PCRE2 parity stdout differs between gg, rg, and grep' >&2
+        printf '%s parity stdout differs between gg, rg, and grep\n' "$mode_label" >&2
         return 1
     fi
     parity_bytes=$(wc -c < "$TASK_TMP/pcre2-parity.gg.stdout")
@@ -211,7 +220,7 @@ profile_started=$(date +%s%N)
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
     printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
         "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
-    if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
+    if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' traversal '* ]]; then
         printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"
         printf 'Traversal inputs: 1 root path x %s repeats = %s root arguments\n' \
@@ -242,6 +251,12 @@ for mode in $valid_modes; do
         pcre2-sparse)
             set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"
             run_pcre2_sparse_parity
+            printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        pcre2-context-sparse)
+            set -- --threads 1 --no-filename -n -C 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"
+            run_pcre2_sparse_parity 1
             printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;

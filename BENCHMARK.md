@@ -14249,3 +14249,24 @@ grep. This is a measured gap, not a general claim. The benchmark took about
 50 seconds. Keep code changes parked until a current-source profile isolates a
 distinct Goose-side bottleneck. Full command settings and raw samples are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-context-sparse-125mb-20270102.md`.
+
+### Sparse PCRE2-context CPU profile (diagnostic, 2027-01-02)
+
+Added `pcre2-context-sparse` to the existing gprofng workflow. The profile
+used the same pinned 24-file, 6,000,000-row, 124,906,251-byte corpus and
+`-P -n -C 1 'needle|target-[0-9]{2}'` workload as the throughput comparison,
+with 20 repeats of the 24 file operands. Before sampling, gg, ripgrep, and GNU
+grep matched 77,967,597 stdout bytes, empty stderr, and status 0 across all
+480 operands. The parity preflight took 28.290 s; the gprofng collection took
+18.333 s; the full workflow took 46.644 s and sampled 182 ms of CPU on CPU 9.
+
+PCRE2's `pcre2_match_8` accounted for 26.37% exclusive / 53.30% inclusive
+CPU. Other static symbols from `libpcre2-8` accounted for 17.58% and 8.24%
+exclusive. `process_line` was 14.29% exclusive / 86.81% inclusive;
+`find_line_regex_match` was 7.14% exclusive. The Goose wrapper
+`gripgrep_pcre2_find` accounted for 1.10% exclusive, and
+`print_context_line` received no samples. This profile does not identify a
+distinct Goose context-output hotspot; it points primarily into native PCRE2
+and does not justify a code change by itself. Full sample table:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-sparse-125mb-20x-d7f7de7-20270102.md`
