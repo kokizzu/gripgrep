@@ -14306,6 +14306,27 @@ identify the cause; profile this path before selecting an implementation
 change. Full samples and versions:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-context-c5-sparse-125mb-20270102.md`.
 
+### Sparse regex five-line context CPU profile (diagnostic, 2027-01-02)
+
+Added a parity-gated gprofng mode for the sparse default-regex C5 path above.
+The current `build/gg` came from source `f10516f`; only Makefile and
+profiler/test tooling were dirty. The profile used CPU 9, the same 24 files,
+6,000,000 rows, 124,906,251 bytes, token schedule, and 20 repeated operand
+sets. Before sampling, gg, ripgrep, and GNU grep matched 283,378,917 stdout
+bytes, empty stderr, and status 0 over 480 operands. Parity took 13.708 s;
+gprofng 2.42 collected 62 ms of CPU samples in 6.355 s. The full profile
+workflow took 20.084 s.
+
+The largest exclusive samples were `find_g_90.part.0` (30.65%),
+`process_plain_context_line` (19.35%),
+`process_sparse_context_candidate_chunk` (12.90%), and `gs_scan_any` (11.29%).
+The context functions are visible in the measured path, but the plain-printer
+optimization for unmatched after-context rows was already rejected. The
+compiler-generated `find_g_90.part.0` symbol does not identify a new source
+candidate, and this profile does not justify retrying any rejected printer or
+scanner change. No code change is selected. Full sample table:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-context-c5-sparse-125mb-20x-20270102.md`.
+
 ### Sparse PCRE2-context CPU profile (diagnostic, 2027-01-02)
 
 Added `pcre2-context-sparse` to the existing gprofng workflow. The profile
