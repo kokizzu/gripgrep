@@ -13494,6 +13494,13 @@ from these instrumented samples. Continue with another measured mode or a
 newly isolated fixed-path cost, requiring byte/status parity and matched
 end-to-end controls.
 
+The initial one-pass dense pilot, which collected only 7 ms of samples, is
+preserved at
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-dense-120mb-only-matching-20270101.md`.
+A 20-repeat 1%-match control without false prefixes collected the same 72 ms
+total and showed similar shared scanner/per-line costs; its table is at
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-sparse-120mb-20x-20270101.md`.
+
 The reproducible profile command is exposed as `fixed-match-only` through the
 existing `profile-search-gprofng` target, and its fake-profiler regression
 checks that application arguments are not parsed as profiler options. Report:
