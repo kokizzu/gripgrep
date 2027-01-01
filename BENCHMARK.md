@@ -13752,3 +13752,42 @@ and
 The benchmark Makefile exposes `run-line-byte-offset-candidate` and
 `run-byte-offset-control`; both build exact parent `5765326` and the runner
 removes its private corpus/build scratch on exit.
+
+## Default-regex numbered match-only throughput screen (2027-01-01)
+
+Measured default-regex `-n -b -o` on the same sparse, dense, and all-miss
+corpora, with the same single-thread, no-mmap, 24-file settings as the fixed
+screen. This is a current-source gap measurement, not a regex optimization:
+the parent is exact source `5765326` and the candidate is `18a6d2e`, whose
+numbered fast path is restricted to `-F`. All four preflight runs per case and
+all 252 timed launches matched exact output bytes, empty stderr, and exit
+status against both sources, ripgrep 16.0.0, and GNU grep 3.11.
+
+| Case | Input bytes | Output bytes | Tool | Median of round medians | MiB/s |
+|---|---:|---:|---|---:|---:|
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | baseline `5765326` | 395.591 ms | 301.1 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | `18a6d2e` | 381.409 ms | 312.3 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | ripgrep | 46.698 ms | 2,550.3 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | GNU grep | 145.158 ms | 820.5 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | baseline `5765326` | 690.289 ms | 164.4 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | `18a6d2e` | 696.775 ms | 162.9 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | ripgrep | 783.231 ms | 144.9 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | GNU grep | 1,169.007 ms | 97.1 |
+| All miss, false prefix | 125,000,001 | 0 | baseline `5765326` | 389.564 ms | 306.0 |
+| All miss, false prefix | 125,000,001 | 0 | `18a6d2e` | 387.626 ms | 307.5 |
+| All miss, false prefix | 125,000,001 | 0 | ripgrep | 32.516 ms | 3,666.1 |
+| All miss, false prefix | 125,000,001 | 0 | GNU grep | 122.079 ms | 976.5 |
+
+The candidate moved -3.82%/+1.63%/-0.50% against parent on sparse/dense/miss;
+there is no material regression from the fixed-only change. The default-regex
+path remains 8.17× slower than ripgrep on sparse input and 11.92× slower on
+all-miss, while it is 9.92% faster than ripgrep on dense input. Profile this
+specific current-source path before considering a new optimization; do not
+revive the previously rejected shared scanner changes without new evidence.
+
+Full per-round measurements, corpus hashes, versions, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-byte-offset-20270101-141451.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-byte-offset-20270101-141451.jsonl`.
+The reusable runner exposes `run-regex-line-byte-offset-screen` in the same
+benchmark Makefile.
