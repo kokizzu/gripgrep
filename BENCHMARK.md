@@ -13570,3 +13570,31 @@ All-miss details and raw samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-miss-report-20270101-r1.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-miss-raw-20270101-r1.jsonl`.
+
+## Current-source all-miss mode profiles (2027-01-01)
+
+Collected diagnostic gprofng profiles on `e70540e`, CPU 9, using the same
+24-file, 6,000,000-row, 125,000,001-byte warm all-miss corpus from the
+single-literal controls. Every row contained the false-prefix `nexxxxxx` and
+none matched. The profiler passed repeated explicit file operands so it could
+collect enough samples; these are attribution runs, not throughput results.
+
+| Mode | Path repeats | Sampled CPU | Collection and report time | Largest exclusive samples |
+|---|---:|---:|---:|---|
+| regex | 500 (12,000 file arguments) | 0.188 s | 19.026 s | `read` 61.17%; `gs_scan_pair` 19.15%; `gs_scan_any` 7.45% |
+| context | 500 (12,000 file arguments) | 0.178 s | 17.927 s | `read` 64.04%; `gripgrep_scan_fixed_and_line_count_avx2` 23.03% |
+| native `-P` | 20 (480 file arguments) | 0.155 s | 15.686 s | `pcre2_match_8` 24.52%; PCRE2 internal functions 30.96%; `process_line` 13.55% |
+
+A 20-repeat regex/context pilot sampled only 7 ms and 6 ms respectively, so it
+was not used for attribution; the 500-repeat follow-up produced 188 ms and
+178 ms. Repeating path arguments may inflate file-open/read work, especially
+the `read` share. The native `-P` result puts most samples in PCRE2 and its
+internal functions. These profiles isolate no new optimization candidate:
+the repeated-read share is a harness limitation, and the scanner/PCRE2 paths
+are already covered by prior experiments. No source change or throughput
+claim follows from these profiles.
+
+Full profile tables and run details:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-all-miss-regex-context-120mb-500x-20270101.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-all-miss-multimode-120mb-20x-20270101.md`.
