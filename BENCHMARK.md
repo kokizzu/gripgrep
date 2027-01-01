@@ -13472,3 +13472,29 @@ regressions. Rejected and reverted the 64 KiB buffer. The comparison took
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-getdents64-buffer-64k-20270101.md`.
 The candidate syscall counts are recorded at:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-traversal-25000-64k-20270101.md`.
+
+## Single-literal fixed `-o` profile (diagnostic, 2027-01-01)
+
+Added a separate gprofng mode for one case-sensitive fixed literal with
+`--only-matching`; this exercises the direct `fixed_find` path rather than the
+grouped multi-pattern regex path. A one-pass 120 MB dense profile collected
+only 7 ms of CPU samples and was not used to rank functions. The follow-up
+profile used 24 files, 6,000,000 rows, a 1% exact-match interval, the existing
+`nexxxxxx` false-prefix on 5,940,595 rows, and 20 repeats of the 24 explicit
+file arguments. It collected 72 ms of CPU samples on CPU 9 in 7.285 s, with
+the binary warm in cache.
+
+Exclusive samples were `process_line` 26.39%, `process_chunk_with_fixed_hint`
+18.06%, `gs_scan_pair` 13.89%, `gs_scan_any` 12.50%, `find_search_match`
+9.72%, `read` 9.72%, `fixed_find_case_sensitive` 4.17%, and
+`print_only_matching` 5.56%. The profile indicates shared per-line and scan
+costs, but does not isolate a new optimization point from the already tested
+fixed scanner and match-only paths. Select no candidate or throughput claim
+from these instrumented samples. Continue with another measured mode or a
+newly isolated fixed-path cost, requiring byte/status parity and matched
+end-to-end controls.
+
+The reproducible profile command is exposed as `fixed-match-only` through the
+existing `profile-search-gprofng` target, and its fake-profiler regression
+checks that application arguments are not parsed as profiler options. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-highcollision-120mb-20x-20270101.md`.

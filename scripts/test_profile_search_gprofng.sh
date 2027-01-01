@@ -24,6 +24,8 @@ if [[ "${1:-}" == 'collect' && "${2:-}" == 'app' ]]; then
         if [[ "$1" == '-o' && "$#" -ge 2 ]]; then
             experiment="$2"
             shift 2
+        elif [[ "$1" == /* ]]; then
+            break
         else
             shift
         fi
@@ -50,17 +52,21 @@ exit 2
 FAKE
 chmod 700 "$FAKE_GPROFNG"
 
-FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
-GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
-GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed regex regex-count context pcre2 traversal' \
-GRIPGREP_PROFILE_INPUT_REPEATS=3 \
-GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
-GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
-GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
-bash "$ROOT/scripts/profile_search_gprofng.sh"
+(
+    cd "$TASK_TMP"
+    FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+    GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
+    GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed fixed-match-only regex regex-count context pcre2 traversal' \
+    GRIPGREP_PROFILE_INPUT_REPEATS=3 \
+    GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
+    bash "$ROOT/scripts/profile_search_gprofng.sh"
+)
 
 rg -q '^Source: ' "$REPORT"
 rg -q '^## fixed gg -j1 high-collision$' "$REPORT"
+rg -q '^## fixed-match-only gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex-count gg -j1 high-collision$' "$REPORT"
 rg -Fq -- '/bin/true --threads 1 -c -H -- needle|target-[0-9]{2} ' "$LOG"
@@ -69,8 +75,8 @@ rg -q '^## pcre2 gg -j1 high-collision$' "$REPORT"
 rg -q '^## traversal gg -j1 high-collision$' "$REPORT"
 rg -q '^Search inputs: 1 unique files x 3 path repeats = 3 file arguments per non-traversal mode$' "$REPORT"
 path_occurrences=$(rg -F -o -- '/corpus/file-01.txt' "$LOG" | wc -l)
-if [[ "$path_occurrences" -ne 15 ]]; then
-    printf 'gprofng received %s repeated corpus paths, expected 15 across five search modes\n' "$path_occurrences" >&2
+if [[ "$path_occurrences" -ne 18 ]]; then
+    printf 'gprofng received %s repeated corpus paths, expected 18 across six search modes\n' "$path_occurrences" >&2
     exit 1
 fi
 rg -q '^Traversal inputs: 1 root path x 3 repeats = 3 root arguments$' "$REPORT"
@@ -83,6 +89,11 @@ rg -q '`nexdle` false-prefix token on 3 rows' "$REPORT"
 rg -q '0\.001 100\.00  0\.001 100\.00   gs_scan_pair' "$REPORT"
 if ! rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F needle ' "$LOG"; then
     printf '%s\n' 'gprofng did not launch the fixed workload binary directly' >&2
+    exit 1
+fi
+rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F --only-matching needle ' "$LOG"
+if [[ -e "$TASK_TMP/needle" ]]; then
+    printf '%s\n' 'profiler fixture treated the program pattern as its experiment path' >&2
     exit 1
 fi
 rg -q 'collect app -p 1 -o .* /bin/true --threads 1 needle\|target-\[0-9\]\{2\} ' "$LOG"

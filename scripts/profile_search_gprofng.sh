@@ -32,7 +32,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|regex|regex-count|context|pcre2|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|regex|regex-count|context|pcre2|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -113,6 +113,7 @@ for mode in $valid_modes; do
     collect_log="$TASK_TMP/$mode-collect.log"
     case "$mode" in
         fixed) set -- --threads 1 -F needle "${repeated_search_paths[@]}" ;;
+        fixed-match-only) set -- --threads 1 -F --only-matching needle "${repeated_search_paths[@]}" ;;
         regex) set -- --threads 1 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
         regex-count) set -- --threads 1 -c -H -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
         context) set -- --threads 1 -n -C 1 -F needle "${repeated_search_paths[@]}" ;;
