@@ -13982,3 +13982,58 @@ Full rounds, hashes, versions, and raw samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-byte-offset-20270101-182250.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-byte-offset-20270101-182250.jsonl`.
+
+## High-collision PCRE separate-prefix modes (2027-01-01)
+
+Filled the two prefix combinations missing from the preserved high-collision
+PCRE matrix: `-P -n -o` (`P-no`) and `-P -b -o` (`P-bo`). The exact pattern
+was `needle|target-[0-9][0-9]`. The run used current `build/gg` code from
+`cfe7eb4` (checkout HEAD `60c1539`), ripgrep 16.0.0, and GNU grep 3.11.
+
+Fixtures were identical to the prior high-collision suite: four 8 MiB recursive
+trees, each with 16 files and 64-byte rows. Their hashes were A
+`ae1de8e3b69dc712bbf355cee26242188aa23d464f97bdcf6d9f091f574765d1`, D2
+`dc2633ba171d829b6ea6569550579063db7f336246ada72a23276cc9c1d9290f`, dense-v2
+`4d853b03f3821d533c1f9d9b64cd274bf5c4833fdbf3cf2ddde03d6e5101dd86`, and miss
+`32d6f2848b2a69989d981457c91ae20e421fccccc4a678f06c589cacf405d078`.
+gg and ripgrep used one thread and `--no-mmap`; GNU grep used `-r -h -o` plus
+the same `-n` or `-b` prefix as applicable. All tools used `C.UTF-8`. The full
+fixture verifier passed 96 output/stderr/status checks. The matrix added 48
+untimed preflights and 1,152 timed launches, each checking exact bytes, empty
+stderr, and exit status. Each CPU/case used 24 randomized orderings of all
+three tools, with 24 samples per tool. Timing phase: 36.83 s.
+
+| CPU | Tree | Mode | Output bytes | gg MiB/s | rg MiB/s | GNU grep MiB/s | gg elapsed Δ vs rg | gg elapsed Δ vs grep |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 9 | A | `P-no` | 13,680 | 197.8 | 778.7 | 555.6 | +305.31% | +183.58% |
+| 9 | A | `P-bo` | 15,664 | 188.1 | 794.3 | 549.8 | +312.42% | +210.11% |
+| 9 | D2 | `P-no` | 13,680 | 187.1 | 779.9 | 560.2 | +309.64% | +194.22% |
+| 9 | D2 | `P-bo` | 15,664 | 202.1 | 832.1 | 602.7 | +321.17% | +202.14% |
+| 9 | dense-v2 | `P-no` | 1,751,760 | 147.5 | 278.7 | 182.4 | +87.92% | +24.04% |
+| 9 | dense-v2 | `P-bo` | 2,003,792 | 141.8 | 277.0 | 178.2 | +92.83% | +26.15% |
+| 9 | miss | `P-no` | 0 | 184.9 | 746.3 | 547.9 | +308.83% | +194.21% |
+| 9 | miss | `P-bo` | 0 | 197.3 | 782.6 | 586.2 | +308.97% | +195.59% |
+| 10 | A | `P-no` | 13,680 | 205.4 | 818.4 | 598.5 | +303.42% | +190.53% |
+| 10 | A | `P-bo` | 15,664 | 216.4 | 886.4 | 636.8 | +312.94% | +196.24% |
+| 10 | D2 | `P-no` | 13,680 | 193.6 | 794.8 | 564.6 | +326.03% | +193.96% |
+| 10 | D2 | `P-bo` | 15,664 | 203.4 | 833.7 | 607.8 | +312.53% | +194.73% |
+| 10 | dense-v2 | `P-no` | 1,751,760 | 89.3 | 178.5 | 107.9 | +99.60% | +21.37% |
+| 10 | dense-v2 | `P-bo` | 2,003,792 | 135.3 | 276.2 | 174.4 | +95.34% | +27.26% |
+| 10 | miss | `P-no` | 0 | 198.7 | 822.5 | 563.6 | +298.51% | +192.42% |
+| 10 | miss | `P-bo` | 0 | 203.9 | 882.4 | 643.2 | +324.60% | +208.39% |
+
+Both separate-prefix modes retain the same large PCRE gap: gg is about 4×
+slower than ripgrep and 2.8–3.2× slower than GNU grep on sparse and miss cases;
+on dense input it is about 1.9–2.0× slower than ripgrep and 1.2–1.3× slower
+than GNU grep. This is measurement-only evidence, not a prefix optimization
+candidate. Existing profiles place most native `-P` samples in PCRE2, but this
+run does not isolate a new Goose-side cost. A six-second CPU sample roughly
+four minutes before the run showed 83.7% and 76.6% idle on CPUs 9 and 10. The
+interleaved paired runs reduce but do not remove host-load noise, especially
+in the CPU 10 dense `P-no` row.
+
+The generated report, per-case summaries, and all per-launch samples are at
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270101-pcre-separated-full.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270101-pcre-separated-full.jsonl`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270101-pcre-separated-full.jsonl`.
