@@ -13505,3 +13505,32 @@ The reproducible profile command is exposed as `fixed-match-only` through the
 existing `profile-search-gprofng` target, and its fake-profiler regression
 checks that application arguments are not parsed as profiler options. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-match-only-highcollision-120mb-20x-20270101.md`.
+
+## Single-literal fixed `-o` current-source baseline (2027-01-01)
+
+Compared source `8dceec7` on CPU 9 against ripgrep 16.0.0 and GNU grep 3.11.
+The workload used the same 24 × 250,000-row, 124,881,191-byte shape as the
+profile above: one literal `needle`, 59,405 matches (0.990%), and the
+`nexxxxxx` false-prefix on the remaining 5,940,595 rows. All tools ran one
+thread with 24 explicit file operands and no filename prefixes. Every timed
+launch returned status 0, empty stderr, and the same 415,835 output bytes.
+Three rounds of seven warm samples used rotated tool order.
+
+| Tool | Median of round medians | Throughput | Round medians |
+|---|---:|---:|---|
+| grip/gg | 392.215 ms | 303.6 MiB/s | 392.215, 334.053, 412.934 ms |
+| ripgrep | 34.972 ms | 3405.5 MiB/s | 34.972, 34.234, 41.290 ms |
+| GNU grep | 100.737 ms | 1182.2 MiB/s | 98.003, 100.737, 108.196 ms |
+
+The paired median-of-rounds elapsed change was +900.08% for gg versus rg and
++281.65% versus GNU grep. This is a current-source measurement, not a
+candidate comparison. It establishes a large one-literal fixed match-only gap
+on this high-collision sparse input; it does not establish why the gap occurs
+or justify a code change. Run equivalent dense and all-miss controls before
+selecting a candidate.
+
+Full measurements, input hash, tool versions, parity checks, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-report-20270101-r1.md`
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-raw-20270101-r1.jsonl`.
+The reproducible runner is `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/run.py`, called by that directory's `make run` target.
