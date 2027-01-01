@@ -32,7 +32,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|regex-match-only-nbo|context|context-two-literal-fixed|regex-context-c5-sparse|pcre2|pcre2-sparse|pcre2-context-sparse|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|regex-match-only-nbo|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-context-sparse|traversal) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -40,7 +40,7 @@ for mode in $PROFILE_MODES; do
     valid_modes="$valid_modes $mode"
 done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
-for sparse_mode in pcre2-sparse pcre2-context-sparse regex-context-c5-sparse; do
+for sparse_mode in pcre2-sparse pcre2-context-sparse regex-context-c5-sparse fixed-context-c5-sparse; do
     if [[ " $valid_modes " != *" $sparse_mode "* ]]; then continue; fi
     [[ "$PROFILE_NEEDLE_EVERY" != 0 && "$PROFILE_TARGET_EVERY" == 0 && "$PROFILE_NEAR_PREFIX_EVERY" == 1 ]] || {
         printf '%s requires needle hits, disabled target-42, and the false-prefix on every other row\n' "$sparse_mode" >&2
@@ -200,6 +200,58 @@ run_regex_context_c5_parity() {
     REGEX_CONTEXT_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
 }
 
+run_fixed_context_c5_parity() {
+    local gg_status rg_status grep_status parity_started parity_finished parity_bytes
+    local rg_bin grep_bin
+    local -a gg_args rg_args grep_args
+    rg_bin=$(command -v rg || true)
+    grep_bin=$(command -v grep || true)
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for fixed context profile parity' >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for fixed context profile parity' >&2; return 2; }
+    gg_args=(--threads 1 --no-filename -n -C 5 -F needle "${repeated_search_paths[@]}")
+    rg_args=(--threads 1 --no-heading --no-filename -n -C 5 -F -- needle "${repeated_search_paths[@]}")
+    grep_args=(-h -n -C 5 -F -- needle "${repeated_search_paths[@]}")
+    parity_started=$(date +%s%N)
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
+        > "$TASK_TMP/fixed-context-parity.gg.stdout" 2> "$TASK_TMP/fixed-context-parity.gg.stderr"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}" \
+        > "$TASK_TMP/fixed-context-parity.rg.stdout" 2> "$TASK_TMP/fixed-context-parity.rg.stderr"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if LC_ALL=C "$grep_bin" "${grep_args[@]}" \
+        > "$TASK_TMP/fixed-context-parity.grep.stdout" 2> "$TASK_TMP/fixed-context-parity.grep.stderr"; then
+        grep_status=0
+    else
+        grep_status=$?
+    fi
+    if [[ "$gg_status" -ne "$rg_status" || "$gg_status" -ne "$grep_status" ]]; then
+        printf 'fixed context parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
+            "$gg_status" "$rg_status" "$grep_status" >&2
+        return 1
+    fi
+    if [[ -s "$TASK_TMP/fixed-context-parity.gg.stderr" || -s "$TASK_TMP/fixed-context-parity.rg.stderr" || \
+          -s "$TASK_TMP/fixed-context-parity.grep.stderr" ]]; then
+        printf '%s\n' 'fixed context parity expected empty stderr from gg, rg, and grep' >&2
+        return 1
+    fi
+    if ! cmp -s "$TASK_TMP/fixed-context-parity.gg.stdout" "$TASK_TMP/fixed-context-parity.rg.stdout" || \
+       ! cmp -s "$TASK_TMP/fixed-context-parity.gg.stdout" "$TASK_TMP/fixed-context-parity.grep.stdout"; then
+        printf '%s\n' 'fixed context parity stdout differs between gg, rg, and grep' >&2
+        return 1
+    fi
+    parity_bytes=$(wc -c < "$TASK_TMP/fixed-context-parity.gg.stdout")
+    parity_finished=$(date +%s%N)
+    FIXED_CONTEXT_PARITY_BYTES=$parity_bytes
+    FIXED_CONTEXT_PARITY_STATUS=$gg_status
+    FIXED_CONTEXT_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
+}
+
 run_pcre2_sparse_parity() {
     local context_mode="${1:-0}" mode_label='sparse PCRE2'
     local gg_status rg_status grep_status parity_started parity_finished
@@ -276,6 +328,7 @@ profile_started=$(date +%s%N)
         "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' regex-context-c5-sparse '* ]]; then printf 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`\n'; fi
+    if [[ " $valid_modes " == *' fixed-context-c5-sparse '* ]]; then printf 'Fixed-string context: `-n -C 5 -F needle`\n'; fi
     if [[ " $valid_modes " == *' traversal '* ]]; then
         printf 'Traversal fixture: %s empty files in one directory.\n' "$PROFILE_TRAVERSAL_FILES"
         printf 'Traversal inputs: 1 root path x %s repeats = %s root arguments\n' \
@@ -308,6 +361,12 @@ for mode in $valid_modes; do
             run_regex_context_c5_parity
             printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$REGEX_CONTEXT_PARITY_BYTES" "$REGEX_CONTEXT_PARITY_STATUS" "${#repeated_search_paths[@]}" "$REGEX_CONTEXT_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        fixed-context-c5-sparse)
+            set -- --threads 1 --no-filename -n -C 5 -F needle "${repeated_search_paths[@]}"
+            run_fixed_context_c5_parity
+            printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$FIXED_CONTEXT_PARITY_BYTES" "$FIXED_CONTEXT_PARITY_STATUS" "${#repeated_search_paths[@]}" "$FIXED_CONTEXT_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
         pcre2-sparse)
             set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"

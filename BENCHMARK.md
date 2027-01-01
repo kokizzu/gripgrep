@@ -14376,3 +14376,24 @@ pattern but does not isolate its source or justify a code change. Keep code
 changes parked until profiling supports a distinct candidate. Full samples and
 tool versions:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-context-c5-sparse-125mb-20270102.md`.
+
+### Sparse fixed-string five-line context CPU profile (diagnostic, 2027-01-02)
+
+Added and test-gated `fixed-context-c5-sparse` in the existing gprofng
+workflow. The profile used the current `build/gg` from `fa3ac45`; only the
+Makefile and profiler/test tooling were dirty. It reused the fixed C5
+throughput corpus and settings, with 20 repeats of the 24 explicit file
+operands. Before sampling, gg, ripgrep, and GNU grep matched 283,378,917
+stdout bytes, empty stderr, and status 0 across 480 operands. The exact parity
+preflight took 28.144 s; gprofng 2.42 collected 66 ms of CPU samples during a
+20.083 s collection on CPU 9. The full workflow took 48.283 s.
+
+The largest exclusive samples were `process_plain_context_line_g_855.isra.0`
+(33.33%), the compiler-generated `find_g_90.part.0` (27.27%),
+`process_sparse_context_candidate_chunk_g_854.isra.0` (13.64%), and
+`gs_scan_any` (7.58%). These match the shared context and scanner families in
+the default-regex C5 profile; the generated `find_g_90` symbol still has no
+source mapping. The existing plain-printer and scanner candidates remain
+rejected. No distinct implementation candidate is supported, so no code
+change was selected. Full sample table:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-context-c5-sparse-125mb-20x-20270102.md`.
