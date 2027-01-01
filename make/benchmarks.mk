@@ -46,7 +46,7 @@ BENCH_CURRENT_THREADS ?= 1
 export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
-.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-pcre2-benchmark-pattern test-benchmark-density clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -79,6 +79,9 @@ test-profile-search-corpus:
 
 test-profile-search-gprofng:
 	@bash scripts/test_profile_search_gprofng.sh
+
+test-profile-search-syscalls:
+	@bash scripts/test_profile_search_syscalls.sh
 
 test-pcre2-benchmark-pattern:
 	@bash scripts/test_pcre2_benchmark_pattern.sh

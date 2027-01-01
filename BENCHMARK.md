@@ -13440,3 +13440,14 @@ and the syscall bucket does not identify a specific operation. This still
 does not justify a new traversal change or a throughput claim. The current
 build was reused. Report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-25000-repeat1000-20270101.md`.
+
+A one-shot `strace -f -c` follow-up used one root on a fresh directory with
+25,000 empty files. The current directory reader uses a 32,768-byte
+`getdents64` buffer. It made 32 `getdents64` calls (7.647 ms, 79.62% of
+9.604 ms total traced syscall time) among 447 calls. The traced command's
+stdout went to `/dev/null`; these counts and ptrace timings are diagnostic,
+not an end-to-end benchmark or a comparison with rg/grep. The result makes a
+64 KiB directory-buffer trial measurable, but does not support retaining it
+without matched listing and search controls. The syscall-profile script now
+has tested search and traversal modes. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-syscalls-traversal-25000-20270101.md`.
