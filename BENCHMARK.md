@@ -14162,3 +14162,28 @@ profile using `nexdle` was excluded because the preceding fixed profile used
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-context-two-literal-fixed-125mb-20x-nexxxxxx-b9af17c-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-context-two-literal-fixed-125mb-20x-b9af17c-20270102.md` (non-comparable token; excluded)
+
+### Sparse-hit native PCRE2 profile (2027-01-02)
+
+The current-source raw `-P` profile above used an all-miss corpus. This follow-
+up keeps the 24 × 250,000-row, 124,906,251-byte corpus, false-prefix token,
+CPU, and 20 repeats of the 24 explicit file operands, but inserts `needle`
+every 128 rows; `target-42` remains disabled. The pattern is
+`needle|target-[0-9]{2}`, so this samples successful sparse native PCRE2
+matches among the false-prefix rows.
+
+Before profiling, grip/gg, ripgrep, and GNU grep produced byte-identical
+62,656,260-byte stdout, empty stderr, and exit status 0 across all 480 repeated
+operands. GNU gprofng 2.42 collected 184 ms of samples on CPU 9; profile
+collection took 18.573 s and the complete workflow, including 27.161 s of
+parity checks, took 45.751 s. This is diagnostic data, not a throughput
+comparison.
+
+The largest exclusive samples were `pcre2_match_8` (30.43%) and a PCRE2 shared
+library function (18.48%). Goose's `gripgrep_pcre2_find` wrapper accounted for
+0.54%, and `pcre2_match_once` for 3.26%. The successful-match profile still
+centers on the native PCRE2 engine and shared line processing; it does not
+identify a distinct Goose-side bottleneck. Retain the rejected native PCRE2
+optimization results without retrying them. Full profile:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-sparse-125mb-20x-nexxxxxx-74be90d-20270102.md`

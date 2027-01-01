@@ -32,6 +32,7 @@ help:
 	@printf '%s\n' '    GRIPGREP_PROFILE_MODE=traversal GRIPGREP_PROFILE_TRAVERSAL_FILES=25000 GRIPGREP_PROFILE_TRAVERSAL_REPEATS=1 make profile-search-syscalls  Count directory-listing syscalls'
 	@printf '%s\n' '    PROFILE_MODES="regex regex-count" PROFILE_CPUS=9  Pin regex output and count profiles to one CPU'
 	@printf '%s\n' '    PROFILE_MODES="fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex context context-two-literal-fixed pcre2 traversal" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=0 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile high-collision paths; repeat input paths to collect more samples without enlarging the fixture'
+	@printf '%s\n' '    PROFILE_MODES="pcre2-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse successful native PCRE2 matches'
 	@printf '%s\n' '    PROFILE_MODES="traversal" PROFILE_TRAVERSAL_FILES=25000 PROFILE_TRAVERSAL_REPEATS=100  Profile directory traversal without a multi-million-file fixture'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-profile-search-gprofng  Test gprofng profiling and exact context parity'
