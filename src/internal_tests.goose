@@ -4781,6 +4781,53 @@ fn test_sparse_fixed_match_only_candidate_scan() {
     record_line_test(ID);
 }
 
+fn test_regex_match_only_chunk_candidate_scan() {
+    const ID = "search::regex_match_only_chunk_candidate_scan";
+    var options = SearchOptions { .. };
+    options.Pattern = "needle";
+    options.MaxCount = -1;
+    options.OnlyMatching = true;
+    options.LineNumber = true;
+    options.ByteOffset = true;
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexChunkCandidateScan || !options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "default-regex -n -b -o should use the isolated match-only scanner");
+    }
+
+    options.ByteOffset = false;
+    prepare_regex_chunk_candidate_scan(options);
+    if !options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "default-regex -n -o should use match-only chunk candidates");
+    }
+    options.LineNumber = false;
+    options.ByteOffset = true;
+    prepare_regex_chunk_candidate_scan(options);
+    if !options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "default-regex -b -o should use match-only chunk candidates");
+    }
+
+    options.LineNumber = false;
+    options.ByteOffset = false;
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexChunkCandidateScan || options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "plain regex -o should keep the existing route");
+    }
+
+    options.LineNumber = true;
+    options.BeforeContext = 1;
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexChunkCandidateScan || options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "regex -o with context should keep the existing route");
+    }
+    options.BeforeContext = 0;
+    options.FixedStrings = true;
+    prepare_regex_chunk_candidate_scan(options);
+    if options.RegexChunkCandidateScan || options.RegexChunkMatchOnlyCandidateScan {
+        fail_line_test(ID, "fixed regex -o should keep the fixed scanner route");
+    }
+    record_line_test(ID);
+}
+
 fn test_regex_candidate_prefix_skip() {
     const ID = "search::regex_candidate_prefix_skip";
     var options = SearchOptions { .. };
@@ -5474,6 +5521,7 @@ fn main() {
     test_fused_pair_nul_dispatch();
     test_mmap_simple_search_fast_path();
     test_sparse_fixed_match_only_candidate_scan();
+    test_regex_match_only_chunk_candidate_scan();
     test_regex_candidate_prefix_skip();
     test_search_chunk_size_selection();
     test_fused_pair_nul_unroll_boundaries();

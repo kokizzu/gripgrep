@@ -13820,12 +13820,11 @@ samples during an 11.067 s instrumented run. Exclusive samples were:
 
 This diagnostic profile is not a throughput result. It shows the no-match
 match-only path processes every line and repeatedly reaches the regex matcher.
-The next candidate to evaluate is enabling the existing regex chunk-candidate
-path for numbered/byte-offset match-only output, routing selected lines through
-the established match-only printer. Keep the selector narrow; verify full
-output and exit-status parity and compare sparse, dense, and all-miss workloads
-against the exact current source and both external tools. The profile does not
-justify changes to the shared scan primitive or its budget.
+The follow-up below evaluates the existing regex chunk-candidate path for
+numbered/byte-offset match-only output, routing selected lines through the
+established match-only printer. The selector stays separate from the ordinary
+full-line regex scanner. The profile does not justify changes to the shared
+scan primitive or its budget.
 
 Reproduction report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-regex-match-only-nbo-20270101-1540-large.md`.
@@ -13833,3 +13832,64 @@ The target took 308.87 s on its first run including all build variants; the
 profile follow-up took 130.73 s with builds already current, including corpus
 generation and cleanup. The exact profile scratch is owned and removed by the
 existing script trap.
+
+## Default-regex numbered match-only candidate (2027-01-01)
+
+Added an isolated candidate selector for default-regex `-o` when `-n` or `-b`
+is also requested. Plain `-o`, fixed strings, PCRE, context, count modes,
+multiline, pattern sets, and anchored patterns keep their existing routes. The
+ordinary full-line regex selector and scanner return through their original
+path; the match-only scanner is placed after the ordinary search functions so
+its implementation does not enlarge their hot section. Internal selector tests
+cover `-n -o`, `-b -o`, and `-n -b -o`, plus exclusions. The CLI test covers
+cross-chunk sparse output, repeated matches, alternatives, all-miss status,
+CRLF byte offsets, and multiple files.
+
+The final candidate was compared on CPU 9 with one thread and no mmap against
+the exact parent `9593e3d`, ripgrep 16.0.0, and GNU grep 3.11. All 12
+preflight commands and 252 timed launches matched exact stdout, empty stderr,
+and exit status. The measured command was default-regex `-n -b -o needle` on
+24 explicit files, three rounds × seven timed samples per tool, with rotated
+command order:
+
+| Case | Input bytes | Output bytes | Parent median | Candidate median | ripgrep median | GNU grep median | Candidate paired change vs parent / rg / grep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | 414.563 ms | 59.086 ms | 54.987 ms | 149.316 ms | -85.23% / +8.12% / -60.43% |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | 749.020 ms | 666.828 ms | 830.722 ms | 1,205.343 ms | -10.97% / -19.59% / -46.81% |
+| All miss, false prefix | 125,000,001 | 0 | 408.763 ms | 51.906 ms | 35.151 ms | 131.276 ms | -88.55% / +27.64% / -60.46% |
+
+The paired change is the median of same-round candidate/reference ratios, so a
+negative value is faster. The exact workload matrix shows large gains over the
+parent, but ripgrep remains 8.12% faster on sparse matches and 27.64% faster on
+all misses. Only the combined `-n -b -o` form was timed; the single-prefix
+forms passed selector and CLI correctness tests but have no separate rate
+claim.
+
+The full-line default-regex `-n -b` control used the same three corpora with
+five rounds × seven timed samples. All output and status checks passed. The
+same-sample median candidate/parent ratios were 1.005 sparse, 0.974 dense, and
+1.003 all-miss (35 paired samples each); the paired round-median changes were
++1.06%, -2.08%, and +1.94%. On a separate 1,045,000,002-byte all-miss corpus
+(SHA-256 `3fc80a8217cc21eed8f9d05e9211ceefd78160229a1af0a4206c487ef7a01730`),
+the same-sample median ratio was 1.003 across 35 pairs and the paired
+round-median change was +3.32%. The middle half of paired ratios covered
+0.941–1.058 sparse, 0.923–1.016 dense, 0.925–1.039 all-miss, and 0.925–1.039
+on the large miss control. Those distributions straddle 1.0, so there is no
+repeatable full-line regression or speedup claim. The earlier shared-scanner
+version was rejected after its large miss control measured +8.77% and +4.40%
+slower paired round medians; the final separated selector reduced that shift
+to near-neutral sample-level medians.
+
+`make -s format-check`, `test-internals` (113.22 s), and
+`test-match-only-output` (103.99 s) passed on the final source. The final
+match-only benchmark took 231.59 s including a 106.23 s parent build. The
+full-line three-case control took 228.32 s, and the large all-miss control took
+229.86 s. Exact per-round measurements, corpus hashes, versions, and raw
+samples are in:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-byte-offset-20270101-171919.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-byte-offset-20270101-171919.jsonl`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172327.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172327.jsonl`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172743.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-full-line-byte-offset-20270101-172743.jsonl`

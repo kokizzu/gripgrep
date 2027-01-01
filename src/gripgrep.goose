@@ -4881,6 +4881,8 @@ root struct SearchOptions {
     CaptureNames:                CaptureName[>..],
     // NUL-delimited original alternatives, only for fixed whole-word retries.
     WordLiterals: const u8[:],
+    // Separate routing keeps the ordinary regex chunk path unchanged.
+    RegexChunkMatchOnlyCandidateScan: bool,
 }
 
 struct ParallelJob {
@@ -12877,17 +12879,27 @@ fn regex_pattern_has_chunk_position_anchor(pattern: const u8[:]) -> bool {
     return false;
 }
 
-fn regex_chunk_candidate_scan(options: const SearchOptions&) -> bool {
-    if options.FixedStrings { return false; }
-    return simple_search_fast_path(options, false)
-        && !options.PatternSet && !options.NullData
+fn regex_chunk_candidate_scan_common(options: const SearchOptions&) -> bool {
+    return !options.FixedStrings && !options.PatternSet && !options.NullData
         && !options.Multiline && options.RegexEngine == REGEX_ENGINE_DEFAULT
         && !regex_pattern_has_line_anchors(options.Pattern)
         && !regex_pattern_has_chunk_position_anchor(options.Pattern);
 }
 
+fn regex_chunk_candidate_scan(options: const SearchOptions&) -> bool {
+    return simple_search_fast_path(options, false) && regex_chunk_candidate_scan_common(options);
+}
+
+fn regex_match_only_chunk_candidate_scan(options: const SearchOptions&) -> bool {
+    return options.OnlyMatching && (options.LineNumber || options.ByteOffset)
+        && !options.Count && !options.CountMatches
+        && simple_search_fast_path_mode(options, false, true)
+        && regex_chunk_candidate_scan_common(options);
+}
+
 fn prepare_regex_chunk_candidate_scan(options: SearchOptions&) {
     options.RegexChunkCandidateScan = regex_chunk_candidate_scan(options);
+    options.RegexChunkMatchOnlyCandidateScan = regex_match_only_chunk_candidate_scan(options);
     options.RegexTailDistance = 0;
     if !options.RegexChunkCandidateScan || options.IgnoreCase || options.SmartCase { return; }
     let pattern = options.Pattern;
@@ -13959,8 +13971,13 @@ fn process_chunk_with_fixed_hint(
         return;
     }
     if options.RegexChunkCandidateScan {
-        process_chunk_regex_candidates(path, show_filename, chunk, line, next_line, next_offset,
-            options, expression, file_matches, state, context, output);
+        process_chunk_regex_candidates(path, show_filename, chunk, line, next_line,
+            next_offset, options, expression, file_matches, state, context, output);
+        return;
+    }
+    if options.RegexChunkMatchOnlyCandidateScan {
+        process_chunk_regex_match_only_candidates(path, show_filename, chunk, line,
+            next_line, next_offset, options, expression, file_matches, state, context, output);
         return;
     }
     if options.MaxCount == 0 {
@@ -19112,6 +19129,117 @@ fn pcre2_engine_selected_before_parse(argv: const u8[:][>..]&) -> bool {
         }
     }
     return selected;
+}
+
+// Match-only candidate code lives after the ordinary search hot paths so it
+// does not perturb their generated code layout.
+fn process_regex_match_only_candidate_chunk(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&,
+    output:       u8[>..]&,
+) {
+    var start = 0;
+    var regex_candidate = -1;
+    var regex_candidate_end = -1;
+    if line.len == 0 {
+        regex_candidate, regex_candidate_end = next_regex_chunk_candidate(expression, chunk, 0);
+    }
+    while start < chunk.len {
+        if line.len == 0 {
+            if regex_candidate < 0 {
+                let complete_prefix_end = regex_candidate_complete_prefix_end(
+                    chunk, start, options,
+                );
+                next_line += count_byte_wordwise(
+                    chunk[start..complete_prefix_end], record_terminator(options),
+                );
+                next_offset += complete_prefix_end - start;
+                if complete_prefix_end < chunk.len { line.append(chunk[complete_prefix_end..]); }
+                return;
+            }
+            if regex_candidate >= start {
+                let candidate_line_start, skipped_lines =
+                    regex_candidate_prefix_line_start_and_count(
+                        chunk, start, regex_candidate, options,
+                    );
+                if candidate_line_start > start {
+                    next_line += skipped_lines;
+                    next_offset += candidate_line_start - start;
+                    start = candidate_line_start;
+                }
+            }
+        }
+        let relative_newline = find_record_terminator(chunk, start, options);
+        if relative_newline < 0 {
+            line.append(chunk[start..]);
+            break;
+        }
+        let newline = start + relative_newline;
+        if line.len > 0 {
+            line.append(chunk[start..newline + 1]);
+            let match_start = plain_search_line_match_start(line, options, expression);
+            if match_start >= 0 {
+                process_line(path, show_filename, line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+            }
+            regex_candidate, regex_candidate_end = next_regex_chunk_candidate(
+                expression, chunk, newline + 1,
+            );
+            next_offset += line.len;
+        } else {
+            let raw_line = chunk[start..newline + 1];
+            var match_start = -1;
+            if regex_candidate >= start && regex_candidate <= newline {
+                let content_end = if options.Crlf && raw_line.len >= 2
+                    && raw_line[raw_line.len - 2] == '\r' { newline - 1 } else { newline };
+                if regex_candidate_end <= content_end {
+                    match_start = regex_candidate - start;
+                } else {
+                    match_start = plain_search_line_match_start(raw_line, options, expression);
+                }
+                regex_candidate, regex_candidate_end = next_regex_chunk_candidate(
+                    expression, chunk, newline + 1,
+                );
+            }
+            if match_start >= 0 {
+                process_line(path, show_filename, raw_line, next_line, next_offset,
+                    options, expression, file_matches, state, context, output);
+            }
+            next_offset += raw_line.len;
+        }
+        line = [];
+        next_line += 1;
+        if context.Stopped { return; }
+        if max_count_reached(options, file_matches)
+            && (options.AfterContext <= 0 || next_line > context.AfterUntil) {
+            context.Stopped = true;
+            return;
+        }
+        start = newline + 1;
+    }
+}
+
+fn process_chunk_regex_match_only_candidates(
+    path:         const u8[:], show_filename: bool, chunk: const u8[:],
+    line:         u8[>..]&, next_line: i64&, next_offset: i64&,
+    options:      const SearchOptions&, expression: regex::Regex&,
+    file_matches: i64&, state: SearchState&, context: ContextState&, output: u8[>..]&,
+) {
+    if options.MaxCount == 0 {
+        context.Stopped = true;
+        return;
+    }
+    if options.HeapLimitBytes >= 0
+        && searcher_chunk_exceeds_heap_limit(line, chunk, options) {
+        report_error(str("searcher line exceeded heap limit of ", options.HeapLimitBytes, " bytes"));
+        state.HadError = true;
+        context.Stopped = true;
+        return;
+    }
+    process_regex_match_only_candidate_chunk(path, show_filename, chunk, line,
+        next_line, next_offset, options, expression, file_matches, state, context, output);
 }
 
 fn main() {

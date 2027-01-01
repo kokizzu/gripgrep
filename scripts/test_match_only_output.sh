@@ -111,6 +111,13 @@ run_pair 'sparse single-pattern line numbers across chunks' -F -n -o needle "$TA
 run_pair 'sparse single-pattern filename prefixes across files' -F -H -o needle \
     "$TASK_TMP/sparse.txt" "$TASK_TMP/sparse-miss.txt"
 run_pair 'all-miss single-pattern false-prefix match-only' -F -o needle "$TASK_TMP/sparse-miss.txt"
+run_pair 'default-regex numbered and byte-offset match-only across chunks' -n -b -o needle "$TASK_TMP/sparse.txt"
+run_pair 'default-regex line-number match-only across chunks' -n -o needle "$TASK_TMP/sparse.txt"
+run_pair 'default-regex byte-offset match-only across chunks' -b -o needle "$TASK_TMP/sparse.txt"
+run_pair 'default-regex match-only false-prefix misses' -n -b -o needle "$TASK_TMP/sparse-miss.txt"
+run_pair 'default-regex alternatives and repeated matches with prefixes' -n -b -o 'needle|target-[0-9]{2}' \
+    "$TASK_TMP/first.txt" "$TASK_TMP/second.txt"
+run_pair 'default-regex CRLF match-only offsets' --crlf -n -b -o needle "$TASK_TMP/crlf.txt"
 run_pair 'case-insensitive fixed match-only keeps its existing route' -F -i -o needle \
     "$TASK_TMP/case-insensitive-sparse.txt"
 run_stats_pair 'match-only plain stats byte accounting' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
