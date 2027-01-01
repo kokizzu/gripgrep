@@ -34,6 +34,19 @@ if ! rg -F -q 'BENCH_LINE_BUFFERED="1"' <<< "$line_buffered_compare_plan"; then
         "$line_buffered_compare_plan" >&2
     exit 1
 fi
+context_regex_plan=$(make -s -n -C "$ROOT" benchmark BENCH_CONTEXT_REGEX=1)
+if ! rg -F -q 'GRIPGREP_BENCH_CONTEXT_REGEX="1"' <<< "$context_regex_plan"; then
+    printf 'benchmark target dropped the regex-context setting:\n%s\n' \
+        "$context_regex_plan" >&2
+    exit 1
+fi
+context_regex_compare_plan=$(make -s -n -C "$ROOT" benchmark-compare \
+    BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD BENCH_CONTEXT_REGEX=1)
+if ! rg -F -q 'BENCH_CONTEXT_REGEX="1"' <<< "$context_regex_compare_plan"; then
+    printf 'benchmark-compare target dropped the regex-context setting:\n%s\n' \
+        "$context_regex_compare_plan" >&2
+    exit 1
+fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
@@ -50,6 +63,7 @@ run_case() {
     local color_mode="${16:-never}"
     local threads="${17:-4}"
     local line_buffered="${18:-0}"
+    local context_regex="${19:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     local sink=null
     if [[ "$label" == sparse ]]; then sink=file; fi
@@ -62,7 +76,7 @@ run_case() {
         BENCH_NEAR_PREFIX_TEXT="$near_prefix_text" \
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
         BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" BENCH_COLOR="$color_mode" \
-        BENCH_LINE_BUFFERED="$line_buffered" \
+        BENCH_LINE_BUFFERED="$line_buffered" BENCH_CONTEXT_REGEX="$context_regex" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -79,9 +93,11 @@ run_case() {
     }
     local expected_line_number_text=enabled
     if [[ "$context_line_numbers" == 0 ]]; then expected_line_number_text=disabled; fi
-    if ! rg -F -q "Context mode used \`-C $context_lines\` with the fixed pattern; line numbers were $expected_line_number_text." "$report"; then
-        printf 'benchmark %s did not report context line-number mode %s:\n' \
-            "$label" "$expected_line_number_text" >&2
+    local expected_context_pattern=fixed
+    if [[ "$context_regex" == 1 ]]; then expected_context_pattern=regex; fi
+    if ! rg -F -q "Context mode used \`-C $context_lines\` with the $expected_context_pattern pattern; line numbers were $expected_line_number_text." "$report"; then
+        printf 'benchmark %s did not report %s context mode with line numbers %s:\n' \
+            "$label" "$expected_context_pattern" "$expected_line_number_text" >&2
         rg -n 'Context mode used' "$report" >&2 || true
         return 1
     fi
@@ -162,6 +178,8 @@ run_case text-mode 3 7 20 26 2 30 0 "" 1 0 1 1
 run_case pair-overflow 0 0 0 0 2 30000 1 "" 1 0 1 0 dldldl
 run_case separate-context-workers 101 251 4 5 2 202 0 "" 1 0 1 0 nexxxxxx 2
 run_case forced-color 2 0 202 202 2 202 0 1 1 0 1 0 nexxxxxx 1 always 1
+run_case regex-context 101 251 4 5 2 202 0 1 0 0 1 0 nexxxxxx 4 never 4 0 1
+run_case target-only-regex-context 0 7 0 57 2 202 0 1 1 0 1 0 nexxxxxx 4 never 4 0 1
 
 count_report="$TASK_TMP/count-only.md"
 if ! make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$count_report" \
@@ -214,6 +232,19 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid context line count: 0' "$TASK_TMP/invalid-context-lines.log"
+if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-context-regex.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_CONTEXT_REGEX=yes \
+    > "$TASK_TMP/invalid-context-regex.log" 2>&1; then
+    printf 'benchmark accepted an invalid context regex setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid context regex setting: yes' "$TASK_TMP/invalid-context-regex.log"
+if make -C "$ROOT" benchmark-compare BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD \
+    BENCH_CONTEXT_REGEX=yes > "$TASK_TMP/invalid-context-regex-compare.log" 2>&1; then
+    printf 'benchmark-compare accepted an invalid context regex setting\n' >&2
+    exit 1
+fi
+rg -F -q 'invalid context regex setting: yes' "$TASK_TMP/invalid-context-regex-compare.log"
 if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid-mmap.md" \
     BENCH_FILES=2 BENCH_ROWS_PER_FILE=202 BENCH_MMAP=yes \
     > "$TASK_TMP/invalid-mmap.log" 2>&1; then
@@ -242,4 +273,4 @@ if make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$TASK_TMP/invalid
     exit 1
 fi
 rg -F -q 'invalid benchmark color setting: maybe' "$TASK_TMP/invalid-color.log"
-printf 'Benchmark density, count-only parity, context metadata and worker overrides, mmap, text mode, and forced-color output passed (sparse, dense, every-line, no matches, false-prefix collisions including pair-overflow density, fixed/regex counts, single- and multi-line context, context line-number modes, independent context worker selection, mmap worker parity, text-mode output parity).\n'
+printf 'Benchmark density, count-only parity, fixed/regex context parity including exact stdout and empty stderr, context metadata and worker overrides, mmap, text mode, and forced-color output passed (sparse, dense, every-line, no matches, false-prefix collisions including pair-overflow density, fixed/regex counts, single- and multi-line context, context line-number modes, independent context worker selection, mmap worker parity, text-mode output parity).\n'

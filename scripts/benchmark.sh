@@ -35,6 +35,7 @@ fi
 RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
+CONTEXT_REGEX=${GRIPGREP_BENCH_CONTEXT_REGEX:-0}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
 COUNT_ONLY=${GRIPGREP_BENCH_COUNT_ONLY:-0}
@@ -63,6 +64,10 @@ done
 }
 [[ "$CONTEXT_LINES" =~ ^[1-9][0-9]*$ ]] || {
     printf 'invalid context line count: %s\n' "$CONTEXT_LINES" >&2
+    exit 2
+}
+[[ "$CONTEXT_REGEX" =~ ^[01]$ ]] || {
+    printf 'invalid context regex setting: %s\n' "$CONTEXT_REGEX" >&2
     exit 2
 }
 [[ "$MMAP" =~ ^[01]$ ]] || {
@@ -98,12 +103,24 @@ done
 PATTERN=needle
 REGEX=${GRIPGREP_BENCH_REGEX:-'needle|target-[0-9]{2}'}
 context_line_number_text=disabled
+context_pattern_text=fixed
 CONTEXT_ARGS=(-C "$CONTEXT_LINES")
-GREP_CONTEXT_ARGS=(-r -H -C "$CONTEXT_LINES" --group-separator=-- -F)
+GREP_CONTEXT_ARGS=(-r -H -C "$CONTEXT_LINES" --group-separator=--)
+GG_CONTEXT_PATTERN_ARGS=(-F "$PATTERN")
+RG_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
+GREP_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
+if [[ "$CONTEXT_REGEX" == 1 ]]; then
+    context_pattern_text=regex
+    GG_CONTEXT_PATTERN_ARGS=(-- "$REGEX")
+    RG_CONTEXT_PATTERN_ARGS=(-- "$REGEX")
+    GREP_CONTEXT_PATTERN_ARGS=(-E -- "$REGEX")
+else
+    GREP_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
+fi
 if [[ "$CONTEXT_LINE_NUMBERS" == 1 ]]; then
     context_line_number_text=enabled
     CONTEXT_ARGS=(-n -C "$CONTEXT_LINES")
-    GREP_CONTEXT_ARGS=(-r -H -n -C "$CONTEXT_LINES" --group-separator=-- -F)
+    GREP_CONTEXT_ARGS=(-r -H -n -C "$CONTEXT_LINES" --group-separator=--)
 fi
 GG_COMMAND=("$BIN")
 RG_COMMAND=(rg)
@@ -293,11 +310,15 @@ if [[ "$regex_match_lines" -eq 0 ]]; then expected_regex_status=1; fi
 assert_search_statuses regex "$expected_regex_status" "$gg_single_regex_status" \
     "$gg_parallel_regex_status" "$gg_default_regex_status" "$rg_regex_status" "$grep_regex_status"
 
+expected_context_status=$expected_fixed_status
+if [[ "$CONTEXT_REGEX" == 1 ]]; then expected_context_status=$expected_regex_status; fi
 run_search_to_file 'context gg single-thread' "$TASK_TMP/gg.context_single.out" \
-    "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
+    "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" \
+    2> "$TASK_TMP/gg.context_single.stderr"
 gg_context_single_status=$SEARCH_STATUS
 run_search_to_file 'context gg parallel' "$TASK_TMP/gg.context.out" \
-    "${GG_COMMAND[@]}" --threads "$CONTEXT_THREADS_ARG" --debug "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" \
+    "${GG_COMMAND[@]}" --threads "$CONTEXT_THREADS_ARG" --debug "${CONTEXT_ARGS[@]}" \
+    "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" \
     2> "$TASK_TMP/context-threads.debug"
 gg_context_parallel_status=$SEARCH_STATUS
 CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' "$TASK_TMP/context-threads.debug" | head -n 1)
@@ -313,7 +334,8 @@ if [[ "$EXPECTED_CONTEXT_THREADS" != auto && "$CONTEXT_THREADS" != "$EXPECTED_CO
     exit 1
 fi
 run_search_to_file 'context gg default' "$TASK_TMP/gg.context_default.out" \
-    env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" \
+    env -u RIPGREP_THREADS "${GG_COMMAND[@]}" --debug "${CONTEXT_ARGS[@]}" \
+    "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" \
     2> "$TASK_TMP/context-default-threads.debug"
 gg_context_default_status=$SEARCH_STATUS
 DEFAULT_CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' \
@@ -324,11 +346,85 @@ DEFAULT_CONTEXT_THREADS=$(sed -nE 's/.*using ([0-9]+) thread\(s\).*/\1/p' \
     exit 1
 }
 run_search_to_file 'context ripgrep' "$TASK_TMP/rg.context.out" \
-    "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE"
+    "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" \
+    "${RG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" 2> "$TASK_TMP/rg.context.stderr"
 rg_context_status=$SEARCH_STATUS
 run_search_to_file 'context grep' "$TASK_TMP/grep.context.out" \
-    grep "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
+    grep "${GREP_CONTEXT_ARGS[@]}" "${GREP_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" \
+    2> "$TASK_TMP/grep.context.stderr"
 grep_context_status=$SEARCH_STATUS
+for stderr_path in "$TASK_TMP/gg.context_single.stderr" "$TASK_TMP/rg.context.stderr" \
+    "$TASK_TMP/grep.context.stderr"; do
+    if [[ -s "$stderr_path" ]]; then
+        printf 'context %s search wrote unexpected stderr to %s\n' "$context_pattern_text" "$stderr_path" >&2
+        cat "$stderr_path" >&2
+        exit 1
+    fi
+done
+context_file_paths=("$FIXTURE"/*)
+explicit_context_args=(-C "$CONTEXT_LINES")
+explicit_grep_context_args=(-h -C "$CONTEXT_LINES" --group-separator=--)
+if [[ "$CONTEXT_LINE_NUMBERS" == 1 ]]; then
+    explicit_context_args=(-n -C "$CONTEXT_LINES")
+    explicit_grep_context_args=(-h -n -C "$CONTEXT_LINES" --group-separator=--)
+fi
+context_explicit_gg_all="$TASK_TMP/context-explicit.gg.all.out"
+context_explicit_rg_all="$TASK_TMP/context-explicit.rg.all.out"
+context_explicit_grep_all="$TASK_TMP/context-explicit.grep.all.out"
+: > "$context_explicit_gg_all"
+: > "$context_explicit_rg_all"
+: > "$context_explicit_grep_all"
+context_explicit_aggregate_status=1
+for ((context_file_index = 0; context_file_index < ${#context_file_paths[@]}; context_file_index++)); do
+    context_file=${context_file_paths[$context_file_index]}
+    run_search_to_file 'context explicit gg' "$TASK_TMP/context-explicit.gg.part.out" \
+        "${GG_COMMAND[@]}" --threads 1 --no-filename "${explicit_context_args[@]}" \
+        "${GG_CONTEXT_PATTERN_ARGS[@]}" "$context_file" \
+        2> "$TASK_TMP/context-explicit.gg.stderr"
+    context_file_gg_status=$SEARCH_STATUS
+    run_search_to_file 'context explicit ripgrep' "$TASK_TMP/context-explicit.rg.part.out" \
+        "${RG_COMMAND[@]}" --no-heading --no-filename "${explicit_context_args[@]}" \
+        "${RG_CONTEXT_PATTERN_ARGS[@]}" "$context_file" \
+        2> "$TASK_TMP/context-explicit.rg.stderr"
+    context_file_rg_status=$SEARCH_STATUS
+    run_search_to_file 'context explicit grep' "$TASK_TMP/context-explicit.grep.part.out" \
+        "${GREP_COMMAND[@]}" "${explicit_grep_context_args[@]}" \
+        "${GREP_CONTEXT_PATTERN_ARGS[@]}" "$context_file" \
+        2> "$TASK_TMP/context-explicit.grep.stderr"
+    context_file_grep_status=$SEARCH_STATUS
+    assert_search_statuses "context $context_pattern_text explicit-operand parity" \
+        "$context_file_gg_status" "$context_file_rg_status" "$context_file_grep_status"
+    if [[ "$context_file_gg_status" == 0 ]]; then context_explicit_aggregate_status=0; fi
+    for stderr_path in "$TASK_TMP/context-explicit.gg.stderr" "$TASK_TMP/context-explicit.rg.stderr" \
+        "$TASK_TMP/context-explicit.grep.stderr"; do
+        if [[ -s "$stderr_path" ]]; then
+            printf 'context %s explicit-operand search wrote unexpected stderr to %s\n' \
+                "$context_pattern_text" "$stderr_path" >&2
+            cat "$stderr_path" >&2
+            exit 1
+        fi
+    done
+    normalize_color_output "$TASK_TMP/context-explicit.gg.part.out"
+    normalize_color_output "$TASK_TMP/context-explicit.rg.part.out"
+    normalize_color_output "$TASK_TMP/context-explicit.grep.part.out"
+    cat "$TASK_TMP/context-explicit.gg.part.out" >> "$context_explicit_gg_all"
+    cat "$TASK_TMP/context-explicit.rg.part.out" >> "$context_explicit_rg_all"
+    cat "$TASK_TMP/context-explicit.grep.part.out" >> "$context_explicit_grep_all"
+done
+if [[ "$context_explicit_aggregate_status" -ne "$expected_context_status" ]]; then
+    printf 'context %s explicit-operand aggregate status was %s, expected %s\n' \
+        "$context_pattern_text" "$context_explicit_aggregate_status" "$expected_context_status" >&2
+    exit 1
+fi
+if ! cmp -s "$context_explicit_gg_all" "$context_explicit_rg_all" || \
+   ! cmp -s "$context_explicit_gg_all" "$context_explicit_grep_all"; then
+    printf 'context %s explicit-operand stdout differed between gg, rg, and grep\n' \
+        "$context_pattern_text" >&2
+    diff -u "$context_explicit_gg_all" "$context_explicit_rg_all" | head -n 80 >&2 || true
+    diff -u "$context_explicit_gg_all" "$context_explicit_grep_all" | head -n 80 >&2 || true
+    exit 1
+fi
+context_exact_bytes=$(wc -c < "$context_explicit_gg_all")
 normalize_color_output "$TASK_TMP/gg.context_single.out"
 normalize_color_output "$TASK_TMP/gg.context.out"
 normalize_color_output "$TASK_TMP/gg.context_default.out"
@@ -344,7 +440,7 @@ assert_same_output "$TASK_TMP/grep.context.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/gg.context_single.sorted" "$TASK_TMP/gg.context.sorted"
 assert_same_output "$TASK_TMP/gg.context_default.sorted" "$TASK_TMP/gg.context.sorted"
 context_output_lines=$(wc -l < "$TASK_TMP/gg.context.out")
-assert_search_statuses context "$expected_fixed_status" "$gg_context_single_status" \
+assert_search_statuses context "$expected_context_status" "$gg_context_single_status" \
     "$gg_context_parallel_status" "$gg_context_default_status" "$rg_context_status" "$grep_context_status"
 
 if [[ "$COUNT_ONLY" == 1 ]]; then
@@ -430,6 +526,7 @@ measure() {
     finished=$(date +%s%N)
     local expected=$expected_fixed_status
     if [[ "$label" == *_regex ]]; then expected=$expected_regex_status; fi
+    if [[ "$label" == *context* ]]; then expected=$expected_context_status; fi
     assert_search_statuses "$label" "$expected" "$status"
     if [[ "$sink" == file && "$status" == 0 && ! -s "$output_path" ]]; then
         printf 'missing timed output for %s\n' "$label" >&2
@@ -460,11 +557,11 @@ measure_regex() {
 
 measure_context() {
     case "$1" in
-        gg_single) measure gg_context_single "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
-        gg_parallel) measure gg_context_parallel "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
-        gg_default) measure gg_context_default env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE" ;;
-        rg) measure rg_context "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE" ;;
-        grep) measure grep_context "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE" ;;
+        gg_single) measure gg_context_single "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" ;;
+        gg_parallel) measure gg_context_parallel "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" ;;
+        gg_default) measure gg_context_default env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" ;;
+        rg) measure rg_context "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" "${RG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" ;;
+        grep) measure grep_context "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" "${GREP_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" ;;
     esac
 }
 
@@ -499,11 +596,11 @@ run_search_discard 'regex gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THR
 run_search_discard 'regex gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "$REGEX" "$FIXTURE"
 run_search_discard 'regex ripgrep warmup' "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
 run_search_discard 'regex grep warmup' "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
-run_search_discard 'context gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
-run_search_discard 'context gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
-run_search_discard 'context gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" -F "$PATTERN" "$FIXTURE"
-run_search_discard 'context ripgrep warmup' "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" -F -- "$PATTERN" "$FIXTURE"
-run_search_discard 'context grep warmup' "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" -- "$PATTERN" "$FIXTURE"
+run_search_discard 'context gg single-thread warmup' "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE"
+run_search_discard 'context gg parallel warmup' "${GG_COMMAND[@]}" --threads "$THREADS" "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE"
+run_search_discard 'context gg default warmup' env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE"
+run_search_discard 'context ripgrep warmup' "${RG_COMMAND[@]}" --no-heading "${CONTEXT_ARGS[@]}" "${RG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE"
+run_search_discard 'context grep warmup' "${GREP_COMMAND[@]}" "${GREP_CONTEXT_ARGS[@]}" "${GREP_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE"
 fixed_order=(gg_single gg_parallel gg_default rg grep)
 regex_order=(gg_single gg_parallel gg_default rg grep)
 context_order=(gg_single gg_parallel gg_default rg grep)
@@ -712,7 +809,8 @@ needle; the regex was $REGEX. The generator uses a global row index across files
 emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY lines,
 false-prefix \`$NEAR_PREFIX_TEXT\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
-Context mode used \`-C $CONTEXT_LINES\` with the fixed pattern; line numbers were $context_line_number_text.
+Context mode used \`-C $CONTEXT_LINES\` with the $context_pattern_text pattern; line numbers were $context_line_number_text.
+Explicit-operand context parity was byte-identical across all tools: $context_exact_bytes stdout bytes, empty stderr, and exit status $expected_context_status across $FILES file operands.
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
 Binary handling mode: $binary_handling_description.

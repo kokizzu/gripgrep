@@ -17,6 +17,7 @@ help:
 	@printf '%s\n' '  make benchmark-pinned BENCH_CPUS=8,10,12,13  Pin the search-only benchmark tools to one CPU set'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINE_NUMBERS=0  Compare -C 1 throughput without line-number output'
 	@printf '%s\n' '  make benchmark BENCH_CONTEXT_LINES=5  Compare multi-line context throughput'
+	@printf '%s\n' '  make benchmark BENCH_CONTEXT_REGEX=1  Benchmark regex context instead of fixed context'
 	@printf '%s\n' '  make benchmark BENCH_MMAP=1  Compare explicit mmap-mode search throughput'
 	@printf '%s\n' '  make benchmark BENCH_TEXT=1  Compare text-mode throughput with binary detection disabled'
 	@printf '%s\n' '  make benchmark BENCH_COUNT_ONLY=1  Add count-only fixed/regex runs to separate scanning from per-match output cost'

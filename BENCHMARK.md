@@ -14187,3 +14187,35 @@ identify a distinct Goose-side bottleneck. Retain the rejected native PCRE2
 optimization results without retrying them. Full profile:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-sparse-125mb-20x-nexxxxxx-74be90d-20270102.md`
+
+### Sparse regex-context throughput (2027-01-02)
+
+Added regex context as a separate option to the existing benchmark workflow.
+The workload matches the recent sparse profiles: 24 files × 250,000 rows,
+124,906,251 bytes total, `needle` every 128 rows, `target-42` disabled, and
+`nexxxxxx` on every nonmatching row. The search was
+`-n -C 1 'needle|target-[0-9]{2}'`. All tools were pinned to CPU 9, used one
+search thread, and wrote complete output to a private regular file. Seven
+warm-cache samples followed one warm-up.
+
+Before timing, the directory-output checks passed for gg, ripgrep, and GNU
+grep. A second check ran every explicit file operand separately, compared its
+stdout byte-for-byte, checked empty stderr and equal status, then compared the
+concatenated per-file output. The exact check matched 3,898,308 stdout bytes
+and status 0 across all 24 files. The focused benchmark regression passed for
+fixed and regex context, including the exact-output and empty-stderr checks.
+
+| Context mode/tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| gg, one thread | 63.760 ms | 58.293–98.192 ms | 1,868.2 MiB/s |
+| gg, explicit one-thread context request | 65.463 ms | 61.224–80.163 ms | 1,819.7 MiB/s |
+| ripgrep, one thread | 74.255 ms | 68.480–79.574 ms | 1,604.2 MiB/s |
+| GNU grep | 172.646 ms | 165.833–221.016 ms | 690.0 MiB/s |
+
+The two gg medians are both below ripgrep's, but the sample ranges overlap and
+the single-thread series includes a high sample. Treat this as no measured
+regex-context throughput gap on this corpus, not as a general win. The final
+benchmark pass took 15.58 s, including corpus and parity checks. The new mode
+does not select a code candidate. Full command, versions, parity evidence, and
+raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-context-sparse-125mb-20270102.md`.

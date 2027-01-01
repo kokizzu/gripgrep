@@ -9,6 +9,7 @@ BENCH_THREADS=${BENCH_THREADS:-4}
 BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
 BENCH_CONTEXT_LINE_NUMBERS=${BENCH_CONTEXT_LINE_NUMBERS:-1}
 BENCH_CONTEXT_LINES=${BENCH_CONTEXT_LINES:-1}
+BENCH_CONTEXT_REGEX=${BENCH_CONTEXT_REGEX:-0}
 BENCH_RIPGREP_THREADS=${BENCH_RIPGREP_THREADS:-}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
@@ -28,6 +29,10 @@ BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 }
 [[ "$BENCH_COUNT_ONLY" =~ ^[01]$ ]] || {
     printf 'invalid count-only benchmark setting: %s\n' "$BENCH_COUNT_ONLY" >&2
+    exit 2
+}
+[[ "$BENCH_CONTEXT_REGEX" =~ ^[01]$ ]] || {
+    printf 'invalid context regex setting: %s\n' "$BENCH_CONTEXT_REGEX" >&2
     exit 2
 }
 [[ "$BENCH_COLOR" == never || "$BENCH_COLOR" == always ]] || {
@@ -297,6 +302,7 @@ run_benchmark() {
         BENCH_CONTEXT_THREADS="$context_threads" \
         BENCH_CONTEXT_LINE_NUMBERS="$BENCH_CONTEXT_LINE_NUMBERS" \
         BENCH_CONTEXT_LINES="$BENCH_CONTEXT_LINES" \
+        BENCH_CONTEXT_REGEX="$BENCH_CONTEXT_REGEX" \
         BENCH_RIPGREP_THREADS="$BENCH_RIPGREP_THREADS" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
@@ -432,8 +438,11 @@ fi
         }'
     printf '\nAcross the three-round medians, current-vs-baseline changes were %s fixed, %s regex, and %s context; positive values are slower and remain optimization targets. Ignore walking changed %s.\n' \
         "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
-    printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context line numbers were %s and color mode was %s. ' \
+    context_pattern_type=fixed
+    if [[ "$BENCH_CONTEXT_REGEX" == 1 ]]; then context_pattern_type=regex; fi
+    printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context uses the %s pattern, line numbers were %s and color mode was %s. ' \
         "$BENCH_CONTEXT_LINES" \
+        "$context_pattern_type" \
         "$([[ "$BENCH_CONTEXT_LINE_NUMBERS" == 1 ]] && printf enabled || printf disabled)" \
         "$BENCH_COLOR"
     printf 'It does not measure encoded input, capped-file throughput for `--max-bytes`, '
