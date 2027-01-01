@@ -56,7 +56,7 @@ chmod 700 "$FAKE_GPROFNG"
     cd "$TASK_TMP"
     FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
-    GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed fixed-match-only regex regex-count regex-match-only-nbo context pcre2 traversal' \
+    GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context pcre2 traversal' \
     GRIPGREP_PROFILE_INPUT_REPEATS=3 \
     GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
     GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
@@ -67,6 +67,8 @@ chmod 700 "$FAKE_GPROFNG"
 rg -q '^Source: ' "$REPORT"
 rg -q '^## fixed gg -j1 high-collision$' "$REPORT"
 rg -q '^## fixed-match-only gg -j1 high-collision$' "$REPORT"
+rg -q '^## fixed-two-literal-match-only-n gg -j1 high-collision$' "$REPORT"
+rg -q '^## fixed-two-literal-match-only-b gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex-count gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex-match-only-nbo gg -j1 high-collision$' "$REPORT"
@@ -76,8 +78,8 @@ rg -q '^## pcre2 gg -j1 high-collision$' "$REPORT"
 rg -q '^## traversal gg -j1 high-collision$' "$REPORT"
 rg -q '^Search inputs: 1 unique files x 3 path repeats = 3 file arguments per non-traversal mode$' "$REPORT"
 path_occurrences=$(rg -F -o -- '/corpus/file-01.txt' "$LOG" | wc -l)
-if [[ "$path_occurrences" -ne 21 ]]; then
-    printf 'gprofng received %s repeated corpus paths, expected 21 across seven search modes\n' "$path_occurrences" >&2
+if [[ "$path_occurrences" -ne 27 ]]; then
+    printf 'gprofng received %s repeated corpus paths, expected 27 across nine search modes\n' "$path_occurrences" >&2
     exit 1
 fi
 rg -q '^Traversal inputs: 1 root path x 3 repeats = 3 root arguments$' "$REPORT"
@@ -93,6 +95,8 @@ if ! rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F needle ' "$LOG"; the
     exit 1
 fi
 rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F --only-matching needle ' "$LOG"
+rg -Fq -- '/bin/true --threads 1 -n -F --only-matching -e needle -e target-42 ' "$LOG"
+rg -Fq -- '/bin/true --threads 1 -b -F --only-matching -e needle -e target-42 ' "$LOG"
 if [[ -e "$TASK_TMP/needle" ]]; then
     printf '%s\n' 'profiler fixture treated the program pattern as its experiment path' >&2
     exit 1

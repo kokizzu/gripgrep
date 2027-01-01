@@ -14107,3 +14107,33 @@ per-launch samples are at
 /home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270101-fixed-regex-separated-full.jsonl,
 and
 /home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270101-fixed-regex-separated-full.jsonl.
+
+## Two-literal fixed match-only profiles (2027-01-01)
+
+The high-collision F-no/F-bo measurements above show a large sparse/miss gap.
+Existing current-source fixed profiles exercised one literal without line or
+byte prefixes, so the profile workflow now supports two-literal fixed
+match-only modes with each prefix separately. Added regression coverage for
+the exact command arguments and report sections. The test failed first on the
+new mode name, then passed with both modes. The profiling run used the existing
+Make target and current build/gg from source cfe7eb4; repository HEAD was
+cb88a85.
+
+On CPU 9, gprofng 2.42 sampled 24 files × 250,000 rows (6 million rows,
+124,906,251 bytes) with 20 repeats of the 24 file operands. The fixed pattern
+set was needle and target-42; needle appeared every 128 rows, target-42 was
+disabled, and the nexdle false-prefix appeared on 5,953,125 rows. Each mode
+collected 75 ms of sampled CPU with 1 ms clock sampling. Collection/report
+times were 7.657 s for F-no and 7.640 s for F-bo; this is diagnostic data, not
+a throughput comparison.
+
+| Mode | process_line | find_search_match | find_line_regex_match | regex_find_end | gs_scan_pair | gs_scan_any | print_only_matching |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| F-no | 22.67% | 16.00% | 9.33% | 12.00% | 9.33% | 9.33% | 1.33% |
+| F-bo | 28.00% | 17.33% | 10.67% | 6.67% | 12.00% | 5.33% | not in the sampled top rows |
+
+The profile points to the shared line, grouped-regex, and byte-scan path; it
+does not isolate a new candidate. The already-rejected direct two-literal
+matcher remains rejected, and the match-only printer is a small share here.
+No source optimization is selected from these samples. Full function tables:
+/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-two-literal-match-only-highcollision-120mb-20x-20270101.md.
