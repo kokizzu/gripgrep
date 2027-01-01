@@ -56,7 +56,8 @@ chmod 700 "$FAKE_GPROFNG"
     cd "$TASK_TMP"
     FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
-    GRIPGREP_PROFILE_REPORT="$REPORT" GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context pcre2 traversal' \
+    GRIPGREP_PROFILE_REPORT="$REPORT" \
+    GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context pcre2 traversal' \
     GRIPGREP_PROFILE_INPUT_REPEATS=3 \
     GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
     GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
@@ -115,6 +116,18 @@ if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
     printf '%s\n' 'gprofng profile scratch was not removed' >&2
     exit 1
 fi
+
+PARITY_REPORT="$TASK_TMP/context-parity.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES=context-two-literal-fixed \
+GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
+GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -n -C 1 -F -e needle -e target-42 " "$LOG"
+rg -q '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT"
+rg -q '^## context-two-literal-fixed gg -j1 high-collision$' "$PARITY_REPORT"
 
 if ! FAKE_GPROFNG_COLLECT_STATUS=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \

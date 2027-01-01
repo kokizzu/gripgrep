@@ -14137,3 +14137,28 @@ does not isolate a new candidate. The already-rejected direct two-literal
 matcher remains rejected, and the match-only printer is a small share here.
 No source optimization is selected from these samples. Full function tables:
 /home/kyz/.local/state/codex/benchmarks/gripgrep-profile-fixed-two-literal-match-only-highcollision-120mb-20x-20270101.md.
+
+The two-literal fixed F-no/F-bo profile is a null result for selecting a new
+optimization: it shows shared line, grouped-regex, and byte-scan costs only.
+The next distinct mode was sparse-hit two-literal fixed context (`-n -C 1`)
+using the same 24 × 250,000-row corpus, `needle` every 128 rows, disabled
+`target-42`, `nexxxxxx` on 5,953,125 rows, and 20 repeats of the file operands.
+On CPU 9, gprofng 2.42 collected 87 ms of samples during the 8.796 s profile
+collection. Before profiling, grip/gg, ripgrep, and GNU grep produced byte-
+identical 77,967,597-byte stdout, empty stderr, and exit status 0 across all
+480 repeated file operands. The complete profile workflow took 22.857 s,
+including the 14.042 s parity preflight. This is diagnostic data, not a
+throughput comparison.
+
+The largest exclusive samples were `process_chunk_with_fixed_hint` (19.54%),
+`find_search_match` (17.24%), `regex_find_end` (13.79%),
+`find_line_regex_match` (11.49%), and `plain_search_line_match_start` (10.34%).
+The pair and byte-set scans each accounted for 8.05%, and context-line
+processing for 6.90%. These remain shared matcher and scanner paths already
+investigated; the context profile exposes no distinct, untested candidate.
+Keep the rejected direct matcher and scanner candidates rejected. An initial
+profile using `nexdle` was excluded because the preceding fixed profile used
+`nexxxxxx`; the corrected run above uses the matching token. Full profile:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-context-two-literal-fixed-125mb-20x-nexxxxxx-b9af17c-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-context-two-literal-fixed-125mb-20x-b9af17c-20270102.md` (non-comparable token; excluded)

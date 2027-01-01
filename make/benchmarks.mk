@@ -77,7 +77,7 @@ profile-search-gprofng: build
 test-profile-search-corpus:
 	@bash scripts/test_profile_search_corpus.sh
 
-test-profile-search-gprofng:
+test-profile-search-gprofng: build
 	@bash scripts/test_profile_search_gprofng.sh
 
 test-profile-search-syscalls:
