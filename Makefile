@@ -37,6 +37,7 @@ help:
 	@printf '%s\n' '    PROFILE_MODES="pcre2-sparse pcre2-context-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse native PCRE2 match and context modes'
 	@printf '%s\n' '    PROFILE_MODES="regex-context-c5-sparse fixed-context-c5-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse default-regex and fixed-string five-line context'
 	@printf '%s\n' '    PROFILE_MODES="fixed-count-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse fixed-string count'
+	@printf '%s\n' '    PROFILE_MODES="regex-count-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse default-regex count'
 	@printf '%s\n' '    PROFILE_MODES="traversal" PROFILE_TRAVERSAL_FILES=25000 PROFILE_TRAVERSAL_REPEATS=100  Profile directory traversal without a multi-million-file fixture'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-profile-search-gprofng  Test gprofng profiling and exact context parity'

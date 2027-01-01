@@ -14433,3 +14433,44 @@ samples to attribute a distinct Goose-side bottleneck, so no search-code
 change was selected. The test covers exact parity and rejects an all-miss
 corpus for this sparse-hit profile mode. Full sample table:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-count-sparse-125mb-20x-20270102.md`.
+
+### Sparse default-regex count throughput and CPU profile (diagnostic, 2027-01-02)
+
+Measured count-only default-regex search (`-c -H needle|target-[0-9]{2}`) on
+the same 24-file, 6,000,000-row, 124,906,251-byte high-collision corpus.
+Each file contained sparse `needle` matches every 128 rows, with `nexxxxxx`
+on each nonmatch row and `target-42` disabled. Tools ran on CPU 9 with one
+Goose thread, warm cache, regular-file output, one warmup, and seven samples.
+Per-file totals matched the full-output regex line totals; normalized count
+output was byte-identical across grip/gg, ripgrep, and GNU grep.
+
+| Count-only regex tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| grip/gg `-j1` | 45.444 ms | 40.994–61.907 ms | 2621.3 MiB/s |
+| ripgrep | 39.881 ms | 38.270–44.170 ms | 2986.9 MiB/s |
+| GNU grep | 139.579 ms | 121.354–184.145 ms | 853.4 MiB/s |
+
+On this input, gg took 1.14× ripgrep's median and 0.33× GNU grep's median.
+This is a modest mode-specific gap, not an implementation diagnosis. The
+timings and remaining count-only fixed/regex samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-count-sparse-125mb-20270102.md`.
+
+Added and test-gated `regex-count-sparse` to the existing gprofng workflow.
+The first profile used 20 repeats of the 24 explicit operands (480 file
+arguments) and passed exact parity: 25,440 stdout bytes, empty stderr, and
+status 0 across gg, ripgrep, and GNU grep. The preflight took 3.871 s; only
+7 ms of CPU samples were collected during the 804 ms profile collection, so
+that run is retained as a low-resolution check rather than used to rank code.
+
+A second run changed only the repeated operand count to 200, giving 4,800
+file arguments. Exact count-output parity passed at 254,400 stdout bytes,
+empty stderr, and status 0. The parity stage took 43.043 s; gprofng 2.42
+collected 75 ms of CPU samples in 7.733 s on CPU 9; the complete profile
+workflow took 50.832 s. `read` accounted for 62.67% exclusive CPU, followed
+by `gs_scan_any` at 14.67% and `gs_scan_pair` at 10.67%;
+`process_sparse_candidate_chunk` was 13.33% inclusive. These samples repeat
+shared file-read and scanner costs and do not isolate a distinct eligible
+Goose-side candidate. No search-code change was selected. Full profile tables:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-count-sparse-125mb-20x-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-count-sparse-125mb-200x-20270102.md`
