@@ -14037,3 +14037,73 @@ The generated report, per-case summaries, and all per-launch samples are at
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270101-pcre-separated-full.jsonl`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270101-pcre-separated-full.jsonl`.
+
+## High-collision fixed and default-regex separate-prefix modes (2027-01-01)
+
+Filled the four remaining single-prefix combinations on the same two-pattern
+high-collision fixture: fixed F-no/F-bo and default-regex R-no/R-bo. Fixed
+search used the pattern set needle and target-42; default regex used
+needle|target-[0-9][0-9]. The build/gg binary was built from source cfe7eb4;
+the checkout was at 7c32f9e. Comparators were ripgrep 16.0.0 and GNU grep
+3.11.
+
+The A, D2, dense-v2, and miss trees were each 8 MiB with the same fixture
+hashes recorded above. gg and ripgrep used one worker and disabled mmap; GNU
+grep used recursive search with filenames suppressed. All tools used C.UTF-8.
+The full fixture verification passed 144 stdout, stderr, and status checks
+across 48 cases. The timed run made 96 exact-parity preflights and 2,304
+timed launches, checking exact bytes, empty stderr, and exit status on every
+launch. Each CPU/case used 24 randomized tool orders. The timing phase took
+41.38 s.
+
+| CPU | Tree | Mode | Output bytes | gg MiB/s | rg MiB/s | GNU grep MiB/s | gg elapsed Δ vs rg | gg elapsed Δ vs grep |
+|---:|---|---|---:|---:|---:|---:|---:|---:|
+| 9 | A | F-no | 13,680 | 451.2 | 1,488.4 | 940.5 | +231.91% | +109.37% |
+| 9 | A | F-bo | 15,664 | 445.0 | 1,522.9 | 999.3 | +239.70% | +123.49% |
+| 9 | A | R-no | 13,680 | 964.7 | 996.2 | 825.7 | +3.46% | -15.40% |
+| 9 | A | R-bo | 15,664 | 963.7 | 1,027.8 | 875.5 | +7.60% | -7.97% |
+| 9 | D2 | F-no | 13,680 | 560.0 | 1,808.8 | 1,175.3 | +221.19% | +110.03% |
+| 9 | D2 | F-bo | 15,664 | 554.4 | 1,877.3 | 1,282.0 | +238.61% | +130.03% |
+| 9 | D2 | R-no | 13,680 | 952.6 | 992.9 | 810.2 | +4.32% | -15.98% |
+| 9 | D2 | R-bo | 15,664 | 938.5 | 1,000.9 | 854.9 | +6.58% | -7.87% |
+| 9 | dense-v2 | F-no | 1,751,760 | 338.6 | 305.8 | 355.1 | -9.50% | +4.16% |
+| 9 | dense-v2 | F-bo | 2,003,792 | 333.7 | 306.4 | 362.3 | -6.54% | +10.20% |
+| 9 | dense-v2 | R-no | 1,751,760 | 287.8 | 209.8 | 92.6 | -26.39% | -67.91% |
+| 9 | dense-v2 | R-bo | 2,003,792 | 275.0 | 211.2 | 92.4 | -23.43% | -66.97% |
+| 9 | miss | F-no | 0 | 556.9 | 1,872.5 | 1,167.3 | +236.60% | +107.59% |
+| 9 | miss | F-bo | 0 | 560.9 | 1,984.2 | 1,272.4 | +255.75% | +129.87% |
+| 9 | miss | R-no | 0 | 970.7 | 991.4 | 814.3 | +1.40% | -14.02% |
+| 9 | miss | R-bo | 0 | 1,027.0 | 1,072.7 | 959.7 | +3.92% | -6.66% |
+| 10 | A | F-no | 13,680 | 499.1 | 1,570.0 | 1,092.1 | +221.83% | +113.76% |
+| 10 | A | F-bo | 15,664 | 552.7 | 1,837.6 | 1,252.2 | +230.92% | +132.47% |
+| 10 | A | R-no | 13,680 | 1,050.3 | 1,069.0 | 878.6 | +2.00% | -16.82% |
+| 10 | A | R-bo | 15,664 | 1,057.9 | 1,125.3 | 942.4 | +6.58% | -10.10% |
+| 10 | D2 | F-no | 13,680 | 570.1 | 1,830.7 | 1,195.9 | +221.80% | +110.20% |
+| 10 | D2 | F-bo | 15,664 | 547.7 | 1,802.9 | 1,259.1 | +235.86% | +131.67% |
+| 10 | D2 | R-no | 13,680 | 946.9 | 1,005.5 | 813.3 | +5.45% | -12.75% |
+| 10 | D2 | R-bo | 15,664 | 1,012.4 | 1,069.2 | 927.8 | +4.14% | -8.80% |
+| 10 | dense-v2 | F-no | 1,751,760 | 340.6 | 316.6 | 360.8 | -8.47% | +4.99% |
+| 10 | dense-v2 | F-bo | 2,003,792 | 343.7 | 317.5 | 374.9 | -8.58% | +8.28% |
+| 10 | dense-v2 | R-no | 1,751,760 | 293.3 | 217.4 | 95.4 | -26.50% | -67.72% |
+| 10 | dense-v2 | R-bo | 2,003,792 | 283.4 | 212.5 | 94.5 | -24.80% | -67.07% |
+| 10 | miss | F-no | 0 | 553.4 | 1,832.5 | 1,192.0 | +235.14% | +114.36% |
+| 10 | miss | F-bo | 0 | 545.7 | 1,901.0 | 1,262.6 | +258.21% | +133.82% |
+| 10 | miss | R-no | 0 | 1,095.7 | 1,060.5 | 930.1 | -1.30% | -15.06% |
+| 10 | miss | R-bo | 0 | 1,010.2 | 1,067.2 | 940.1 | +2.56% | -9.02% |
+
+Fixed modes were about 3.3–3.5× slower than ripgrep and 2.1–2.3× slower than
+GNU grep on sparse and miss trees. On dense input, gg was about 7–10% faster
+than ripgrep and 4–10% slower than GNU grep. Default regex was close to
+ripgrep on sparse and miss input, within roughly -1 to +8% paired elapsed time;
+it was 8–17% faster than GNU grep there. On dense input, gg was 23–27% faster
+than ripgrep and about 68% faster than GNU grep.
+
+This is measurement-only evidence; no implementation candidate was tested.
+The six-second CPU sample before the run averaged 73.15% idle on CPU 9 and
+79.83% on CPU 10, so host load may have affected individual rows. The paired
+randomized orders reduce but do not eliminate that noise. Full report and
+per-launch samples are at
+/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270101-fixed-regex-separated-full.md,
+/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270101-fixed-regex-separated-full.jsonl,
+and
+/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270101-fixed-regex-separated-full.jsonl.
