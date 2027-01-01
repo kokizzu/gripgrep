@@ -14347,3 +14347,32 @@ distinct Goose context-output hotspot; it points primarily into native PCRE2
 and does not justify a code change by itself. Full sample table:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-sparse-125mb-20x-d7f7de7-20270102.md`
+
+### Sparse fixed-string five-line context throughput (2027-01-02)
+
+Measured the fixed-string C5 context mode on the same sparse corpus as the
+default-regex and PCRE2 C5 comparisons: 24 files, 6,000,000 rows, and
+124,906,251 bytes. `needle` appeared every 128 rows, `target-42` was disabled,
+and `nexxxxxx` occupied the other rows. All tools used CPU 9, one search
+thread, a regular-file output sink, and warm-cache timings; one warm-up
+preceded seven samples. The benchmark source was `44566e1`.
+
+The runner checked each explicit file operand and the concatenated output.
+Fixed-context output matched byte-for-byte across gg, ripgrep, and GNU grep:
+14,168,874 stdout bytes, empty stderr, and exit status 0 across all 24 files.
+The complete output contained 562,484 lines including context group
+separators. Fixed and regex search controls also passed the runner's exact
+output and status checks.
+
+| Context `-F -n -C 5` tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| grip/gg default (one thread) | 377.447 ms | 341.848–428.092 ms | 315.6 MiB/s |
+| ripgrep | 176.473 ms | 141.041–214.231 ms | 675.0 MiB/s |
+| GNU grep | 248.925 ms | 217.048–270.437 ms | 478.5 MiB/s |
+
+On this workload, gg was 2.14× slower than ripgrep and 1.52× slower than GNU
+grep. This extends the measured five-line context gap to the fixed-string
+pattern but does not isolate its source or justify a code change. Keep code
+changes parked until profiling supports a distinct candidate. Full samples and
+tool versions:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-context-c5-sparse-125mb-20270102.md`.
