@@ -13791,3 +13791,45 @@ and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-line-byte-offset-20270101-141451.jsonl`.
 The reusable runner exposes `run-regex-line-byte-offset-screen` in the same
 benchmark Makefile.
+
+## Default-regex numbered match-only profile (2027-01-01)
+
+Added the `regex-match-only-nbo` mode to the existing `profile-search-gprofng`
+workflow. It profiles the exact default-regex `-n -b -o needle` path, with one
+thread and one pass over each explicit file. The fake-profiler workflow test
+first failed because the mode was unsupported, then passed after adding the
+mode and its exact-argument assertion.
+
+The initial 113,000,001-byte, 6,000,000-row corpus collected only 4 ms of
+samples in 518 ms, so it was too small for attribution and was not used to
+choose a candidate. The follow-up used 24 files, 144,000,000 rows, and
+2,913,000,003 bytes, with the false-prefix token `nexdle` on every row and no
+matches. It scanned each file once, avoiding the repeated-path read skew in
+the earlier all-miss profiles. On CPU 9, GNU gprofng 2.42 collected 109 ms of
+samples during an 11.067 s instrumented run. Exclusive samples were:
+
+| Function | Share |
+|---|---:|
+| `process_line` | 22.94% |
+| `find_search_match` | 13.76% |
+| `process_chunk_with_fixed_hint` | 13.76% |
+| `gs_scan_pair` | 12.84% |
+| `regex_find_end` | 11.93% |
+| `find_line_regex_match` | 9.17% |
+| `read` | 6.42% |
+
+This diagnostic profile is not a throughput result. It shows the no-match
+match-only path processes every line and repeatedly reaches the regex matcher.
+The next candidate to evaluate is enabling the existing regex chunk-candidate
+path for numbered/byte-offset match-only output, routing selected lines through
+the established match-only printer. Keep the selector narrow; verify full
+output and exit-status parity and compare sparse, dense, and all-miss workloads
+against the exact current source and both external tools. The profile does not
+justify changes to the shared scan primitive or its budget.
+
+Reproduction report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-profile-regex-match-only-nbo-20270101-1540-large.md`.
+The target took 308.87 s on its first run including all build variants; the
+profile follow-up took 130.73 s with builds already current, including corpus
+generation and cleanup. The exact profile scratch is owned and removed by the
+existing script trap.
