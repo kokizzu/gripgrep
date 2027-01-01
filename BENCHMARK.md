@@ -14397,3 +14397,39 @@ source mapping. The existing plain-printer and scanner candidates remain
 rejected. No distinct implementation candidate is supported, so no code
 change was selected. Full sample table:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-context-c5-sparse-125mb-20x-20270102.md`.
+
+### Sparse fixed-count throughput and CPU profile (diagnostic, 2027-01-02)
+
+Measured count-only fixed-string search (`-c -H -F needle`) on the same
+24-file, 6,000,000-row, 124,906,251-byte high-collision corpus. Each file
+contained sparse `needle` matches every 128 rows, with `nexxxxxx` on each
+nonmatch row and `target-42` disabled. The tools ran on CPU 9 with one Goose
+thread, warm cache, a regular-file output sink, one warmup, and seven samples.
+Per-file count totals matched the full-output matching-line totals; normalized
+count output was byte-identical across grip/gg, ripgrep, and GNU grep.
+
+| Count-only fixed tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| grip/gg `-j1` | 37.799 ms | 35.280–43.736 ms | 3151.4 MiB/s |
+| ripgrep | 33.891 ms | 32.990–38.895 ms | 3514.8 MiB/s |
+| GNU grep | 102.447 ms | 100.174–107.193 ms | 1162.7 MiB/s |
+
+On this input, gg took 1.12× ripgrep's median and 0.37× GNU grep's median.
+This is a small mode-specific gap and does not by itself identify a code
+change. The complete benchmark report, including all count-only fixed and
+regex samples, is `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-count-sparse-125mb-20270102.md`.
+
+Added and test-gated `fixed-count-sparse` to the existing gprofng workflow.
+With 20 repeats of the same 24 explicit operands (480 file arguments), the
+preflight compared exact count output, stderr, and exit status: 25,440 stdout
+bytes, empty stderr, and status 0 for all three tools. The parity stage took
+3.446 s; gprofng 2.42 collected 7 ms of CPU samples in an 835 ms collection on
+CPU 9. The complete Make target took 14.84 s including the build/wrapper; the
+profiler script measured 4.313 s for its workflow.
+
+The sampled rows were `read` (71.43%), one libc static symbol (14.29%), and
+`gripgrep_scan_pair_and_nul_all_avx2` (14.29%). Seven milliseconds is too few
+samples to attribute a distinct Goose-side bottleneck, so no search-code
+change was selected. The test covers exact parity and rejects an all-miss
+corpus for this sparse-hit profile mode. Full sample table:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-count-sparse-125mb-20x-20270102.md`.

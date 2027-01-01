@@ -60,7 +60,8 @@ chmod 700 "$FAKE_GPROFNG"
     GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context pcre2 traversal' \
     GRIPGREP_PROFILE_INPUT_REPEATS=3 \
     GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
-    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=4 \
+    GRIPGREP_PROFILE_NEEDLE_EVERY=2 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
     GRIPGREP_PROFILE_TRAVERSAL_FILES=1 \
     bash "$ROOT/scripts/profile_search_gprofng.sh"
 )
@@ -89,7 +90,7 @@ if [[ "$walk_path_occurrences" -ne 3 ]]; then
     printf 'gprofng received %s traversal roots, expected 3 repeated roots\n' "$walk_path_occurrences" >&2
     exit 1
 fi
-rg -q '`nexdle` false-prefix token on 3 rows' "$REPORT"
+rg -q '`nexdle` false-prefix token on 2 rows' "$REPORT"
 rg -q '0\.001 100\.00  0\.001 100\.00   gs_scan_pair' "$REPORT"
 if ! rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -F needle ' "$LOG"; then
     printf '%s\n' 'gprofng did not launch the fixed workload binary directly' >&2
@@ -120,7 +121,7 @@ fi
 PARITY_REPORT="$TASK_TMP/context-parity.md"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
-GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-context-sparse regex-context-c5-sparse fixed-context-c5-sparse' \
+GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-context-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse' \
 GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
 GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
 GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
@@ -130,12 +131,20 @@ rg -Fq -- "$ROOT/build/gg --threads 1 -P needle|target-[0-9]{2} " "$LOG"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -n -C 1 -P needle|target-[0-9]{2} " "$LOG"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -n -C 5 -- needle|target-[0-9]{2} " "$LOG"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -n -C 5 -F needle " "$LOG"
+rg -Fq -- "$ROOT/build/gg --threads 1 -c -H -F needle " "$LOG"
 rg -q '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT"
 rg -q '^## context-two-literal-fixed gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## pcre2-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## pcre2-context-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## regex-context-c5-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## fixed-context-c5-sparse gg -j1 high-collision$' "$PARITY_REPORT"
+rg -q '^## fixed-count-sparse gg -j1 high-collision$' "$PARITY_REPORT"
+rg -Fq -- 'Fixed-string count: `-c -H -F needle`' "$PARITY_REPORT"
+parity_lines=$(rg -c '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT")
+if [[ "$parity_lines" -ne 6 ]]; then
+    printf 'gprofng wrote %s exact parity results, expected 6 across the specialized modes\n' "$parity_lines" >&2
+    exit 1
+fi
 rg -Fq -- 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`' "$PARITY_REPORT"
 
 if ! FAKE_GPROFNG_COLLECT_STATUS=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
@@ -306,5 +315,25 @@ if [[ "$status" -ne 2 || -e "$TASK_TMP/invalid-fixed-context-c5.md" ]]; then
 fi
 rg -q '^fixed-context-c5-sparse requires needle hits, disabled target-42, and the false-prefix on every other row$' \
     "$TASK_TMP/invalid-fixed-context-c5.stderr"
+
+if GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/invalid-fixed-count.md" \
+    GRIPGREP_PROFILE_MODES=fixed-count-sparse \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    GRIPGREP_PROFILE_NEEDLE_EVERY=0 GRIPGREP_PROFILE_TARGET_EVERY=0 \
+    GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+    bash "$ROOT/scripts/profile_search_gprofng.sh" \
+    > "$TASK_TMP/invalid-fixed-count.stdout" 2> "$TASK_TMP/invalid-fixed-count.stderr"; then
+    printf '%s\n' 'all-miss workload unexpectedly accepted for fixed-count-sparse' >&2
+    exit 1
+else
+    status=$?
+fi
+if [[ "$status" -ne 2 || -e "$TASK_TMP/invalid-fixed-count.md" ]]; then
+    printf 'invalid sparse fixed-count workload returned %s or wrote a report; expected exit 2 with no report\n' "$status" >&2
+    exit 1
+fi
+rg -q '^fixed-count-sparse requires needle hits, disabled target-42, and the false-prefix on every other row$' \
+    "$TASK_TMP/invalid-fixed-count.stderr"
 
 printf '%s\n' 'gprofng profile workflow validation passed'
