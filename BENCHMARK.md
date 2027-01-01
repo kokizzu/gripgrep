@@ -13415,3 +13415,18 @@ Full table and raw samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-literal-pair-20270101/fixed-literal-pair-report-20270101-r1.md`
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-literal-pair-20270101/fixed-literal-pair-raw-20270101-r1.jsonl`.
+
+## Current traversal profile on c1296c2 (diagnostic; 2027-01-01)
+
+Ran the current `build/gg` with gprofng 2.42 on CPU 9, traversing one
+directory of 25,000 empty files 100 times through `--files`. The target
+collected only 0.020 s of sampled CPU: `syscall` was 35%, `main` 20%,
+`directory_names_heap_sort` 15%, and `gs_memcpy` and `write` 10% each. With
+only 20 sampled milliseconds, these shares are too sparse to rank a new
+optimization. The heap-sort attribution also overlaps the previously tested
+and rejected directory-name merge-sort change. Select no traversal candidate
+from this profile and make no throughput claim.
+
+The profile collection took 2.11 s after the normal build target completed;
+the full target, including build, took 5:07. Report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-current-traversal-25000-20270101.md`.
