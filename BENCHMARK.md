@@ -13941,3 +13941,44 @@ Full rounds, hashes, versions, and raw samples:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-byte-offset-20270101-180156.md`,
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-regex-byte-offset-20270101-180156.jsonl`.
+
+## PCRE literal single-prefix match-only throughput (2027-01-01)
+
+Measured the remaining single-prefix PCRE match-only forms, `-P -o -n` and
+`-P -o -b`, with literal pattern `needle`. These runs compare candidate source
+`0a5df7e` with its exact parent `9593e3d`, ripgrep 16.0.0, and GNU grep 3.11.
+They use one thread, no mmap, 24 explicit files, and the same deterministic
+sparse, dense, and all-miss corpora as the preceding single-prefix reports.
+Each case used three rounds of seven timed samples per tool on CPU 9. All 12
+preflight commands and 252 timed launches per mode matched exact output bytes,
+empty stderr, and expected exit status; the all-miss status was 1.
+
+| Mode | Case | Output bytes | Parent ms | gg ms / MiB/s | rg ms | GNU grep ms | gg paired change vs parent / rg / grep |
+|---|---|---:|---:|---:|---:|---:|---|
+| `-P -o -n` | sparse, 0.990% matches | 805,262 | 47.975 | 50.434 / 2,361.4 | 281.130 | 271.203 | +0.04% / -81.85% / -81.40% |
+| `-P -o -n` | dense, 50% matches | 40,666,800 | 425.116 | 418.359 / 271.3 | 860.255 | 772.911 | +0.06% / -50.12% / -43.42% |
+| `-P -o -n` | all miss, false prefix | 0 | 45.667 | 45.265 / 2,633.6 | 265.396 | 280.643 | -0.88% / -82.94% / -83.87% |
+| `-P -o -b` | sparse, 0.990% matches | 878,380 | 52.449 | 53.941 / 2,207.9 | 283.537 | 276.905 | +2.84% / -80.98% / -79.55% |
+| `-P -o -b` | dense, 50% matches | 44,327,512 | 425.037 | 431.432 / 263.0 | 818.987 | 775.799 | +0.12% / -47.10% / -45.61% |
+| `-P -o -b` | all miss, false prefix | 0 | 40.600 | 45.215 / 2,636.5 | 268.150 | 246.521 | +4.42% / -84.44% / -82.65% |
+
+The table's elapsed values are medians of the three per-round medians. The
+paired-change column is the median of the three within-round candidate/reference
+ratios, so it can differ from a ratio calculated from the displayed medians.
+Candidate timings stayed within 4.42% of the parent in these paired
+comparisons. These are measurements of literal `needle` while `-P` is enabled;
+they do not represent the separate alternation-pattern PCRE workload. No source
+optimization is claimed from this coverage run.
+
+The first line-number attempt stopped in preflight because the baseline build
+did not include its adjacent PCRE2 helper. The runner was updated to build the
+helper and the successful retry completed all parity checks. Successful
+baseline builds took 210.39 s and 217.02 s for the line-number and byte-offset
+runs, respectively.
+
+Full rounds, hashes, versions, and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-line-number-20270101-181543.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-line-number-20270101-181543.jsonl`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-byte-offset-20270101-182250.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-pcre-byte-offset-20270101-182250.jsonl`.
