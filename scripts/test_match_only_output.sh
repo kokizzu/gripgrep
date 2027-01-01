@@ -106,6 +106,8 @@ printf 'needle NEEDLE nexxxxxx\n' > "$TASK_TMP/case-insensitive-sparse.txt"
 run_pair 'dense fixed multi-hit rows' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_pair 'sparse single-pattern fixed match-only across chunks' -F -o needle "$TASK_TMP/sparse.txt"
 run_pair 'sparse single-pattern byte offsets across chunks' -F -b -o needle "$TASK_TMP/sparse.txt"
+run_pair 'sparse single-pattern line and byte offsets across chunks' -F -n -b -o needle "$TASK_TMP/sparse.txt"
+run_pair 'sparse single-pattern line numbers across chunks' -F -n -o needle "$TASK_TMP/sparse.txt"
 run_pair 'sparse single-pattern filename prefixes across files' -F -H -o needle \
     "$TASK_TMP/sparse.txt" "$TASK_TMP/sparse-miss.txt"
 run_pair 'all-miss single-pattern false-prefix match-only' -F -o needle "$TASK_TMP/sparse-miss.txt"

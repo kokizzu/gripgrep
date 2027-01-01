@@ -13109,20 +13109,22 @@ fn process_chunk_regex_candidates(
 }
 
 fn sparse_candidate_scan_enabled(options: const SearchOptions&, chunk: const u8[:]) -> bool {
-    // Sparse candidates retain absolute record offsets even when skipping
-    // complete lines. They do not count the skipped line terminators.
+    // Sparse candidates retain absolute record offsets; fixed match-only
+    // searches can also track line numbers when the complete candidate list fits.
     if !(simple_search_fast_path(options, false)
             || simple_fixed_match_only_sparse_scan_path(options))
-        || options.LineNumber || options.Column || options.Vimgrep
+        || options.Column || options.Vimgrep
         || (options.Crlf && (!options.FixedStrings || find(options.Pattern, "\r") >= 0))
         || options.PatternSet
         || options.MaxCount >= 0 || options.HeapLimitBytes >= 0 {
         return false;
     }
     if options.FixedStrings {
+        if options.LineNumber && !options.OnlyMatching { return false; }
         return options.Pattern.len > 0
             && find(options.Pattern, if options.NullData { "\x00" } else { "\n" }) < 0;
     }
+    if options.LineNumber { return false; }
     // Keep the normal regex offset path unless repeated prefixes make
     // the end-aligned filter worthwhile.
     return options.RegexChunkCandidateScan && (!options.ByteOffset || use_tail_filter(options, chunk));
@@ -13194,6 +13196,7 @@ fn process_sparse_candidate_chunk(
         }
         if context.Stopped { return; }
         next_offset += line.len;
+        if options.LineNumber { next_line += 1; }
         line = [];
         start = terminator + 1;
     }
@@ -13217,6 +13220,7 @@ fn process_sparse_candidate_chunk(
             return;
         }
         var search_from = start;
+        var line_cursor = start;
         for candidate_index in fixed_candidate_count {
             let pair_offset = fixed_candidate_offsets[candidate_index] as i64;
             let candidate = pair_offset - options.FixedPairFirstIndex;
@@ -13234,12 +13238,24 @@ fn process_sparse_candidate_chunk(
             while line_start > start && chunk[line_start - 1] != record_terminator(options) {
                 line_start -= 1;
             }
+            if options.LineNumber {
+                next_line += count_byte_wordwise(
+                    chunk[line_cursor..line_start], record_terminator(options),
+                );
+            }
             process_sparse_selected_line(path, show_filename, chunk[line_start..terminator + 1],
                 next_line, chunk_absolute_offset + line_start,
                 options, expression, candidate - line_start,
                 file_matches, state, context, output);
             if context.Stopped { return; }
+            if options.LineNumber { next_line += 1; }
+            line_cursor = terminator + 1;
             search_from = terminator + 1;
+        }
+        if options.LineNumber {
+            next_line += count_byte_wordwise(
+                chunk[line_cursor..tail_start], record_terminator(options),
+            );
         }
         if tail_start < chunk.len { line.append(chunk[tail_start..]); }
         next_offset = chunk_absolute_offset + tail_start;
@@ -13927,7 +13943,8 @@ fn process_chunk_with_fixed_hint(
     fixed_candidate_preceding_lines: i64,
     fixed_pair_first_index:          i64, fixed_pair_second_index: i64,
 ) {
-    if sparse_candidate_scan_enabled(options, chunk) {
+    if sparse_candidate_scan_enabled(options, chunk)
+        && (!options.LineNumber || fixed_candidate_count >= 0) {
         process_sparse_candidate_chunk(path, show_filename, chunk, line, next_line,
             next_offset, options, expression, file_matches, state, context, output,
             fixed_candidate_hint, fixed_candidate_offsets, fixed_candidate_count);

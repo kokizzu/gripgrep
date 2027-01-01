@@ -4754,9 +4754,19 @@ fn test_sparse_fixed_match_only_candidate_scan() {
     }
     options.IgnoreCase = false;
     options.LineNumber = true;
-    if sparse_candidate_scan_enabled(options, "") {
-        fail_line_test(ID, "numbered fixed -o should keep exact per-line tracking");
+    options.ByteOffset = true;
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "numbered fixed -n -b -o should select line-aware candidate scanning");
     }
+    options.ByteOffset = false;
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "numbered fixed -n -o should select line-aware candidate scanning");
+    }
+    options.OnlyMatching = false;
+    if sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "numbered full-line search must keep ordinary line tracking");
+    }
+    options.OnlyMatching = true;
     options.LineNumber = false;
     options.Count = true;
     if sparse_candidate_scan_enabled(options, "") {

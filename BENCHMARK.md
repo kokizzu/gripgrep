@@ -13696,3 +13696,59 @@ Full per-round measurements, corpus hashes, tool versions, and raw samples:
 and
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-byte-offset-20270101-133425.jsonl`.
 The reusable runner exposes `run-byte-offset-candidate` in its local Makefile.
+
+## Fixed single-literal numbered match-only scan (2027-01-01)
+
+Extended the fixed single-literal sparse `-o` path to `-n -o` and `-n -b -o`.
+It counts complete records skipped between verified candidate lines. The fast
+path is used only when the full candidate list is available; candidate-list
+overflow, binary input, and unsupported options retain the ordinary per-line
+route. Added selector coverage and CLI comparisons against ripgrep on a
+40,000-row sparse fixture crossing the 512 KiB search chunk boundary. The new
+selector assertion failed on unchanged source before the implementation.
+`format-check`, `test-internals`, and `test-match-only-output` passed after the
+change.
+
+The numbered run compared the uncommitted candidate with exact parent source
+`5765326`, ripgrep 16.0.0, and GNU grep 3.11 on CPU 9. Each tool used one
+thread, no mmap, fixed literal `needle`, `-F -n -b -o`, no filename output,
+and 24 explicit files. Each of sparse, dense, and all-miss cases had three
+rounds of seven samples per tool with rotated order. All four preflight runs
+per case and all 252 timed launches matched exact output bytes, empty stderr,
+and exit status.
+
+| Case | Input bytes | Output bytes | Tool | Median of round medians | MiB/s |
+|---|---:|---:|---|---:|---:|
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | baseline `5765326` | 345.181 ms | 345.0 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | candidate | 46.007 ms | 2,588.6 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | ripgrep | 48.496 ms | 2,455.8 |
+| Sparse, 0.990% matches | 124,881,191 | 1,267,807 | GNU grep | 134.937 ms | 882.6 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | baseline `5765326` | 594.377 ms | 190.9 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | candidate | 471.830 ms | 240.5 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | ripgrep | 792.414 ms | 143.2 |
+| Dense, 50% matches | 119,000,001 | 63,994,312 | GNU grep | 718.232 ms | 158.0 |
+| All miss, false prefix | 125,000,001 | 0 | baseline `5765326` | 328.561 ms | 362.8 |
+| All miss, false prefix | 125,000,001 | 0 | candidate | 36.223 ms | 3,290.9 |
+| All miss, false prefix | 125,000,001 | 0 | ripgrep | 31.494 ms | 3,785.1 |
+| All miss, false prefix | 125,000,001 | 0 | GNU grep | 118.756 ms | 1,003.8 |
+
+The candidate reduced elapsed time versus `5765326` by 86.67% sparse, 17.77%
+dense, and 89.30% all-miss. It was 5.60% faster than ripgrep sparse and
+40.30% faster dense, and 15.02% slower on all-miss. It beat GNU grep in all
+three cases.
+
+The same parent/candidate run with `-F -b -o` and no line numbers passed parity
+on all 252 timed launches. Candidate elapsed deltas were -1.88% sparse, -3.62%
+dense, and +1.90% all-miss; this is no measured unnumbered regression. Keep the
+numbered selector for the measured fixed match-only modes; claims are limited
+to these workloads.
+
+Full reports and raw samples:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-line-byte-offset-20270101-135749.md`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-line-byte-offset-20270101-135749.jsonl`,
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-byte-offset-20270101-140209.md`,
+and
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-byte-offset-20270101-140209.jsonl`.
+The benchmark Makefile exposes `run-line-byte-offset-candidate` and
+`run-byte-offset-control`; both build exact parent `5765326` and the runner
+removes its private corpus/build scratch on exit.
