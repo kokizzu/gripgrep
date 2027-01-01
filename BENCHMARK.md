@@ -14219,3 +14219,33 @@ benchmark pass took 15.58 s, including corpus and parity checks. The new mode
 does not select a code candidate. Full command, versions, parity evidence, and
 raw samples are in
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-regex-context-sparse-125mb-20270102.md`.
+
+### Sparse PCRE2-context throughput (2027-01-02)
+
+Added native PCRE2 context as an option in the existing benchmark workflow.
+This used the same 24 × 250,000-row, 124,906,251-byte corpus as sparse
+regex-context: `needle` every 128 rows, no `target-42`, and `nexxxxxx` on
+nonmatch rows. The context search was `-P -n -C 1
+'needle|target-[0-9]{2}'`. All three tools were pinned to CPU 9 and the output
+was written to a private regular file. One warm-up preceded seven warm-cache
+samples.
+
+The pre-timing check compared every explicit file operand separately and then
+compared concatenated output. It matched 3,898,308 stdout bytes, empty stderr,
+and status 0 across all 24 operands. Directory output was also byte-identical
+after ordering normalization. The focused benchmark regression passed exact
+PCRE2-context output, stderr, and status checks.
+
+| Context mode/tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| gg, explicit one thread | 991.935 ms | 843.476–1,280.616 ms | 120.1 MiB/s |
+| gg, explicit one-thread context request | 927.677 ms | 794.929–1,136.443 ms | 128.4 MiB/s |
+| gg, default one thread | 904.264 ms | 800.270–934.176 ms | 131.7 MiB/s |
+| ripgrep | 279.941 ms | 263.742–310.781 ms | 425.5 MiB/s |
+| GNU grep | 383.354 ms | 335.711–481.658 ms | 310.7 MiB/s |
+
+On this corpus, gg's default context median was 3.23× ripgrep and 2.36× GNU
+grep. This is a measured gap, not a general claim. The benchmark took about
+50 seconds. Keep code changes parked until a current-source profile isolates a
+distinct Goose-side bottleneck. Full command settings and raw samples are in
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-context-sparse-125mb-20270102.md`.

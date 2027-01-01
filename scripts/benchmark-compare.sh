@@ -10,6 +10,7 @@ BENCH_CONTEXT_THREADS=${BENCH_CONTEXT_THREADS:-$BENCH_THREADS}
 BENCH_CONTEXT_LINE_NUMBERS=${BENCH_CONTEXT_LINE_NUMBERS:-1}
 BENCH_CONTEXT_LINES=${BENCH_CONTEXT_LINES:-1}
 BENCH_CONTEXT_REGEX=${BENCH_CONTEXT_REGEX:-0}
+BENCH_CONTEXT_PCRE=${BENCH_CONTEXT_PCRE:-0}
 BENCH_RIPGREP_THREADS=${BENCH_RIPGREP_THREADS:-}
 BENCH_FILES=${BENCH_FILES:-24}
 BENCH_ROWS_PER_FILE=${BENCH_ROWS_PER_FILE:-25000}
@@ -33,6 +34,14 @@ BENCH_CPU_AFFINITY=${BENCH_CPU_AFFINITY:-inherited from invoking process}
 }
 [[ "$BENCH_CONTEXT_REGEX" =~ ^[01]$ ]] || {
     printf 'invalid context regex setting: %s\n' "$BENCH_CONTEXT_REGEX" >&2
+    exit 2
+}
+[[ "$BENCH_CONTEXT_PCRE" =~ ^[01]$ ]] || {
+    printf 'invalid context PCRE2 setting: %s\n' "$BENCH_CONTEXT_PCRE" >&2
+    exit 2
+}
+[[ "$BENCH_CONTEXT_REGEX" != 1 || "$BENCH_CONTEXT_PCRE" != 1 ]] || {
+    printf '%s\n' 'context regex and PCRE2 settings are mutually exclusive' >&2
     exit 2
 }
 [[ "$BENCH_COLOR" == never || "$BENCH_COLOR" == always ]] || {
@@ -303,6 +312,7 @@ run_benchmark() {
         BENCH_CONTEXT_LINE_NUMBERS="$BENCH_CONTEXT_LINE_NUMBERS" \
         BENCH_CONTEXT_LINES="$BENCH_CONTEXT_LINES" \
         BENCH_CONTEXT_REGEX="$BENCH_CONTEXT_REGEX" \
+        BENCH_CONTEXT_PCRE="$BENCH_CONTEXT_PCRE" \
         BENCH_RIPGREP_THREADS="$BENCH_RIPGREP_THREADS" \
         BENCH_FILES="$BENCH_FILES" BENCH_ROWS_PER_FILE="$BENCH_ROWS_PER_FILE" \
         BENCH_NEEDLE_EVERY="$BENCH_NEEDLE_EVERY" BENCH_TARGET_EVERY="$BENCH_TARGET_EVERY" \
@@ -440,6 +450,7 @@ fi
         "$fixed_delta_pct" "$regex_delta_pct" "$context_delta_pct" "$ignore_delta_pct"
     context_pattern_type=fixed
     if [[ "$BENCH_CONTEXT_REGEX" == 1 ]]; then context_pattern_type=regex; fi
+    if [[ "$BENCH_CONTEXT_PCRE" == 1 ]]; then context_pattern_type=PCRE2; fi
     printf '\nThe comparison uses fixed-string, regex, and `-C %s` context modes on generated plain text; context uses the %s pattern, line numbers were %s and color mode was %s. ' \
         "$BENCH_CONTEXT_LINES" \
         "$context_pattern_type" \

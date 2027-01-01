@@ -36,6 +36,7 @@ RIPGREP_THREADS=${GRIPGREP_BENCH_RIPGREP_THREADS:-}
 CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 CONTEXT_REGEX=${GRIPGREP_BENCH_CONTEXT_REGEX:-0}
+CONTEXT_PCRE=${GRIPGREP_BENCH_CONTEXT_PCRE:-0}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
 COUNT_ONLY=${GRIPGREP_BENCH_COUNT_ONLY:-0}
@@ -68,6 +69,14 @@ done
 }
 [[ "$CONTEXT_REGEX" =~ ^[01]$ ]] || {
     printf 'invalid context regex setting: %s\n' "$CONTEXT_REGEX" >&2
+    exit 2
+}
+[[ "$CONTEXT_PCRE" =~ ^[01]$ ]] || {
+    printf 'invalid context PCRE2 setting: %s\n' "$CONTEXT_PCRE" >&2
+    exit 2
+}
+[[ "$CONTEXT_REGEX" != 1 || "$CONTEXT_PCRE" != 1 ]] || {
+    printf '%s\n' 'context regex and PCRE2 settings are mutually exclusive' >&2
     exit 2
 }
 [[ "$MMAP" =~ ^[01]$ ]] || {
@@ -109,7 +118,12 @@ GREP_CONTEXT_ARGS=(-r -H -C "$CONTEXT_LINES" --group-separator=--)
 GG_CONTEXT_PATTERN_ARGS=(-F "$PATTERN")
 RG_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
 GREP_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
-if [[ "$CONTEXT_REGEX" == 1 ]]; then
+if [[ "$CONTEXT_PCRE" == 1 ]]; then
+    context_pattern_text=PCRE2
+    GG_CONTEXT_PATTERN_ARGS=(-P "$REGEX")
+    RG_CONTEXT_PATTERN_ARGS=(-P -- "$REGEX")
+    GREP_CONTEXT_PATTERN_ARGS=(-P -e "$REGEX")
+elif [[ "$CONTEXT_REGEX" == 1 ]]; then
     context_pattern_text=regex
     GG_CONTEXT_PATTERN_ARGS=(-- "$REGEX")
     RG_CONTEXT_PATTERN_ARGS=(-- "$REGEX")
@@ -311,7 +325,7 @@ assert_search_statuses regex "$expected_regex_status" "$gg_single_regex_status" 
     "$gg_parallel_regex_status" "$gg_default_regex_status" "$rg_regex_status" "$grep_regex_status"
 
 expected_context_status=$expected_fixed_status
-if [[ "$CONTEXT_REGEX" == 1 ]]; then expected_context_status=$expected_regex_status; fi
+if [[ "$CONTEXT_REGEX" == 1 || "$CONTEXT_PCRE" == 1 ]]; then expected_context_status=$expected_regex_status; fi
 run_search_to_file 'context gg single-thread' "$TASK_TMP/gg.context_single.out" \
     "${GG_COMMAND[@]}" --threads 1 "${CONTEXT_ARGS[@]}" "${GG_CONTEXT_PATTERN_ARGS[@]}" "$FIXTURE" \
     2> "$TASK_TMP/gg.context_single.stderr"
