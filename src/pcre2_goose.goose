@@ -95,9 +95,23 @@ fn has_leading_byte_caseless_option(pattern: const u8[:]) -> bool {
 }
 
 // Returns whether a pattern starts with PCRE2's global caseless-unset option.
+fn leading_case_sensitive_option_length(pattern: const u8[:]) -> i64 {
+    if pattern.len >= 5 && pattern[0] == '(' && pattern[1] == '?'
+        && pattern[2] == '-' && pattern[3] == 'i' && pattern[4] == ')' {
+        return 5;
+    }
+    // PCRE2 applies the set list before the unset list, so (?i-i) ends with
+    // caseless matching disabled even when the inherited option was enabled.
+    if pattern.len >= 6 && pattern[0] == '(' && pattern[1] == '?'
+        && pattern[2] == 'i' && pattern[3] == '-' && pattern[4] == 'i'
+        && pattern[5] == ')' {
+        return 6;
+    }
+    return 0;
+}
+
 fn has_leading_case_sensitive_option(pattern: const u8[:]) -> bool {
-    return pattern.len >= 5 && pattern[0] == '(' && pattern[1] == '?'
-        && pattern[2] == '-' && pattern[3] == 'i' && pattern[4] == ')';
+    return leading_case_sensitive_option_length(pattern) > 0;
 }
 
 // Returns whether a scoped caseless group wraps the entire pattern.
@@ -412,7 +426,7 @@ fn supports_plain_literal(pattern: const u8[:]) -> bool {
 fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
     if has_leading_case_sensitive_option(pattern) {
-        return decode_literal_pattern(pattern[5..], utf, decoded) > 0;
+        return decode_literal_pattern(pattern[leading_case_sensitive_option_length(pattern)..], utf, decoded) > 0;
     }
     if has_leading_byte_caseless_option(pattern) {
         if utf { return false; }
@@ -510,7 +524,7 @@ fn compile_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: b
     var literal_caseless = caseless;
     var inline_caseless = false;
     if has_leading_case_sensitive_option(pattern) {
-        literal_pattern = pattern[5..];
+        literal_pattern = pattern[leading_case_sensitive_option_length(pattern)..];
         literal_caseless = false;
     } else if has_leading_byte_caseless_option(pattern) {
         if utf { return 0; }

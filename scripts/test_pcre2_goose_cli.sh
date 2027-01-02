@@ -178,6 +178,9 @@ compare_exact_byte_mode_option_with_ripgrep \
 compare_exact_byte_mode_option_with_ripgrep \
     'leading byte case reset overrides command-line ignore-case' '(?-i)foo' valid.txt \
     --rg-ignore-case --no-pcre2-unicode -i -P '(?-i)foo'
+compare_exact_byte_mode_option_with_ripgrep \
+    'leading option set then unset overrides command-line ignore-case' '(?i-i)foo' valid.txt \
+    --rg-ignore-case --no-pcre2-unicode -i -P '(?i-i)foo'
 compare_with_ripgrep '--engine=pcre2 -e form on valid UTF-8 input' foo valid.txt --engine=pcre2 -e foo
 compare_with_ripgrep 'separate --engine form on invalid UTF-8 input' foo invalid-utf8.txt --engine pcre2 foo
 compare_with_ripgrep 'long --regexp form' alpha-beta valid.txt --pcre2 --regexp alpha-beta
@@ -308,6 +311,7 @@ assert_uses_fallback 'global inline caseless escaped high byte' -P --no-pcre2-un
 assert_uses_fallback 'inline caseless followed by option unset' -P --no-pcre2-unicode '(?i)foo(?-i)bar'
 assert_uses_fallback 'partial scoped caseless option in byte mode' -P --no-pcre2-unicode 'prefix(?i:foo)'
 assert_uses_fallback 'combined byte case reset and re-enable' -P --no-pcre2-unicode '(?-i)foo(?i)'
+assert_uses_fallback 'leading option reset followed by re-enable' -P --no-pcre2-unicode '(?i-i)foo(?i)'
 assert_uses_fallback 'quantifier after noncapturing group' -P '(?:foo)+'
 assert_uses_fallback 'UTF code point escape with Unicode disabled' -P --no-pcre2-unicode '\N{U+0041}'
 assert_uses_fallback 'spaced Unicode code point syntax' -P '\N{ U+0041 }'
@@ -328,4 +332,4 @@ assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (94 literal cases; 35 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (95 literal cases; 36 unsupported forms retained helper fallback; no helper copied).'

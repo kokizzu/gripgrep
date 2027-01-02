@@ -532,10 +532,19 @@ fn main() {
         "leading case reset disables external byte caseless flag", "(?-i)foo", "xFOO!", 0, true, false,
     );
     require_pattern_parity_with_utf(
+        "leading option set then unset disables external byte caseless flag", "(?i-i)foo", "xFOO!", 0, true, false,
+    );
+    require_pattern_parity_with_utf(
         "leading case reset keeps lowercase byte literal", "(?-i)foo", "xfoo!", 0, true, false,
     );
     require_pattern_parity_with_utf(
+        "leading option set then unset keeps lowercase byte literal", "(?i-i)foo", "xfoo!", 0, true, false,
+    );
+    require_pattern_parity_with_utf(
         "leading case reset disables external UTF caseless flag", "(?-i)foo", "xFOO!", 0, true, true,
+    );
+    require_pattern_parity_with_utf(
+        "leading option set then unset disables external UTF caseless flag", "(?i-i)foo", "xFOO!", 0, true, true,
     );
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
     require_ascii_pattern_parity("escaped backslash", "\\\\", "x\\y", 0, false);
@@ -737,7 +746,17 @@ fn main() {
         "leading global case reset byte literal", "(?-i)literal", false, true,
     );
     require_plain_literal_support_with_utf(
+        "leading option set then unset byte literal", "(?i-i)literal", false, true,
+    );
+    require_plain_literal_support_with_utf(
         "leading global case reset UTF literal", "(?-i)literal", true, true,
+    );
+    require_plain_literal_support_with_utf(
+        "leading option set then unset UTF literal", "(?i-i)literal", true, true,
+    );
+    require_plain_literal_support_with_utf(
+        "leading option set then unset followed by re-enable remains native",
+        "(?i-i)literal(?i)", false, false,
     );
     require_plain_literal_support_with_utf(
         "combined case reset and re-enable stays native", "(?-i)literal(?i)", false, false,
@@ -761,7 +780,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (219 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (222 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
