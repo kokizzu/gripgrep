@@ -15431,3 +15431,38 @@ identified sort and syscall work but no trustworthy new candidate. Together
 with the current sparse PCRE2 profiles, this pass selected no additional
 source optimization; PCRE2 and AVX2 ports remain deferred. Full samples and
 settings: `/home/kyz/.local/state/codex/benchmarks/gripgrep-fold-candidate-cross-mode-file-sink-cpu24-20270102.md`.
+
+### All-miss mmap control (2027-01-02)
+
+Checked whether mmap addresses the current read-heavy all-miss profile. The
+current `0145366` build and the same pinned `benchmark-pinned` target searched
+24 files × 250,000 rows (6,000,000 rows; 125,000,001 bytes), with `nexxxxxx`
+on every row and no true match. CPU 9, one worker, warm cache, and seven
+samples per tool/mode were used. Mmap was toggled for both gg and ripgrep;
+GNU grep remained at its default. Every setting passed byte-for-byte stdout,
+empty-stderr, and exit-status parity: all modes emitted 0 bytes and returned
+status 1. The fixed, regex, and `-C 1` context modes used the same corpus.
+
+| Pass and setting order | Mode | gg default median, mmap off/on (ms) | rg median, mmap off/on (ms) | GNU grep median (ms) |
+|---|---|---:|---:|---:|
+| 1: off then on | Fixed | 33.972 / 33.834 | 27.911 / 28.132 | 93.628 / 96.059 |
+| 1: off then on | Regex | 37.286 / 37.296 | 33.893 / 29.585 | 119.607 / 116.462 |
+| 1: off then on | Context `-C 1` | 37.637 / 37.256 | 29.619 / 29.040 | 120.922 / 118.735 |
+| 2: on then off | Fixed | 35.052 / 35.646 | 27.838 / 30.239 | 96.774 / 97.793 |
+| 2: on then off | Regex | 37.883 / 42.998 | 32.331 / 35.552 | 120.178 / 120.611 |
+| 2: on then off | Context `-C 1` | 36.467 / 38.834 | 26.845 / 31.983 | 121.399 / 119.554 |
+
+Default-thread gg medians changed by -0.4%, 0.0%, and -1.0% with mmap in the
+first pass; in the reverse-order pass they changed by -1.7%, -11.9%, and -6.1%
+for fixed, regex, and context. The large difference between passes and the
+overlapping seven-sample ranges do not establish a repeatable mmap gain; the
+external-tool medians also moved between passes. Although `read` led the
+regex profile's 35 ms of sampled CPU, this test does not isolate a Goose-side
+fix for that cost. The four target runs took 12.30, 12.34, 12.56, and 13.73 s.
+Keep the measured all-miss gap open and do not change mmap defaults from this
+result. Full reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-off-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-on-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-on-r2-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-off-r2-20270102.md`
