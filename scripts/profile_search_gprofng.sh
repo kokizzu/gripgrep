@@ -837,7 +837,11 @@ for mode in $valid_modes; do
     if [[ "$mode" == recursive-fixed-match-only || \
           "$mode" == recursive-regex-match-only || \
           "$mode" == recursive-pcre2-match-only ]]; then
-        if [[ "$RECURSIVE_PARITY_STATUS" -eq 1 ]]; then profile_workload_label='all-miss recursive'; fi
+        if [[ "$RECURSIVE_PARITY_STATUS" -eq 1 ]]; then
+            profile_workload_label='all-miss recursive'
+        else
+            profile_workload_label='recursive match-only'
+        fi
     fi
     {
         printf '\n## %s gg -j1 %s\n\n' "$mode" "$profile_workload_label"

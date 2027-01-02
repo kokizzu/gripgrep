@@ -14999,3 +14999,35 @@ isolate a distinct Goose-side candidate. No source change was selected, and
 the rejected native PCRE2 optimization remains rejected.
 
 Profile report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-dense-v2-8m-200x-20270102.md`.
+
+### Recursive fixed dense-v2 match-only profile (diagnostic, 2027-01-02)
+
+Profiled current-source recursive fixed match-only (`-F -o -e needle -e
+target-42`) on the same preserved dense-v2 tree and fixture hash as the PCRE2
+profile above. The source matches the current fixed `-o` throughput matrix at
+`34a1a81`; no later search-source changes occurred through profile source
+`1db5627`. The measured matrix rates were 339.8/354.3/497.7 MiB/s for
+gg/ripgrep/GNU grep on CPU 9 and 336.2/371.9/514.9 MiB/s on CPU 10. The saved
+fixture verifier passed all 144 output/stderr/status checks.
+
+A 200-root run passed exact parity with 222,822,400 stdout bytes, empty
+stderr, and exit status 0; it collected 40 ms of CPU samples in a 4.086 s
+collection, too little to rank nearby functions. The 400-root repeat matched
+445,644,800 stdout bytes, empty stderr, and status 0; parity took 20.992 s.
+Gprofng 2.42 collected 75 ms of CPU samples in 7.733 s, and the full workflow
+took 28.743 s.
+
+The largest exclusive samples in the 400-root run were `process_line` at
+17.33%, `regex_find_end` at 16.00%, `find_line_regex_match` and
+`find_search_match` at 10.67% each, `print_only_matching` at 8.00%, and
+`gs_scan_pair` at 5.33%. The cost is spread across matching, line processing,
+scanning, and output; this does not isolate a distinct candidate. No source
+change was selected. The script and regression test now label successful
+recursive profiles `recursive match-only`, so dense fixtures are not
+misreported as high-collision. The rejected fixed matcher and output-path
+optimizations remain parked.
+
+Profile reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-200x-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-400x-20270102.md`
