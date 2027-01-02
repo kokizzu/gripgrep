@@ -14596,3 +14596,25 @@ The timing phase took 13.71 s for 576 launches. Reports and raw samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270102-current-source-R-o-full.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-source-R-o-full.jsonl`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-source-R-o-full.jsonl`
+
+### Current-source recursive default-regex match-only profile (diagnostic, 2027-01-02)
+
+Profiled the D2 tree from the `R-o` matrix above with gprofng 2.42 on CPU 9.
+The profiler ran one worker with mmap disabled and repeated the same absolute
+root 800 times. Before sampling, gg, ripgrep, and GNU grep produced identical
+6,963,200-byte stdout, empty stderr, and status 0 across those root operands.
+That exact parity preflight took 21.926 s. The instrumented run collected 106
+ms of CPU samples in 10.722 s; the complete profile workflow took 32.672 s.
+Profile timing is diagnostic and is not included in the throughput table above.
+
+The largest exclusive samples were `regex_find_end_g5` (19.81%),
+`process_line_g_828` (18.87%), `find_line_regex_match_g` (10.38%),
+`find_search_match_g` (9.43%), `gs_scan_pair` (9.43%), and
+`process_chunk_with_fixed_hint_g` (9.43%). `read` accounted for 8.49% and
+`gs_scan_any` for 6.60%. The mode's measured sparse and miss throughput gap
+remains visible in the preceding matrix, but these samples repeat the shared
+regex, line-processing, read, and scan path and do not isolate a distinct
+eligible Goose-side candidate. No search-code change was selected. Full
+profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-d2-800x-20270102.md`

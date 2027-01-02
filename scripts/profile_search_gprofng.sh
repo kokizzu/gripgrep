@@ -33,7 +33,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-context-sparse|traversal|recursive-fixed-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-context-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -57,12 +57,12 @@ done
 if [[ " $valid_modes " == *' traversal '* ]]; then
     [[ "$PROFILE_TRAVERSAL_FILES" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal file count: %s\n' "$PROFILE_TRAVERSAL_FILES" >&2; exit 2; }
 fi
-if [[ " $valid_modes " == *' traversal '* || " $valid_modes " == *' recursive-fixed-match-only '* ]]; then
+if [[ " $valid_modes " == *' traversal '* || " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* ]]; then
     [[ "$PROFILE_TRAVERSAL_REPEATS" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal repeat count: %s\n' "$PROFILE_TRAVERSAL_REPEATS" >&2; exit 2; }
 fi
-if [[ " $valid_modes " == *' recursive-fixed-match-only '* ]]; then
+if [[ " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* ]]; then
     [[ "$PROFILE_TRAVERSAL_ROOT" == /* && -d "$PROFILE_TRAVERSAL_ROOT" && ! -L "$PROFILE_TRAVERSAL_ROOT" ]] || {
-        printf '%s\n' 'recursive-fixed-match-only requires an existing absolute non-symlink traversal root' >&2
+        printf '%s\n' 'recursive match-only modes require an existing absolute non-symlink traversal root' >&2
         exit 2
     }
 fi
@@ -395,53 +395,61 @@ run_pcre2_sparse_parity() {
     PCRE2_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
 }
 
-run_recursive_fixed_match_only_parity() {
-    local gg_status rg_status grep_status parity_started parity_finished parity_bytes
+run_recursive_match_only_parity() {
+    local mode="$1" kind gg_status rg_status grep_status parity_started parity_finished parity_bytes
     local rg_bin grep_bin
     local -a gg_args rg_args grep_args
     rg_bin=$(command -v rg || true)
     grep_bin=$(command -v grep || true)
-    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for recursive fixed match-only parity' >&2; return 2; }
-    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for recursive fixed match-only parity' >&2; return 2; }
-    gg_args=(--threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}")
-    rg_args=(--threads 1 --no-mmap --no-heading --no-filename -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
-    grep_args=(-r -h -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf 'ripgrep is required for recursive %s match-only parity\n' "$mode" >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf 'GNU grep is required for recursive %s match-only parity\n' "$mode" >&2; return 2; }
+    if [[ "$mode" == recursive-fixed-match-only ]]; then
+        kind=fixed
+        gg_args=(--threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}")
+        rg_args=(--threads 1 --no-mmap --no-heading --no-filename -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
+        grep_args=(-r -h -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
+    else
+        kind=regex
+        gg_args=(--threads 1 --no-mmap --no-filename --only-matching -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
+        rg_args=(--threads 1 --no-mmap --no-heading --no-filename -o -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
+        grep_args=(-r -h -E -o -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
+    fi
     parity_started=$(date +%s%N)
     if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
-        > "$TASK_TMP/recursive-fixed-o-parity.gg.stdout" 2> "$TASK_TMP/recursive-fixed-o-parity.gg.stderr"; then
+        > "$TASK_TMP/recursive-$kind-o-parity.gg.stdout" 2> "$TASK_TMP/recursive-$kind-o-parity.gg.stderr"; then
         gg_status=0
     else
         gg_status=$?
     fi
     if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}" \
-        > "$TASK_TMP/recursive-fixed-o-parity.rg.stdout" 2> "$TASK_TMP/recursive-fixed-o-parity.rg.stderr"; then
+        > "$TASK_TMP/recursive-$kind-o-parity.rg.stdout" 2> "$TASK_TMP/recursive-$kind-o-parity.rg.stderr"; then
         rg_status=0
     else
         rg_status=$?
     fi
     if LC_ALL=C "$grep_bin" "${grep_args[@]}" \
-        > "$TASK_TMP/recursive-fixed-o-parity.grep.stdout" 2> "$TASK_TMP/recursive-fixed-o-parity.grep.stderr"; then
+        > "$TASK_TMP/recursive-$kind-o-parity.grep.stdout" 2> "$TASK_TMP/recursive-$kind-o-parity.grep.stderr"; then
         grep_status=0
     else
         grep_status=$?
     fi
     if [[ "$gg_status" -ne "$rg_status" || "$gg_status" -ne "$grep_status" ]]; then
-        printf 'recursive fixed match-only parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
-            "$gg_status" "$rg_status" "$grep_status" >&2
+        printf 'recursive %s match-only parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
+            "$kind" "$gg_status" "$rg_status" "$grep_status" >&2
         return 1
     fi
-    if [[ -s "$TASK_TMP/recursive-fixed-o-parity.gg.stderr" || \
-          -s "$TASK_TMP/recursive-fixed-o-parity.rg.stderr" || \
-          -s "$TASK_TMP/recursive-fixed-o-parity.grep.stderr" ]]; then
-        printf '%s\n' 'recursive fixed match-only parity expected empty stderr from gg, rg, and grep' >&2
+    if [[ -s "$TASK_TMP/recursive-$kind-o-parity.gg.stderr" || \
+          -s "$TASK_TMP/recursive-$kind-o-parity.rg.stderr" || \
+          -s "$TASK_TMP/recursive-$kind-o-parity.grep.stderr" ]]; then
+        printf 'recursive %s match-only parity expected empty stderr from gg, rg, and grep\n' "$kind" >&2
         return 1
     fi
-    if ! cmp -s "$TASK_TMP/recursive-fixed-o-parity.gg.stdout" "$TASK_TMP/recursive-fixed-o-parity.rg.stdout" || \
-       ! cmp -s "$TASK_TMP/recursive-fixed-o-parity.gg.stdout" "$TASK_TMP/recursive-fixed-o-parity.grep.stdout"; then
-        printf '%s\n' 'recursive fixed match-only parity stdout differs between gg, rg, and GNU grep' >&2
+    if ! cmp -s "$TASK_TMP/recursive-$kind-o-parity.gg.stdout" "$TASK_TMP/recursive-$kind-o-parity.rg.stdout" || \
+       ! cmp -s "$TASK_TMP/recursive-$kind-o-parity.gg.stdout" "$TASK_TMP/recursive-$kind-o-parity.grep.stdout"; then
+        printf 'recursive %s match-only parity stdout differs between gg, rg, and GNU grep\n' "$kind" >&2
         return 1
     fi
-    parity_bytes=$(wc -c < "$TASK_TMP/recursive-fixed-o-parity.gg.stdout")
+    parity_bytes=$(wc -c < "$TASK_TMP/recursive-$kind-o-parity.gg.stdout")
     parity_finished=$(date +%s%N)
     RECURSIVE_PARITY_BYTES=$parity_bytes
     RECURSIVE_PARITY_STATUS=$gg_status
@@ -461,7 +469,7 @@ profile_started=$(date +%s%N)
     printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
         "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
-    if [[ " $valid_modes " != *' recursive-fixed-match-only '* ]]; then
+    if [[ " $valid_modes " != *' recursive-fixed-match-only '* && " $valid_modes " != *' recursive-regex-match-only '* ]]; then
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
             "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     fi
@@ -477,6 +485,10 @@ profile_started=$(date +%s%N)
     fi
     if [[ " $valid_modes " == *' recursive-fixed-match-only '* ]]; then
         printf 'Recursive fixed match-only input: %s; one root x %s repeats = %s root arguments; `-F -o -e needle -e target-42`.\n' \
+            "$PROFILE_TRAVERSAL_ROOT" "$PROFILE_TRAVERSAL_REPEATS" "$PROFILE_TRAVERSAL_REPEATS"
+    fi
+    if [[ " $valid_modes " == *' recursive-regex-match-only '* ]]; then
+        printf 'Recursive default-regex match-only input: %s; one root x %s repeats = %s root arguments; `-o needle|target-[0-9][0-9]`.\n' \
             "$PROFILE_TRAVERSAL_ROOT" "$PROFILE_TRAVERSAL_REPEATS" "$PROFILE_TRAVERSAL_REPEATS"
     fi
     printf '\nInstrumented sampling is diagnostic only; these runs are not throughput measurements.\n'
@@ -539,9 +551,13 @@ for mode in $valid_modes; do
             ;;
         pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
         traversal) set -- --files "${repeated_walk_paths[@]}" ;;
-        recursive-fixed-match-only)
-            set -- --threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}"
-            run_recursive_fixed_match_only_parity
+        recursive-fixed-match-only|recursive-regex-match-only)
+            if [[ "$mode" == recursive-fixed-match-only ]]; then
+                set -- --threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}"
+            else
+                set -- --threads 1 --no-mmap --no-filename --only-matching -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}"
+            fi
+            run_recursive_match_only_parity "$mode"
             printf 'Exact recursive parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s root operands (%s ms).\n\n' \
                 "$RECURSIVE_PARITY_BYTES" "$RECURSIVE_PARITY_STATUS" "${#repeated_recursive_roots[@]}" "$RECURSIVE_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;

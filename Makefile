@@ -40,6 +40,7 @@ help:
 	@printf '%s\n' '    PROFILE_MODES="regex-count-sparse" PROFILE_ROWS_PER_FILE=250000 PROFILE_INPUT_REPEATS=20 PROFILE_NEEDLE_EVERY=128 PROFILE_TARGET_EVERY=0 PROFILE_NEAR_PREFIX_EVERY=1 PROFILE_NEAR_PREFIX_TEXT=nexxxxxx  Profile sparse default-regex count'
 	@printf '%s\n' '    PROFILE_MODES="traversal" PROFILE_TRAVERSAL_FILES=25000 PROFILE_TRAVERSAL_REPEATS=100  Profile directory traversal without a multi-million-file fixture'
 	@printf '%s\n' '    PROFILE_MODES="recursive-fixed-match-only" PROFILE_TRAVERSAL_ROOT=/tmp/gripgrep-run.ID/D2 PROFILE_TRAVERSAL_REPEATS=200 PROFILE_CPUS=9  Profile a verified recursive fixed -o tree with exact rg/grep parity'
+	@printf '%s\n' '    PROFILE_MODES="recursive-regex-match-only" PROFILE_TRAVERSAL_ROOT=/tmp/gripgrep-run.ID/D2 PROFILE_TRAVERSAL_REPEATS=800 PROFILE_CPUS=9  Profile current recursive regex -o with exact rg/grep parity'
 	@printf '%s\n' '  make test-profile-search-corpus  Test global rows and token precedence in CPU profile fixtures'
 	@printf '%s\n' '  make test-profile-search-gprofng  Test gprofng profiling and exact mode parity'
 	@printf '%s\n' '  make test-profile-search-syscalls  Test syscall profiler fixtures and arguments'

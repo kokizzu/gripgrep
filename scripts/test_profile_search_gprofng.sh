@@ -124,7 +124,7 @@ mkdir -p "$RECURSIVE_ROOT/nested"
 printf '%s\n' needle nexdle target-42 > "$RECURSIVE_ROOT/nested/part.log"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
-GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-context-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse recursive-fixed-match-only' \
+GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-context-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse recursive-fixed-match-only recursive-regex-match-only' \
 GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
 GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
 GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
@@ -146,6 +146,7 @@ rg -q '^## fixed-context-c5-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## fixed-count-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## regex-count-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-fixed-match-only gg -j1 high-collision$' "$PARITY_REPORT"
+rg -q '^## recursive-regex-match-only gg -j1 high-collision$' "$PARITY_REPORT"
 rg -Fq -- 'Fixed-string count: `-c -H -F needle`' "$PARITY_REPORT"
 rg -Fq -- 'Default-regex count: `-c -H needle|target-[0-9]{2}`' "$PARITY_REPORT"
 parity_lines=$(rg -c '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT")
@@ -155,9 +156,15 @@ if [[ "$parity_lines" -ne 7 ]]; then
 fi
 rg -q '^Exact recursive parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 root operands \([0-9]+ ms\)\.$' "$PARITY_REPORT"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 $RECURSIVE_ROOT $RECURSIVE_ROOT" "$LOG"
+rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap --no-filename --only-matching -e needle|target-[0-9][0-9] $RECURSIVE_ROOT $RECURSIVE_ROOT" "$LOG"
 recursive_root_occurrences=$(rg -F -o -- "$RECURSIVE_ROOT" "$LOG" | wc -l)
-if [[ "$recursive_root_occurrences" -ne 2 ]]; then
-    printf 'gprofng received %s recursive fixture roots, expected 2\n' "$recursive_root_occurrences" >&2
+if [[ "$recursive_root_occurrences" -ne 4 ]]; then
+    printf 'gprofng received %s recursive fixture roots, expected 4 across both modes\n' "$recursive_root_occurrences" >&2
+    exit 1
+fi
+recursive_parity_lines=$(rg -c '^Exact recursive parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 root operands \([0-9]+ ms\)\.$' "$PARITY_REPORT")
+if [[ "$recursive_parity_lines" -ne 2 ]]; then
+    printf 'gprofng wrote %s recursive parity results, expected 2\n' "$recursive_parity_lines" >&2
     exit 1
 fi
 rg -Fq -- 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`' "$PARITY_REPORT"
@@ -214,7 +221,7 @@ fi
 if FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
     GRIPGREP_PROFILE_REPORT="$TASK_TMP/missing-recursive.md" \
-    GRIPGREP_PROFILE_MODES=recursive-fixed-match-only \
+    GRIPGREP_PROFILE_MODES='recursive-fixed-match-only recursive-regex-match-only' \
     GRIPGREP_PROFILE_TRAVERSAL_ROOT="$TASK_TMP/missing-recursive" \
     bash "$ROOT/scripts/profile_search_gprofng.sh" \
     > "$TASK_TMP/missing-recursive.stdout" 2> "$TASK_TMP/missing-recursive.stderr"; then
@@ -227,7 +234,7 @@ if [[ "$status" -ne 2 || -e "$TASK_TMP/missing-recursive.md" ]]; then
     printf 'missing recursive fixture returned %s or wrote a report; expected exit 2 with no report\n' "$status" >&2
     exit 1
 fi
-rg -q '^recursive-fixed-match-only requires an existing absolute non-symlink traversal root$' \
+rg -q '^recursive match-only modes require an existing absolute non-symlink traversal root$' \
     "$TASK_TMP/missing-recursive.stderr"
 
 if FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
