@@ -14560,3 +14560,39 @@ no eligible traversal optimization; keep the rejected directory-sort and
 directory-buffer candidates parked. The full report, including ranges and
 control-mode measurements, is
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-list-traversal-20270102.md`.
+
+### Current-source default-regex match-only throughput (2027-01-02)
+
+Reused the preserved A, D2, dense-v2, and miss trees for current-source
+default-regex match-only (`-o`) search with
+`needle|target-[0-9][0-9]`. gg and ripgrep used one worker with mmap disabled;
+GNU grep used recursive `-r -h -o`. The same deterministic fixture and oracle
+were checked by the full verifier before timing. The `R-o` matrix used CPUs 9
+and 10, 24 randomized tool orders per tree and CPU, and checked exact stdout,
+empty stderr, and exit status on every timed launch: all 576 passed. The
+preceding full fixture verification passed 144 checks across all 48 cases.
+
+| CPU | Tree | gg MiB/s | ripgrep MiB/s | GNU grep MiB/s | gg elapsed Δ vs rg | gg elapsed Δ vs grep |
+|---:|---|---:|---:|---:|---:|---:|
+| 9 | A | 464.1 | 873.3 | 744.3 | +85.31% | +61.28% |
+| 9 | D2 | 475.3 | 892.1 | 795.0 | +84.09% | +70.02% |
+| 9 | dense-v2 | 300.1 | 223.6 | 88.2 | -26.98% | -68.76% |
+| 9 | miss | 510.8 | 968.5 | 862.4 | +92.68% | +73.91% |
+| 10 | A | 513.1 | 982.0 | 846.1 | +93.06% | +66.35% |
+| 10 | D2 | 519.4 | 999.5 | 855.5 | +92.77% | +65.16% |
+| 10 | dense-v2 | 309.7 | 219.5 | 95.4 | -27.12% | -70.12% |
+| 10 | miss | 515.5 | 977.9 | 890.4 | +93.01% | +72.33% |
+
+On sparse A/D2 and all-miss trees, gg took 1.84–1.93× ripgrep's elapsed time
+and 1.61–1.74× GNU grep's in the paired runs. On dense-v2, gg throughput was
+1.34–1.41× ripgrep's and 3.25–3.40× GNU grep's. This is a
+mode-specific current-source result; it makes no before/after claim against
+the older `2df306d` matrix. No code changed. The next diagnostic should profile
+this exact default-regex `-o` workload with parity preflight before selecting
+a search or output candidate.
+
+The timing phase took 13.71 s for 576 launches. Reports and raw samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270102-current-source-R-o-full.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-source-R-o-full.jsonl`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-source-R-o-full.jsonl`
