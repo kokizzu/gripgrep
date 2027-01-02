@@ -45,6 +45,9 @@ FILES=24
 ROWS_PER_FILE=25000
 RUNS=7
 PATTERN=$(pcre2_benchmark_pattern)
+IGNORE_CASE_FLAG=$(pcre2_benchmark_ignore_case_flag)
+PCRE2_IGNORE_CASE_ARGS=()
+if [[ -n "$IGNORE_CASE_FLAG" ]]; then PCRE2_IGNORE_CASE_ARGS=("$IGNORE_CASE_FLAG"); fi
 LITERAL_TEXT=$(pcre2_benchmark_literal_text)
 FALSE_PREFIX_TEXT=$(pcre2_benchmark_false_prefix_text)
 REPEATED_SUFFIX_TEXT=$(pcre2_benchmark_repeated_suffix_text)
@@ -79,14 +82,14 @@ run_allow_no_match() {
 
 run_baseline() {
     run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
-        "$BASELINE_BINARY" -P "$PATTERN" "$@"
+        "$BASELINE_BINARY" "${PCRE2_IGNORE_CASE_ARGS[@]}" -P "$PATTERN" "$@"
 }
 run_current() {
     run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
-        "$CURRENT_BINARY" -P "$PATTERN" "$@"
+        "$CURRENT_BINARY" "${PCRE2_IGNORE_CASE_ARGS[@]}" -P "$PATTERN" "$@"
 }
-run_rg() { run_allow_no_match rg --threads 1 --no-heading -P -- "$PATTERN" "$@"; }
-run_grep() { run_allow_no_match grep -H -P -- "$PATTERN" "$@"; }
+run_rg() { run_allow_no_match rg --threads 1 --no-heading "${PCRE2_IGNORE_CASE_ARGS[@]}" -P -- "$PATTERN" "$@"; }
+run_grep() { run_allow_no_match grep -H "${PCRE2_IGNORE_CASE_ARGS[@]}" -P -- "$PATTERN" "$@"; }
 
 scenario() {
     local name="$1" needle_every="$2" false_prefix_text="${3:-}"
@@ -122,24 +125,24 @@ scenario() {
     local grep_stderr="$TASK_TMP/$name-grep.err"
     local baseline_status current_status rg_status grep_status
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$BASELINE_BINARY" \
-        -P "$PATTERN" "${files[@]}" > "$baseline_output" 2> "$baseline_stderr"; then
+        "${PCRE2_IGNORE_CASE_ARGS[@]}" -P "$PATTERN" "${files[@]}" > "$baseline_output" 2> "$baseline_stderr"; then
         baseline_status=0
     else
         baseline_status=$?
     fi
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$CURRENT_BINARY" \
-        -P "$PATTERN" "${files[@]}" > "$current_output" 2> "$current_stderr"; then
+        "${PCRE2_IGNORE_CASE_ARGS[@]}" -P "$PATTERN" "${files[@]}" > "$current_output" 2> "$current_stderr"; then
         current_status=0
     else
         current_status=$?
     fi
-    if rg --threads 1 --no-heading -P -- "$PATTERN" "${files[@]}" \
+    if rg --threads 1 --no-heading "${PCRE2_IGNORE_CASE_ARGS[@]}" -P -- "$PATTERN" "${files[@]}" \
         > "$rg_output" 2> "$rg_stderr"; then
         rg_status=0
     else
         rg_status=$?
     fi
-    if grep -H -P -- "$PATTERN" "${files[@]}" \
+    if grep -H "${PCRE2_IGNORE_CASE_ARGS[@]}" -P -- "$PATTERN" "${files[@]}" \
         > "$grep_output" 2> "$grep_stderr"; then
         grep_status=0
     else
@@ -239,6 +242,7 @@ scenario() {
 printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 explicit file operands x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
     "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS" "$CURRENT_THREADS"
 printf 'PCRE2 pattern: %s\n' "$PATTERN"
+printf 'PCRE2 command-line -i: %s\n' "$([[ "$IGNORE_CASE_FLAG" == '-i' ]] && printf enabled || printf disabled)"
 printf 'target / false-prefix / repeated-suffix text: %s / %s / %s\n' \
     "$LITERAL_TEXT" "$FALSE_PREFIX_TEXT" "$REPEATED_SUFFIX_TEXT"
 printf 'baseline source build: %s ms\n' "$baseline_build_ms"

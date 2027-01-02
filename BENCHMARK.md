@@ -15707,3 +15707,35 @@ additional source optimization was selected. The exact report and raw samples
 are at `build/.codex-checklists/gripgrep-pcre2-case-reset-b89c60c-0dd4403-20270103.md`.
 The pinned target took 426.72 s including exact snapshot builds; its private
 scratch was removed by the runner's exit trap.
+
+### Full-line PCRE2 case reset with command-line `-i` (2027-01-03)
+
+Extended the exact-source CLI benchmark to apply command-line `-i` consistently
+to both Goose builds, ripgrep, and GNU grep. The regression checks default,
+enabled, invalid, and Make-provided flag settings; the benchmark itself checks
+exact stdout, stderr, and status parity before timing. The target
+`make -s test-pcre2-benchmark-pattern BENCH_PCRE2_IGNORE_CASE=1` passed.
+
+The exact baseline was `b89c60c`; the candidate was `1138db4c`, whose search
+source is unchanged from `c0f318a`. The run used `-i -P '(?-i)needle'`, one
+worker, CPU 9, 24 files × 25,000 rows, seven samples after
+warm-up, and the existing no-match, sparse, dense, false-prefix, and
+repeated-suffix scenarios. Exact stdout, empty stderr, and status parity passed
+in all five scenarios.
+
+| Scenario | Baseline ms | Current gg ms | Change | Current gg MiB/s | ripgrep MiB/s | GNU grep MiB/s |
+|---|---:|---:|---:|---:|---:|---:|
+| No match | 60.272 | 43.794 | -27.3% | 261.3 | 404.7 | 364.4 |
+| Sparse | 59.891 | 41.669 | -30.4% | 274.4 | 452.2 | 2794.2 |
+| Dense | 130.225 | 63.302 | -51.4% | 171.7 | 228.8 | 2715.8 |
+| False-prefix | 54.901 | 41.901 | -23.7% | 273.1 | 472.0 | 402.4 |
+| Repeated-suffix | 56.852 | 37.854 | -33.4% | 257.0 | 391.2 | 343.1 |
+
+The Goose route beat the exact baseline in each scenario but remained 1.33–1.73×
+slower than ripgrep. GNU grep was 1.34–1.47× faster for no-match, false-prefix,
+and repeated-suffix; its advantage widened to 10.18–15.81× on sparse and dense
+matches. Keep the parity-safe route; this comparison does not establish
+reference-level throughput. Full raw samples and timing details:
+`build/.codex-checklists/gripgrep-pcre2-case-reset-full-line-b89c60c-1138db4-20270103.md`.
+The target took 399.55 s, including a 97.774 s baseline build; private scratch
+was removed by the runner's exit trap.

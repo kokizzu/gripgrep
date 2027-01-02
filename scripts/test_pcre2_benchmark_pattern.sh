@@ -3,13 +3,15 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/scripts/pcre2_benchmark_runner.sh"
+bash -n "$ROOT/scripts/benchmark_pcre2_goose_cli.sh"
 
 incoming_pattern=${BENCH_PCRE2_PATTERN:-needle}
 incoming_literal_text=${BENCH_PCRE2_LITERAL_TEXT:-needle}
 incoming_false_prefix=${BENCH_PCRE2_FALSE_PREFIX_TEXT:-dldldlne}
 incoming_repeated_suffix=${BENCH_PCRE2_REPEATED_SUFFIX_TEXT:-needl}
+incoming_ignore_case=${BENCH_PCRE2_IGNORE_CASE:-0}
 unset BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
-    BENCH_PCRE2_REPEATED_SUFFIX_TEXT
+    BENCH_PCRE2_REPEATED_SUFFIX_TEXT BENCH_PCRE2_IGNORE_CASE
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -24,6 +26,14 @@ false_prefix=$(pcre2_benchmark_false_prefix_text)
 [[ "$false_prefix" == 'dldldlne' ]] || fail "default false prefix was '$false_prefix'"
 repeated_suffix=$(pcre2_benchmark_repeated_suffix_text)
 [[ "$repeated_suffix" == 'needl' ]] || fail "default repeated suffix was '$repeated_suffix'"
+ignore_case_flag=$(pcre2_benchmark_ignore_case_flag)
+[[ -z "$ignore_case_flag" ]] || fail "default PCRE2 ignore-case flag was '$ignore_case_flag'"
+BENCH_PCRE2_IGNORE_CASE=1
+ignore_case_flag=$(pcre2_benchmark_ignore_case_flag)
+[[ "$ignore_case_flag" == '-i' ]] || fail "enabled PCRE2 ignore-case flag was '$ignore_case_flag'"
+if BENCH_PCRE2_IGNORE_CASE=invalid pcre2_benchmark_ignore_case_flag >/dev/null 2>&1; then
+    fail 'invalid PCRE2 ignore-case setting was accepted'
+fi
 
 BENCH_PCRE2_PATTERN='needle|target-[0-9]{2}'
 pattern=$(pcre2_benchmark_pattern)
@@ -54,6 +64,12 @@ false_prefix=$(pcre2_benchmark_false_prefix_text)
 BENCH_PCRE2_REPEATED_SUFFIX_TEXT="$incoming_repeated_suffix"
 repeated_suffix=$(pcre2_benchmark_repeated_suffix_text)
 [[ "$repeated_suffix" == "$incoming_repeated_suffix" ]] || fail "Makefile repeated suffix was not passed through: '$repeated_suffix'"
+BENCH_PCRE2_IGNORE_CASE="$incoming_ignore_case"
+ignore_case_flag=$(pcre2_benchmark_ignore_case_flag)
+expected_ignore_case_flag=''
+if [[ "$incoming_ignore_case" == 1 ]]; then expected_ignore_case_flag='-i'; fi
+[[ "$ignore_case_flag" == "$expected_ignore_case_flag" ]] \
+    || fail "Makefile ignore-case setting was not passed through: '$ignore_case_flag'"
 
 helper_binary=$(pcre2_benchmark_helper_binary /tmp/gg)
 [[ "$helper_binary" == '/tmp/gg-pcre2' ]] || fail "PCRE2 helper binary path was '$helper_binary'"
@@ -83,4 +99,4 @@ if pcre2_benchmark_files_match stderr mismatch "$parity_baseline" "$parity_reord
     fail 'mismatched benchmark stderr was accepted'
 fi
 
-printf '%s\n' 'PCRE2 benchmark pattern, helper configuration, and byte-parity checks passed.'
+printf '%s\n' 'PCRE2 benchmark pattern, case flag, helper configuration, and byte-parity checks passed.'

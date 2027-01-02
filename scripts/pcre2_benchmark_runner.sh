@@ -20,6 +20,14 @@ pcre2_benchmark_repeated_suffix_text() {
     printf '%s' "$text"
 }
 
+pcre2_benchmark_ignore_case_flag() {
+    case "${BENCH_PCRE2_IGNORE_CASE:-0}" in
+        0) return 0 ;;
+        1) printf '%s' '-i' ;;
+        *) printf 'invalid PCRE2 ignore-case setting: %s\n' "$BENCH_PCRE2_IGNORE_CASE" >&2; return 2 ;;
+    esac
+}
+
 pcre2_benchmark_helper_binary() {
     printf '%s-pcre2' "$1"
 }
