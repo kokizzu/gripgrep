@@ -15371,3 +15371,37 @@ The coordinated benchmark waited 21.15 s and ran for 281.32 s, including both
 exact-source Goose builds. Full report and 264 raw warm-up/timed records are
 kept locally at `build/.codex-checklists/gripgrep-fixed-fold-numbered-9e73605-20270102-195431.md`
 and its `.tsv` sidecar.
+
+## Cross-mode source controls after folded fixed match-only (2027-01-02)
+
+Compared exact source snapshots `1976fd7` and `9e73605` after the fixed
+case-insensitive match-only selector change. The run used CPU 24, 24 files ×
+250,000 rows (124,904,859 bytes), one warm-up and three alternating rounds of
+seven warm-cache samples, with a regular-file output sink. It covered explicit
+`-j4` fixed, regex, and `-C 1` context, plus default-thread fixed and regex.
+The preflight matched fixed, regex, and context output across both Goose
+builds, ripgrep, and GNU grep: 59,405 fixed lines, 83,073 regex lines, and
+237,618 context lines (4,940,880 bytes), with empty stderr and matching exit
+status.
+
+| Mode | Baseline median (ms) | Candidate median (ms) | Change |
+|---|---:|---:|---:|
+| Fixed `-j4` | 52.696 | 55.159 | +4.7% |
+| Default fixed | 43.479 | 43.561 | +0.2% |
+| Regex `-j4` | 62.831 | 62.553 | -0.4% |
+| Default regex | 50.832 | 49.653 | -2.3% |
+| Context `-C 1` | 76.970 | 74.046 | -3.8% |
+
+The explicit fixed `-j4` median was slower in all three paired rounds
+(+1.3%, +9.5%, and +4.7%); default fixed was essentially flat, while the
+regex and context controls did not regress. This leaves a mode-specific fixed
+control to monitor and does not show a broad regression from the selector
+change.
+
+On the same 12,500-visible-entry traversal fixture, ignore walking changed
+from 24.525 to 24.123 ms (-1.6%). Default enumeration changed from 23.929 to
+23.439 ms (-2.1%); ripgrep took 19.713 ms. The existing traversal profile
+identified sort and syscall work but no trustworthy new candidate. Together
+with the current sparse PCRE2 profiles, this pass selected no additional
+source optimization; PCRE2 and AVX2 ports remain deferred. Full samples and
+settings: `/home/kyz/.local/state/codex/benchmarks/gripgrep-fold-candidate-cross-mode-file-sink-cpu24-20270102.md`.
