@@ -2687,7 +2687,7 @@ fn test_pcre2_braced_octal_ascii_literal_uses_fixed_search() {
     pcre2_test_close(spaced_options);
 
     if !pcre2_goose::supports_plain_literal("\\o{0}")
-        || pcre2_goose::supports_plain_literal("\\o{400}")
+        || !pcre2_goose::supports_plain_literal("\\o{400}")
         || pcre2_goose::supports_plain_literal("\\o{128}")
         || pcre2_goose::supports_plain_literal("\\o{56") {
         fail_pcre2_test(ID, "unsupported braced octal form selected the Goose literal matcher");
@@ -2737,6 +2737,46 @@ fn test_pcre2_singleton_ascii_class_uses_goose_matcher() {
         || pcre2_goose::supports_plain_literal("prefix[\\d]suffix")
         || pcre2_goose::supports_plain_literal("prefix[a") {
         fail_pcre2_test(ID, "complex or malformed character class selected the Goose literal matcher");
+    }
+    record_pcre2_test(ID);
+}
+
+fn require_pcre2_numeric_literal_match(
+    id: const u8[:], pattern: const u8[:], text: const u8[:], utf: bool,
+    expected_start: i64, expected_end: i64,
+) {
+    let handle = pcre2_goose::compile_literal_pattern_with_utf(pattern, false, utf);
+    if handle == 0 { fail_pcre2_test(id, "supported numeric escape did not compile"); }
+    var result: i64[2] = [-1; 2];
+    let status = pcre2_goose::find(handle, text, 0, result);
+    if status != 1 || result[0] != expected_start || result[1] != expected_end {
+        pcre2_goose::close(handle);
+        fail_pcre2_test(id, "numeric escape returned different match offsets");
+    }
+    pcre2_goose::close(handle);
+}
+
+fn test_pcre2_numeric_escape_byte_and_unicode_limits() {
+    const ID = "matcher::tests::pcre2_numeric_escape_byte_and_unicode_limits";
+    var byte_text: u8[>..] = ['x', 0x80, 0xff, 'y'];
+    var unicode_text: u8[>..] = ['x', 0xc3, 0xbf, ' ', 0xc4, 0x80, 'y'];
+
+    require_pcre2_numeric_literal_match(ID, "\\x80", byte_text, false, 1, 2);
+    require_pcre2_numeric_literal_match(ID, "\\xFF", byte_text, false, 2, 3);
+    require_pcre2_numeric_literal_match(ID, "\\x{FF}", byte_text, false, 2, 3);
+    require_pcre2_numeric_literal_match(ID, "\\o{377}", byte_text, false, 2, 3);
+    require_pcre2_numeric_literal_match(ID, "\\377", byte_text, false, 2, 3);
+
+    require_pcre2_numeric_literal_match(ID, "\\xFF", unicode_text, true, 1, 3);
+    require_pcre2_numeric_literal_match(ID, "\\x{FF}", unicode_text, true, 1, 3);
+    require_pcre2_numeric_literal_match(ID, "\\377", unicode_text, true, 1, 3);
+    require_pcre2_numeric_literal_match(ID, "\\400", unicode_text, true, 4, 6);
+    require_pcre2_numeric_literal_match(ID, "\\o{400}", unicode_text, true, 4, 6);
+
+    if pcre2_goose::supports_plain_literal_with_utf("\\x{100}", false)
+        || pcre2_goose::supports_plain_literal_with_utf("\\o{400}", false)
+        || pcre2_goose::supports_plain_literal_with_utf("\\400", false) {
+        fail_pcre2_test(ID, "numeric escape above the non-UTF byte range selected the Goose matcher");
     }
     record_pcre2_test(ID);
 }
@@ -5578,6 +5618,7 @@ fn main() {
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
     test_pcre2_singleton_ascii_class_uses_goose_matcher();
+    test_pcre2_numeric_escape_byte_and_unicode_limits();
     test_pcre2_escaped_tab_uses_goose_matcher();
     test_pcre2_simple_data_escapes_use_goose_matcher();
     test_pcre2_case_smart();

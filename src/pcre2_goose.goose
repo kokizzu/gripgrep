@@ -79,11 +79,19 @@ fn append_utf8_codepoint(
     return output_length + 4;
 }
 
+fn append_numeric_literal(
+    value: i64, utf: bool, output: u8[MAX_LITERAL_PATTERN]&, output_length: i64,
+) -> i64 {
+    if utf { return append_utf8_codepoint(value, output, output_length); }
+    if value < 0 || value > 0xff || output_length >= MAX_LITERAL_PATTERN { return -1; }
+    output[output_length] = value as u8;
+    return output_length + 1;
+}
+
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
-// and \c escapes, one- or two-digit and braced 7-bit \x escapes, plus UTF-mode
-// braced \x escapes for Unicode scalar values, braced \o escapes and
-// leading-zero or unambiguous two-/three-digit octal escapes for 7-bit bytes,
+// and \c escapes, and numeric hex/octal escapes through 0xff in byte mode or
+// through valid Unicode scalar values in UTF mode,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
 // around those literals, singleton printable-ASCII character classes, and
 // UTF-mode \N{U+...} escapes for Unicode scalar values. Escaped NUL data is
@@ -142,10 +150,9 @@ fn decode_literal_pattern(
                     digits += 1;
                     octal_index += 1;
                 }
-                if decoded > 0x7f
-                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
-                output[output_length] = decoded as u8;
-                output_length += 1;
+                let next_length = append_numeric_literal(decoded, utf, output, output_length);
+                if next_length < 0 { return 0; }
+                output_length = next_length;
                 input_index = octal_index;
                 continue;
             }
@@ -161,10 +168,10 @@ fn decode_literal_pattern(
                     digits += 1;
                     octal_index += 1;
                 }
-                if digits < 2 || decoded > 0x7f
-                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
-                output[output_length] = decoded as u8;
-                output_length += 1;
+                if digits < 2 { return 0; }
+                let next_length = append_numeric_literal(decoded, utf, output, output_length);
+                if next_length < 0 { return 0; }
+                output_length = next_length;
                 input_index = octal_index;
                 continue;
             }
@@ -200,7 +207,7 @@ fn decode_literal_pattern(
                     while brace_index < pattern.len {
                         let hex = ascii_hex_value(pattern[brace_index]);
                         if hex < 0 { break; }
-                        let maximum = if utf { 0x10ffff } else { 0x7f };
+                        let maximum = if utf { 0x10ffff } else { 0xff };
                         if decoded > (maximum - hex) / 16 { return 0; }
                         decoded = decoded * 16 + hex;
                         digits += 1;
@@ -213,15 +220,9 @@ fn decode_literal_pattern(
                     if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}' {
                         return 0;
                     }
-                    if utf {
-                        let next_length = append_utf8_codepoint(decoded, output, output_length);
-                        if next_length < 0 { return 0; }
-                        output_length = next_length;
-                    } else {
-                        if output_length >= MAX_LITERAL_PATTERN { return 0; }
-                        output[output_length] = decoded as u8;
-                        output_length += 1;
-                    }
+                    let next_length = append_numeric_literal(decoded, utf, output, output_length);
+                    if next_length < 0 { return 0; }
+                    output_length = next_length;
                     input_index = brace_index + 1;
                     continue;
                 }
@@ -235,10 +236,10 @@ fn decode_literal_pattern(
                     digits += 1;
                     hex_index += 1;
                 }
-                if digits == 0 || decoded > 0x7f
-                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
-                output[output_length] = decoded as u8;
-                output_length += 1;
+                if digits == 0 { return 0; }
+                let next_length = append_numeric_literal(decoded, utf, output, output_length);
+                if next_length < 0 { return 0; }
+                output_length = next_length;
                 input_index = hex_index;
                 continue;
             }
@@ -254,8 +255,10 @@ fn decode_literal_pattern(
                 while brace_index < pattern.len {
                     let value = pattern[brace_index];
                     if value < '0' || value > '7' { break; }
-                    decoded = decoded * 8 + (value - '0');
-                    if decoded > 0x7f { return 0; }
+                    let digit = value - '0';
+                    let maximum = if utf { 0x10ffff } else { 0xff };
+                    if decoded > (maximum - digit) / 8 { return 0; }
+                    decoded = decoded * 8 + digit;
                     digits += 1;
                     brace_index += 1;
                 }
@@ -263,10 +266,12 @@ fn decode_literal_pattern(
                     && (pattern[brace_index] == ' ' || pattern[brace_index] == '\t') {
                     brace_index += 1;
                 }
-                if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
-                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
-                output[output_length] = decoded as u8;
-                output_length += 1;
+                if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}' {
+                    return 0;
+                }
+                let next_length = append_numeric_literal(decoded, utf, output, output_length);
+                if next_length < 0 { return 0; }
+                output_length = next_length;
                 input_index = brace_index + 1;
                 continue;
             }

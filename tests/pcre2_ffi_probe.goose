@@ -641,7 +641,7 @@ fn main() {
     require_plain_literal_support_with_utf("UTF braced hex two-byte code point", "\\x{00E9}", true, true);
     require_plain_literal_support_with_utf("UTF braced hex three-byte code point", "\\x{20AC}", true, true);
     require_plain_literal_support_with_utf("UTF braced hex four-byte code point", "\\x{1F600}", true, true);
-    require_plain_literal_support_with_utf("braced hex Unicode scalar requires UTF mode", "\\x{00E9}", false, false);
+    require_plain_literal_support_with_utf("non-UTF braced hex byte 0xE9", "\\x{00E9}", false, true);
     require_plain_literal_support_with_utf("UTF braced hex NUL", "\\x{0}", true, true);
     require_plain_literal_support_with_utf("UTF braced hex surrogate remains fallback", "\\x{D800}", true, false);
     require_plain_literal_support_with_utf("UTF braced hex out of range remains fallback", "\\x{110000}", true, false);
@@ -652,9 +652,9 @@ fn main() {
     require_plain_literal_support("braced octal NUL", "\\o{0}", true);
     require_plain_literal_support("octal NUL", "\\0", true);
     require_plain_literal_support("three-digit octal NUL", "\\000", true);
-    require_plain_literal_support("braced octal out of range", "\\o{400}", false);
+    require_plain_literal_support("UTF braced octal U+0100 code point", "\\o{400}", true);
     require_plain_literal_support("braced octal DEL", "\\o{177}", true);
-    require_plain_literal_support("braced octal non-ASCII", "\\o{200}", false);
+    require_plain_literal_support("UTF braced octal U+0080 code point", "\\o{200}", true);
     require_plain_literal_support("quoted NUL byte", quoted_nul_pattern, false);
     require_plain_literal_support("quoted non-ASCII byte", quoted_non_ascii_pattern, false);
     require_plain_literal_support("malformed braced octal", "\\o{128}", false);
@@ -664,7 +664,7 @@ fn main() {
     require_plain_literal_support("one-digit NUL hex escape", "\\x0", true);
     require_plain_literal_support("two-digit NUL hex escape", "\\x00", true);
     require_plain_literal_support("braced NUL hex escape", "\\x{0}", true);
-    require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
+    require_plain_literal_support("UTF hex U+0080 code point", "\\x80", true);
     require_plain_literal_support("DEL hex escape", "\\x7F", true);
     require_plain_literal_support("braced DEL hex escape", "\\x{7F}", true);
     require_plain_literal_support("invalid hex escape", "\\xGG", false);

@@ -34,7 +34,7 @@ fi
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
 printf 'nul:\000x\nno-nul\n' > "$TASK_TMP/nul.txt"
-printf 'Unicode code points: café € 😀 Ā\n' >> "$TASK_TMP/valid.txt"
+printf 'Unicode code points: café € 😀 Ā ÿ\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
@@ -42,6 +42,7 @@ printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
 printf 'control-A:\001\ncontrol-Z:\032\npunctuation:\033 \037\nsymbol:>\n' >> "$TASK_TMP/valid.txt"
 printf 'hex-controls:\004\037\nhex-short-g:\004g\n' >> "$TASK_TMP/valid.txt"
 printf 'quoted-controls:\001\177\n' >> "$TASK_TMP/valid.txt"
+printf 'high-bytes:\200\377\n' >> "$TASK_TMP/nul.txt"
 printf -v quoted_control_pattern '\\Q\001\\E'
 printf -v quoted_del_pattern '\\Q\177\\E'
 printf 'foo\nbar\n' > "$TASK_TMP/patterns.txt"
@@ -82,14 +83,19 @@ compare_with_ripgrep() {
 compare_binary_with_ripgrep() {
     local description="$1" pattern="$2"
     shift 2
+    local unicode_args=()
+    if [[ "${1:-}" == '--no-pcre2-unicode' || "${1:-}" == '--no-unicode' ]]; then
+        unicode_args=("$1")
+        shift
+    fi
     local expected_status actual_status
-    if rg --text -P --color never -o "$pattern" < "$TASK_TMP/nul.txt" \
+    if rg --text "${unicode_args[@]}" -P --color never -o "$pattern" < "$TASK_TMP/nul.txt" \
         > "$TASK_TMP/binary.expected" 2> "$TASK_TMP/binary.expected.err"; then
         expected_status=0
     else
         expected_status=$?
     fi
-    if RIPGREP_THREADS=1 "$TASK_TMP/gg" "$@" "$pattern" \
+    if RIPGREP_THREADS=1 "$TASK_TMP/gg" "${unicode_args[@]}" "$@" "$pattern" \
         < "$TASK_TMP/nul.txt" > "$TASK_TMP/binary.actual" 2> "$TASK_TMP/binary.actual.err"; then
         actual_status=0
     else
@@ -152,6 +158,11 @@ compare_with_ripgrep 'UTF two-byte braced hex code point literal' 'é' valid.txt
 compare_with_ripgrep 'UTF three-byte braced hex code point literal' '€' valid.txt -P '\x{20AC}'
 compare_with_ripgrep 'UTF four-byte braced hex code point literal' '😀' valid.txt -P '\x{1F600}'
 compare_with_ripgrep 'UTF first non-ASCII braced hex code point literal' 'Ā' valid.txt -P '\x{100}'
+compare_with_ripgrep 'UTF two-digit hexadecimal U+00FF code point literal' 'ÿ' valid.txt -P '\xFF'
+compare_with_ripgrep 'UTF braced hexadecimal U+00FF code point literal' 'ÿ' valid.txt -P '\x{FF}'
+compare_with_ripgrep 'UTF three-digit octal U+00FF code point literal' 'ÿ' valid.txt -P '\377'
+compare_with_ripgrep 'UTF three-digit octal U+0100 code point literal' 'Ā' valid.txt -P '\400'
+compare_with_ripgrep 'UTF braced octal U+0100 code point literal' 'Ā' valid.txt -P '\o{400}'
 compare_with_ripgrep 'UTF mixed raw and braced hex code points' 'café €' valid.txt -P 'caf\x{E9} \x{20AC}'
 compare_with_ripgrep 'noncapturing literal wrapper' 'foo bar' valid.txt -P '(?:foo bar)'
 compare_with_ripgrep 'nested noncapturing literal wrappers' 'prefix' valid.txt -P 'pre(?:(?:fix))'
@@ -176,6 +187,12 @@ compare_binary_with_ripgrep 'three-digit octal NUL escape' '\000' -P -a -o
 compare_binary_with_ripgrep 'braced octal NUL escape' '\o{0}' -P --text --only-matching
 compare_binary_with_ripgrep 'control NUL escape' '\c@' -P -a -o
 compare_binary_with_ripgrep 'UTF Unicode NUL code point' '\N{U+0000}' -P --text --only-matching
+compare_binary_with_ripgrep 'non-UTF hexadecimal high byte 0x80' '\x80' --no-pcre2-unicode -P -a -o
+compare_binary_with_ripgrep 'non-UTF hexadecimal high byte 0xFF' '\xFF' --no-pcre2-unicode -P -a -o
+compare_binary_with_ripgrep 'non-UTF hexadecimal high byte via Unicode alias' '\xFF' --no-unicode -P -a -o
+compare_binary_with_ripgrep 'non-UTF braced hexadecimal byte 0xFF' '\x{FF}' --no-pcre2-unicode -P -a -o
+compare_binary_with_ripgrep 'non-UTF braced octal byte 0xFF' '\o{377}' --no-pcre2-unicode -P -a -o
+compare_binary_with_ripgrep 'non-UTF three-digit octal byte 0xFF' '\377' --no-pcre2-unicode -P -a -o
 compare_with_ripgrep 'braced octal escape for control A' '\o{1}' valid.txt -P '\o{1}'
 compare_with_ripgrep 'braced octal escape for newline control byte' '\o{12}' valid.txt -P '\o{12}'
 compare_with_ripgrep 'braced octal escape for control maximum' '\o{37}' valid.txt -P '\o{37}'
@@ -239,13 +256,13 @@ assert_uses_fallback 'character class with multiple members' -P '[ab]'
 assert_uses_fallback 'negated character class' -P '[^a]'
 assert_uses_fallback 'single-digit backreference' -P '\1'
 assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
-assert_uses_fallback 'braced hex Unicode escape without UTF mode' -P --no-pcre2-unicode '\x{E9}'
+assert_uses_fallback 'braced hex value above byte range without UTF mode' -P --no-pcre2-unicode '\x{100}'
 assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
 assert_uses_fallback 'incomplete braced hex' -P '\x{41'
-assert_uses_fallback 'braced octal out of range' -P '\o{400}'
-assert_uses_fallback 'braced octal non-ASCII byte' -P '\o{200}'
+assert_uses_fallback 'braced octal value above byte range without UTF mode' -P --no-pcre2-unicode '\o{400}'
+assert_uses_fallback 'leading octal value above byte range without UTF mode' -P --no-pcre2-unicode '\400'
 assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (77 literal cases; 28 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (88 literal cases; 28 unsupported forms retained helper fallback; no helper copied).'

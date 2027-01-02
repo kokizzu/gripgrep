@@ -19008,6 +19008,7 @@ fn pcre2_goose_pattern(options: const SearchOptions&) -> const u8[:] {
 fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
     var engine_selected = false;
     var pattern_set = false;
+    var utf = true;
     var pattern: const u8[:] = argv[0];
     var after_double_dash = false;
     var index = 1;
@@ -19061,6 +19062,16 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
             index += 1;
             continue;
         }
+        if !after_double_dash && (argument == "--unicode" || argument == "--pcre2-unicode") {
+            utf = true;
+            index += 1;
+            continue;
+        }
+        if !after_double_dash && (argument == "--no-unicode" || argument == "--no-pcre2-unicode") {
+            utf = false;
+            index += 1;
+            continue;
+        }
         if !after_double_dash && (argument == "-a" || argument == "--text"
             || argument == "-o" || argument == "--only-matching") {
             index += 1;
@@ -19073,7 +19084,8 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
         }
         index += 1;
     }
-    return engine_selected && pattern_set && pcre2_goose::supports_plain_literal(pattern);
+    return engine_selected && pattern_set
+        && pcre2_goose::supports_plain_literal_with_utf(pattern, utf);
 }
 
 fn short_bundle_selects_pcre2(argument: const u8[:]) -> bool {
