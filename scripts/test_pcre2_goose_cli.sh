@@ -42,6 +42,7 @@ printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
 printf 'carriage\rafter\n' >> "$TASK_TMP/valid.txt"
 printf 'control-A:\001\ncontrol-Z:\032\npunctuation:\033 \037\nsymbol:>\n' >> "$TASK_TMP/valid.txt"
 printf 'backspace-class:\b\n' >> "$TASK_TMP/valid.txt"
+printf 'class-escaped-letter-g:g\nclass-escaped-letter-k:k\n' >> "$TASK_TMP/valid.txt"
 printf 'hex-controls:\004\037\nhex-short-g:\004g\n' >> "$TASK_TMP/valid.txt"
 printf 'quoted-controls:\001\177\n' >> "$TASK_TMP/valid.txt"
 printf 'high-bytes:\200\377\n' >> "$TASK_TMP/nul.txt"
@@ -197,6 +198,7 @@ compare_with_ripgrep 'single-member hexadecimal character class literal' 'litera
 compare_with_ripgrep 'escaped closing bracket in singleton class' 'literal]bar' valid.txt -P 'literal[\]]bar'
 compare_with_ripgrep 'escaped backslash in singleton class' 'literal\\bar' valid.txt -P 'literal[\\]bar'
 compare_with_ripgrep 'escaped hyphen in singleton class' 'literal-bar' valid.txt -P 'literal[\-]bar'
+compare_with_ripgrep 'escaped g in singleton class' 'class-escaped-letter-g:g' valid.txt -P 'class-escaped-letter-g:[\g]'
 compare_with_ripgrep 'backspace in singleton class' 'backspace-class:[\x08]' valid.txt -P 'backspace-class:[\b]'
 compare_with_ripgrep 'bell in singleton class' 'controls:[\x07]' valid.txt -P 'controls:[\a]'
 compare_with_ripgrep 'escape in singleton class' 'controls:[\x1B]' valid.txt -P 'controls:[\e]'
@@ -331,6 +333,8 @@ assert_uses_fallback 'UTF code point escape with Unicode disabled' -P --no-pcre2
 assert_uses_fallback 'spaced Unicode code point syntax' -P '\N{ U+0041 }'
 assert_uses_fallback 'character class escape' -P '\d'
 assert_uses_fallback 'set escape in singleton class' -P '[\d]'
+assert_uses_fallback 'native PCRE2 k escape in singleton class' -P '[\k]'
+assert_uses_fallback 'unknown escape in singleton class' -P '[\j]'
 assert_uses_fallback 'character class range' -P '[a-z]'
 assert_uses_fallback 'character class with multiple members' -P '[ab]'
 assert_uses_fallback 'non-ASCII hexadecimal singleton class' -P '[\xFF]'
@@ -349,4 +353,4 @@ assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'unterminated bracketed comment' -P 'left(?#ignored'
 assert_uses_fallback 'non-ASCII bracketed comment' -P 'left(?#é)right'
 assert_uses_fallback 'regex operator after bracketed comment' -P 'left(?#note)right+'
-printf '%s\n' 'PCRE2 Goose CLI parity passed (106 literal cases; 40 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (107 literal cases; 42 unsupported forms retained helper fallback; no helper copied).'

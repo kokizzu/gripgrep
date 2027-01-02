@@ -133,8 +133,9 @@ fn has_byte_inline_caseless_option(pattern: const u8[:]) -> bool {
 // through valid Unicode scalar values in UTF mode,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
 // and closed printable-ASCII (?#...) comments around those literals, singleton
-// ASCII character classes with escaped punctuation and control/data bytes, and
-// UTF-mode \N{U+...} escapes for Unicode scalar values. Escaped NUL data is supported.
+// ASCII character classes with escaped punctuation, literal `\\g`, simple
+// control/data bytes, and UTF-mode \N{U+...} escapes for Unicode scalar values.
+// Escaped NUL data is supported.
 // Raw non-ASCII text, raw NUL, invalid scalars, malformed patterns, ranges,
 // multi-member classes, and character-set escapes remain native.
 fn decode_literal_pattern(
@@ -370,6 +371,8 @@ fn decode_literal_pattern(
                     let class_escape = pattern[input_index + 2];
                     var class_value: i64 = -1;
                     if ascii_punctuation(class_escape) {
+                        class_value = class_escape;
+                    } else if class_escape == 'g' {
                         class_value = class_escape;
                     } else if class_escape == 'b' {
                         class_value = 0x08;

@@ -493,6 +493,9 @@ fn main() {
     require_ascii_pattern_parity(
         "escaped backslash in singleton class", "literal[\\\\]bar", "xliteral\\bar!", 0, false,
     );
+    require_ascii_pattern_parity(
+        "escaped g in singleton class", "literal[\\g]bar", "xliteralgbar!", 0, false,
+    );
     require_pattern_parity_with_utf(
         "UTF braced Unicode ASCII code point", "\\N{U+0041}", "xAy", 0, false, true,
     );
@@ -674,6 +677,9 @@ fn main() {
     require_plain_literal_support("escaped closing bracket singleton class", "literal[\\]]bar", true);
     require_plain_literal_support("escaped hyphen singleton class", "literal[\\-]bar", true);
     require_plain_literal_support("escaped backslash singleton class", "literal[\\\\]bar", true);
+    require_plain_literal_support("escaped g singleton class", "literal[\\g]bar", true);
+    require_plain_literal_support("native PCRE2 k escape in singleton class remains fallback", "literal[\\k]bar", false);
+    require_plain_literal_support("unknown escaped singleton class remains fallback", "[\\j]", false);
     require_plain_literal_support("character class range remains fallback", "literal[a-z]bar", false);
     require_plain_literal_support("multi-member character class remains fallback", "literal[ab]bar", false);
     require_plain_literal_support("singleton class backspace", "[\\b]", true);
@@ -819,7 +825,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (233 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (234 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
