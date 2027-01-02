@@ -14348,35 +14348,6 @@ and does not justify a code change by itself. Full sample table:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-sparse-125mb-20x-d7f7de7-20270102.md`
 
-### Sparse PCRE2 five-line context CPU profile (diagnostic, 2027-01-02)
-
-Profiled the measured sparse PCRE2 `-C 5` workload on the same 24-file,
-6,000,000-row, 124,906,251-byte corpus, with `needle` every 128 rows,
-`target-42` disabled, and `nexxxxxx` on the other 5,953,125 rows. The search
-was `-P -n -C 5 'needle|target-[0-9]{2}'`; 20 repeats used the same 24 explicit
-file operands. The current profile source is `f10a0d3`; `src/` is unchanged
-from the throughput measurement source `d8980ac`. Its recorded medians were
-1,066.798 ms for gg, 343.797 ms for ripgrep, and 424.911 ms for GNU grep
-(111.7/346.5/280.3 MiB/s).
-
-Before sampling, the three tools matched 283,378,917 stdout bytes, empty
-stderr, and status 0 across the same 480 operands. The parity preflight took
-35.514 s. Gprofng 2.42 collected 221 ms of CPU samples in a 22.291 s
-collection/report; the complete profile workflow took 57.823 s. The heavy
-target ran for 355.05 s with no scheduler wait, including the first build of
-the main binary and both PCRE2 helper variants.
-
-The largest exclusive samples were `pcre2_match_8` (21.72%),
-`process_line` (19.46%), and two additional native PCRE2 symbols (14.03% and
-8.14%). Native PCRE2 symbols accounted for 43.89% combined. The Goose wrapper
-`gripgrep_pcre2_find` was 0.90%; `print_context_line` had 3.17% inclusive and
-no exclusive samples, while `print_line_marked` accounted for 0.45% exclusive.
-The result does not isolate a Goose context-output bottleneck or justify a
-source change. Keep the native-PCRE2 and context-printer candidates already
-rejected out. Full sample table:
-
-- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-c5-sparse-125mb-20x-20270102.md`
-
 ### Sparse fixed-string five-line context throughput (2027-01-02)
 
 Measured the fixed-string C5 context mode on the same sparse corpus as the
