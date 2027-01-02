@@ -15224,3 +15224,37 @@ with about a 20% dense-v2 regression. Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-dense-v2-8m-200x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-dense-v2-8m-400x-20270102.md`
+
+### Fixed case-insensitive match-only throughput (2027-01-02)
+
+Measured `-F -i -o needle` on the current `build/gg` from `e8e9bf0` and
+compared it with the `5630564` baseline, ripgrep, and GNU grep. The executable
+was built at 17:48:47 SGT, before the checkout's later PCRE2 runtime-source
+edit; those unrelated PCRE2 edits were not included in this binary and do not
+affect the measured fixed-search route. Runs used CPU 9, one thread, no mmap,
+24 ordered files, and three rounds of seven rotated samples per tool. The
+corpora used uppercase `NEEDLE` hit tokens with a lowercase pattern so the
+case-insensitive path and match output casing were exercised. All preflight
+and timed runs preserved exact stdout bytes, empty stderr, and expected exit
+status.
+
+| Workload | Input / output bytes | Baseline ms | gg ms / MiB/s | rg ms / MiB/s | GNU grep ms / MiB/s |
+|---|---:|---:|---:|---:|---:|
+| Sparse high-collision, 59,405 matches | 124,881,191 / 415,835 | 298.943 | 291.879 / 408.0 | 49.491 / 2,406.4 | 101.584 / 1,172.4 |
+| Dense, 3,000,000 matches | 119,000,001 / 21,000,000 | 523.399 | 431.077 / 263.3 | 640.659 / 177.1 | 287.606 / 394.6 |
+| All miss, false-prefix control | 125,000,001 / 0 | 292.352 | 286.454 / 416.2 | 34.240 / 3,481.6 | 95.855 / 1,243.6 |
+
+The `gg` medians were 1.72%, 18.09%, and 1.26% faster than the baseline for
+sparse, dense, and miss respectively; these are version comparisons and do
+not isolate a single change. Sparse `gg` was 5.90× slower than `rg` and 2.87×
+slower than GNU grep. Miss `gg` was 8.37× slower than `rg` and 2.99× slower
+than GNU grep. Dense `gg` was 1.49× faster than `rg`, but 1.50× slower than
+GNU grep. This identifies the sparse and miss fixed-fold match-only path as a
+throughput gap while retaining dense output as a required control. No source
+change was made from this measurement. Profile the sparse and miss cases
+before proposing a test-first candidate.
+
+Full report and raw samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-175904.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-175904.jsonl`
