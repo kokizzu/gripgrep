@@ -12704,7 +12704,8 @@ fn simple_search_fast_path_mode(
 }
 
 fn simple_fixed_match_only_sparse_scan_path(options: const SearchOptions&) -> bool {
-    return options.FixedStrings && !options.IgnoreCase && options.OnlyMatching && options.Pattern.len >= 2
+    // The candidate loop has a folded-pair probe for case-insensitive literals.
+    return options.FixedStrings && options.OnlyMatching && options.Pattern.len >= 2
         && !options.Count && !options.CountMatches
         && simple_search_fast_path_mode(options, false, true);
 }

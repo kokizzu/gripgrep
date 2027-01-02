@@ -101,7 +101,23 @@ awk 'BEGIN { for (i = 1; i <= 40000; i++) {
 } }' > "$TASK_TMP/sparse.txt"
 awk 'BEGIN { for (i = 1; i <= 40000; i++) printf "row-%06d nexxxxxx\n", i }' \
     > "$TASK_TMP/sparse-miss.txt"
-printf 'needle NEEDLE nexxxxxx\n' > "$TASK_TMP/case-insensitive-sparse.txt"
+awk 'BEGIN { for (i = 1; i <= 40000; i++) {
+    if (i % 997 == 0) {
+        if (i % 2 == 0) printf "row-%06d NEEDLE\n", i
+        else printf "row-%06d nEeDlE\n", i
+    } else if (i % 11 == 0) printf "row-%06d NEXXXXXX\n", i
+    else printf "row-%06d nexxxxxx\n", i
+} }' > "$TASK_TMP/case-insensitive-sparse.txt"
+awk 'BEGIN { for (i = 1; i <= 40000; i++) {
+    if (i % 11 == 0) printf "row-%06d NEXXXXXX\n", i
+    else printf "row-%06d nexxxxxx\n", i
+} }' > "$TASK_TMP/case-insensitive-miss.txt"
+awk 'BEGIN { for (i = 1; i <= 40000; i++) {
+    if (i % 2 == 0) printf "row-%06d NEEDLE\n", i
+    else printf "row-%06d nEeDlE\n", i
+} }' > "$TASK_TMP/case-insensitive-dense.txt"
+printf 'NEEDLE\r\nnexxxxxx\r\nnEeDlE\r\n' > "$TASK_TMP/case-insensitive-crlf.txt"
+printf 'NEEDLE\000nexxxxxx\000nEeDlE\000' > "$TASK_TMP/case-insensitive-nul.txt"
 
 run_pair 'dense fixed multi-hit rows' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_pair 'sparse single-pattern fixed match-only across chunks' -F -o needle "$TASK_TMP/sparse.txt"
@@ -124,8 +140,18 @@ run_pair 'default-regex alternatives and repeated matches with prefixes' -n -b -
     "$TASK_TMP/first.txt" "$TASK_TMP/second.txt"
 run_pair 'default-regex CRLF match-only offsets' --crlf -n -b -o needle "$TASK_TMP/crlf.txt"
 run_pair 'default-regex plain CRLF match-only' --crlf -o 'needle|target-[0-9]{2}' "$TASK_TMP/crlf.txt"
-run_pair 'case-insensitive fixed match-only keeps its existing route' -F -i -o needle \
+run_pair 'case-insensitive fixed match-only across sparse chunks preserves match casing' -F -i -o needle \
     "$TASK_TMP/case-insensitive-sparse.txt"
+run_pair 'case-insensitive fixed numbered byte-offset match-only across chunks' -F -i -n -b -o needle \
+    "$TASK_TMP/case-insensitive-sparse.txt"
+run_pair 'case-insensitive fixed match-only dense control preserves match casing' -F -i -o needle \
+    "$TASK_TMP/case-insensitive-dense.txt"
+run_pair 'case-insensitive fixed match-only all-miss false prefixes' -F -i -o needle \
+    "$TASK_TMP/case-insensitive-miss.txt"
+run_pair 'case-insensitive fixed match-only CRLF records' --crlf -F -i -o needle \
+    "$TASK_TMP/case-insensitive-crlf.txt"
+run_pair 'case-insensitive fixed match-only NUL records' --null-data -F -i -o needle \
+    "$TASK_TMP/case-insensitive-nul.txt"
 run_stats_pair 'match-only plain stats byte accounting' -F -o -e needle -e target-42 "$TASK_TMP/first.txt"
 run_pair 'variable match lengths and path/line/byte prefixes' -F -H -n -b -o -e needle -e target-42 "$TASK_TMP/first.txt" "$TASK_TMP/second.txt"
 run_pair 'no-match status' -F -o absent "$TASK_TMP/first.txt"

@@ -15250,11 +15250,63 @@ not isolate a single change. Sparse `gg` was 5.90× slower than `rg` and 2.87×
 slower than GNU grep. Miss `gg` was 8.37× slower than `rg` and 2.99× slower
 than GNU grep. Dense `gg` was 1.49× faster than `rg`, but 1.50× slower than
 GNU grep. This identifies the sparse and miss fixed-fold match-only path as a
-throughput gap while retaining dense output as a required control. No source
-change was made from this measurement. Profile the sparse and miss cases
-before proposing a test-first candidate.
+throughput gap while retaining dense output as a required control. The
+follow-up profiles and candidate comparison are recorded below.
 
 Full report and raw samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-175904.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-175904.jsonl`
+
+### Folded pair scan for case-insensitive fixed match-only (2027-01-02)
+
+The sparse, dense, and all-miss `-F -i -o` profiles sampled 60, 92, and
+62 ms of CPU. Match search and per-line processing led the sparse and miss
+profiles; dense added a 16.3% match-only printer share. The 1-repeat sparse
+pilot sampled only 2 ms and was excluded. The diagnostic profiles ran on the
+pre-candidate fixed-search source at `0585be8`; concurrent PCRE2-only edits
+were later published as `1976fd7` and do not change this fixed route.
+
+The existing sparse fixed match-only selector previously excluded
+case-insensitive patterns, despite the chunk candidate loop already having a
+folded-pair probe and full-matcher fallback. The selector now admits the
+case-insensitive case when the existing simple-search gates pass. It retains
+the normal match-only printer and does not change count, multi-pattern,
+multiline, or other ineligible routes.
+
+Characterization covers sparse mixed-case matches and false prefixes across
+the 512 KiB chunk boundary, dense match output, all-miss status, numbered byte
+offsets, CRLF records, and NUL-delimited records. `test-internals` asserts
+selector eligibility for folded fixed `-o` with and without line/byte numbers.
+`make format-check`, `make test-internals`, and `make test-match-only-output`
+passed; output, stderr, and status match ripgrep on the focused CLI fixtures.
+
+Compared candidate source against the immediately preceding `1976fd7`,
+ripgrep 16.0.0, and GNU grep 3.11. Runs used CPU 9, one thread, no mmap, 24
+explicit files, 250,000 rows per file, three rounds of seven rotated warm
+samples, and exact output/stderr/status parity for all preflights and timed
+launches.
+
+| Case | Input / output bytes | Baseline ms / MiB/s | Candidate ms / MiB/s | rg ms / MiB/s | GNU grep ms / MiB/s |
+|---|---:|---:|---:|---:|---:|
+| Sparse high-collision, 59,405 matches | 124,881,191 / 415,835 | 298.256 / 399.3 | 49.322 / 2,414.7 | 49.730 / 2,394.8 | 102.415 / 1,162.9 |
+| Dense, 3,000,000 matches | 119,000,001 / 21,000,000 | 444.461 / 255.3 | 373.149 / 304.1 | 659.626 / 172.0 | 286.843 / 395.6 |
+| All miss, false-prefix control | 125,000,001 / 0 | 282.015 / 422.7 | 39.189 / 3,041.9 | 34.519 / 3,453.5 | 93.410 / 1,276.2 |
+
+The candidate was 83.39% faster than the immediate baseline on sparse input,
+16.94% faster on dense, and 86.04% faster on miss. Sparse throughput was
+within 0.82% of ripgrep; miss remains 18.71% slower than ripgrep. Dense
+throughput improved while remaining 26.59% slower than GNU grep, so the
+measured dense control did not regress. Keep this mode-specific change; these
+results do not establish gains for other search modes.
+
+Profile reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-fold-match-only-sparse-20x-current-20270102-1841.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-fold-match-only-dense-20x-current-20270102-1844.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-fixed-fold-match-only-miss-20x-current-20270102-1845.md`
+
+Candidate comparison and raw samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-190636.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-190636.jsonl`

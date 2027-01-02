@@ -4837,10 +4837,18 @@ fn test_sparse_fixed_match_only_candidate_scan() {
         fail_line_test(ID, "plain fixed -o should select the sparse candidate scanner");
     }
     options.IgnoreCase = true;
-    if sparse_candidate_scan_enabled(options, "") {
-        fail_line_test(ID, "case-insensitive fixed -o should stay outside the measured scan");
+    prepare_fixed_search_tables(options);
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "case-insensitive fixed -o should select the folded-pair candidate scanner");
+    }
+    options.LineNumber = true;
+    options.ByteOffset = true;
+    if !sparse_candidate_scan_enabled(options, "") {
+        fail_line_test(ID, "numbered case-insensitive fixed -n -b -o should select line-aware folded scanning");
     }
     options.IgnoreCase = false;
+    options.LineNumber = false;
+    options.ByteOffset = false;
     options.LineNumber = true;
     options.ByteOffset = true;
     if !sparse_candidate_scan_enabled(options, "") {
