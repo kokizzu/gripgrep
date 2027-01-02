@@ -15534,3 +15534,35 @@ The successful exact-parity run took 102.46 s, including a 90.784 s baseline
 build and no scheduler wait. Full output and samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-byte-parity-explicit-operands-20270102.md`
+
+### Current-source full-line raw `-P` sparse near-miss profile (2027-01-02)
+
+Profiled the current `daef8e3` source with the exact pattern
+`needle|target-[0-9]{2}`, one search thread, CPU 9, and 24 files × 250,000
+rows (124,906,251 bytes). Each of the 24 files was supplied 20 times (480
+operands); the corpus had 5,953,125 `nexxxxxx` false-prefix rows and sparse
+`needle` hits. The run was warm-cache. Before sampling, gg, ripgrep, and GNU
+grep matched all 62,656,260 stdout bytes, with empty stderr and status 0.
+
+GNU gprofng collected 178 ms of CPU samples during a 17.904 s collection; the
+parity preflight took 27.477 s and the profile workflow took 45.408 s (the
+exclusive benchmark target took 50.57 s). The largest exclusive samples were:
+
+| Function | Exclusive CPU |
+|---|---:|
+| `pcre2_match_8` (native PCRE2) | 24.72% |
+| Native PCRE2 static symbol at `0x51516` | 17.98% |
+| `process_line_g_847` | 15.73% |
+| Native PCRE2 static symbol at `0x64fed` | 10.11% |
+| `find_line_regex_match_g` | 6.74% |
+| `find_search_match_g` | 6.74% |
+| `process_chunk_with_fixed_hint_g_1042` | 6.18% |
+| `gs_scan_any` | 3.93% |
+
+Native PCRE2 symbols account for 52.81% of exclusive samples; Goose work is
+spread across line processing, match lookup, and chunk handling, with no
+distinct new Goose-side hotspot selected. This is diagnostic profiling, not a
+throughput measurement. Keep the existing exact-parity raw `-P` throughput gap
+open and do not infer a general speed ratio from this larger profile corpus.
+Full profile report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-full-pcre2-sparse-current-20270102.md`.
