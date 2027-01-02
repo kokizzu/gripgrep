@@ -33,7 +33,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -41,7 +41,7 @@ for mode in $PROFILE_MODES; do
     valid_modes="$valid_modes $mode"
 done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
-for sparse_mode in pcre2-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse; do
+for sparse_mode in pcre2-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-match-only-n-sparse regex-match-only-b-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse; do
     if [[ " $valid_modes " != *" $sparse_mode "* ]]; then continue; fi
     [[ "$PROFILE_NEEDLE_EVERY" != 0 && "$PROFILE_TARGET_EVERY" == 0 && "$PROFILE_NEAR_PREFIX_EVERY" == 1 ]] || {
         printf '%s requires needle hits, disabled target-42, and the false-prefix on every other row\n' "$sparse_mode" >&2
@@ -406,6 +406,74 @@ run_pcre2_sparse_parity() {
     PCRE2_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
 }
 
+run_regex_match_only_sparse_parity() {
+    local prefix_mode="$1" mode_label pattern='needle|target-[0-9]{2}'
+    local gg_status rg_status grep_status parity_started parity_finished parity_bytes
+    local rg_bin grep_bin
+    local -a gg_args rg_args grep_args
+    case "$prefix_mode" in
+        n)
+            mode_label='sparse default-regex R-no match-only'
+            gg_args=(--threads 1 --no-filename -n -o -- "$pattern" "${repeated_search_paths[@]}")
+            rg_args=(--threads 1 --no-heading --no-filename -n -o -- "$pattern" "${repeated_search_paths[@]}")
+            grep_args=(-h -n -o -E -e "$pattern" "${repeated_search_paths[@]}")
+            ;;
+        b)
+            mode_label='sparse default-regex R-bo match-only'
+            gg_args=(--threads 1 --no-filename -b -o -- "$pattern" "${repeated_search_paths[@]}")
+            rg_args=(--threads 1 --no-heading --no-filename -b -o -- "$pattern" "${repeated_search_paths[@]}")
+            grep_args=(-h -b -o -E -e "$pattern" "${repeated_search_paths[@]}")
+            ;;
+        *)
+            printf 'invalid sparse default-regex match-only prefix: %s\n' "$prefix_mode" >&2
+            return 2
+            ;;
+    esac
+    rg_bin=$(command -v rg || true)
+    grep_bin=$(command -v grep || true)
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf 'ripgrep is required for %s profile parity\n' "$mode_label" >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf 'GNU grep is required for %s profile parity\n' "$mode_label" >&2; return 2; }
+    parity_started=$(date +%s%N)
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
+        > "$TASK_TMP/regex-match-only-parity.gg.stdout" 2> "$TASK_TMP/regex-match-only-parity.gg.stderr"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}" \
+        > "$TASK_TMP/regex-match-only-parity.rg.stdout" 2> "$TASK_TMP/regex-match-only-parity.rg.stderr"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if LC_ALL=C "$grep_bin" "${grep_args[@]}" \
+        > "$TASK_TMP/regex-match-only-parity.grep.stdout" 2> "$TASK_TMP/regex-match-only-parity.grep.stderr"; then
+        grep_status=0
+    else
+        grep_status=$?
+    fi
+    if [[ "$gg_status" -ne "$rg_status" || "$gg_status" -ne "$grep_status" ]]; then
+        printf '%s parity exit statuses differ: gg=%s rg=%s grep=%s\n' \
+            "$mode_label" "$gg_status" "$rg_status" "$grep_status" >&2
+        return 1
+    fi
+    if [[ -s "$TASK_TMP/regex-match-only-parity.gg.stderr" || -s "$TASK_TMP/regex-match-only-parity.rg.stderr" || \
+          -s "$TASK_TMP/regex-match-only-parity.grep.stderr" ]]; then
+        printf '%s parity expected empty stderr from gg, rg, and grep\n' "$mode_label" >&2
+        return 1
+    fi
+    if ! cmp -s "$TASK_TMP/regex-match-only-parity.gg.stdout" "$TASK_TMP/regex-match-only-parity.rg.stdout" || \
+       ! cmp -s "$TASK_TMP/regex-match-only-parity.gg.stdout" "$TASK_TMP/regex-match-only-parity.grep.stdout"; then
+        printf '%s parity stdout differs between gg, rg, and grep\n' "$mode_label" >&2
+        return 1
+    fi
+    parity_bytes=$(wc -c < "$TASK_TMP/regex-match-only-parity.gg.stdout")
+    parity_finished=$(date +%s%N)
+    REGEX_MATCH_ONLY_PARITY_BYTES=$parity_bytes
+    REGEX_MATCH_ONLY_PARITY_STATUS=$gg_status
+    REGEX_MATCH_ONLY_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
+}
+
 run_recursive_match_only_parity() {
     local mode="$1" kind gg_status rg_status grep_status parity_started parity_finished parity_bytes
     local rg_bin grep_bin
@@ -487,6 +555,8 @@ profile_started=$(date +%s%N)
     if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-match-only-n-sparse '* || " $valid_modes " == *' pcre2-match-only-b-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* || " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' pcre2-match-only-n-sparse '* ]]; then printf 'PCRE2 line-numbered match-only: `-n -o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' pcre2-match-only-b-sparse '* ]]; then printf 'PCRE2 byte-numbered match-only: `-b -o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
+    if [[ " $valid_modes " == *' regex-match-only-n-sparse '* ]]; then printf 'Default-regex line-numbered match-only: `-n -o needle|target-[0-9]{2}`\n'; fi
+    if [[ " $valid_modes " == *' regex-match-only-b-sparse '* ]]; then printf 'Default-regex byte-numbered match-only: `-b -o needle|target-[0-9]{2}`\n'; fi
     if [[ " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 five-line context: `-n -C 5 -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' regex-context-c5-sparse '* ]]; then printf 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`\n'; fi
     if [[ " $valid_modes " == *' fixed-context-c5-sparse '* ]]; then printf 'Fixed-string context: `-n -C 5 -F needle`\n'; fi
@@ -550,6 +620,18 @@ for mode in $valid_modes; do
             run_sparse_count_parity regex
             printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$SPARSE_COUNT_PARITY_BYTES" "$SPARSE_COUNT_PARITY_STATUS" "${#repeated_search_paths[@]}" "$SPARSE_COUNT_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        regex-match-only-n-sparse)
+            set -- --threads 1 --no-filename -n -o -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}"
+            run_regex_match_only_sparse_parity n
+            printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$REGEX_MATCH_ONLY_PARITY_BYTES" "$REGEX_MATCH_ONLY_PARITY_STATUS" "${#repeated_search_paths[@]}" "$REGEX_MATCH_ONLY_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        regex-match-only-b-sparse)
+            set -- --threads 1 --no-filename -b -o -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}"
+            run_regex_match_only_sparse_parity b
+            printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$REGEX_MATCH_ONLY_PARITY_BYTES" "$REGEX_MATCH_ONLY_PARITY_STATUS" "${#repeated_search_paths[@]}" "$REGEX_MATCH_ONLY_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
         pcre2-sparse)
             set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"

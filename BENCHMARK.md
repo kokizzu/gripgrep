@@ -14721,3 +14721,33 @@ those measured gaps as evidence and keep the rejected native PCRE2
 optimization rejected. Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-b-sparse-125mb-20x-7acdc89-20270102.md`
+
+### Sparse default-regex R-no/R-bo profile (diagnostic, 2027-01-02)
+
+Added and test-gated sparse default-regex match-only profiles for line-numbered
+`R-no` (`-n -o`) and byte-numbered `R-bo` (`-b -o`), using the existing
+`needle|target-[0-9]{2}` alternation and the 24-file, 6,000,000-row,
+124,906,251-byte false-prefix corpus. The initial 20-repeat diagnostic matched
+12,708,540 and 13,862,380 stdout bytes, respectively, with empty stderr and
+status 0 across 480 file operands. Its 10 ms of sampled CPU per mode was too
+coarse for hotspot attribution, so a second run used 100 path repeats.
+
+The 100-repeat parity preflight matched 63,542,700 `R-no` stdout bytes and
+69,311,900 `R-bo` stdout bytes, with empty stderr and status 0 across 2,400
+file operands per mode. The preflights took 27.119 s and 26.833 s. On CPU 9,
+gprofng 2.42 collected 51 ms for `R-no` in 5.244 s and 49 ms for `R-bo` in
+5.039 s; total workflow time was 64.301 s. These instrumented runs are
+diagnostic, not throughput measurements.
+
+The largest exclusive sample was `read` (43.14% for `R-no`, 44.90% for
+`R-bo`), followed by `gs_scan_pair` (19.61%, 16.33%) and `gs_scan_any`
+(5.88%, 14.29%). The match-only candidate chunk processor received 35.29%
+and 28.57% inclusive CPU. The samples repeat read and shared scanning costs;
+they do not isolate a distinct line-prefix, byte-prefix, or match-output
+candidate. The current-source `R-no`/`R-bo` throughput rows above remain the
+relevant performance measurements. No search-code change was selected.
+
+The 20-repeat diagnostic report is
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-match-only-nb-sparse-125mb-20x-301a045-20270102.md`.
+The longer profile report is
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-match-only-nb-sparse-125mb-100x-301a045-20270102.md`.
