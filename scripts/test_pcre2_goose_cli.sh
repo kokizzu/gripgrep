@@ -32,7 +32,7 @@ if [[ "$thread_policy_status" -ne 1 || -n "$thread_policy_output" ]]; then
 fi
 
 cp -- "$binary" "$TASK_TMP/gg"
-printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
+printf 'prefix foo\nno match\nbyte-case FOO\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
 printf 'nul:\000x\nno-nul\n' > "$TASK_TMP/nul.txt"
 printf 'Unicode code points: café € 😀 Ā ÿ\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
@@ -80,6 +80,43 @@ compare_with_ripgrep() {
     fi
 }
 
+compare_exact_byte_mode_option_with_ripgrep() {
+    local description="$1" pattern="$2" subject="$3"
+    shift 3
+    local expected_status actual_status
+    if rg --no-unicode -P --color never "$pattern" < "$TASK_TMP/$subject" \
+        > "$TASK_TMP/inline-option.expected" 2> "$TASK_TMP/inline-option.expected.err"; then
+        expected_status=0
+    else
+        expected_status=$?
+    fi
+    if RIPGREP_THREADS=1 "$TASK_TMP/gg" "$@" < "$TASK_TMP/$subject" \
+        > "$TASK_TMP/inline-option.actual" 2> "$TASK_TMP/inline-option.actual.err"; then
+        actual_status=0
+    else
+        actual_status=$?
+    fi
+    if [[ "$expected_status" -gt 1 || "$actual_status" -gt 1 \
+        || "$actual_status" -ne "$expected_status" ]] \
+        || ! cmp -s -- "$TASK_TMP/inline-option.expected" "$TASK_TMP/inline-option.actual" \
+        || ! cmp -s -- "$TASK_TMP/inline-option.expected.err" "$TASK_TMP/inline-option.actual.err"; then
+        printf 'PCRE2 Goose exact parity mismatch for %s (rg=%s gg=%s)\n' \
+            "$description" "$expected_status" "$actual_status" >&2
+        printf 'expected stdout bytes: %s; actual stdout bytes: %s\n' \
+            "$(wc -c < "$TASK_TMP/inline-option.expected")" \
+            "$(wc -c < "$TASK_TMP/inline-option.actual")" >&2
+        if [[ -s "$TASK_TMP/inline-option.expected.err" ]]; then
+            printf 'ripgrep stderr:\n' >&2
+            cat -- "$TASK_TMP/inline-option.expected.err" >&2
+        fi
+        if [[ -s "$TASK_TMP/inline-option.actual.err" ]]; then
+            printf 'gg stderr:\n' >&2
+            cat -- "$TASK_TMP/inline-option.actual.err" >&2
+        fi
+        exit 1
+    fi
+}
+
 compare_binary_with_ripgrep() {
     local description="$1" pattern="$2"
     shift 2
@@ -123,6 +160,8 @@ compare_binary_with_ripgrep() {
 }
 
 compare_with_ripgrep 'short -P form on valid UTF-8 input' foo valid.txt -P foo
+compare_exact_byte_mode_option_with_ripgrep \
+    'byte-mode leading inline caseless option' '(?i)foo' valid.txt --no-pcre2-unicode -P '(?i)foo'
 compare_with_ripgrep '--engine=pcre2 -e form on valid UTF-8 input' foo valid.txt --engine=pcre2 -e foo
 compare_with_ripgrep 'separate --engine form on invalid UTF-8 input' foo invalid-utf8.txt --engine pcre2 foo
 compare_with_ripgrep 'long --regexp form' alpha-beta valid.txt --pcre2 --regexp alpha-beta
@@ -248,6 +287,9 @@ assert_uses_fallback 'multiple patterns' -P -e foo -e bar
 assert_uses_fallback 'capturing group' -P '(foo)'
 assert_uses_fallback 'lookahead group' -P '(?=foo)foo'
 assert_uses_fallback 'scoped option group' -P '(?i:foo)'
+assert_uses_fallback 'global inline caseless option in UTF mode' -P '(?i)foo'
+assert_uses_fallback 'global inline caseless escaped high byte' -P --no-pcre2-unicode '(?i)\xE9'
+assert_uses_fallback 'inline caseless followed by option unset' -P --no-pcre2-unicode '(?i)foo(?-i)bar'
 assert_uses_fallback 'quantifier after noncapturing group' -P '(?:foo)+'
 assert_uses_fallback 'UTF code point escape with Unicode disabled' -P --no-pcre2-unicode '\N{U+0041}'
 assert_uses_fallback 'spaced Unicode code point syntax' -P '\N{ U+0041 }'
@@ -268,4 +310,4 @@ assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (89 literal cases; 30 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (90 literal cases; 33 unsupported forms retained helper fallback; no helper copied).'

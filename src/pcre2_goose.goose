@@ -88,6 +88,12 @@ fn append_numeric_literal(
     return output_length + 1;
 }
 
+// Returns whether a pattern starts with PCRE2's global caseless option.
+fn has_leading_byte_caseless_option(pattern: const u8[:]) -> bool {
+    return pattern.len >= 4 && pattern[0] == '(' && pattern[1] == '?'
+        && pattern[2] == 'i' && pattern[3] == ')';
+}
+
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
 // and \c escapes, and numeric hex/octal escapes through 0xff in byte mode or
@@ -366,6 +372,18 @@ fn decode_literal_pattern(
     return output_length;
 }
 
+// Decodes the source-backed ASCII literal subset for byte-mode global (?i).
+fn decode_ascii_byte_caseless_literal(
+    pattern: const u8[:], output: u8[MAX_LITERAL_PATTERN]&,
+) -> i64 {
+    let length = decode_literal_pattern(pattern, false, output);
+    if length <= 0 { return 0; }
+    for index in length {
+        if output[index] > 0x7f { return 0; }
+    }
+    return length;
+}
+
 // Returns whether a PCRE2 pattern can be decoded to one UTF-8 literal without
 // interpreting regex operators.
 fn supports_plain_literal(pattern: const u8[:]) -> bool {
@@ -374,6 +392,10 @@ fn supports_plain_literal(pattern: const u8[:]) -> bool {
 
 fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
+    if has_leading_byte_caseless_option(pattern) {
+        if utf { return false; }
+        return decode_ascii_byte_caseless_literal(pattern[4..], decoded) > 0;
+    }
     return decode_literal_pattern(pattern, utf, decoded) > 0;
 }
 
@@ -454,12 +476,27 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
     return 0;
 }
 
-// Compiles the supported literal-regex subset into a reusable matcher.
+// Compiles the supported literal-regex subset into a reusable matcher. A
+// leading global (?i) is supported only in byte mode; other inline options
+// remain on native PCRE2.
 fn compile_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
+    var literal_pattern = pattern;
+    var literal_caseless = caseless;
+    var leading_global_caseless = false;
+    if has_leading_byte_caseless_option(pattern) {
+        if utf { return 0; }
+        literal_pattern = pattern[4..];
+        literal_caseless = true;
+        leading_global_caseless = true;
+    }
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    let length = decode_literal_pattern(pattern, utf, decoded);
+    let length = if leading_global_caseless {
+        decode_ascii_byte_caseless_literal(literal_pattern, decoded)
+    } else {
+        decode_literal_pattern(literal_pattern, utf, decoded)
+    };
     if length <= 0 { return 0; }
-    return compile_literal(decoded[..length], caseless);
+    return compile_literal(decoded[..length], literal_caseless);
 }
 
 fn compile_literal_pattern(pattern: const u8[:], caseless: bool) -> i64 {
