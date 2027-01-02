@@ -14676,3 +14676,26 @@ line processing. No search-code change is selected, and the rejected native
 PCRE2 optimization remains rejected. Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-c5-sparse-125mb-20x-e975320-20270102.md`
+
+### Sparse native PCRE2 P-no profile (diagnostic, 2027-01-02)
+
+Added and test-gated `pcre2-match-only-n-sparse` for line-numbered
+match-only (`-n -o -P needle|target-[0-9]{2}`). The profile used the same
+24-file, 6,000,000-row, 124,906,251-byte sparse corpus and 20 repeats of each
+operand. Before sampling, gg, ripgrep, and GNU grep matched 12,708,540 stdout
+bytes, empty stderr, and status 0 across 480 operands. The exact parity
+preflight took 28.847 s; gprofng 2.42 collected 161 ms of CPU samples in
+16.277 s on CPU 9. Total workflow time was 45.145 s; the exclusive benchmark
+target reported 50.22 s after an 11.52 s scheduler wait.
+
+Native PCRE2 library samples accounted for 24.84% exclusive CPU, and
+`pcre2_match_8` for another 19.25% exclusive / 52.17% inclusive. `process_line`
+accounted for 13.66% exclusive / 83.23% inclusive; scanner and read functions
+were each 4.35%. This does not isolate a distinct line-number or match-only
+output cost. The current-source P-no throughput matrix already records exact
+parity on all 1,152 timed launches and remains applicable because no search
+source changed after its build revision `cfe7eb4`; its large sparse/miss and
+dense gaps remain measurement evidence, not a code-change justification.
+Keep the rejected native PCRE2 optimization rejected. Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-n-sparse-125mb-20x-8f2ae1f-20270102.md`
