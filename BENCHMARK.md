@@ -15031,3 +15031,33 @@ Profile reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-200x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-400x-20270102.md`
+
+### Recursive fixed all-miss match-only profile (diagnostic, 2027-01-02)
+
+Profiled current-source recursive fixed match-only (`-F -o -e needle -e
+target-42`) on the preserved 16-file, 8,388,608-byte `miss` tree from the
+current-source F-o matrix. Its SHA-256 is
+`32d6f2848b2a69989d981457c91ae20e421fccccc4a678f06c589cacf405d078`. The
+matrix source `34a1a81` has no later search implementation changes through
+profile source `23411aa`. The existing throughput results on CPU 9 were
+503.0/1,636.3/1,149.3 MiB/s for gg/ripgrep/GNU grep; CPU 10 measured
+457.2/1,481.4/1,033.9 MiB/s. This shows a substantial gap for this exact
+all-miss workload; the profile itself is diagnostic, not a throughput run.
+
+The saved fixture verifier passed all 144 output/stderr/status checks. Before
+sampling, gg, ripgrep, and GNU grep matched zero stdout bytes, empty stderr,
+and exit status 1 across the same 800 root operands; parity took 15.072 s.
+GNU gprofng 2.42 collected 95 ms of CPU samples in a 9.628 s collection; the
+full profile workflow took 24.721 s. The shared heavy slot waited 157.66 s
+before the target ran for 25.31 s.
+
+The largest exclusive samples were `regex_find_end` (25.26%),
+`process_line` (18.95%), `gs_scan_any` (10.53%),
+`process_chunk_with_fixed_hint` (9.47%), and `find_search_match` and
+`gs_scan_pair` (7.37% each). These samples point to shared regex-end search,
+line processing, and scanning costs, without isolating a distinct candidate.
+No source change was selected; keep the rejected shared-scan candidates
+parked until new evidence identifies a separate mechanism.
+
+Profile report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-miss-8m-800x-20270102.md`.
