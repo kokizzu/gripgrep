@@ -118,6 +118,39 @@ if find "$TASK_TMP/scratch" -mindepth 1 -print | rg -q .; then
     exit 1
 fi
 
+ALL_MISS_REPORT="$TASK_TMP/all-miss.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$ALL_MISS_REPORT" GRIPGREP_PROFILE_MODES=regex-all-miss \
+GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=8 GRIPGREP_PROFILE_INPUT_REPEATS=2 \
+GRIPGREP_PROFILE_NEEDLE_EVERY=0 GRIPGREP_PROFILE_TARGET_EVERY=0 \
+GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=0 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- 'All-miss default-regex full-line: `needle|target-[0-9]{2}`' "$ALL_MISS_REPORT"
+rg -q '^Exact all-miss parity preflight: gg, rg, and GNU grep matched 0 stdout bytes, empty stderr, and exit status 1 across the same 2 file operands \([0-9]+ ms\)\.$' "$ALL_MISS_REPORT"
+rg -q '^## regex-all-miss gg -j1 all-miss full-line default-regex$' "$ALL_MISS_REPORT"
+rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap -- needle|target-[0-9]{2} " "$LOG"
+
+if GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/invalid-all-miss.md" \
+    GRIPGREP_PROFILE_MODES=regex-all-miss \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=3 \
+    GRIPGREP_PROFILE_NEEDLE_EVERY=2 GRIPGREP_PROFILE_TARGET_EVERY=0 \
+    GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=nexxxxxx \
+    bash "$ROOT/scripts/profile_search_gprofng.sh" \
+    > "$TASK_TMP/invalid-all-miss.stdout" 2> "$TASK_TMP/invalid-all-miss.stderr"; then
+    printf '%s\n' 'matching workload unexpectedly accepted for regex-all-miss' >&2
+    exit 1
+else
+    status=$?
+fi
+if [[ "$status" -ne 2 || -e "$TASK_TMP/invalid-all-miss.md" ]]; then
+    printf 'invalid regex all-miss workload returned %s or wrote a report; expected exit 2 with no report\n' "$status" >&2
+    exit 1
+fi
+rg -q '^regex-all-miss requires needle and target disabled; false-prefix must be disabled or set to nexxxxxx every row$' \
+    "$TASK_TMP/invalid-all-miss.stderr"
+
 PARITY_REPORT="$TASK_TMP/context-parity.md"
 RECURSIVE_ROOT="$TASK_TMP/recursive-fixture"
 mkdir -p "$RECURSIVE_ROOT/nested"
@@ -571,5 +604,20 @@ if [[ "$status" -ne 2 || -e "$TASK_TMP/invalid-regex-count.md" ]]; then
 fi
 rg -q '^regex-count-sparse requires needle hits, disabled target-42, and the false-prefix on every other row$' \
     "$TASK_TMP/invalid-regex-count.stderr"
+
+MISS_REPORT="$TASK_TMP/regex-all-miss-with-prefix.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$MISS_REPORT" GRIPGREP_PROFILE_MODES=regex-all-miss \
+GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=0 \
+GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=nexxxxxx \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -q '^Exact all-miss parity preflight: gg, rg, and GNU grep matched 0 stdout bytes, empty stderr, and exit status 1 across the same 4 file operands \([0-9]+ ms\)\.$' \
+    "$MISS_REPORT"
+rg -q '^Corpus: 2 files, 128 lines, [0-9]+ bytes; `nexxxxxx` false-prefix token on 128 rows; warm cache\.$' "$MISS_REPORT"
+rg -q '^## regex-all-miss gg -j1 all-miss full-line default-regex$' "$MISS_REPORT"
+rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap -- needle|target-[0-9]{2} " "$LOG"
 
 printf '%s\n' 'gprofng profile workflow validation passed'

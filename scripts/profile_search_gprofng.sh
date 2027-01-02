@@ -33,7 +33,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -41,6 +41,14 @@ for mode in $PROFILE_MODES; do
     valid_modes="$valid_modes $mode"
 done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
+if [[ " $valid_modes " == *' regex-all-miss '* ]]; then
+    [[ "$PROFILE_NEEDLE_EVERY" == 0 && "$PROFILE_TARGET_EVERY" == 0 && \
+       ( "$PROFILE_NEAR_PREFIX_EVERY" == 0 || \
+         ( "$PROFILE_NEAR_PREFIX_EVERY" == 1 && "$PROFILE_NEAR_PREFIX_TEXT" == nexxxxxx ) ) ]] || {
+        printf '%s\n' 'regex-all-miss requires needle and target disabled; false-prefix must be disabled or set to nexxxxxx every row' >&2
+        exit 2
+    }
+fi
 for sparse_mode in pcre2-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-match-only-n-sparse regex-match-only-b-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse; do
     if [[ " $valid_modes " != *" $sparse_mode "* ]]; then continue; fi
     [[ "$PROFILE_NEEDLE_EVERY" != 0 && "$PROFILE_TARGET_EVERY" == 0 && "$PROFILE_NEAR_PREFIX_EVERY" == 1 ]] || {
@@ -474,6 +482,61 @@ run_regex_match_only_sparse_parity() {
     REGEX_MATCH_ONLY_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
 }
 
+run_regex_all_miss_parity() {
+    local gg_status rg_status grep_status parity_started parity_finished parity_bytes
+    local rg_bin grep_bin
+    local pattern='needle|target-[0-9]{2}'
+    local -a gg_args rg_args grep_args
+    gg_args=(--threads 1 --no-mmap -- "$pattern" "${repeated_search_paths[@]}")
+    rg_args=(--threads 1 --no-mmap -- "$pattern" "${repeated_search_paths[@]}")
+    grep_args=(-E -e "$pattern" "${repeated_search_paths[@]}")
+    rg_bin=$(command -v rg || true)
+    grep_bin=$(command -v grep || true)
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for all-miss default-regex profile parity' >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for all-miss default-regex profile parity' >&2; return 2; }
+    parity_started=$(date +%s%N)
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
+        > "$TASK_TMP/regex-all-miss-parity.gg.stdout" 2> "$TASK_TMP/regex-all-miss-parity.gg.stderr"; then
+        gg_status=0
+    else
+        gg_status=$?
+    fi
+    if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}" \
+        > "$TASK_TMP/regex-all-miss-parity.rg.stdout" 2> "$TASK_TMP/regex-all-miss-parity.rg.stderr"; then
+        rg_status=0
+    else
+        rg_status=$?
+    fi
+    if LC_ALL=C "$grep_bin" "${grep_args[@]}" \
+        > "$TASK_TMP/regex-all-miss-parity.grep.stdout" 2> "$TASK_TMP/regex-all-miss-parity.grep.stderr"; then
+        grep_status=0
+    else
+        grep_status=$?
+    fi
+    if [[ "$gg_status" -ne 1 || "$rg_status" -ne 1 || "$grep_status" -ne 1 ]]; then
+        printf 'all-miss default-regex parity expected exit status 1: gg=%s rg=%s grep=%s\n' \
+            "$gg_status" "$rg_status" "$grep_status" >&2
+        return 1
+    fi
+    if [[ -s "$TASK_TMP/regex-all-miss-parity.gg.stderr" || -s "$TASK_TMP/regex-all-miss-parity.rg.stderr" || \
+          -s "$TASK_TMP/regex-all-miss-parity.grep.stderr" ]]; then
+        printf '%s\n' 'all-miss default-regex parity expected empty stderr from gg, rg, and grep' >&2
+        return 1
+    fi
+    if [[ -s "$TASK_TMP/regex-all-miss-parity.gg.stdout" || -s "$TASK_TMP/regex-all-miss-parity.rg.stdout" || \
+          -s "$TASK_TMP/regex-all-miss-parity.grep.stdout" ]] || \
+       ! cmp -s "$TASK_TMP/regex-all-miss-parity.gg.stdout" "$TASK_TMP/regex-all-miss-parity.rg.stdout" || \
+       ! cmp -s "$TASK_TMP/regex-all-miss-parity.gg.stdout" "$TASK_TMP/regex-all-miss-parity.grep.stdout"; then
+        printf '%s\n' 'all-miss default-regex parity expected matching empty stdout from gg, rg, and grep' >&2
+        return 1
+    fi
+    parity_bytes=$(wc -c < "$TASK_TMP/regex-all-miss-parity.gg.stdout")
+    parity_finished=$(date +%s%N)
+    REGEX_ALL_MISS_PARITY_BYTES=$parity_bytes
+    REGEX_ALL_MISS_PARITY_STATUS=$gg_status
+    REGEX_ALL_MISS_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
+}
+
 run_recursive_match_only_parity() {
     local mode="$1" kind gg_status rg_status grep_status parity_started parity_finished parity_bytes
     local rg_bin grep_bin
@@ -557,6 +620,7 @@ profile_started=$(date +%s%N)
     if [[ " $valid_modes " == *' pcre2-match-only-b-sparse '* ]]; then printf 'PCRE2 byte-numbered match-only: `-b -o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' regex-match-only-n-sparse '* ]]; then printf 'Default-regex line-numbered match-only: `-n -o needle|target-[0-9]{2}`\n'; fi
     if [[ " $valid_modes " == *' regex-match-only-b-sparse '* ]]; then printf 'Default-regex byte-numbered match-only: `-b -o needle|target-[0-9]{2}`\n'; fi
+    if [[ " $valid_modes " == *' regex-all-miss '* ]]; then printf 'All-miss default-regex full-line: `needle|target-[0-9]{2}`\n'; fi
     if [[ " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 five-line context: `-n -C 5 -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' regex-context-c5-sparse '* ]]; then printf 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`\n'; fi
     if [[ " $valid_modes " == *' fixed-context-c5-sparse '* ]]; then printf 'Fixed-string context: `-n -C 5 -F needle`\n'; fi
@@ -588,6 +652,13 @@ for mode in $valid_modes; do
         fixed-two-literal-match-only-n) set -- --threads 1 -n -F --only-matching -e needle -e target-42 "${repeated_search_paths[@]}" ;;
         fixed-two-literal-match-only-b) set -- --threads 1 -b -F --only-matching -e needle -e target-42 "${repeated_search_paths[@]}" ;;
         regex) set -- --threads 1 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
+        regex-all-miss)
+            set -- --threads 1 --no-mmap -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}"
+            run_regex_all_miss_parity
+            printf 'Exact all-miss parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$REGEX_ALL_MISS_PARITY_BYTES" "$REGEX_ALL_MISS_PARITY_STATUS" \
+                "${#repeated_search_paths[@]}" "$REGEX_ALL_MISS_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
         regex-count) set -- --threads 1 -c -H -- 'needle|target-[0-9]{2}' "${repeated_search_paths[@]}" ;;
         regex-match-only-nbo) set -- --threads 1 -n -b --only-matching needle "${repeated_search_paths[@]}" ;;
         context) set -- --threads 1 -n -C 1 -F needle "${repeated_search_paths[@]}" ;;
@@ -700,8 +771,10 @@ for mode in $valid_modes; do
     fi
     finished=$(date +%s%N)
     elapsed_ms=$(((finished - started) / 1000000))
+    profile_workload_label='high-collision'
+    if [[ "$mode" == regex-all-miss ]]; then profile_workload_label='all-miss full-line default-regex'; fi
     {
-        printf '\n## %s gg -j1 high-collision\n\n' "$mode"
+        printf '\n## %s gg -j1 %s\n\n' "$mode" "$profile_workload_label"
         printf 'Collection and report took %s ms.\n\n```text\n' "$elapsed_ms"
         sed -n '1,140p' "$profile_output"
         printf '```\n'
