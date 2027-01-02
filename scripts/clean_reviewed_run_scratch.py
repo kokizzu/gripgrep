@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 
-SCRATCH_PATH = re.compile(r"^/tmp/gripgrep-(?:run|bench|r-o-selector)\.[A-Za-z0-9._-]+$")
+SCRATCH_PATH = re.compile(r"^/tmp/gripgrep-(?:run|bench|r-o-selector|pcre2-debug)\.[A-Za-z0-9._-]+$")
 PLAN_PATH = re.compile(r"^/tmp/gripgrep-clean-plan\.[A-Za-z0-9._-]+\.json$")
 FORMAT_VERSION = 1
 
@@ -27,7 +27,7 @@ class CleanupError(Exception):
 def validate_paths(scratch_text: str, plan_text: str) -> tuple[Path, Path]:
     if not SCRATCH_PATH.fullmatch(scratch_text):
         raise CleanupError(
-            f"unexpected scratch path (expected gripgrep-run, gripgrep-bench, or gripgrep-r-o-selector): {scratch_text}"
+            f"unexpected scratch path (expected gripgrep-run, gripgrep-bench, gripgrep-r-o-selector, or gripgrep-pcre2-debug): {scratch_text}"
         )
     if not PLAN_PATH.fullmatch(plan_text):
         raise CleanupError(f"unexpected cleanup plan path: {plan_text}")

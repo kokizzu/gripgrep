@@ -111,6 +111,29 @@ class ReviewedRunScratchCleanupTests(unittest.TestCase):
             if plan.exists() or plan.is_symlink():
                 plan.unlink()
 
+    def test_plan_and_apply_remove_exact_pcre2_debug_tree(self) -> None:
+        scratch = Path(tempfile.mkdtemp(prefix="gripgrep-pcre2-debug.test."))
+        scratch.chmod(0o700)
+        plan = Path("/tmp") / f"gripgrep-clean-plan.pcre2-debug-{secrets.token_hex(8)}.json"
+        artifact = scratch / "trace.log"
+        artifact.write_text("diagnostic trace\n", encoding="utf-8")
+        try:
+            planned = self.invoke("plan", scratch, plan)
+            self.assertEqual(planned.returncode, 0, planned.stderr)
+            self.assertIn(str(scratch), planned.stdout)
+            self.assertIn(str(artifact), planned.stdout)
+            self.assertTrue(plan.is_file())
+
+            applied = self.invoke("apply", scratch, plan)
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertFalse(scratch.exists())
+            self.assertFalse(plan.exists())
+        finally:
+            if scratch.exists():
+                shutil.rmtree(scratch)
+            if plan.exists() or plan.is_symlink():
+                plan.unlink()
+
     def test_apply_refuses_tree_changed_after_preview(self) -> None:
         artifact = self.scratch / "artifact.bin"
         artifact.write_bytes(b"before\n")
