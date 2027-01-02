@@ -648,4 +648,44 @@ rg -q '^Corpus: 2 files, 128 lines, [0-9]+ bytes; `nexxxxxx` false-prefix token 
 rg -q '^## regex-all-miss gg -j1 all-miss full-line default-regex$' "$MISS_REPORT"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap -- needle|target-[0-9]{2} " "$LOG"
 
+PCRE_COUNT_REPORT="$TASK_TMP/pcre2-digit-pair-count.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" \
+GRIPGREP_PROFILE_BINARY="$ROOT/build/gg-pcre2" \
+GRIPGREP_PROFILE_REPORT="$PCRE_COUNT_REPORT" \
+GRIPGREP_PROFILE_MODES=pcre2-digit-pair-count-sparse \
+GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=0 \
+GRIPGREP_PROFILE_TARGET_EVERY=8 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=target-4x \
+GRIPGREP_PROFILE_PCRE_PATTERN='target-[0-9]{2}' \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -q '^PCRE2 digit-pair count: `-c -H -P target-\[0-9\]\{2\}`$' "$PCRE_COUNT_REPORT"
+rg -q '^Corpus: 2 files, 128 lines, [0-9]+ bytes; `target-4x` false-prefix token on 112 rows; warm cache\.$' "$PCRE_COUNT_REPORT"
+rg -q '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PCRE_COUNT_REPORT"
+rg -q '^## pcre2-digit-pair-count-sparse gg -j1 high-collision$' "$PCRE_COUNT_REPORT"
+rg -Fq -- "$ROOT/build/gg-pcre2 --threads 1 -c -H -P target-[0-9]{2} " "$LOG"
+
+if GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg-pcre2" \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/invalid-pcre2-digit-pair-count.md" \
+    GRIPGREP_PROFILE_MODES=pcre2-digit-pair-count-sparse \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=8 \
+    GRIPGREP_PROFILE_NEEDLE_EVERY=0 GRIPGREP_PROFILE_TARGET_EVERY=0 \
+    GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=target-4x \
+    GRIPGREP_PROFILE_PCRE_PATTERN='target-[0-9]{2}' \
+    bash "$ROOT/scripts/profile_search_gprofng.sh" \
+    > "$TASK_TMP/invalid-pcre2-digit-pair-count.stdout" \
+    2> "$TASK_TMP/invalid-pcre2-digit-pair-count.stderr"; then
+    printf '%s\n' 'all-miss workload unexpectedly accepted for pcre2-digit-pair-count-sparse' >&2
+    exit 1
+else
+    status=$?
+fi
+if [[ "$status" -ne 2 || -e "$TASK_TMP/invalid-pcre2-digit-pair-count.md" ]]; then
+    printf 'invalid sparse PCRE2 digit-pair count workload returned %s or wrote a report; expected exit 2 with no report\n' "$status" >&2
+    exit 1
+fi
+rg -q '^pcre2-digit-pair-count-sparse requires target hits, disabled needle, and the target-4x false-prefix on every non-hit row$' \
+    "$TASK_TMP/invalid-pcre2-digit-pair-count.stderr"
+
 printf '%s\n' 'gprofng profile workflow validation passed'
