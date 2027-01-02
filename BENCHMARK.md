@@ -14896,3 +14896,29 @@ rejected native PCRE2 optimization rejected and make no source change.
 Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-miss-8m-800x-20270102.md`
+
+### Sparse PCRE2 digit-pair count profile (diagnostic, 2027-01-02)
+
+Profiled `-c -H -P 'target-[0-9]{2}'` on the 24-file, 6,000,000-row,
+131,000,001-byte high-collision corpus: `target-42` every 128 rows and
+`target-4x` on each non-hit row. Each tool received the same 4,800 file
+operands. Exact stdout parity was 254,400 bytes across grip/gg, ripgrep, and
+GNU grep; all stderr was empty and all exit statuses were 0. The preflight took
+120.263 s. GNU gprofng 2.42 collected 250 ms of CPU samples over 25.211 s; the
+complete profile workflow took 145.524 s and the exclusive target took 150.61
+s.
+
+The helper-enabled build switches this supported ASCII digit-pair count
+pattern from `-P` to its default-engine path in `compile_search_expression`.
+The profile therefore showed `regex_find_end_g5` at 57.60% exclusive CPU,
+`read` at 20.00%, `gs_scan_pair` at 14.80%, and `gs_scan_any` at 4.00%; it did
+not show native `pcre2_match_8`. The 200-repeat run collected enough samples to
+confirm the regex end-search, read, and scanner costs. The first 20-repeat run
+collected only 27 ms and is retained as low-resolution evidence. No distinct
+count-output hotspot was isolated, so this profile selects no source change;
+the wider parity-gated throughput queue remains open.
+
+Profile reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-digit-pair-count-sparse-125mb-20x-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-digit-pair-count-sparse-125mb-200x-20270102.md`
