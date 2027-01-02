@@ -132,6 +132,20 @@ rg -q '^Exact fixed-fold match-only parity preflight: gg, rg, and GNU grep match
 rg -q '^## fixed-fold-match-only gg -j1 fixed-fold match-only needle-every-2$' "$FOLD_REPORT"
 rg -q "collect app -p 1 -o .* $ROOT/build/gg --threads 1 --no-mmap --no-filename -F -i --only-matching NEEDLE " "$LOG"
 
+FOLD_NUMBERED_REPORT="$TASK_TMP/fixed-fold-numbered-match-only.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$FOLD_NUMBERED_REPORT" GRIPGREP_PROFILE_MODES=fixed-fold-numbered-match-only \
+GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=4 \
+GRIPGREP_PROFILE_INPUT_REPEATS=3 GRIPGREP_PROFILE_NEEDLE_EVERY=2 \
+GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=nexdle \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -q '^Fixed-fold numbered match-only: `-F -i -n -b -o NEEDLE`$' "$FOLD_NUMBERED_REPORT"
+rg -q '^Exact fixed-fold numbered match-only parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 3 file operands \([0-9]+ ms\)\.$' "$FOLD_NUMBERED_REPORT"
+rg -q '^## fixed-fold-numbered-match-only gg -j1 fixed-fold numbered match-only needle-every-2$' "$FOLD_NUMBERED_REPORT"
+rg -q "collect app -p 1 -o .* $ROOT/build/gg --threads 1 --no-mmap --no-filename -n -b -F -i --only-matching NEEDLE " "$LOG"
+
 ALL_MISS_REPORT="$TASK_TMP/all-miss.md"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \

@@ -15372,6 +15372,32 @@ exact-source Goose builds. Full report and 264 raw warm-up/timed records are
 kept locally at `build/.codex-checklists/gripgrep-fixed-fold-numbered-9e73605-20270102-195431.md`
 and its `.tsv` sidecar.
 
+### Current-source fixed-fold numbered profile (2027-01-02)
+
+GNU gprofng 2.42 profiled the `-F -i -n -b -o NEEDLE` route on CPU 9 with the
+published `de47cb1` search source; the `src/` tree matched that commit. Only
+the profiling harness, its test and help entry, and this report changed. Each
+warm-cache run used the same 24-file, 6,000,000-row
+corpus, 20 repeated path passes (480 operands), and a `nexxxxxx` near-prefix on
+every non-hit row. An initial one-pass pilot collected only 3–4 ms of CPU
+samples, so it was not used to rank functions.
+
+Before sampling, grip/gg, ripgrep, and GNU grep had exact stdout, empty-stderr,
+and exit-status parity: sparse (needle every 101 rows) matched 25,356,140 bytes
+and exited 0; dense (every second row) matched 1,279,886,240 bytes and exited
+0; the near-prefix-only miss control matched 0 bytes and exited 1. The
+20-repeat profiles collected 64 ms sparse, 100 ms dense, and 58 ms miss CPU.
+Sparse and miss were led by line processing, literal search, and chunk
+processing. Dense samples were 28% literal search, 23% line processing, 13%
+chunk processing, 10% match-only printing, and 4% integer formatting
+(`gs_fmt_u64`). This does not isolate a numbering-specific cost; no source
+candidate was selected. The parity preflight and collection/report stages took
+10.671 s + 6.508 s sparse, 55.865 s + 10.294 s dense, and 10.267 s + 5.907 s
+miss. The coordinated targets ran 22.54 s, 71.78 s, and 20.91 s respectively.
+
+The three full profiles are retained locally under
+`build/.codex-checklists/gripgrep-fixed-fold-numbered-{sparse,dense,miss}-20x-20270102.md`.
+
 ## Cross-mode source controls after folded fixed match-only (2027-01-02)
 
 Compared exact source snapshots `1976fd7` and `9e73605` after the fixed

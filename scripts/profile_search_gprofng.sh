@@ -33,7 +33,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-fold-numbered-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -563,55 +563,73 @@ run_regex_all_miss_parity() {
 }
 
 run_fixed_fold_match_only_parity() {
+    local mode="${1:-fixed-fold-match-only}" profile_key display_label
     local gg_status rg_status grep_status parity_started parity_finished parity_bytes
     local rg_bin grep_bin pattern='NEEDLE'
     local -a gg_args rg_args grep_args
+    case "$mode" in
+        fixed-fold-match-only)
+            profile_key=fixed-fold-match-only
+            display_label='fixed-fold match-only'
+            gg_args=(--threads 1 --no-mmap --no-filename -F -i --only-matching "$pattern" "${repeated_search_paths[@]}")
+            rg_args=(--threads 1 --no-mmap --no-heading --no-filename -F -i -o "$pattern" "${repeated_search_paths[@]}")
+            grep_args=(-h -F -i -o "$pattern" "${repeated_search_paths[@]}")
+            ;;
+        fixed-fold-numbered-match-only)
+            profile_key=fixed-fold-numbered-match-only
+            display_label='fixed-fold numbered match-only'
+            gg_args=(--threads 1 --no-mmap --no-filename -n -b -F -i --only-matching "$pattern" "${repeated_search_paths[@]}")
+            rg_args=(--threads 1 --no-mmap --no-heading --no-filename -n -b -F -i -o "$pattern" "${repeated_search_paths[@]}")
+            grep_args=(-h -n -b -F -i -o "$pattern" "${repeated_search_paths[@]}")
+            ;;
+        *)
+            printf 'unsupported fixed-fold parity mode: %s\n' "$mode" >&2
+            return 2
+            ;;
+    esac
     rg_bin=$(command -v rg || true)
     grep_bin=$(command -v grep || true)
     [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for fixed-fold match-only profile parity' >&2; return 2; }
     [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for fixed-fold match-only profile parity' >&2; return 2; }
-    gg_args=(--threads 1 --no-mmap --no-filename -F -i --only-matching "$pattern" "${repeated_search_paths[@]}")
-    rg_args=(--threads 1 --no-mmap --no-heading --no-filename -F -i -o "$pattern" "${repeated_search_paths[@]}")
-    grep_args=(-h -F -i -o "$pattern" "${repeated_search_paths[@]}")
     parity_started=$(date +%s%N)
     if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}" \
-        > "$TASK_TMP/fixed-fold-match-only-parity.gg.stdout" 2> "$TASK_TMP/fixed-fold-match-only-parity.gg.stderr"; then
+        > "$TASK_TMP/$profile_key-parity.gg.stdout" 2> "$TASK_TMP/$profile_key-parity.gg.stderr"; then
         gg_status=0
     else
         gg_status=$?
     fi
     if LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}" \
-        > "$TASK_TMP/fixed-fold-match-only-parity.rg.stdout" 2> "$TASK_TMP/fixed-fold-match-only-parity.rg.stderr"; then
+        > "$TASK_TMP/$profile_key-parity.rg.stdout" 2> "$TASK_TMP/$profile_key-parity.rg.stderr"; then
         rg_status=0
     else
         rg_status=$?
     fi
     if LC_ALL=C "$grep_bin" "${grep_args[@]}" \
-        > "$TASK_TMP/fixed-fold-match-only-parity.grep.stdout" 2> "$TASK_TMP/fixed-fold-match-only-parity.grep.stderr"; then
+        > "$TASK_TMP/$profile_key-parity.grep.stdout" 2> "$TASK_TMP/$profile_key-parity.grep.stderr"; then
         grep_status=0
     else
         grep_status=$?
     fi
     if [[ "$gg_status" -gt 1 || "$rg_status" -gt 1 || "$grep_status" -gt 1 || \
           "$gg_status" -ne "$rg_status" || "$gg_status" -ne "$grep_status" ]]; then
-        printf 'fixed-fold match-only parity exit statuses differ or failed: gg=%s rg=%s grep=%s\n' \
-            "$gg_status" "$rg_status" "$grep_status" >&2
+        printf '%s parity exit statuses differ or failed: gg=%s rg=%s grep=%s\n' \
+            "$display_label" "$gg_status" "$rg_status" "$grep_status" >&2
         return 1
     fi
-    if [[ -s "$TASK_TMP/fixed-fold-match-only-parity.gg.stderr" || \
-          -s "$TASK_TMP/fixed-fold-match-only-parity.rg.stderr" || \
-          -s "$TASK_TMP/fixed-fold-match-only-parity.grep.stderr" ]]; then
-        printf '%s\n' 'fixed-fold match-only parity expected empty stderr from gg, rg, and grep' >&2
+    if [[ -s "$TASK_TMP/$profile_key-parity.gg.stderr" || \
+          -s "$TASK_TMP/$profile_key-parity.rg.stderr" || \
+          -s "$TASK_TMP/$profile_key-parity.grep.stderr" ]]; then
+        printf '%s parity expected empty stderr from gg, rg, and grep\n' "$display_label" >&2
         return 1
     fi
-    if ! cmp -s "$TASK_TMP/fixed-fold-match-only-parity.gg.stdout" \
-        "$TASK_TMP/fixed-fold-match-only-parity.rg.stdout" || \
-       ! cmp -s "$TASK_TMP/fixed-fold-match-only-parity.gg.stdout" \
-        "$TASK_TMP/fixed-fold-match-only-parity.grep.stdout"; then
-        printf '%s\n' 'fixed-fold match-only parity stdout differs between gg, rg, and grep' >&2
+    if ! cmp -s "$TASK_TMP/$profile_key-parity.gg.stdout" \
+        "$TASK_TMP/$profile_key-parity.rg.stdout" || \
+       ! cmp -s "$TASK_TMP/$profile_key-parity.gg.stdout" \
+        "$TASK_TMP/$profile_key-parity.grep.stdout"; then
+        printf '%s parity stdout differs between gg, rg, and grep\n' "$display_label" >&2
         return 1
     fi
-    parity_bytes=$(wc -c < "$TASK_TMP/fixed-fold-match-only-parity.gg.stdout")
+    parity_bytes=$(wc -c < "$TASK_TMP/$profile_key-parity.gg.stdout")
     parity_finished=$(date +%s%N)
     FIXED_FOLD_PARITY_BYTES=$parity_bytes
     FIXED_FOLD_PARITY_STATUS=$gg_status
@@ -710,6 +728,9 @@ done
     if [[ " $valid_modes " == *' fixed-fold-match-only '* ]]; then
         printf 'Fixed-fold match-only: `-F -i -o NEEDLE`\n'
     fi
+    if [[ " $valid_modes " == *' fixed-fold-numbered-match-only '* ]]; then
+        printf 'Fixed-fold numbered match-only: `-F -i -n -b -o NEEDLE`\n'
+    fi
     if [[ "$has_nonrecursive_mode" -eq 1 ]]; then
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
             "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
@@ -759,6 +780,13 @@ for mode in $valid_modes; do
             set -- --threads 1 --no-mmap --no-filename -F -i --only-matching NEEDLE "${repeated_search_paths[@]}"
             run_fixed_fold_match_only_parity
             printf 'Exact fixed-fold match-only parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$FIXED_FOLD_PARITY_BYTES" "$FIXED_FOLD_PARITY_STATUS" \
+                "${#repeated_search_paths[@]}" "$FIXED_FOLD_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        fixed-fold-numbered-match-only)
+            set -- --threads 1 --no-mmap --no-filename -n -b -F -i --only-matching NEEDLE "${repeated_search_paths[@]}"
+            run_fixed_fold_match_only_parity "$mode"
+            printf 'Exact fixed-fold numbered match-only parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$FIXED_FOLD_PARITY_BYTES" "$FIXED_FOLD_PARITY_STATUS" \
                 "${#repeated_search_paths[@]}" "$FIXED_FOLD_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
@@ -902,6 +930,9 @@ for mode in $valid_modes; do
     if [[ "$mode" == regex-all-miss ]]; then profile_workload_label='all-miss full-line default-regex'; fi
     if [[ "$mode" == fixed-fold-match-only ]]; then
         profile_workload_label="fixed-fold match-only needle-every-${PROFILE_NEEDLE_EVERY}"
+    fi
+    if [[ "$mode" == fixed-fold-numbered-match-only ]]; then
+        profile_workload_label="fixed-fold numbered match-only needle-every-${PROFILE_NEEDLE_EVERY}"
     fi
     if [[ "$mode" == recursive-fixed-match-only || \
           "$mode" == recursive-regex-match-only || \
