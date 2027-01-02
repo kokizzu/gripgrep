@@ -14474,3 +14474,47 @@ Goose-side candidate. No search-code change was selected. Full profile tables:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-count-sparse-125mb-20x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-count-sparse-125mb-200x-20270102.md`
+
+### Current-source recursive fixed match-only throughput (2027-01-02)
+
+Measured the fixed `-o` route through recursive directory traversal on the
+preserved 8 MiB A, D2, dense-v2, and miss trees. Each tree has 16 files in a
+small nested directory layout. gg and ripgrep used one worker with mmap
+disabled; GNU grep used recursive `-r -h -o`. The fixed pattern set was
+`needle` and `target-42`; the sparse trees contain high-collision false
+prefixes, dense-v2 is a true-match control, and miss is an all-miss control.
+The current source was `34a1a81`; runs used CPU 9 and CPU 10 in `C.UTF-8`.
+
+The fixture verifier passed all 144 output/stderr/status checks. The timed
+matrix used 24 randomized tool orders per CPU and tree. All 576 timed launches
+matched exact stdout bytes, empty stderr, and expected exit status. On sparse
+trees gg took 3.14–3.28× as long as ripgrep and 2.22–2.29× as long as GNU
+grep. The all-miss control showed similar gaps.
+Dense-v2 was near ripgrep (7.0–9.4% slower) and about 1.53× slower than grep.
+This reproduces the fixed match-only gap on a recursive input and does not
+separate directory traversal from scanning or output; it selects no code
+change by itself.
+
+| CPU | Tree | gg MiB/s | ripgrep MiB/s | GNU grep MiB/s | gg elapsed Δ vs rg | gg elapsed Δ vs grep |
+|---:|---|---:|---:|---:|---:|---:|
+| 9 | A | 428.6 | 1394.7 | 979.4 | +223.85% | +128.03% |
+| 9 | D2 | 486.4 | 1485.1 | 1131.8 | +219.51% | +125.89% |
+| 9 | dense-v2 | 339.8 | 354.3 | 497.7 | +7.00% | +52.84% |
+| 9 | miss | 503.0 | 1636.3 | 1149.3 | +219.72% | +123.80% |
+| 10 | A | 435.9 | 1413.3 | 1002.5 | +214.21% | +126.88% |
+| 10 | D2 | 494.9 | 1592.3 | 1128.2 | +227.77% | +125.58% |
+| 10 | dense-v2 | 336.2 | 371.9 | 514.9 | +9.42% | +53.39% |
+| 10 | miss | 457.2 | 1481.4 | 1033.9 | +226.21% | +121.83% |
+
+The complete matrix took 8.42 s for 576 timed launches. Exact commands,
+versions, per-case summaries, and raw samples are preserved in:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270102-current-recursive-f-o-full-full.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-recursive-f-o-full-full.jsonl`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-recursive-f-o-full-full.jsonl`
+
+The next useful diagnostic is a current-source profile of this recursive fixed
+match-only path with the same D2 fixture and exact preflight. Existing
+`--files` traversal samples cover directory listing alone, so they cannot
+explain this scan/output gap. Keep rejected directory-sort and buffer-size
+changes out of the candidate set.
