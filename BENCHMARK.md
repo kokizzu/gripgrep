@@ -15432,6 +15432,30 @@ with the current sparse PCRE2 profiles, this pass selected no additional
 source optimization; PCRE2 and AVX2 ports remain deferred. Full samples and
 settings: `/home/kyz/.local/state/codex/benchmarks/gripgrep-fold-candidate-cross-mode-file-sink-cpu24-20270102.md`.
 
+### PCRE2-context source control on the 12 MB corpus (2027-01-02)
+
+Extended the exact `1976fd7` versus `9e73605` source comparison to PCRE2
+context, using CPU 24, `-P -n -C 1 'needle|target-[0-9]{2}'`, and 24 files ×
+25,000 rows (11,990,487 bytes). The 24 explicit operands produced identical
+648,173-byte context output across the baseline, candidate, ripgrep, and GNU
+grep, with empty stderr and status 0. Fixed and regex outputs and statuses also
+matched byte-for-byte.
+
+| Mode | Baseline median of rounds (ms) | Candidate median of rounds (ms) | Change |
+|---|---:|---:|---:|
+| Fixed `-j4` | 21.072 | 21.030 | -0.2% |
+| Regex `-j4` | 22.058 | 22.362 | +1.4% |
+| PCRE2 context `-C 1 -j4` | 79.629 | 80.278 | +0.8% |
+
+Context changed -1.4%, +2.4%, and -0.9% across the paired rounds, so the
+0.8% median change is not a repeatable source regression. The final candidate
+run measured 144.9 MiB/s, versus 399.2 MiB/s for ripgrep and 3,247.5 MiB/s for
+GNU grep on this corpus. The measured context gap remains open; no Goose-side
+optimization was selected from this control. Both exact-source revisions built
+their PCRE2 helper siblings. The coordinated comparison took 408.95 s including
+the four source builds. Full settings and raw samples:
+`/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-pcre2-context-raw-source-1976fd7-9e73605-20270102.md`.
+
 ### All-miss mmap control (2027-01-02)
 
 Checked whether mmap addresses the current read-heavy all-miss profile. The
