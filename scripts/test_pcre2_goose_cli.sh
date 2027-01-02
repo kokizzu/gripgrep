@@ -35,6 +35,7 @@ cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\nbyte-case FOO\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\nleftright\n' > "$TASK_TMP/valid.txt"
 printf 'nul:\000x\nno-nul\n' > "$TASK_TMP/nul.txt"
 printf 'Unicode code points: café € 😀 Ā ÿ\n' >> "$TASK_TMP/valid.txt"
+printf 'literal\\bar\nliteral]bar\nliteral-bar\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
 printf 'controls:\a\e\f\n' >> "$TASK_TMP/valid.txt"
@@ -191,7 +192,10 @@ compare_with_ripgrep 'short -e form with path punctuation literals' 'path/to_fil
 compare_with_ripgrep 'escaped non-alphanumeric punctuation literals' 'punct ! # : _ - %' valid.txt -P 'punct \! \# \: \_ \- \%'
 compare_with_ripgrep 'escaped dot literal' '\.' valid.txt -P '\.'
 compare_with_ripgrep 'single-member ASCII character class literal' 'literal[.]bar' valid.txt -P 'literal[.]bar'
-compare_with_ripgrep 'single-member hexadecimal character class literal' 'literal.bar' valid.txt -P 'literal[\x2E]bar'
+compare_with_ripgrep 'single-member hexadecimal character class literal' 'literal[.]bar' valid.txt -P 'literal[\x2E]bar'
+compare_with_ripgrep 'escaped closing bracket in singleton class' 'literal]bar' valid.txt -P 'literal[\]]bar'
+compare_with_ripgrep 'escaped backslash in singleton class' 'literal\\bar' valid.txt -P 'literal[\\]bar'
+compare_with_ripgrep 'escaped hyphen in singleton class' 'literal-bar' valid.txt -P 'literal[\-]bar'
 compare_with_ripgrep 'escaped plus literal' '\+' valid.txt -P '\+'
 compare_with_ripgrep 'escaped backslash literal' '\\' valid.txt -P '\\'
 compare_with_ripgrep 'escaped tab literal' 'before\tafter' valid.txt -P 'before\tafter'
@@ -210,7 +214,7 @@ compare_with_ripgrep 'control escape tilde' '\c~' valid.txt -P '\c~'
 compare_with_ripgrep 'quoted regex metacharacters' '\Qa*b+\E' valid.txt -P '\Qa*b+\E'
 compare_with_ripgrep 'adjacent and empty quote spans' '\Qab\E\Q\Ec' valid.txt -P '\Qab\E\Q\Ec'
 compare_with_ripgrep 'quoted backslash' '\Q\\E' valid.txt -P '\Q\\E'
-compare_with_ripgrep 'unterminated quote to pattern end' 'literal.bar' valid.txt -P '\Qliteral.bar'
+compare_with_ripgrep 'unterminated quote to pattern end' 'literal[.]bar' valid.txt -P '\Qliteral.bar'
 compare_with_ripgrep 'UTF Unicode ASCII code point literal' 'A' valid.txt -P '\N{U+0041}'
 compare_with_ripgrep 'UTF Unicode two-byte code point literal' 'é' valid.txt -P '\N{U+00E9}'
 compare_with_ripgrep 'UTF Unicode three-byte code point literal' '€' valid.txt -P '\N{U+20AC}'
@@ -227,10 +231,10 @@ compare_with_ripgrep 'UTF braced octal U+0100 code point literal' 'Ā' valid.txt
 compare_with_ripgrep 'UTF mixed raw and braced hex code points' 'café €' valid.txt -P 'caf\x{E9} \x{20AC}'
 compare_with_ripgrep 'noncapturing literal wrapper' 'foo bar' valid.txt -P '(?:foo bar)'
 compare_with_ripgrep 'nested noncapturing literal wrappers' 'prefix' valid.txt -P 'pre(?:(?:fix))'
-compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal.bar' valid.txt -P 'literal\x{2E}bar'
+compare_with_ripgrep 'braced hexadecimal ASCII literal' 'literal[.]bar' valid.txt -P 'literal\x{2E}bar'
 compare_with_ripgrep 'braced hexadecimal any-position literal' '\x{2E}' valid.txt -P '\x{2E}'
 compare_with_ripgrep 'braced hexadecimal spaces and leading zeroes' 'foo bar' valid.txt -P 'foo\x{ 0020 }bar'
-compare_with_ripgrep 'braced octal ASCII literal' 'literal.bar' valid.txt -P 'literal\o{056}bar'
+compare_with_ripgrep 'braced octal ASCII literal' 'literal[.]bar' valid.txt -P 'literal\o{056}bar'
 compare_with_ripgrep 'braced octal any-position literal' '\o{056}' valid.txt -P '\o{056}'
 compare_with_ripgrep 'braced octal spaces and leading zeroes' 'foo bar' valid.txt -P 'foo\o{ 0040 }bar'
 compare_with_ripgrep 'two-digit hex escape for ASCII' 'A' valid.txt -P '\x41'
@@ -336,5 +340,7 @@ assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 assert_uses_fallback 'unterminated bracketed comment' -P 'left(?#ignored'
 assert_uses_fallback 'non-ASCII bracketed comment' -P 'left(?#é)right'
 assert_uses_fallback 'regex operator after bracketed comment' -P 'left(?#note)right+'
+assert_uses_fallback 'semantic escaped singleton class member' -P 'literal[\n]bar'
+assert_uses_fallback 'backspace singleton class member' -P '[\b]'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (96 literal cases; 39 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (99 literal cases; 41 unsupported forms retained helper fallback; no helper copied).'

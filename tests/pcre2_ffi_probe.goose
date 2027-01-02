@@ -484,6 +484,15 @@ fn main() {
     require_ascii_pattern_parity(
         "single-member hexadecimal character class", "literal[\\x2E]bar", "literal.bar", 0, false,
     );
+    require_ascii_pattern_parity(
+        "escaped closing bracket in singleton class", "literal[\\]]bar", "xliteral]bar!", 0, false,
+    );
+    require_ascii_pattern_parity(
+        "escaped hyphen in singleton class", "literal[\\-]bar", "xliteral-bar!", 0, false,
+    );
+    require_ascii_pattern_parity(
+        "escaped backslash in singleton class", "literal[\\\\]bar", "xliteral\\bar!", 0, false,
+    );
     require_pattern_parity_with_utf(
         "UTF braced Unicode ASCII code point", "\\N{U+0041}", "xAy", 0, false, true,
     );
@@ -652,6 +661,13 @@ fn main() {
     require_plain_literal_support("mixed braced octal and raw ASCII", "literal\\o{056}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
     require_plain_literal_support("non-ASCII hexadecimal singleton class remains fallback", "literal[\\xFF]bar", false);
+    require_plain_literal_support("escaped closing bracket singleton class", "literal[\\]]bar", true);
+    require_plain_literal_support("escaped hyphen singleton class", "literal[\\-]bar", true);
+    require_plain_literal_support("escaped backslash singleton class", "literal[\\\\]bar", true);
+    require_plain_literal_support("character class range remains fallback", "literal[a-z]bar", false);
+    require_plain_literal_support("multi-member character class remains fallback", "literal[ab]bar", false);
+    require_plain_literal_support("semantic singleton class escape remains fallback", "literal[\\n]bar", false);
+    require_plain_literal_support("backspace singleton class escape remains fallback", "[\\b]", false);
     require_plain_literal_support("braced hex control byte", "\\x{0A}", true);
     require_plain_literal_support("UTF braced Unicode ASCII code point", "\\N{U+0041}", true);
     require_plain_literal_support("spaced Unicode code point syntax remains fallback", "\\N{ U+0041 }", false);
@@ -787,7 +803,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (223 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (226 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

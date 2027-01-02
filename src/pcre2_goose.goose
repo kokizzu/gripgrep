@@ -133,8 +133,9 @@ fn has_byte_inline_caseless_option(pattern: const u8[:]) -> bool {
 // through valid Unicode scalar values in UTF mode,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
 // and closed printable-ASCII (?#...) comments around those literals, singleton
-// printable-ASCII character classes, and UTF-mode \N{U+...} escapes for
-// Unicode scalar values. Escaped NUL data is supported. Raw non-ASCII text,
+// printable-ASCII character classes with escaped punctuation, and UTF-mode
+// \N{U+...} escapes for Unicode scalar values. Escaped NUL data is supported.
+// Raw non-ASCII text,
 // raw NUL, invalid scalar values, malformed, and semantic escapes remain native.
 fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
@@ -364,6 +365,17 @@ fn decode_literal_pattern(
                 continue;
             }
             if value == '[' {
+                if input_index + 3 < pattern.len && pattern[input_index + 1] == '\\'
+                    && pattern[input_index + 3] == ']' {
+                    let class_value = pattern[input_index + 2];
+                    if !ascii_punctuation(class_value) || output_length >= MAX_LITERAL_PATTERN {
+                        return 0;
+                    }
+                    output[output_length] = class_value;
+                    output_length += 1;
+                    input_index += 4;
+                    continue;
+                }
                 if input_index + 5 < pattern.len && pattern[input_index + 1] == '\\'
                     && pattern[input_index + 2] == 'x' && pattern[input_index + 5] == ']' {
                     let high = ascii_hex_value(pattern[input_index + 3]);
