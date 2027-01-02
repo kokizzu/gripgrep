@@ -25,9 +25,13 @@ class ReviewedRunScratchCleanupTests(unittest.TestCase):
         if self.plan.exists() or self.plan.is_symlink():
             self.plan.unlink()
 
-    def invoke(self, mode: str) -> subprocess.CompletedProcess[str]:
+    def invoke(
+        self, mode: str, scratch: Path | None = None, plan: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        actual_scratch = self.scratch if scratch is None else scratch
+        actual_plan = self.plan if plan is None else plan
         return subprocess.run(
-            [sys.executable, str(HELPER), mode, "--scratch", str(self.scratch), "--plan", str(self.plan)],
+            [sys.executable, str(HELPER), mode, "--scratch", str(actual_scratch), "--plan", str(actual_plan)],
             check=False,
             capture_output=True,
             text=True,
@@ -74,6 +78,30 @@ class ReviewedRunScratchCleanupTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertFalse(scratch.exists())
+            self.assertFalse(plan.exists())
+        finally:
+            if scratch.exists():
+                shutil.rmtree(scratch)
+            if plan.exists() or plan.is_symlink():
+                plan.unlink()
+
+    def test_plan_and_apply_remove_exact_reviewed_selector_tree(self) -> None:
+        scratch = Path(tempfile.mkdtemp(prefix="gripgrep-r-o-selector.test."))
+        scratch.chmod(0o700)
+        plan = Path("/tmp") / f"gripgrep-clean-plan.selector-{secrets.token_hex(8)}.json"
+        artifact = scratch / "fixture" / "cases.json"
+        artifact.parent.mkdir()
+        artifact.write_bytes(b"generated fixture data\n")
+        try:
+            planned = self.invoke("plan", scratch, plan)
+            self.assertEqual(planned.returncode, 0, planned.stderr)
+            self.assertIn(str(scratch), planned.stdout)
+            self.assertIn(str(artifact), planned.stdout)
+            self.assertTrue(plan.is_file())
+
+            applied = self.invoke("apply", scratch, plan)
             self.assertEqual(applied.returncode, 0, applied.stderr)
             self.assertFalse(scratch.exists())
             self.assertFalse(plan.exists())
