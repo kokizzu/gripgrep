@@ -575,12 +575,22 @@ fn main() {
     var short_hex_suffix_subject:     u8[>..] = ['x', 0x04, 'g', 'y'];
     var control_hex_subject:          u8[>..] = ['x', 0x1f, 'y'];
     var newline_hex_subject:          u8[>..] = ['x', '\n', 'y'];
+    var singleton_backspace_subject:  u8[>..] = ['x', 0x08, 'y'];
     var quoted_control_subject:       u8[>..] = ['x', 0x01, 'y'];
     var quoted_del_subject:           u8[>..] = ['x', 0x7f, 'y'];
     var quoted_control_pattern:       u8[>..] = [0x5c, 'Q', 0x01, 0x5c, 'E'];
     var quoted_del_pattern:           u8[>..] = [0x5c, 'Q', 0x7f, 0x5c, 'E'];
     var quoted_nul_pattern:           u8[>..] = [0x5c, 'Q', 0, 0x5c, 'E'];
     var quoted_non_ascii_pattern:     u8[>..] = [0x5c, 'Q', 0x80, 0x5c, 'E'];
+    require_ascii_pattern_parity(
+        "singleton class backspace", "[\\b]", singleton_backspace_subject, 0, false,
+    );
+    require_ascii_pattern_parity("singleton class bell", "[\\a]", bell_subject, 0, false);
+    require_ascii_pattern_parity("singleton class escape", "[\\e]", escape_subject, 0, false);
+    require_ascii_pattern_parity("singleton class form feed", "[\\f]", form_feed_subject, 0, false);
+    require_ascii_pattern_parity("singleton class newline", "[\\n]", newline_hex_subject, 0, false);
+    require_ascii_pattern_parity("singleton class carriage return", "[\\r]", carriage_subject, 0, false);
+    require_ascii_pattern_parity("singleton class tab", "[\\t]", "x\ty", 0, false);
     require_ascii_pattern_parity("escaped bell", "\\a", bell_subject, 0, false);
     require_ascii_pattern_parity("escaped escape", "\\e", escape_subject, 0, false);
     require_ascii_pattern_parity("escaped form feed", "\\f", form_feed_subject, 0, false);
@@ -666,8 +676,14 @@ fn main() {
     require_plain_literal_support("escaped backslash singleton class", "literal[\\\\]bar", true);
     require_plain_literal_support("character class range remains fallback", "literal[a-z]bar", false);
     require_plain_literal_support("multi-member character class remains fallback", "literal[ab]bar", false);
-    require_plain_literal_support("semantic singleton class escape remains fallback", "literal[\\n]bar", false);
-    require_plain_literal_support("backspace singleton class escape remains fallback", "[\\b]", false);
+    require_plain_literal_support("singleton class backspace", "[\\b]", true);
+    require_plain_literal_support("singleton class bell", "[\\a]", true);
+    require_plain_literal_support("singleton class escape", "[\\e]", true);
+    require_plain_literal_support("singleton class form feed", "[\\f]", true);
+    require_plain_literal_support("singleton class newline", "[\\n]", true);
+    require_plain_literal_support("singleton class carriage return", "[\\r]", true);
+    require_plain_literal_support("singleton class tab", "[\\t]", true);
+    require_plain_literal_support("set escape in singleton class remains fallback", "[\\d]", false);
     require_plain_literal_support("braced hex control byte", "\\x{0A}", true);
     require_plain_literal_support("UTF braced Unicode ASCII code point", "\\N{U+0041}", true);
     require_plain_literal_support("spaced Unicode code point syntax remains fallback", "\\N{ U+0041 }", false);
@@ -803,7 +819,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (226 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (233 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

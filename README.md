@@ -51,11 +51,12 @@ backend requirement, not unconverted gripgrep code. Goose's embedded TinyCC
 programs that create threads, and gripgrep supports threaded searches.
 
 The process and Linux filesystem adapters are Goose code that call POSIX/Linux
-APIs through FFI. The Goose byte matcher handles one printable-ASCII literal
-pattern, including escaped ASCII punctuation, printable two-digit and braced
-hexadecimal escapes, braced octal escapes, closed quoted spans, and closed
-printable-ASCII `(?#...)` comments; in byte
-mode it also handles leading global `(?i)` and whole-pattern scoped `(?i:...)`
+APIs through FFI. The Goose byte matcher handles a literal pattern with
+printable ASCII text, escaped ASCII punctuation, singleton ASCII character
+classes with escaped punctuation and simple control/data-byte escapes, two-digit
+and braced hexadecimal escapes, braced octal escapes, closed quoted spans,
+balanced noncapturing groups, and closed printable-ASCII `(?#...)` comments.
+Byte mode also handles leading global `(?i)` and whole-pattern scoped `(?i:...)`
 on ASCII literals. A leading global `(?-i)` disables inherited caseless
 matching for otherwise supported literals in either byte or UTF mode. The
 leading `(?i-i)` form has the same effect because PCRE2 applies the set list

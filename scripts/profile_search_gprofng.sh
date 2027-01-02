@@ -34,7 +34,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-fold-numbered-match-only|fixed-multifold|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-fold-numbered-match-only|fixed-multifold|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-case-reset-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -61,13 +61,18 @@ if [[ " $valid_modes " == *' regex-all-miss '* ]]; then
         exit 2
     }
 fi
-for sparse_mode in pcre2-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-match-only-n-sparse regex-match-only-b-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse; do
+for sparse_mode in pcre2-sparse pcre2-case-reset-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-match-only-n-sparse regex-match-only-b-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse; do
     if [[ " $valid_modes " != *" $sparse_mode "* ]]; then continue; fi
     [[ "$PROFILE_NEEDLE_EVERY" != 0 && "$PROFILE_TARGET_EVERY" == 0 && "$PROFILE_NEAR_PREFIX_EVERY" == 1 ]] || {
         printf '%s requires needle hits, disabled target-42, and the false-prefix on every other row\n' "$sparse_mode" >&2
         exit 2
     }
-    if [[ "$sparse_mode" == pcre2-sparse || "$sparse_mode" == pcre2-match-only-sparse || "$sparse_mode" == pcre2-match-only-n-sparse || "$sparse_mode" == pcre2-match-only-b-sparse || "$sparse_mode" == pcre2-context-sparse || "$sparse_mode" == pcre2-context-c5-sparse ]]; then
+    if [[ "$sparse_mode" == pcre2-case-reset-sparse ]]; then
+        [[ "$PROFILE_PCRE_PATTERN" == '(?-i)needle' ]] || {
+            printf '%s\n' 'pcre2-case-reset-sparse requires the exact `(?-i)needle` pattern' >&2
+            exit 2
+        }
+    elif [[ "$sparse_mode" == pcre2-sparse || "$sparse_mode" == pcre2-match-only-sparse || "$sparse_mode" == pcre2-match-only-n-sparse || "$sparse_mode" == pcre2-match-only-b-sparse || "$sparse_mode" == pcre2-context-sparse || "$sparse_mode" == pcre2-context-c5-sparse ]]; then
         [[ "$PROFILE_PCRE_PATTERN" == 'needle|target-[0-9]{2}' ]] || {
             printf '%s requires the profiled needle/target alternation\n' "$sparse_mode" >&2
             exit 2
@@ -427,7 +432,7 @@ run_sparse_count_parity() {
 }
 
 run_pcre2_sparse_parity() {
-    local context_lines="${1:-0}" match_only_prefix="${2:-}" mode_label="${3:-sparse PCRE2}"
+    local context_lines="${1:-0}" match_only_prefix="${2:-}" mode_label="${3:-sparse PCRE2}" ignore_case="${4:-0}"
     local gg_status rg_status grep_status parity_started parity_finished
     local rg_bin grep_bin parity_bytes
     local -a gg_args rg_args grep_args
@@ -456,6 +461,11 @@ run_pcre2_sparse_parity() {
         gg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
         rg_args=(--threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
         grep_args=(-P -e "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}")
+    fi
+    if [[ "$ignore_case" == 1 ]]; then
+        gg_args=(-i "${gg_args[@]}")
+        rg_args=(-i "${rg_args[@]}")
+        grep_args=(-i "${grep_args[@]}")
     fi
     rg_bin=$(command -v rg || true)
     grep_bin=$(command -v grep || true)
@@ -851,7 +861,8 @@ done
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
             "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     fi
-    if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-match-only-sparse '* || " $valid_modes " == *' pcre2-match-only-n-sparse '* || " $valid_modes " == *' pcre2-match-only-b-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* || " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
+    if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-case-reset-sparse '* || " $valid_modes " == *' pcre2-match-only-sparse '* || " $valid_modes " == *' pcre2-match-only-n-sparse '* || " $valid_modes " == *' pcre2-match-only-b-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* || " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
+    if [[ " $valid_modes " == *' pcre2-case-reset-sparse '* ]]; then printf 'PCRE2 case-reset full-line: `-i -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' pcre2-digit-pair-count-sparse '* ]]; then printf 'PCRE2 digit-pair count: `-c -H -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' recursive-pcre2-match-only '* ]]; then printf 'Recursive PCRE2 pattern: `needle|target-[0-9][0-9]`\n'; fi
     if [[ " $valid_modes " == *' pcre2-match-only-sparse '* ]]; then printf 'PCRE2 match-only: `-o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
@@ -1017,6 +1028,12 @@ for mode in $valid_modes; do
             printf 'Exact full-line PCRE2 parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
+        pcre2-case-reset-sparse)
+            set -- --threads 1 -i -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"
+            run_pcre2_sparse_parity 0 '' 'sparse PCRE2 case-reset full-line' 1
+            printf 'Exact PCRE2 case-reset parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
         traversal) set -- --files "${repeated_walk_paths[@]}" ;;
         recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only)
             if [[ "$mode" == recursive-fixed-match-only ]]; then
@@ -1072,6 +1089,9 @@ for mode in $valid_modes; do
     fi
     if [[ "$mode" == fixed-multifold ]]; then
         profile_workload_label="multi-pattern fixed-fold $PROFILE_FIXED_MULTIFOLD_CASE"
+    fi
+    if [[ "$mode" == pcre2-case-reset-sparse ]]; then
+        profile_workload_label='PCRE2 case-reset sparse high-collision'
     fi
     if [[ "$mode" == recursive-fixed-match-only || \
           "$mode" == recursive-regex-match-only || \

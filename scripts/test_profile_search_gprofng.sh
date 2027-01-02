@@ -314,6 +314,42 @@ rg -Fq -- 'PCRE2 byte-numbered match-only: `-b -o -P needle|target-[0-9]{2}`' "$
 rg -Fq -- 'Default-regex line-numbered match-only: `-n -o needle|target-[0-9]{2}`' "$PARITY_REPORT"
 rg -Fq -- 'Default-regex byte-numbered match-only: `-b -o needle|target-[0-9]{2}`' "$PARITY_REPORT"
 
+CASE_RESET_REPORT="$TASK_TMP/pcre2-case-reset.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$CASE_RESET_REPORT" GRIPGREP_PROFILE_MODES=pcre2-case-reset-sparse \
+GRIPGREP_PROFILE_PCRE_PATTERN='(?-i)needle' \
+GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
+GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+GRIPGREP_PROFILE_NEAR_PREFIX_TEXT=nexdle \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- 'PCRE2 case-reset full-line: `-i -P (?-i)needle`' "$CASE_RESET_REPORT"
+rg -q '^Exact PCRE2 case-reset parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$CASE_RESET_REPORT"
+rg -q '^## pcre2-case-reset-sparse gg -j1 PCRE2 case-reset sparse high-collision$' "$CASE_RESET_REPORT"
+rg -Fq -- "$ROOT/build/gg --threads 1 -i -P (?-i)needle " "$LOG"
+
+if GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+    GRIPGREP_PROFILE_REPORT="$TASK_TMP/pcre2-case-reset-invalid.md" \
+    GRIPGREP_PROFILE_MODES=pcre2-case-reset-sparse \
+    GRIPGREP_PROFILE_PCRE_PATTERN=needle \
+    GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=8 \
+    GRIPGREP_PROFILE_NEEDLE_EVERY=2 GRIPGREP_PROFILE_TARGET_EVERY=0 \
+    GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
+    bash "$ROOT/scripts/profile_search_gprofng.sh" \
+    > "$TASK_TMP/pcre2-case-reset-invalid.stdout" 2> "$TASK_TMP/pcre2-case-reset-invalid.stderr"; then
+    printf '%s\n' 'ordinary PCRE2 pattern unexpectedly accepted for case-reset profile mode' >&2
+    exit 1
+else
+    status=$?
+fi
+if [[ "$status" -ne 2 || -e "$TASK_TMP/pcre2-case-reset-invalid.md" ]]; then
+    printf 'invalid PCRE2 case-reset profile returned %s or wrote a report; expected exit 2 with no report\n' "$status" >&2
+    exit 1
+fi
+rg -Fq -- 'pcre2-case-reset-sparse requires the exact `(?-i)needle` pattern' \
+    "$TASK_TMP/pcre2-case-reset-invalid.stderr"
+
 if ! FAKE_GPROFNG_COLLECT_STATUS=1 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
     GRIPGREP_PROFILE_REPORT="$TASK_TMP/no-match.md" GRIPGREP_PROFILE_MODES=fixed \

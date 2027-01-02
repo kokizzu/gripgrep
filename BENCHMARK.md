@@ -15739,3 +15739,34 @@ reference-level throughput. Full raw samples and timing details:
 `build/.codex-checklists/gripgrep-pcre2-case-reset-full-line-b89c60c-1138db4-20270103.md`.
 The target took 399.55 s, including a 97.774 s baseline build; private scratch
 was removed by the runner's exit trap.
+
+### Full-line PCRE2 case-reset sparse profile (2027-01-03)
+
+Profiled the current `ca87f635` main binary with the exact full-line route
+`-i -P '(?-i)needle'`. A fresh main-only build completed before sampling;
+the PCRE2 Goose matcher handles this supported literal case. The run used CPU
+9, one search worker, 24 files × 250,000 rows (124,906,251 bytes), and 20
+repeats of the same 24 explicit operands. The corpus contained 5,953,125
+`nexxxxxx` false-prefix rows and sparse `needle` hits. gg, ripgrep, and GNU
+grep matched exactly 62,656,260 stdout bytes, empty stderr, and status 0 across
+all 480 operands.
+
+Gprofng collected 66 ms of samples during a 6.832 s profile. The leading
+exclusive costs were `find_search_match` (24.24%), `process_line` (24.24%),
+`pcre2_goose_find` (21.21%), and chunk processing (13.64%); `gs_scan_any` was
+7.58%. The work is spread across search lookup, line handling, the Goose PCRE2
+matcher, and chunk processing. No distinct Goose-side hotspot was isolated,
+so no source optimization was selected. This is diagnostic profile data, not
+a throughput result; use the five-scenario comparison above for measured
+throughput.
+
+The full target ran in 126.11 s, including the fresh main build; the profile
+workflow took 23.151 s and its parity preflight 16.300 s. The focused
+`test-profile-search-gprofng` regression passed in 6.923 s against the rebuilt
+binary. The gprofng report is
+`build/.codex-checklists/gripgrep-gprofng-pcre2-case-reset-sparse-ca87f635-20270103.md`.
+
+An earlier attempt used the `553025c4` binary after upstream had advanced to
+`ca87f635`; its profile is superseded and excluded. The preserved diagnostic
+report is
+`build/.codex-checklists/gripgrep-gprofng-pcre2-case-reset-sparse-20270103.md`.

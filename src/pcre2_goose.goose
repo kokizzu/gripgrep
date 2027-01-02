@@ -133,10 +133,10 @@ fn has_byte_inline_caseless_option(pattern: const u8[:]) -> bool {
 // through valid Unicode scalar values in UTF mode,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
 // and closed printable-ASCII (?#...) comments around those literals, singleton
-// printable-ASCII character classes with escaped punctuation, and UTF-mode
-// \N{U+...} escapes for Unicode scalar values. Escaped NUL data is supported.
-// Raw non-ASCII text,
-// raw NUL, invalid scalar values, malformed, and semantic escapes remain native.
+// ASCII character classes with escaped punctuation and control/data bytes, and
+// UTF-mode \N{U+...} escapes for Unicode scalar values. Escaped NUL data is supported.
+// Raw non-ASCII text, raw NUL, invalid scalars, malformed patterns, ranges,
+// multi-member classes, and character-set escapes remain native.
 fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
 ) -> i64 {
@@ -367,11 +367,19 @@ fn decode_literal_pattern(
             if value == '[' {
                 if input_index + 3 < pattern.len && pattern[input_index + 1] == '\\'
                     && pattern[input_index + 3] == ']' {
-                    let class_value = pattern[input_index + 2];
-                    if !ascii_punctuation(class_value) || output_length >= MAX_LITERAL_PATTERN {
+                    let class_escape = pattern[input_index + 2];
+                    var class_value: i64 = -1;
+                    if ascii_punctuation(class_escape) {
+                        class_value = class_escape;
+                    } else if class_escape == 'b' {
+                        class_value = 0x08;
+                    } else {
+                        class_value = ascii_data_escape(class_escape);
+                    }
+                    if class_value < 0 || output_length >= MAX_LITERAL_PATTERN {
                         return 0;
                     }
-                    output[output_length] = class_value;
+                    output[output_length] = class_value as u8;
                     output_length += 1;
                     input_index += 4;
                     continue;
