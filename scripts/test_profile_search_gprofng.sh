@@ -144,6 +144,65 @@ rg -q '^Exact fixed-fold numbered match-only parity preflight: gg, rg, and GNU g
 rg -q '^## fixed-fold-numbered-match-only gg -j1 fixed-fold numbered match-only needle-every-2$' "$FOLD_NUMBERED_REPORT"
 rg -q "collect app -p 1 -o .* $ROOT/build/gg --threads 1 --no-mmap --no-filename -n -b -F -i --only-matching NEEDLE " "$LOG"
 
+MULTIFOLD_REPORT="$TASK_TMP/fixed-multifold-sparse.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$MULTIFOLD_REPORT" GRIPGREP_PROFILE_MODES=fixed-multifold \
+GRIPGREP_PROFILE_FIXED_MULTIFOLD_CASE=sparse \
+GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=600 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- 'Multi-pattern full-line: `-F -i -f patterns.txt`; workload sparse.' "$MULTIFOLD_REPORT" || {
+    printf '%s\n' 'sparse multi-pattern profile report omitted its workload label' >&2
+    exit 1
+}
+rg -Fq -- 'Multi-pattern profile operands: generated corpus directory with relative file names.' "$MULTIFOLD_REPORT" || {
+    printf '%s\n' 'sparse multi-pattern profile report omitted the relative-operand detail' >&2
+    exit 1
+}
+rg -q '^Exact multi-pattern parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 file operands \([0-9]+ ms\)\.$' \
+    "$MULTIFOLD_REPORT" || {
+    printf '%s\n' 'sparse multi-pattern profile report omitted the exact parity result' >&2
+    exit 1
+}
+rg -q '^## fixed-multifold gg -j1 multi-pattern fixed-fold sparse$' "$MULTIFOLD_REPORT" || {
+    printf '%s\n' 'sparse multi-pattern profile report omitted the profile section' >&2
+    exit 1
+}
+rg -q 'collect app -p 1 -o .* --threads 1 --no-mmap --color=never -F -i -f .*fixed-multifold-patterns.txt -- file-01.txt file-01.txt$' "$LOG" || {
+    printf '%s\n' 'sparse multi-pattern gprofng command did not use repeated relative file operands' >&2
+    tail -n 8 "$LOG" >&2
+    exit 1
+}
+
+MULTIFOLD_DENSE_REPORT="$TASK_TMP/fixed-multifold-dense.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$MULTIFOLD_DENSE_REPORT" GRIPGREP_PROFILE_MODES=fixed-multifold \
+GRIPGREP_PROFILE_FIXED_MULTIFOLD_CASE=dense \
+GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- 'Multi-pattern full-line: `-F -i -f patterns.txt`; workload dense.' "$MULTIFOLD_DENSE_REPORT"
+rg -q '^Exact multi-pattern parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 file operands \([0-9]+ ms\)\.$' \
+    "$MULTIFOLD_DENSE_REPORT"
+rg -q '^## fixed-multifold gg -j1 multi-pattern fixed-fold dense$' "$MULTIFOLD_DENSE_REPORT"
+rg -q 'collect app -p 1 -o .* --threads 1 --no-mmap --color=never -F -i -f .*fixed-multifold-patterns.txt -- file-01.txt file-01.txt$' "$LOG"
+
+MULTIFOLD_MISS_REPORT="$TASK_TMP/fixed-multifold-miss.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
+GRIPGREP_PROFILE_REPORT="$MULTIFOLD_MISS_REPORT" GRIPGREP_PROFILE_MODES=fixed-multifold \
+GRIPGREP_PROFILE_FIXED_MULTIFOLD_CASE=miss \
+GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
+GRIPGREP_PROFILE_INPUT_REPEATS=2 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -Fq -- 'Multi-pattern full-line: `-F -i -f patterns.txt`; workload miss.' "$MULTIFOLD_MISS_REPORT"
+rg -q '^Exact multi-pattern parity preflight: gg, rg, and GNU grep matched 0 stdout bytes, empty stderr, and exit status 1 across the same 2 file operands \([0-9]+ ms\)\.$' \
+    "$MULTIFOLD_MISS_REPORT"
+rg -q '^## fixed-multifold gg -j1 multi-pattern fixed-fold miss$' "$MULTIFOLD_MISS_REPORT"
+rg -q 'collect app -p 1 -o .* --threads 1 --no-mmap --color=never -F -i -f .*fixed-multifold-patterns.txt -- file-01.txt file-01.txt$' "$LOG"
+
 ALL_MISS_REPORT="$TASK_TMP/all-miss.md"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \

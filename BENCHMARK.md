@@ -15625,3 +15625,50 @@ removed by the runner's exit trap and verified absent. Report and raw samples:
 
 - `build/.codex-checklists/gripgrep-fixed-multifold-83ffd9a-20270102-233049.md`
 - `build/.codex-checklists/gripgrep-fixed-multifold-83ffd9a-20270102-233049.tsv`
+
+### Multi-pattern fixed-fold gprofng follow-up (2027-01-03)
+
+Added categorized `fixed-multifold` coverage to the existing gprofng profile
+workflow for the sparse gap, dense control, and all-miss gap. The first sparse
+pilot used absolute scratch paths, which added long path prefixes to every
+printed match and produced 158,768,100 parity bytes. It is retained as
+diagnostic-only evidence at
+`build/.codex-checklists/gripgrep-gprofng-fixed-multifold-sparse-20270103.md`.
+The runner and regression now execute from the generated corpus directory with
+the same relative file operands as the throughput benchmark; the profiles below
+use that corrected setup.
+
+Each run used 24 files × 250,000 rows, 20 repeated input-path sets (480 file
+operands), one thread, warm cache, and CPU 9. Exact stdout, empty stderr, and
+exit-status parity passed for current gg, ripgrep, and GNU grep before sampling:
+
+| Case | Parity stdout bytes | Status | Sampled CPU | Collection + report | Full target |
+|---|---:|---:|---:|---:|---:|
+| Sparse | 60,282,180 | 0 | 78 ms | 7.933 s | 33.05 s |
+| Dense | 1,930,000,020 | 0 | 104 ms | 10.547 s | 53.29 s |
+| All miss | 0 | 1 | 81 ms | 8.177 s | 29.12 s |
+
+The sparse sample split across `regex_find_end` (20.51%),
+`find_search_match` (17.95%), line matching (14.10%), chunk processing
+(14.10%), and the two scanner helpers (16.66% combined). Dense samples were
+also distributed across regex end-search (18.27%), line matching (12.50%),
+search lookup (11.54%), `gs_scan_pair` (11.54%), and chunk processing (11.54%);
+printing was 6.73%. All-miss samples put 28.40% in search lookup, 23.46% in
+regex end-search, 11.11% in chunk processing, and 14.82% across `gs_scan_any`
+and `gs_scan_pair`. No isolated Goose-side hotspot or source change is
+justified by these profiles. Keep the measured sparse and miss throughput gaps
+open; retain dense as a control.
+
+Profiles were collected at `b89c60c` with profile-tooling and separate PCRE2
+worktree edits present. The profiled fixed-search path was unchanged by the
+PCRE2 edits. Reports:
+
+- `build/.codex-checklists/gripgrep-gprofng-fixed-multifold-sparse-20270103-relative.md`
+- `build/.codex-checklists/gripgrep-gprofng-fixed-multifold-dense-20270103-relative.md`
+- `build/.codex-checklists/gripgrep-gprofng-fixed-multifold-miss-20270103-relative.md`
+
+The full profile test target passed in 308.26 s on its first complete run. A
+later rebuild-and-test attempt took 299.17 s and exposed only a trailing-space
+assertion in the new command check; after fixing the assertion,
+`make -s -o build test-profile-search-gprofng` passed in 7.2 s using the already
+verified build outputs.

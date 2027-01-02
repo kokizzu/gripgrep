@@ -20,6 +20,7 @@ PROFILE_TRAVERSAL_FILES=${GRIPGREP_PROFILE_TRAVERSAL_FILES:-25000}
 PROFILE_TRAVERSAL_REPEATS=${GRIPGREP_PROFILE_TRAVERSAL_REPEATS:-1}
 PROFILE_TRAVERSAL_ROOT=${GRIPGREP_PROFILE_TRAVERSAL_ROOT:-}
 PROFILE_PCRE_PATTERN=${GRIPGREP_PROFILE_PCRE_PATTERN:-'needle|target-[0-9]{2}'}
+PROFILE_FIXED_MULTIFOLD_CASE=${GRIPGREP_PROFILE_FIXED_MULTIFOLD_CASE:-sparse}
 
 [[ -x "$PROFILE_BINARY" ]] || { printf 'profile binary is not executable: %s\n' "$PROFILE_BINARY" >&2; exit 2; }
 [[ -n "$GPROFNG_BIN" && -x "$GPROFNG_BIN" ]] || { printf '%s\n' 'gprofng is required for sampling profiles' >&2; exit 2; }
@@ -33,7 +34,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-fold-numbered-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-fold-match-only|fixed-fold-numbered-match-only|fixed-multifold|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|pcre2-digit-pair-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -41,6 +42,17 @@ for mode in $PROFILE_MODES; do
     valid_modes="$valid_modes $mode"
 done
 [[ -n "$valid_modes" ]] || { printf '%s\n' 'at least one gprofng profile mode is required' >&2; exit 2; }
+if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+    [[ "$valid_modes" == ' fixed-multifold' ]] || {
+        printf '%s\n' 'fixed-multifold must be profiled by itself because it generates a mode-specific corpus' >&2
+        exit 2
+    }
+    [[ "$PROFILE_FIXED_MULTIFOLD_CASE" == sparse || "$PROFILE_FIXED_MULTIFOLD_CASE" == dense || \
+       "$PROFILE_FIXED_MULTIFOLD_CASE" == miss ]] || {
+        printf '%s\n' 'fixed-multifold case must be sparse, dense, or miss' >&2
+        exit 2
+    }
+fi
 if [[ " $valid_modes " == *' regex-all-miss '* ]]; then
     [[ "$PROFILE_NEEDLE_EVERY" == 0 && "$PROFILE_TARGET_EVERY" == 0 && \
        ( "$PROFILE_NEAR_PREFIX_EVERY" == 0 || \
@@ -91,18 +103,52 @@ TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-gprofng.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 FIXTURE="$TASK_TMP/corpus"
 WALK_FIXTURE="$TASK_TMP/walk-corpus"
+MULTIFOLD_PATTERN_FILE="$TASK_TMP/fixed-multifold-patterns.txt"
+if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+    FIXTURE="$TASK_TMP/fixed-multifold-$PROFILE_FIXED_MULTIFOLD_CASE"
+fi
 mkdir -p "$FIXTURE" "$(dirname "$REPORT")"
 if [[ " $valid_modes " == *' traversal '* ]]; then mkdir -p "$WALK_FIXTURE"; fi
 
-for ((file_number = 1; file_number <= PROFILE_FILES; file_number++)); do
-    printf -v filename 'file-%02d.txt' "$file_number"
-    start_row=$(((file_number - 1) * PROFILE_ROWS_PER_FILE))
-    awk -v rows="$PROFILE_ROWS_PER_FILE" -v start_row="$start_row" \
-        -v needle_every="$PROFILE_NEEDLE_EVERY" -v target_every="$PROFILE_TARGET_EVERY" \
-        -v near_prefix_every="$PROFILE_NEAR_PREFIX_EVERY" \
-        -v near_prefix_text="$PROFILE_NEAR_PREFIX_TEXT" \
-        -f "$ROOT/scripts/profile_search_corpus.awk" > "$FIXTURE/$filename"
-done
+if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+    printf 'needle\ntarget-42\nother-17\n' > "$MULTIFOLD_PATTERN_FILE"
+    for ((file_number = 1; file_number <= PROFILE_FILES; file_number++)); do
+        printf -v filename 'file-%02d.txt' "$file_number"
+        start_row=$(((file_number - 1) * PROFILE_ROWS_PER_FILE))
+        awk -v rows="$PROFILE_ROWS_PER_FILE" -v start="$start_row" \
+            -v workload="$PROFILE_FIXED_MULTIFOLD_CASE" 'BEGIN {
+                for (i = 1; i <= rows; i++) {
+                    row = start + i
+                    token = ""
+                    if (workload == "sparse") {
+                        if (row % 101 == 0) token = "NEEDLE"
+                        else if (row % 251 == 0) token = "TARGET-42"
+                        else if (row % 509 == 0) token = "OTHER-17"
+                    } else if (workload == "dense" && row % 2 == 0) {
+                        if (row % 6 == 0) token = "NEEDLE"
+                        else if (row % 3 == 0) token = "TARGET-42"
+                        else token = "OTHER-17"
+                    }
+                    if (token == "") {
+                        if (row % 3 == 0) token = "nexxxxxx"
+                        else if (row % 3 == 1) token = "target-4x"
+                        else token = "other-1x"
+                    }
+                    printf "row-%06d %s\n", row, token
+                }
+            }' > "$FIXTURE/$filename"
+    done
+else
+    for ((file_number = 1; file_number <= PROFILE_FILES; file_number++)); do
+        printf -v filename 'file-%02d.txt' "$file_number"
+        start_row=$(((file_number - 1) * PROFILE_ROWS_PER_FILE))
+        awk -v rows="$PROFILE_ROWS_PER_FILE" -v start_row="$start_row" \
+            -v needle_every="$PROFILE_NEEDLE_EVERY" -v target_every="$PROFILE_TARGET_EVERY" \
+            -v near_prefix_every="$PROFILE_NEAR_PREFIX_EVERY" \
+            -v near_prefix_text="$PROFILE_NEAR_PREFIX_TEXT" \
+            -f "$ROOT/scripts/profile_search_corpus.awk" > "$FIXTURE/$filename"
+    done
+fi
 if [[ " $valid_modes " == *' traversal '* ]]; then
     for ((file_number = 1; file_number <= PROFILE_TRAVERSAL_FILES; file_number++)); do
         printf -v filename 'file-%05d.txt' "$file_number"
@@ -114,12 +160,28 @@ SOURCE_COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
 if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then SOURCE_COMMIT="$SOURCE_COMMIT (dirty worktree)"; fi
 profile_bytes=$(wc -c "$FIXTURE"/* | awk 'END { print $1 }')
 profile_lines=$((PROFILE_FILES * PROFILE_ROWS_PER_FILE))
-false_prefix_rows=$(awk -v near_prefix_text="$PROFILE_NEAR_PREFIX_TEXT" \
-    'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' "$FIXTURE"/*)
+if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+    false_prefix_rows=$(awk '$2 == "nexxxxxx" || $2 == "target-4x" || $2 == "other-1x" { count++ } \
+        END { print count + 0 }' "$FIXTURE"/*)
+else
+    false_prefix_rows=$(awk -v near_prefix_text="$PROFILE_NEAR_PREFIX_TEXT" \
+        'index($0, " " near_prefix_text) { count++ } END { print count + 0 }' "$FIXTURE"/*)
+fi
 search_paths=("$FIXTURE"/*)
 repeated_search_paths=()
 for ((input_repeat = 1; input_repeat <= PROFILE_INPUT_REPEATS; input_repeat++)); do
     repeated_search_paths+=("${search_paths[@]}")
+done
+multifold_search_paths=()
+if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+    for ((file_number = 1; file_number <= PROFILE_FILES; file_number++)); do
+        printf -v filename 'file-%02d.txt' "$file_number"
+        multifold_search_paths+=("$filename")
+    done
+fi
+repeated_multifold_search_paths=()
+for ((input_repeat = 1; input_repeat <= PROFILE_INPUT_REPEATS; input_repeat++)); do
+    repeated_multifold_search_paths+=("${multifold_search_paths[@]}")
 done
 repeated_walk_paths=()
 for ((walk_repeat = 1; walk_repeat <= PROFILE_TRAVERSAL_REPEATS; walk_repeat++)); do
@@ -636,6 +698,51 @@ run_fixed_fold_match_only_parity() {
     FIXED_FOLD_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
 }
 
+run_fixed_multifold_parity() {
+    local gg_status rg_status grep_status expected_status parity_started parity_finished parity_bytes
+    local rg_bin grep_bin prefix="$TASK_TMP/fixed-multifold-$PROFILE_FIXED_MULTIFOLD_CASE-parity"
+    local -a gg_args rg_args grep_args
+    case "$PROFILE_FIXED_MULTIFOLD_CASE" in
+        sparse|dense) expected_status=0 ;;
+        miss) expected_status=1 ;;
+        *) printf 'invalid fixed-multifold case: %s\n' "$PROFILE_FIXED_MULTIFOLD_CASE" >&2; return 2 ;;
+    esac
+    gg_args=(--threads 1 --no-mmap --color=never -F -i -f "$MULTIFOLD_PATTERN_FILE" -- "${repeated_multifold_search_paths[@]}")
+    rg_args=(--threads 1 --no-mmap --color=never -F -i -f "$MULTIFOLD_PATTERN_FILE" -- "${repeated_multifold_search_paths[@]}")
+    grep_args=(--color=never -F -i -f "$MULTIFOLD_PATTERN_FILE" -- "${repeated_multifold_search_paths[@]}")
+    rg_bin=$(command -v rg || true)
+    grep_bin=$(command -v grep || true)
+    [[ -n "$rg_bin" && -x "$rg_bin" ]] || { printf '%s\n' 'ripgrep is required for multi-pattern fixed-fold profile parity' >&2; return 2; }
+    [[ -n "$grep_bin" && -x "$grep_bin" ]] || { printf '%s\n' 'GNU grep is required for multi-pattern fixed-fold profile parity' >&2; return 2; }
+    parity_started=$(date +%s%N)
+    if (cd "$FIXTURE" && LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$PROFILE_BINARY" "${gg_args[@]}") \
+        > "$prefix.gg.stdout" 2> "$prefix.gg.stderr"; then gg_status=0; else gg_status=$?; fi
+    if (cd "$FIXTURE" && LC_ALL=C RIPGREP_CONFIG_PATH=/dev/null "$rg_bin" "${rg_args[@]}") \
+        > "$prefix.rg.stdout" 2> "$prefix.rg.stderr"; then rg_status=0; else rg_status=$?; fi
+    if (cd "$FIXTURE" && LC_ALL=C "$grep_bin" "${grep_args[@]}") \
+        > "$prefix.grep.stdout" 2> "$prefix.grep.stderr"; then grep_status=0; else grep_status=$?; fi
+    if [[ "$gg_status" -ne "$expected_status" || "$rg_status" -ne "$expected_status" || \
+          "$grep_status" -ne "$expected_status" ]]; then
+        printf 'multi-pattern fixed-fold parity expected status %s: gg=%s rg=%s grep=%s\n' \
+            "$expected_status" "$gg_status" "$rg_status" "$grep_status" >&2
+        return 1
+    fi
+    if [[ -s "$prefix.gg.stderr" || -s "$prefix.rg.stderr" || -s "$prefix.grep.stderr" ]]; then
+        printf '%s\n' 'multi-pattern fixed-fold parity expected empty stderr from gg, rg, and grep' >&2
+        return 1
+    fi
+    if ! cmp -s "$prefix.gg.stdout" "$prefix.rg.stdout" || \
+       ! cmp -s "$prefix.gg.stdout" "$prefix.grep.stdout"; then
+        printf '%s\n' 'multi-pattern fixed-fold parity stdout differs between gg, rg, and grep' >&2
+        return 1
+    fi
+    parity_bytes=$(wc -c < "$prefix.gg.stdout")
+    parity_finished=$(date +%s%N)
+    FIXED_MULTIFOLD_PARITY_BYTES=$parity_bytes
+    FIXED_MULTIFOLD_PARITY_STATUS=$gg_status
+    FIXED_MULTIFOLD_PARITY_ELAPSED_MS=$(((parity_finished - parity_started) / 1000000))
+}
+
 run_recursive_match_only_parity() {
     local mode="$1" kind gg_status rg_status grep_status parity_started parity_finished parity_bytes
     local rg_bin grep_bin
@@ -721,8 +828,13 @@ done
     if [[ -n ${PROFILE_CPUS:-} ]]; then printf 'Requested CPUs: %s\n' "$PROFILE_CPUS"; fi
     printf 'Profiler: %s\n' "$("$GPROFNG_BIN" --version | head -n 1)"
     if [[ "$has_nonrecursive_mode" -eq 1 ]]; then
-        printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
-            "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
+        if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+            printf 'Corpus: %s files, %s lines, %s bytes; three false-prefix tokens on %s rows; warm cache.\n' \
+                "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$false_prefix_rows"
+        else
+            printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
+                "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
+        fi
     fi
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
     if [[ " $valid_modes " == *' fixed-fold-match-only '* ]]; then
@@ -730,6 +842,10 @@ done
     fi
     if [[ " $valid_modes " == *' fixed-fold-numbered-match-only '* ]]; then
         printf 'Fixed-fold numbered match-only: `-F -i -n -b -o NEEDLE`\n'
+    fi
+    if [[ " $valid_modes " == *' fixed-multifold '* ]]; then
+        printf 'Multi-pattern full-line: `-F -i -f patterns.txt`; workload %s.\n' "$PROFILE_FIXED_MULTIFOLD_CASE"
+        printf 'Multi-pattern profile operands: generated corpus directory with relative file names.\n'
     fi
     if [[ "$has_nonrecursive_mode" -eq 1 ]]; then
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
@@ -789,6 +905,14 @@ for mode in $valid_modes; do
             printf 'Exact fixed-fold numbered match-only parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$FIXED_FOLD_PARITY_BYTES" "$FIXED_FOLD_PARITY_STATUS" \
                 "${#repeated_search_paths[@]}" "$FIXED_FOLD_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
+        fixed-multifold)
+            set -- --threads 1 --no-mmap --color=never -F -i -f "$MULTIFOLD_PATTERN_FILE" -- \
+                "${repeated_multifold_search_paths[@]}"
+            run_fixed_multifold_parity
+            printf 'Exact multi-pattern parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$FIXED_MULTIFOLD_PARITY_BYTES" "$FIXED_MULTIFOLD_PARITY_STATUS" \
+                "${#repeated_multifold_search_paths[@]}" "$FIXED_MULTIFOLD_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
         fixed-two-literal-match-only-n) set -- --threads 1 -n -F --only-matching -e needle -e target-42 "${repeated_search_paths[@]}" ;;
         fixed-two-literal-match-only-b) set -- --threads 1 -b -F --only-matching -e needle -e target-42 "${repeated_search_paths[@]}" ;;
@@ -908,7 +1032,14 @@ for mode in $valid_modes; do
             ;;
     esac
     started=$(date +%s%N)
-    if RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \
+    if [[ "$mode" == fixed-multifold ]]; then
+        if (cd "$FIXTURE" && RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \
+            "$PROFILE_BINARY" "$@") > /dev/null 2> "$collect_log"; then
+            collect_status=0
+        else
+            collect_status=$?
+        fi
+    elif RIPGREP_CONFIG_PATH=/dev/null "$GPROFNG_BIN" collect app -p 1 -o "$experiment" \
         "$PROFILE_BINARY" "$@" > "$collect_log" 2>&1; then
         collect_status=0
     else
@@ -938,6 +1069,9 @@ for mode in $valid_modes; do
     fi
     if [[ "$mode" == fixed-fold-numbered-match-only ]]; then
         profile_workload_label="fixed-fold numbered match-only needle-every-${PROFILE_NEEDLE_EVERY}"
+    fi
+    if [[ "$mode" == fixed-multifold ]]; then
+        profile_workload_label="multi-pattern fixed-fold $PROFILE_FIXED_MULTIFOLD_CASE"
     fi
     if [[ "$mode" == recursive-fixed-match-only || \
           "$mode" == recursive-regex-match-only || \
