@@ -144,12 +144,32 @@ for ((index = 1; index <= IGNORE_FILES; index++)); do
 done
 
 list_ignore_files() {
-    local label="$1"; shift
-    (cd "$IGNORE_FIXTURE" && "$@") > "$TASK_TMP/$label.files"
+    local label="$1" status=0
+    shift
+    if (cd "$IGNORE_FIXTURE" && "$@") > "$TASK_TMP/$label.files" \
+        2> "$TASK_TMP/$label.files.err"; then
+        status=0
+    else
+        status=$?
+    fi
+    printf '%s\n' "$status" > "$TASK_TMP/$label.files.status"
 }
 list_ignore_files baseline "$TASK_TMP/gg-baseline" --files --sort path data
 list_ignore_files current "$CURRENT_BINARY" --files --sort path data
 list_ignore_files rg "${RG_COMMAND[@]}" --files --sort path data
+cmp -s "$TASK_TMP/baseline.files.status" "$TASK_TMP/current.files.status"
+cmp -s "$TASK_TMP/baseline.files.status" "$TASK_TMP/rg.files.status"
+[[ "$(cat "$TASK_TMP/baseline.files.status")" == 0 ]] || {
+    printf 'ignore-walk listing returned status %s; expected 0\n' \
+        "$(cat "$TASK_TMP/baseline.files.status")" >&2
+    exit 1
+}
+for label in baseline current rg; do
+    [[ ! -s "$TASK_TMP/$label.files.err" ]] || {
+        printf 'ignore-walk listing wrote stderr for %s\n' "$label" >&2
+        exit 1
+    }
+done
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/current.files"
 diff -u "$TASK_TMP/baseline.files" "$TASK_TMP/rg.files"
 ignore_listed_files=$(wc -l < "$TASK_TMP/current.files")
@@ -182,6 +202,12 @@ cmp -s "$TASK_TMP/baseline.default-files.status" "$TASK_TMP/rg.default-files.sta
         "$(cat "$TASK_TMP/baseline.default-files.status")" >&2
     exit 1
 }
+for label in baseline current rg; do
+    [[ ! -s "$TASK_TMP/$label.default-files.err" ]] || {
+        printf 'default directory listing wrote stderr for %s\n' "$label" >&2
+        exit 1
+    }
+done
 cmp -s "$TASK_TMP/baseline.default-files" "$TASK_TMP/current.default-files" || {
     printf '%s\n' 'baseline and candidate default directory-list output differ' >&2
     exit 1

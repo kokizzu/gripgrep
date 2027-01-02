@@ -14530,3 +14530,33 @@ of the candidate set. Reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-d2-200x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-d2-800x-20270102.md`
+
+### Current-source standalone `--files` traversal (2027-01-02)
+
+Ran the existing pinned comparison on CPU 9 with a 12,500-visible-path
+ignore-walk fixture and a 12,500-visible-path default enumeration. The
+baseline `7b99b89` and candidate `e34c556` have identical Goose search source;
+the latter only adds profile support, parity checks, and documentation. The
+runner now captures listing stderr and exit status for both modes and rejects
+nonzero status or any stderr before timing. All three sorted ignore-aware
+lists were byte-identical with empty stderr and status 0. Default enumeration
+also had empty stderr and status 0; its sorted path set matched ripgrep even
+though native output order differs. `make test-directory-enumeration` passed.
+
+Each value below is a seven-run warm-cache median. Throughput is visible paths
+per second, computed from the 12,500-path list and the same measured median.
+
+| Listing mode | Goose baseline (ms) | Goose current (ms) | ripgrep (ms) | Goose current (k paths/s) | ripgrep (k paths/s) |
+|---|---:|---:|---:|---:|---:|
+| Ignore-aware sorted list | 27.985 | 27.342 | 46.314 | 457.2 | 269.9 |
+| Default enumeration | 27.340 | 27.413 | 29.065 | 456.0 | 430.1 |
+
+On this fixture current gg listed 1.69× as many paths per second as ripgrep
+with explicit sorting and 1.06× as many in default enumeration. The baseline
+to candidate changes were -2.3% and +0.3%, which do not indicate a search-code
+effect because the Goose source was unchanged. GNU grep has no equivalent
+`--files` listing mode. This current-source traversal comparison identifies
+no eligible traversal optimization; keep the rejected directory-sort and
+directory-buffer candidates parked. The full report, including ranges and
+control-mode measurements, is
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-current-list-traversal-20270102.md`.
