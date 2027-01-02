@@ -14947,3 +14947,28 @@ Fixture generation took 3.267 s, the parity preflight 11.963 s, and timed
 samples 83.468 s; the complete workflow took 111.109 s.
 
 Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-count-sparse-125mb-20x-20270102.md`.
+
+### Recursive default-regex all-miss profile (diagnostic, 2027-01-02)
+
+Profiled recursive default-regex match-only (`-o
+needle|target-[0-9][0-9]`) on the preserved 16-file, 8,388,608-byte `miss`
+tree from the current-source `R-o` matrix. Its SHA-256 is
+`32d6f2848b2a69989d981457c91ae20e421fccccc4a678f06c589cacf405d078`. The
+matrix source was `eedc13b`; `src/` is unchanged through current source
+`41b60a9`.
+
+The saved fixture verifier passed all 144 output/stderr/status checks. Before
+sampling, gg, ripgrep, and GNU grep matched 0 stdout bytes, empty stderr, and
+exit status 1 across the same 800 root operands; the parity preflight took
+18.260 s. GNU gprofng 2.42 collected 88 ms of CPU samples in an 8.928 s
+collection; the complete profile workflow took 27.208 s.
+
+The largest exclusive samples were `regex_find_end_g5` (25.00%),
+`process_line_g_828` (18.18%), `read` (12.50%), and
+`find_search_match_g` (11.36%). `gs_scan_pair` and `gs_scan_any` accounted for
+7.95% and 5.68%. As in the D2 hit profile, the samples show shared regex,
+line-processing, read, and scanner costs without isolating a separate output
+hotspot. No source change was selected; the measured sparse and all-miss R-o
+throughput gap remains open for later candidate work.
+
+Profile report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-miss-8m-800x-20270102.md`.
