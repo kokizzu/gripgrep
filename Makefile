@@ -12,6 +12,8 @@ help:
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make build-native   Build build/gg-native with host-specific GCC optimization flags'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX BENCH_PCRE2_LITERAL_TEXT=TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT=TEXT BENCH_PCRE2_REPEATED_SUFFIX_TEXT=TEXT]  Compare PCRE2 throughput and output/status parity across tools'
+	@printf '%s\n' '  make benchmark-pcre2-count-sparse  Measure helper-enabled sparse PCRE2 digit-pair count against ripgrep and GNU grep'
+	@printf '%s\n' '  make test-benchmark-pcre2-count-sparse  Check sparse PCRE2 count parity and benchmark reporting'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli-pinned BENCH_CPUS=8-15 BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX BENCH_PCRE2_LITERAL_TEXT=TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT=TEXT BENCH_PCRE2_REPEATED_SUFFIX_TEXT=TEXT]  Pin the PCRE2 comparison tools to one CPU set'
 	@printf '%s\n' '  make benchmark BENCH_THREADS=8 BENCH_RIPGREP_THREADS=8 BENCH_FILES=192 BENCH_ROWS_PER_FILE=3125 BENCH_NEEDLE_EVERY=101 BENCH_TARGET_EVERY=251 BENCH_NEAR_PREFIX_EVERY=17 BENCH_NEAR_PREFIX_TEXT=nexxxxxx  Compare worker counts, corpus shapes, match rates, and false-prefix collisions'
 	@printf '%s\n' '  make benchmark-pinned BENCH_CPUS=8,10,12,13  Pin the search-only benchmark tools to one CPU set'

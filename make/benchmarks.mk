@@ -49,10 +49,17 @@ BENCH_PCRE2_LITERAL_TEXT ?= needle
 BENCH_PCRE2_FALSE_PREFIX_TEXT ?= dldldlne
 BENCH_PCRE2_REPEATED_SUFFIX_TEXT ?= needl
 BENCH_CURRENT_THREADS ?= 1
+BENCH_PCRE2_COUNT_FILES ?= 24
+BENCH_PCRE2_COUNT_ROWS_PER_FILE ?= 250000
+BENCH_PCRE2_COUNT_TARGET_EVERY ?= 128
+BENCH_PCRE2_COUNT_INPUT_REPEATS ?= 20
+BENCH_PCRE2_COUNT_RUNS ?= 7
+BENCH_PCRE2_COUNT_CPU ?= 9
+BENCH_PCRE2_COUNT_REPORT ?=
 export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
-.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-density clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density clean
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -93,6 +100,9 @@ test-profile-search-syscalls:
 test-pcre2-benchmark-pattern:
 	@bash scripts/test_pcre2_benchmark_pattern.sh
 
+test-benchmark-pcre2-count-sparse: build
+	@bash scripts/test_benchmark_pcre2_count_sparse.sh "$(abspath $(UPSTREAM_TEST_BINARY))-pcre2"
+
 benchmark: OUT = $(UPSTREAM_TEST_BINARY)
 benchmark: $(if $(BENCH_BINARY),,build-main)
 	@GRIPGREP_BENCH_BINARY="$(abspath $(if $(BENCH_BINARY),$(BENCH_BINARY),$(UPSTREAM_TEST_BINARY)))" GRIPGREP_BENCH_REPORT="$(BENCH_REPORT)" GRIPGREP_BENCH_SOURCE_COMMIT="$(BENCH_SOURCE_COMMIT)" GRIPGREP_BENCH_THREADS="$(BENCH_THREADS)" GRIPGREP_BENCH_CONTEXT_THREADS="$(BENCH_CONTEXT_THREADS)" GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS="$(BENCH_CONTEXT_LINE_NUMBERS)" GRIPGREP_BENCH_CONTEXT_LINES="$(BENCH_CONTEXT_LINES)" GRIPGREP_BENCH_CONTEXT_REGEX="$(BENCH_CONTEXT_REGEX)" GRIPGREP_BENCH_RIPGREP_THREADS="$(BENCH_RIPGREP_THREADS)" GRIPGREP_BENCH_FILES="$(BENCH_FILES)" GRIPGREP_BENCH_ROWS_PER_FILE="$(BENCH_ROWS_PER_FILE)" GRIPGREP_BENCH_NEEDLE_EVERY="$(BENCH_NEEDLE_EVERY)" GRIPGREP_BENCH_TARGET_EVERY="$(BENCH_TARGET_EVERY)" GRIPGREP_BENCH_NEAR_PREFIX_EVERY="$(BENCH_NEAR_PREFIX_EVERY)" GRIPGREP_BENCH_NEAR_PREFIX_TEXT="$(BENCH_NEAR_PREFIX_TEXT)" GRIPGREP_BENCH_REGEX="$(BENCH_REGEX)" GRIPGREP_BENCH_TEXT="$(BENCH_TEXT)" GRIPGREP_BENCH_COUNT_ONLY="$(BENCH_COUNT_ONLY)" GRIPGREP_BENCH_COLOR="$(BENCH_COLOR)" GRIPGREP_BENCH_LINE_BUFFERED="$(BENCH_LINE_BUFFERED)" bash scripts/benchmark.sh
@@ -105,6 +115,16 @@ benchmark-pcre2-goose-cli: build
 
 benchmark-pcre2-goose-cli-pinned:
 	@taskset --cpu-list "$(BENCH_CPUS)" $(MAKE) --no-print-directory benchmark-pcre2-goose-cli
+
+benchmark-pcre2-count-sparse: build
+	@BENCH_PCRE2_COUNT_FILES="$(BENCH_PCRE2_COUNT_FILES)" \
+		BENCH_PCRE2_COUNT_ROWS_PER_FILE="$(BENCH_PCRE2_COUNT_ROWS_PER_FILE)" \
+		BENCH_PCRE2_COUNT_TARGET_EVERY="$(BENCH_PCRE2_COUNT_TARGET_EVERY)" \
+		BENCH_PCRE2_COUNT_INPUT_REPEATS="$(BENCH_PCRE2_COUNT_INPUT_REPEATS)" \
+		BENCH_PCRE2_COUNT_RUNS="$(BENCH_PCRE2_COUNT_RUNS)" \
+		BENCH_PCRE2_COUNT_CPU="$(BENCH_PCRE2_COUNT_CPU)" \
+		BENCH_PCRE2_COUNT_REPORT="$(BENCH_PCRE2_COUNT_REPORT)" \
+		bash scripts/benchmark_pcre2_count_sparse.sh "$(abspath $(UPSTREAM_TEST_BINARY))-pcre2"
 
 # BENCH_CURRENT_BINARY selects a prebuilt candidate; BENCH_CURRENT_REF builds an exact commit snapshot.
 benchmark-compare: $(if $(BENCH_CURRENT_REF),,build-main)
