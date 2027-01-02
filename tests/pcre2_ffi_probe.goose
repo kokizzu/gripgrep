@@ -493,6 +493,15 @@ fn main() {
     require_pattern_parity_with_utf(
         "UTF braced Unicode four-byte code point", "\\N{U+1F600}", "x😀y", 0, false, true,
     );
+    var nul_subject: u8[>..] = ['x', 0, 'y'];
+    require_pattern_parity_with_utf("NUL one-digit hex escape", "\\x0", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL two-digit hex escape", "\\x00", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL braced hex escape", "\\x{0}", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL octal escape", "\\0", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL three-digit octal escape", "\\000", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL braced octal escape", "\\o{0}", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("NUL control escape", "\\c@", nul_subject, 0, false, false);
+    require_pattern_parity_with_utf("UTF NUL Unicode code point", "\\N{U+0000}", nul_subject, 0, false, true);
     require_pattern_parity_with_utf(
         "UTF braced hex two-byte code point", "\\x{00E9}", "xéy", 0, false, true,
     );
@@ -616,7 +625,7 @@ fn main() {
     require_plain_literal_support("UTF braced Unicode ASCII code point", "\\N{U+0041}", true);
     require_plain_literal_support("spaced Unicode code point syntax remains fallback", "\\N{ U+0041 }", false);
     require_plain_literal_support("UTF braced Unicode DEL code point", "\\N{U+007F}", true);
-    require_plain_literal_support("UTF braced Unicode NUL code point", "\\N{U+0000}", false);
+    require_plain_literal_support("UTF braced Unicode NUL code point", "\\N{U+0000}", true);
     require_plain_literal_support("UTF braced Unicode two-byte code point", "\\N{U+0080}", true);
     require_plain_literal_support("UTF braced Unicode three-byte code point", "\\N{U+20AC}", true);
     require_plain_literal_support("UTF braced Unicode four-byte code point", "\\N{U+1F600}", true);
@@ -633,16 +642,16 @@ fn main() {
     require_plain_literal_support_with_utf("UTF braced hex three-byte code point", "\\x{20AC}", true, true);
     require_plain_literal_support_with_utf("UTF braced hex four-byte code point", "\\x{1F600}", true, true);
     require_plain_literal_support_with_utf("braced hex Unicode scalar requires UTF mode", "\\x{00E9}", false, false);
-    require_plain_literal_support_with_utf("UTF braced hex NUL remains fallback", "\\x{0}", true, false);
+    require_plain_literal_support_with_utf("UTF braced hex NUL", "\\x{0}", true, true);
     require_plain_literal_support_with_utf("UTF braced hex surrogate remains fallback", "\\x{D800}", true, false);
     require_plain_literal_support_with_utf("UTF braced hex out of range remains fallback", "\\x{110000}", true, false);
     require_plain_literal_support("UTF braced hex non-ASCII code point", "\\x{100}", true);
     require_plain_literal_support_with_utf("braced hex non-ASCII byte requires UTF mode", "\\x{100}", false, false);
     require_plain_literal_support("malformed braced hex", "\\x{4z}", false);
     require_plain_literal_support("incomplete braced hex", "\\x{41", false);
-    require_plain_literal_support("braced octal control byte", "\\o{0}", false);
-    require_plain_literal_support("octal NUL", "\\0", false);
-    require_plain_literal_support("three-digit octal NUL", "\\000", false);
+    require_plain_literal_support("braced octal NUL", "\\o{0}", true);
+    require_plain_literal_support("octal NUL", "\\0", true);
+    require_plain_literal_support("three-digit octal NUL", "\\000", true);
     require_plain_literal_support("braced octal out of range", "\\o{400}", false);
     require_plain_literal_support("braced octal DEL", "\\o{177}", true);
     require_plain_literal_support("braced octal non-ASCII", "\\o{200}", false);
@@ -652,9 +661,9 @@ fn main() {
     require_plain_literal_support("incomplete braced octal", "\\o{56", false);
     require_plain_literal_support("control-byte hex escape", "\\x0A", true);
     require_plain_literal_support("short hex escape", "\\x4", true);
-    require_plain_literal_support("one-digit NUL hex escape", "\\x0", false);
-    require_plain_literal_support("two-digit NUL hex escape", "\\x00", false);
-    require_plain_literal_support("braced NUL hex escape", "\\x{0}", false);
+    require_plain_literal_support("one-digit NUL hex escape", "\\x0", true);
+    require_plain_literal_support("two-digit NUL hex escape", "\\x00", true);
+    require_plain_literal_support("braced NUL hex escape", "\\x{0}", true);
     require_plain_literal_support("non-ASCII hex escape", "\\x80", false);
     require_plain_literal_support("DEL hex escape", "\\x7F", true);
     require_plain_literal_support("braced DEL hex escape", "\\x{7F}", true);
@@ -671,7 +680,7 @@ fn main() {
     require_plain_literal_support("control escape underscore", "\\c_", true);
     require_plain_literal_support("control escape bang", "\\c!", true);
     require_plain_literal_support("control escape tilde", "\\c~", true);
-    require_plain_literal_support("control escape NUL remains fallback", "\\c@", false);
+    require_plain_literal_support("control escape NUL", "\\c@", true);
     require_plain_literal_support("control escape DEL", "\\c?", true);
     require_plain_literal_support("unterminated quote to pattern end", "\\Qliteral.bar", true);
     require_plain_literal_support("incomplete control escape remains fallback", "\\c", false);

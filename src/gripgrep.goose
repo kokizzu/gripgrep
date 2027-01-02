@@ -19061,6 +19061,11 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
             index += 1;
             continue;
         }
+        if !after_double_dash && (argument == "-a" || argument == "--text"
+            || argument == "-o" || argument == "--only-matching") {
+            index += 1;
+            continue;
+        }
         if !after_double_dash && argument.len > 0 && argument[0] == '-' { return false; }
         if !pattern_set {
             pattern = argument;

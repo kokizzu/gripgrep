@@ -33,6 +33,7 @@ fi
 
 cp -- "$binary" "$TASK_TMP/gg"
 printf 'prefix foo\nno match\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
+printf 'nul:\000x\nno-nul\n' > "$TASK_TMP/nul.txt"
 printf 'Unicode code points: café € 😀 Ā\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
 printf 'tab before\tafter\n' >> "$TASK_TMP/valid.txt"
@@ -74,6 +75,43 @@ compare_with_ripgrep() {
         printf 'PCRE2 Goose CLI mismatch for %s\n' "$description" >&2
         printf 'expected bytes: %s\n' "$(printf '%s' "$expected" | wc -c)" >&2
         printf 'actual bytes:   %s\n' "$(printf '%s' "$actual" | wc -c)" >&2
+        exit 1
+    fi
+}
+
+compare_binary_with_ripgrep() {
+    local description="$1" pattern="$2"
+    shift 2
+    local expected_status actual_status
+    if rg --text -P --color never -o "$pattern" < "$TASK_TMP/nul.txt" \
+        > "$TASK_TMP/binary.expected" 2> "$TASK_TMP/binary.expected.err"; then
+        expected_status=0
+    else
+        expected_status=$?
+    fi
+    if RIPGREP_THREADS=1 "$TASK_TMP/gg" "$@" "$pattern" \
+        < "$TASK_TMP/nul.txt" > "$TASK_TMP/binary.actual" 2> "$TASK_TMP/binary.actual.err"; then
+        actual_status=0
+    else
+        actual_status=$?
+    fi
+    if [[ "$expected_status" -gt 1 || "$actual_status" -gt 1 \
+        || "$actual_status" -ne "$expected_status" ]] \
+        || ! cmp -s -- "$TASK_TMP/binary.expected" "$TASK_TMP/binary.actual" \
+        || ! cmp -s -- "$TASK_TMP/binary.expected.err" "$TASK_TMP/binary.actual.err"; then
+        printf 'PCRE2 Goose binary parity mismatch for %s (rg=%s gg=%s)\n' \
+            "$description" "$expected_status" "$actual_status" >&2
+        printf 'expected stdout bytes: %s; actual stdout bytes: %s\n' \
+            "$(wc -c < "$TASK_TMP/binary.expected")" \
+            "$(wc -c < "$TASK_TMP/binary.actual")" >&2
+        if [[ -s "$TASK_TMP/binary.expected.err" ]]; then
+            printf 'ripgrep stderr:\n' >&2
+            cat -- "$TASK_TMP/binary.expected.err" >&2
+        fi
+        if [[ -s "$TASK_TMP/binary.actual.err" ]]; then
+            printf 'gg stderr:\n' >&2
+            cat -- "$TASK_TMP/binary.actual.err" >&2
+        fi
         exit 1
     fi
 }
@@ -129,6 +167,14 @@ compare_with_ripgrep 'two-digit hex escape for control byte' '\x1F' valid.txt -P
 compare_with_ripgrep 'braced hex escape for control byte' '\x{1F}' valid.txt -P '\x{1F}'
 compare_with_ripgrep 'two-digit hex escape for newline control byte' '\x0A' valid.txt -P '\x0A'
 compare_with_ripgrep 'braced hex escape for newline control byte' '\x{0A}' valid.txt -P '\x{0A}'
+compare_binary_with_ripgrep 'one-digit hex NUL escape' '\x0' -P -a -o
+compare_binary_with_ripgrep 'two-digit hex NUL escape' '\x00' -P -a -o
+compare_binary_with_ripgrep 'braced hex NUL escape' '\x{0}' -P -a -o
+compare_binary_with_ripgrep 'octal NUL escape' '\0' -P -a -o
+compare_binary_with_ripgrep 'three-digit octal NUL escape' '\000' -P -a -o
+compare_binary_with_ripgrep 'braced octal NUL escape' '\o{0}' -P --text --only-matching
+compare_binary_with_ripgrep 'control NUL escape' '\c@' -P -a -o
+compare_binary_with_ripgrep 'UTF Unicode NUL code point' '\N{U+0000}' -P --text --only-matching
 compare_with_ripgrep 'braced octal escape for control A' '\o{1}' valid.txt -P '\o{1}'
 compare_with_ripgrep 'braced octal escape for newline control byte' '\o{12}' valid.txt -P '\o{12}'
 compare_with_ripgrep 'braced octal escape for control maximum' '\o{37}' valid.txt -P '\o{37}'
@@ -192,17 +238,10 @@ assert_uses_fallback 'quantifier after a quoted literal' -P '\Qa*b\E+'
 assert_uses_fallback 'braced hex Unicode escape without UTF mode' -P --no-pcre2-unicode '\x{E9}'
 assert_uses_fallback 'malformed braced hex' -P '\x{4z}'
 assert_uses_fallback 'incomplete braced hex' -P '\x{41'
-assert_uses_fallback 'braced octal NUL byte' -P '\o{0}'
-assert_uses_fallback 'octal NUL byte' -P '\0'
-assert_uses_fallback 'three-digit octal NUL byte' -P '\000'
 assert_uses_fallback 'braced octal out of range' -P '\o{400}'
 assert_uses_fallback 'braced octal non-ASCII byte' -P '\o{200}'
 assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
-assert_uses_fallback 'one-digit NUL hex escape' -P '\x0'
-assert_uses_fallback 'two-digit NUL hex escape' -P '\x00'
-assert_uses_fallback 'braced NUL hex escape' -P '\x{0}'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
-assert_uses_fallback 'control escape requiring NUL byte' -P '\c@'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (68 literal cases; 32 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (76 literal cases; 25 unsupported forms retained helper fallback; no helper copied).'

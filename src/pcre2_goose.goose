@@ -49,7 +49,7 @@ fn ascii_data_escape(value: u8) -> i64 {
 fn append_utf8_codepoint(
     codepoint: i64, output: u8[MAX_LITERAL_PATTERN]&, output_length: i64,
 ) -> i64 {
-    if codepoint <= 0 || codepoint > 0x10ffff
+    if codepoint < 0 || codepoint > 0x10ffff
         || (codepoint >= 0xd800 && codepoint <= 0xdfff) {
         return -1;
     }
@@ -81,14 +81,13 @@ fn append_utf8_codepoint(
 
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
-// and \c escapes, one- or two-digit and braced non-NUL 7-bit \x escapes, plus
-// UTF-mode braced \x escapes for non-NUL Unicode scalar values,
-// braced \o escapes and leading-zero or unambiguous two-/three-digit octal
-// escapes for non-NUL 7-bit bytes, quoted text from \Q through \E or pattern
-// end, balanced noncapturing groups around those literals, and UTF-mode
-// \N{U+...} escapes for non-NUL Unicode scalar values. Raw non-ASCII pattern
-// text, NUL, invalid scalar values, malformed, and semantic escapes remain
-// native.
+// and \c escapes, one- or two-digit and braced 7-bit \x escapes, plus UTF-mode
+// braced \x escapes for Unicode scalar values, braced \o escapes and
+// leading-zero or unambiguous two-/three-digit octal escapes for 7-bit bytes,
+// quoted text from \Q through \E or pattern end, balanced noncapturing groups
+// around those literals, and UTF-mode \N{U+...} escapes for Unicode scalar
+// values. Escaped NUL data is supported. Raw non-ASCII text, raw NUL, invalid
+// scalar values, malformed, and semantic escapes remain native.
 fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
 ) -> i64 {
@@ -142,7 +141,7 @@ fn decode_literal_pattern(
                     digits += 1;
                     octal_index += 1;
                 }
-                if digits == 1 || decoded == 0 || decoded > 0x7f
+                if decoded > 0x7f
                     || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
@@ -176,8 +175,7 @@ fn decode_literal_pattern(
                 } else {
                     control
                 };
-                if uppercase < ' ' || uppercase > '~' || uppercase == '@'
-                    || output_length >= MAX_LITERAL_PATTERN {
+                if uppercase < ' ' || uppercase > '~' || output_length >= MAX_LITERAL_PATTERN {
                     return 0;
                 }
                 output[output_length] = if uppercase >= '@' {
@@ -211,8 +209,9 @@ fn decode_literal_pattern(
                         && (pattern[brace_index] == ' ' || pattern[brace_index] == '\t') {
                         brace_index += 1;
                     }
-                    if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
-                        || decoded == 0 { return 0; }
+                    if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}' {
+                        return 0;
+                    }
                     if utf {
                         let next_length = append_utf8_codepoint(decoded, output, output_length);
                         if next_length < 0 { return 0; }
@@ -235,7 +234,7 @@ fn decode_literal_pattern(
                     digits += 1;
                     hex_index += 1;
                 }
-                if digits == 0 || decoded == 0 || decoded > 0x7f
+                if digits == 0 || decoded > 0x7f
                     || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
@@ -264,7 +263,7 @@ fn decode_literal_pattern(
                     brace_index += 1;
                 }
                 if digits == 0 || brace_index >= pattern.len || pattern[brace_index] != '}'
-                    || decoded == 0 || output_length >= MAX_LITERAL_PATTERN { return 0; }
+                    || output_length >= MAX_LITERAL_PATTERN { return 0; }
                 output[output_length] = decoded as u8;
                 output_length += 1;
                 input_index = brace_index + 1;
