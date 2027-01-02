@@ -14653,3 +14653,26 @@ and samples:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270102-current-source-P-o-full-full.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-source-P-o-full-full.jsonl`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-source-P-o-full-full.jsonl`
+
+### Sparse PCRE2 five-line context profile (diagnostic, 2027-01-02)
+
+Added and test-gated `pcre2-context-c5-sparse` in the existing gprofng
+workflow, using the exact `-P -n -C 5 'needle|target-[0-9]{2}'` workload from
+the sparse PCRE2 C5 comparison above. On the same 24-file, 6,000,000-row,
+124,906,251-byte corpus, with 20 repeats of each file operand, gg, ripgrep,
+and GNU grep matched 283,378,917 stdout bytes, empty stderr, and status 0
+across 480 operands before sampling. The parity preflight took 41.025 s;
+gprofng 2.42 collected 221 ms of CPU samples in 22.247 s on CPU 9. The full
+profile workflow took 63.295 s; the exclusive benchmark target reported
+68.68 s including its wrapper.
+
+Native `pcre2_match_8` accounted for 25.79% exclusive / 51.58% inclusive CPU,
+and another static `libpcre2-8` symbol accounted for 14.93% / 17.65%.
+`process_line` accounted for 13.12% exclusive / 90.05% inclusive. In
+particular, `print_context_line` accounted for just 0.45% exclusive / 2.71%
+inclusive. This profile does not expose a distinct Goose context-output
+hotspot; the measured gap remains primarily in native matching and shared
+line processing. No search-code change is selected, and the rejected native
+PCRE2 optimization remains rejected. Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-context-c5-sparse-125mb-20x-e975320-20270102.md`
