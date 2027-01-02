@@ -14922,3 +14922,28 @@ Profile reports:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-digit-pair-count-sparse-125mb-20x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-digit-pair-count-sparse-125mb-200x-20270102.md`
+
+### Sparse PCRE2 digit-pair count throughput (2027-01-02)
+
+Measured the helper-enabled `-P -c 'target-[0-9]{2}'` path on the same
+24-file, 6,000,000-row, 131,000,001-byte corpus used by the diagnostic profile:
+`target-42` every 128 rows and `target-4x` on every other row. Each tool read
+the same 480 file operands (2,620,000,020 corpus bytes per tool). Exact stdout
+parity was 27,360 bytes with 937,500 matching lines counted; stderr was empty
+and exit status was 0 for grip/gg, ripgrep 16.0.0, and GNU grep 3.11. Settings
+were `LC_ALL=C`, warm cache, CPU 9, one worker, one warmup, seven samples, and
+deterministically rotated tool order.
+
+| Tool | Median | Range | Throughput |
+|---|---:|---:|---:|
+| grip/gg | 2,493.559 ms | 2,400.943–2,653.566 ms | 1,002.0 MiB/s |
+| ripgrep | 4,909.794 ms | 4,719.424–5,233.979 ms | 508.9 MiB/s |
+| GNU grep | 4,420.399 ms | 4,381.217–4,464.318 ms | 565.2 MiB/s |
+
+On this exact workload, gg used 50.8% of ripgrep's median time and 56.4% of
+GNU grep's. This mode does not show a current throughput gap, so no source
+change was selected. The wider parity-gated throughput queue remains open.
+Fixture generation took 3.267 s, the parity preflight 11.963 s, and timed
+samples 83.468 s; the complete workflow took 111.109 s.
+
+Report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-count-sparse-125mb-20x-20270102.md`.
