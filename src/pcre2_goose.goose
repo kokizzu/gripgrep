@@ -94,6 +94,13 @@ fn has_leading_byte_caseless_option(pattern: const u8[:]) -> bool {
         && pattern[2] == 'i' && pattern[3] == ')';
 }
 
+// Returns whether a scoped caseless group wraps the entire pattern.
+fn has_full_byte_scoped_caseless_group(pattern: const u8[:]) -> bool {
+    if pattern.len < 5 { return false; }
+    return pattern[0] == '(' && pattern[1] == '?' && pattern[2] == 'i'
+        && pattern[3] == ':' && pattern[pattern.len - 1] == ')';
+}
+
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
 // and \c escapes, and numeric hex/octal escapes through 0xff in byte mode or
@@ -396,6 +403,10 @@ fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
         if utf { return false; }
         return decode_ascii_byte_caseless_literal(pattern[4..], decoded) > 0;
     }
+    if has_full_byte_scoped_caseless_group(pattern) {
+        if utf { return false; }
+        return decode_ascii_byte_caseless_literal(pattern[4..pattern.len - 1], decoded) > 0;
+    }
     return decode_literal_pattern(pattern, utf, decoded) > 0;
 }
 
@@ -476,21 +487,26 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
     return 0;
 }
 
-// Compiles the supported literal-regex subset into a reusable matcher. A
-// leading global (?i) is supported only in byte mode; other inline options
-// remain on native PCRE2.
+// Compiles the supported literal-regex subset into a reusable matcher. Leading
+// global (?i) and full-pattern scoped (?i:...) are supported only in byte mode;
+// other inline options remain on native PCRE2.
 fn compile_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
     var literal_pattern = pattern;
     var literal_caseless = caseless;
-    var leading_global_caseless = false;
+    var inline_caseless = false;
     if has_leading_byte_caseless_option(pattern) {
         if utf { return 0; }
         literal_pattern = pattern[4..];
         literal_caseless = true;
-        leading_global_caseless = true;
+        inline_caseless = true;
+    } else if has_full_byte_scoped_caseless_group(pattern) {
+        if utf { return 0; }
+        literal_pattern = pattern[4..pattern.len - 1];
+        literal_caseless = true;
+        inline_caseless = true;
     }
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
-    let length = if leading_global_caseless {
+    let length = if inline_caseless {
         decode_ascii_byte_caseless_literal(literal_pattern, decoded)
     } else {
         decode_literal_pattern(literal_pattern, utf, decoded)

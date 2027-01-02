@@ -525,6 +525,9 @@ fn main() {
     require_pattern_parity_with_utf(
         "leading inline caseless byte-mode literal", "(?i)foo", "xFOO!", 0, false, false,
     );
+    require_pattern_parity_with_utf(
+        "whole-pattern scoped caseless byte-mode literal", "(?i:foo)", "xFOO!", 0, false, false,
+    );
     require_ascii_pattern_parity("escaped alternation", "\\|", "x|y", 0, false);
     require_ascii_pattern_parity("escaped backslash", "\\\\", "x\\y", 0, false);
     require_ascii_pattern_parity("escaped tab", "\\t", "x\ty", 0, false);
@@ -712,6 +715,15 @@ fn main() {
     require_plain_literal_support_with_utf(
         "leading inline caseless escaped high byte stays native", "(?i)\\xE9", false, false,
     );
+    require_plain_literal_support_with_utf(
+        "whole-pattern scoped caseless byte-mode literal", "(?i:literal)", false, true,
+    );
+    require_plain_literal_support_with_utf(
+        "whole-pattern scoped caseless UTF stays native", "(?i:literal)", true, false,
+    );
+    require_plain_literal_support_with_utf(
+        "partial scoped caseless byte stays native", "prefix(?i:literal)", false, false,
+    );
     require_plain_literal_support("capturing group remains fallback", "(literal)", false);
     require_plain_literal_support("lookahead remains fallback", "(?=literal)literal", false);
     require_plain_literal_support("scoped options remain fallback", "(?i:literal)", false);
@@ -731,7 +743,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (215 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (216 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
