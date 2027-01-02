@@ -193,6 +193,8 @@ rg -q '^## regex-match-only-b-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-fixed-match-only gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-regex-match-only gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-pcre2-match-only gg -j1 high-collision$' "$PARITY_REPORT"
+rg -q '^Corpus: 2 files, 128 lines, [0-9]+ bytes;' "$PARITY_REPORT"
+rg -q '^Search inputs: 2 unique files x 2 path repeats = 4 file arguments per non-traversal mode$' "$PARITY_REPORT"
 rg -Fq -- 'Recursive PCRE2 match-only input:' "$PARITY_REPORT"
 rg -Fq -- 'Recursive PCRE2 pattern: `needle|target-[0-9][0-9]`' "$PARITY_REPORT"
 rg -Fq -- '`-o -P needle|target-[0-9][0-9]`.' "$PARITY_REPORT"
@@ -647,6 +649,27 @@ rg -q '^Exact all-miss parity preflight: gg, rg, and GNU grep matched 0 stdout b
 rg -q '^Corpus: 2 files, 128 lines, [0-9]+ bytes; `nexxxxxx` false-prefix token on 128 rows; warm cache\.$' "$MISS_REPORT"
 rg -q '^## regex-all-miss gg -j1 all-miss full-line default-regex$' "$MISS_REPORT"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap -- needle|target-[0-9]{2} " "$LOG"
+
+RECURSIVE_MISS_ROOT="$TASK_TMP/recursive-miss-fixture"
+mkdir -p "$RECURSIVE_MISS_ROOT/nested"
+printf '%s\n' nexxxxxx > "$RECURSIVE_MISS_ROOT/nested/miss.log"
+RECURSIVE_MISS_REPORT="$TASK_TMP/recursive-miss.md"
+FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
+GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" \
+GRIPGREP_PROFILE_BINARY="$ROOT/build/gg-pcre2" \
+GRIPGREP_PROFILE_REPORT="$RECURSIVE_MISS_REPORT" \
+GRIPGREP_PROFILE_MODES=recursive-pcre2-match-only \
+GRIPGREP_PROFILE_TRAVERSAL_ROOT="$RECURSIVE_MISS_ROOT" \
+GRIPGREP_PROFILE_TRAVERSAL_REPEATS=2 \
+bash "$ROOT/scripts/profile_search_gprofng.sh"
+rg -q '^Exact recursive parity preflight: gg, rg, and GNU grep matched 0 stdout bytes, empty stderr, and exit status 1 across the same 2 root operands \([0-9]+ ms\)\.$' \
+    "$RECURSIVE_MISS_REPORT"
+rg -q '^Recursive PCRE2 match-only input:' "$RECURSIVE_MISS_REPORT"
+rg -q '^## recursive-pcre2-match-only gg -j1 all-miss recursive$' "$RECURSIVE_MISS_REPORT"
+if rg -q '^Corpus:|^Search inputs:' "$RECURSIVE_MISS_REPORT"; then
+    printf '%s\n' 'recursive-only report included unused generated-corpus metadata' >&2
+    exit 1
+fi
 
 PCRE_COUNT_REPORT="$TASK_TMP/pcre2-digit-pair-count.md"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \

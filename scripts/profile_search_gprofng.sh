@@ -632,16 +632,26 @@ if [[ -n ${PROFILE_CPUS:-} ]]; then
     taskset -pc "$PROFILE_CPUS" "$$"
 fi
 profile_started=$(date +%s%N)
+has_nonrecursive_mode=0
+for mode in $valid_modes; do
+    case "$mode" in
+        recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;;
+        *) has_nonrecursive_mode=1 ;;
+    esac
+done
+
 {
     printf '# grip/gg gprofng CPU profile\n\n'
     printf 'Measured: %s\n' "$(date '+%Y-%m-%d %H:%M %z')"
     printf 'Source: %s\n' "$SOURCE_COMMIT"
     if [[ -n ${PROFILE_CPUS:-} ]]; then printf 'Requested CPUs: %s\n' "$PROFILE_CPUS"; fi
     printf 'Profiler: %s\n' "$("$GPROFNG_BIN" --version | head -n 1)"
-    printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
-        "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
+    if [[ "$has_nonrecursive_mode" -eq 1 ]]; then
+        printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
+            "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
+    fi
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
-    if [[ " $valid_modes " != *' recursive-fixed-match-only '* && " $valid_modes " != *' recursive-regex-match-only '* && " $valid_modes " != *' recursive-pcre2-match-only '* ]]; then
+    if [[ "$has_nonrecursive_mode" -eq 1 ]]; then
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
             "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     fi
@@ -824,6 +834,11 @@ for mode in $valid_modes; do
     elapsed_ms=$(((finished - started) / 1000000))
     profile_workload_label='high-collision'
     if [[ "$mode" == regex-all-miss ]]; then profile_workload_label='all-miss full-line default-regex'; fi
+    if [[ "$mode" == recursive-fixed-match-only || \
+          "$mode" == recursive-regex-match-only || \
+          "$mode" == recursive-pcre2-match-only ]]; then
+        if [[ "$RECURSIVE_PARITY_STATUS" -eq 1 ]]; then profile_workload_label='all-miss recursive'; fi
+    fi
     {
         printf '\n## %s gg -j1 %s\n\n' "$mode" "$profile_workload_label"
         printf 'Collection and report took %s ms.\n\n```text\n' "$elapsed_ms"
