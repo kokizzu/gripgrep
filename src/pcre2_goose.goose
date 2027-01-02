@@ -94,6 +94,12 @@ fn has_leading_byte_caseless_option(pattern: const u8[:]) -> bool {
         && pattern[2] == 'i' && pattern[3] == ')';
 }
 
+// Returns whether a pattern starts with PCRE2's global caseless-unset option.
+fn has_leading_case_sensitive_option(pattern: const u8[:]) -> bool {
+    return pattern.len >= 5 && pattern[0] == '(' && pattern[1] == '?'
+        && pattern[2] == '-' && pattern[3] == 'i' && pattern[4] == ')';
+}
+
 // Returns whether a scoped caseless group wraps the entire pattern.
 fn has_full_byte_scoped_caseless_group(pattern: const u8[:]) -> bool {
     if pattern.len < 5 { return false; }
@@ -399,6 +405,9 @@ fn supports_plain_literal(pattern: const u8[:]) -> bool {
 
 fn supports_plain_literal_with_utf(pattern: const u8[:], utf: bool) -> bool {
     var decoded: u8[MAX_LITERAL_PATTERN] = [0; MAX_LITERAL_PATTERN];
+    if has_leading_case_sensitive_option(pattern) {
+        return decode_literal_pattern(pattern[5..], utf, decoded) > 0;
+    }
     if has_leading_byte_caseless_option(pattern) {
         if utf { return false; }
         return decode_ascii_byte_caseless_literal(pattern[4..], decoded) > 0;
@@ -489,12 +498,15 @@ fn compile_literal(pattern: const u8[:], caseless: bool) -> i64 {
 
 // Compiles the supported literal-regex subset into a reusable matcher. Leading
 // global (?i) and full-pattern scoped (?i:...) are supported only in byte mode;
-// other inline options remain on native PCRE2.
+// leading global (?-i) disables inherited caseless matching in either mode.
 fn compile_literal_pattern_with_utf(pattern: const u8[:], caseless: bool, utf: bool) -> i64 {
     var literal_pattern = pattern;
     var literal_caseless = caseless;
     var inline_caseless = false;
-    if has_leading_byte_caseless_option(pattern) {
+    if has_leading_case_sensitive_option(pattern) {
+        literal_pattern = pattern[5..];
+        literal_caseless = false;
+    } else if has_leading_byte_caseless_option(pattern) {
         if utf { return 0; }
         literal_pattern = pattern[4..];
         literal_caseless = true;

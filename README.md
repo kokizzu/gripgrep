@@ -30,7 +30,9 @@ spans when their decoded values are printable ASCII. With
 `--no-pcre2-unicode`, ASCII literals may also use a leading global `(?i)` or a
 whole-pattern scoped `(?i:...)` caseless option. UTF-mode caseless patterns,
 partial or mixed scoped options, and other PCRE2 patterns still use the helper
-when `libpcre2-8.so.0` or the unversioned `.so` is available.
+when `libpcre2-8.so.0` or the unversioned `.so` is available. A leading
+`(?-i)` option is also supported for literal patterns and disables inherited
+case-insensitive matching in either byte or UTF mode.
 `make run` builds the temporary binary and helpers, runs the supplied `ARGS`,
 and removes those temporary files when the command exits.
 
@@ -52,7 +54,8 @@ APIs through FFI. The Goose byte matcher handles one printable-ASCII literal
 pattern, including escaped ASCII punctuation, printable two-digit and braced
 hexadecimal escapes, braced octal escapes, and closed quoted spans; in byte
 mode it also handles leading global `(?i)` and whole-pattern scoped `(?i:...)`
-on ASCII literals.
+on ASCII literals. A leading global `(?-i)` disables inherited caseless
+matching for otherwise supported literals in either byte or UTF mode.
 `libpcre2-8` remains an optional runtime dependency for other PCRE2 behavior.
 The built-in Goose regex module follows Rust's `regex` syntax, which does not
 support look-around or backreferences. Removing `libpcre2-8` before a Goose
@@ -184,7 +187,8 @@ independently. Neither codec library is a `gg` runtime dependency.
   literal pattern, including escaped metacharacters and printable \xHH
   escapes, uses the Goose matcher. In byte mode, a leading global `(?i)` or a
   whole-pattern scoped `(?i:...)` on an ASCII literal also uses Goose; other
-  PCRE2 forms use `libpcre2-8` when installed;
+  PCRE2 forms use `libpcre2-8` when installed. A leading `(?-i)` also uses
+  Goose to disable inherited `-i` for a supported literal in either mode;
   `--engine=auto` and `--auto-hybrid-regex` fall back to PCRE2 when the default
   engine cannot compile a pattern. `--no-pcre2` resets to the default engine,
   and a later `--engine` selection takes precedence. `--pcre2-version` prints

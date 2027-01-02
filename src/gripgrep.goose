@@ -18993,7 +18993,9 @@ fn dispatch_pcre2_helper(cli_argv: u8[:][>..]&) {
 fn pcre2_goose_options_supported(options: const SearchOptions&) -> bool {
     return options.RegexEngine == REGEX_ENGINE_PCRE2
         && !options.FixedStrings && (!options.PatternSet || options.Pcre2GoosePattern.len > 0) && !options.NoPatterns
-        && !options.IgnoreCase && !options.SmartCase && !options.WordRegexp && !options.LineRegexp
+        && (!options.IgnoreCase || pcre2_goose::has_leading_case_sensitive_option(
+            pcre2_goose_pattern(options),
+        )) && !options.SmartCase && !options.WordRegexp && !options.LineRegexp
         && !options.ReplacementSet && !options.Multiline && !options.MultilineDotall
         && !options.Crlf && !options.NullData
         && pcre2_goose::supports_plain_literal_with_utf(
@@ -19010,6 +19012,7 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
     var engine_selected = false;
     var pattern_set = false;
     var utf = true;
+    var ignore_case = false;
     var pattern: const u8[:] = argv[0];
     var after_double_dash = false;
     var index = 1;
@@ -19073,6 +19076,11 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
             index += 1;
             continue;
         }
+        if !after_double_dash && (argument == "-i" || argument == "--ignore-case") {
+            ignore_case = true;
+            index += 1;
+            continue;
+        }
         if !after_double_dash && (argument == "-a" || argument == "--text"
             || argument == "-o" || argument == "--only-matching") {
             index += 1;
@@ -19086,6 +19094,7 @@ fn pcre2_goose_cli_supported(argv: const u8[:][>..]&) -> bool {
         index += 1;
     }
     return engine_selected && pattern_set
+        && (!ignore_case || pcre2_goose::has_leading_case_sensitive_option(pattern))
         && pcre2_goose::supports_plain_literal_with_utf(pattern, utf);
 }
 
