@@ -64,10 +64,20 @@ BENCH_FIXED_FOLD_ROWS_PER_FILE ?= 250000
 BENCH_FIXED_FOLD_ROUNDS ?= 3
 BENCH_FIXED_FOLD_SAMPLES ?= 7
 BENCH_FIXED_FOLD_REPORT ?=
+BENCH_FIXED_MULTIFOLD_BASELINE_REF ?= 1976fd7
+BENCH_FIXED_MULTIFOLD_CURRENT_REF ?= HEAD
+BENCH_FIXED_MULTIFOLD_BASELINE_BINARY ?=
+BENCH_FIXED_MULTIFOLD_CURRENT_BINARY ?=
+BENCH_FIXED_MULTIFOLD_CPU ?= 9
+BENCH_FIXED_MULTIFOLD_FILES ?= 24
+BENCH_FIXED_MULTIFOLD_ROWS_PER_FILE ?= 250000
+BENCH_FIXED_MULTIFOLD_ROUNDS ?= 3
+BENCH_FIXED_MULTIFOLD_SAMPLES ?= 7
+BENCH_FIXED_MULTIFOLD_REPORT ?=
 export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
-.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned benchmark-fixed-fold-numbered-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density test-benchmark-compare-pcre2-helper clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned benchmark-fixed-fold-numbered-pinned benchmark-fixed-multifold-pinned test-benchmark-fixed-multifold profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density test-benchmark-compare-pcre2-helper clean
 PROFILE_BUILD_TARGET ?= build
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
@@ -182,6 +192,23 @@ test-benchmark-density: build-main
 
 test-benchmark-compare-pcre2-helper: build
 	@bash scripts/test_benchmark_compare_pcre2_helper.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
+
+# Multi-pattern case-insensitive fixed-search benchmark harness.
+test-benchmark-fixed-multifold: build-main
+	@bash scripts/test_benchmark_fixed_multifold.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
+
+benchmark-fixed-multifold-pinned:
+	@BENCH_FIXED_MULTIFOLD_BASELINE_REF="$(BENCH_FIXED_MULTIFOLD_BASELINE_REF)" \
+		BENCH_FIXED_MULTIFOLD_CURRENT_REF="$(BENCH_FIXED_MULTIFOLD_CURRENT_REF)" \
+		BENCH_FIXED_MULTIFOLD_BASELINE_BINARY="$(BENCH_FIXED_MULTIFOLD_BASELINE_BINARY)" \
+		BENCH_FIXED_MULTIFOLD_CURRENT_BINARY="$(BENCH_FIXED_MULTIFOLD_CURRENT_BINARY)" \
+		BENCH_FIXED_MULTIFOLD_CPU="$(BENCH_FIXED_MULTIFOLD_CPU)" \
+		BENCH_FIXED_MULTIFOLD_FILES="$(BENCH_FIXED_MULTIFOLD_FILES)" \
+		BENCH_FIXED_MULTIFOLD_ROWS_PER_FILE="$(BENCH_FIXED_MULTIFOLD_ROWS_PER_FILE)" \
+		BENCH_FIXED_MULTIFOLD_ROUNDS="$(BENCH_FIXED_MULTIFOLD_ROUNDS)" \
+		BENCH_FIXED_MULTIFOLD_SAMPLES="$(BENCH_FIXED_MULTIFOLD_SAMPLES)" \
+		BENCH_FIXED_MULTIFOLD_REPORT="$(BENCH_FIXED_MULTIFOLD_REPORT)" \
+		taskset --cpu-list "$(BENCH_FIXED_MULTIFOLD_CPU)" bash scripts/benchmark_fixed_multifold.sh
 
 clean:
 	@bash scripts/gripgrep.sh clean

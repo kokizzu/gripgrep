@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 .PHONY: clean-reviewed-task-scratch
 .PHONY: plan-clean-reviewed-run-scratch apply-clean-reviewed-run-scratch test-clean-reviewed-run-scratch
-.PHONY: build build-main build-native build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-match-only-output test-benchmark-density test-benchmark-compare-pcre2-helper benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned test-pcre2-benchmark-pattern test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
+.PHONY: build build-main build-native build-32 test test-32 test-pcre2-api test-pcre2-helper test-pcre2-goose-cli test-search-chunk-boundary test-match-only-output test-benchmark-density test-benchmark-compare-pcre2-helper test-benchmark-fixed-multifold benchmark-fixed-multifold-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned test-pcre2-benchmark-pattern test-codec-helper test-lz4-frame test-brotli-decoder import-brotli-test-data test-encoding-parity test-encoding-exhaustive test-encoding-exhaustive-baseline generate-encoding-tables check-encoding-tables record-regex-literal-tests record-regex-matcher-tests record-regex-matcher-test-results record-regex-ban-tests record-regex-ban-test-results record-line-buffer-internal-tests record-line-buffer-internal-test-results record-searcher-error-internal-tests record-searcher-error-internal-test-results
 
 
 # Goose toolchain and app commands
@@ -71,6 +71,8 @@ help:
 	@printf '%s\n' '  make test-search-chunk-boundary  Check fixed and regex matching across input chunks'
 	@printf '%s\n' '  make test-match-only-output  Check fixed -o output parity for repeated matches and printer options'
 	@printf '%s\n' '  make test-benchmark-density  Verify benchmark corpus match-rate settings'
+	@printf '%s\n' '  make test-benchmark-fixed-multifold  Verify multi-pattern fixed-fold parity and report generation'
+	@printf '%s\n' '  make benchmark-fixed-multifold-pinned BENCH_FIXED_MULTIFOLD_CPU=9  Compare `-F -i -f` throughput against exact Goose sources, ripgrep and GNU grep'
 	@printf '%s\n' '  make test-benchmark-compare-pcre2-helper  Verify exact-source PCRE2 context comparison builds helper siblings'
 	@printf '%s\n' '  make unicode-casefold-table  Import Unicode 16 case-fold and uppercase data from regex-syntax 0.8.12'
 	@printf '%s\n' '  make unicode-script-properties  Import Unicode 16 Script and Script_Extensions ranges and aliases'

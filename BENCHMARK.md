@@ -15590,3 +15590,38 @@ throughput measurement. Keep the existing exact-parity raw `-P` throughput gap
 open and do not infer a general speed ratio from this larger profile corpus.
 Full profile report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-full-pcre2-sparse-current-20270102.md`.
+
+### Multi-pattern case-insensitive fixed search (2027-01-02)
+
+Measured current `-F -i -f` with three ASCII literals (`needle`, `target-42`,
+`other-17`) against exact Goose sources `1976fd7` and `83ffd9a`, ripgrep 16.0.0,
+and GNU grep 3.11. The corpus used 24 explicit files × 250,000 rows, one search
+thread, and warm-cache measurements pinned to CPU 9. Sparse input included
+case-folded hits for all three patterns and false prefixes for each; the dense
+control matched every second row; the miss control contained only false
+prefixes. Goose and ripgrep disabled mmap. Each of three rounds used seven
+rotated samples per tool, plus one warm-up per case and tool.
+
+Preflight stdout, stderr, and exit status matched across both Goose sources,
+ripgrep, and GNU grep. Every timed launch checked status and empty stderr. The
+full-line output sizes and median-of-round rates were:
+
+| Case | Input / output bytes | Baseline ms / MiB/s | Current gg ms / MiB/s | rg ms / MiB/s | GNU grep ms / MiB/s |
+|---|---:|---:|---:|---:|---:|
+| Sparse | 126,873,294 / 3,014,109 | 365.175 / 331.3 | 367.739 / 329.0 | 310.202 / 390.1 | 3.268 / 37,025.1 |
+| Dense | 124,000,001 / 96,500,001 | 509.433 / 232.1 | 498.286 / 237.3 | 659.464 / 179.3 | 3.264 / 36,226.0 |
+| All miss | 127,000,001 / 0 | 369.323 / 327.9 | 376.079 / 322.1 | 306.510 / 395.1 | 142.612 / 849.3 |
+
+Current gg was 18.55% slower than ripgrep on sparse and 22.70% slower on the
+all-miss false-prefix control, while it was 24.44% faster on dense input. The
+baseline-to-current medians moved +0.70%, -2.19%, and +1.83% for sparse, dense,
+and miss; these mixed, small changes do not isolate a source effect. Keep the
+sparse and miss gap open for profiling, with dense as the regression control.
+No source optimization is selected from this comparison.
+
+The target ran for 298.85 s after a 9.82 s scheduler wait, including both
+snapshot builds. Its exact `/tmp/gripgrep-fixed-multifold.1HcbKi` scratch was
+removed by the runner's exit trap and verified absent. Report and raw samples:
+
+- `build/.codex-checklists/gripgrep-fixed-multifold-83ffd9a-20270102-233049.md`
+- `build/.codex-checklists/gripgrep-fixed-multifold-83ffd9a-20270102-233049.tsv`
