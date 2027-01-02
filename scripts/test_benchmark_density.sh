@@ -60,6 +60,26 @@ if ! rg -F -q 'BENCH_CONTEXT_PCRE = 1' <<< "$context_pcre_compare_plan"; then
         "$context_pcre_compare_plan" >&2
     exit 1
 fi
+context_pcre_case_reset_plan=$(make -s -p -n -C "$ROOT" benchmark \
+    BENCH_CONTEXT_PCRE=1 BENCH_CONTEXT_PCRE_PATTERN='(?-i)needle' \
+    BENCH_CONTEXT_PCRE_IGNORE_CASE=1)
+if ! rg -F -q 'BENCH_CONTEXT_PCRE_PATTERN = (?-i)needle' <<< "$context_pcre_case_reset_plan" \
+    || ! rg -F -q 'BENCH_CONTEXT_PCRE_IGNORE_CASE = 1' <<< "$context_pcre_case_reset_plan" \
+    || ! rg -F -q 'GRIPGREP_BENCH_CONTEXT_PCRE_PATTERN = $(BENCH_CONTEXT_PCRE_PATTERN)' <<< "$context_pcre_case_reset_plan" \
+    || ! rg -F -q 'GRIPGREP_BENCH_CONTEXT_PCRE_IGNORE_CASE = $(BENCH_CONTEXT_PCRE_IGNORE_CASE)' <<< "$context_pcre_case_reset_plan"; then
+    printf 'benchmark target dropped the PCRE2 case-reset settings:\n%s\n' \
+        "$context_pcre_case_reset_plan" >&2
+    exit 1
+fi
+context_pcre_case_reset_compare_plan=$(make -s -p -n -C "$ROOT" benchmark-compare \
+    BENCH_BASELINE_REF=HEAD BENCH_CURRENT_REF=HEAD BENCH_CONTEXT_PCRE=1 \
+    BENCH_CONTEXT_PCRE_PATTERN='(?-i)needle' BENCH_CONTEXT_PCRE_IGNORE_CASE=1)
+if ! rg -F -q 'BENCH_CONTEXT_PCRE_PATTERN = (?-i)needle' <<< "$context_pcre_case_reset_compare_plan" \
+    || ! rg -F -q 'BENCH_CONTEXT_PCRE_IGNORE_CASE = 1' <<< "$context_pcre_case_reset_compare_plan"; then
+    printf 'benchmark-compare target dropped the PCRE2 case-reset settings:\n%s\n' \
+        "$context_pcre_case_reset_compare_plan" >&2
+    exit 1
+fi
 context_pcre_default_compare_plan=$(make -s -n -C "$ROOT" benchmark-compare BENCH_CONTEXT_PCRE=1)
 if ! rg -F -q 'scripts/gripgrep.sh build ' <<< "$context_pcre_default_compare_plan"; then
     printf 'PCRE2-context comparison did not build the candidate helper artifacts:\n%s\n' \
@@ -115,6 +135,8 @@ run_case() {
     local line_buffered="${18:-0}"
     local context_regex="${19:-0}"
     local context_pcre="${20:-0}"
+    local context_pcre_pattern="${21:-}"
+    local context_pcre_ignore_case="${22:-0}"
     local report="$TASK_TMP/$label.md" log="$TASK_TMP/$label.log"
     local sink=null
     if [[ "$label" == sparse ]]; then sink=file; fi
@@ -128,7 +150,8 @@ run_case() {
         BENCH_CONTEXT_LINE_NUMBERS="$context_line_numbers" BENCH_CONTEXT_LINES="$context_lines" \
         BENCH_MMAP="$mmap" BENCH_TEXT="$text_mode" BENCH_COLOR="$color_mode" \
         BENCH_LINE_BUFFERED="$line_buffered" BENCH_CONTEXT_REGEX="$context_regex" \
-        BENCH_CONTEXT_PCRE="$context_pcre" \
+        BENCH_CONTEXT_PCRE="$context_pcre" BENCH_CONTEXT_PCRE_PATTERN="$context_pcre_pattern" \
+        BENCH_CONTEXT_PCRE_IGNORE_CASE="$context_pcre_ignore_case" \
         > "$log" 2>&1; then
         cat "$log" >&2
         return 1
@@ -157,6 +180,12 @@ run_case() {
         printf 'benchmark %s did not report %s context mode with line numbers %s:\n' \
             "$label" "$expected_context_pattern" "$expected_line_number_text" >&2
         rg -n 'Context mode used' "$report" >&2 || true
+        return 1
+    fi
+    if [[ "$context_pcre_ignore_case" == 1 ]] \
+        && ! rg -F -q "PCRE2 context pattern \`$context_pcre_pattern\` used command-line -i enabled." "$report"; then
+        printf 'benchmark %s did not record its PCRE2 case-reset settings:\n' "$label" >&2
+        rg -n 'PCRE2 context pattern' "$report" >&2 || true
         return 1
     fi
     if ! rg -F -q "Context (-C $context_lines): grip/gg default (uses -j" "$report"; then
@@ -239,6 +268,7 @@ run_case forced-color 2 0 202 202 2 202 0 1 1 0 1 0 nexxxxxx 1 always 1
 run_case regex-context 101 251 4 5 2 202 0 1 0 0 1 0 nexxxxxx 4 never 4 0 1
 run_case target-only-regex-context 0 7 0 57 2 202 0 1 1 0 1 0 nexxxxxx 4 never 4 0 1
 run_case sparse-pcre2-context 128 0 4 4 2 256 0 "" 1 0 1 0 nexxxxxx 4 never 4 0 0 1
+run_case pcre2-leading-case-reset 128 0 4 4 2 256 0 "" 1 0 1 0 nexxxxxx 1 never 4 0 0 1 '(?-i)needle' 1
 
 count_report="$TASK_TMP/count-only.md"
 if ! make -C "$ROOT" benchmark BENCH_BINARY="$BIN" BENCH_REPORT="$count_report" \

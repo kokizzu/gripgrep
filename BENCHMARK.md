@@ -15672,3 +15672,38 @@ later rebuild-and-test attempt took 299.17 s and exposed only a trailing-space
 assertion in the new command check; after fixing the assertion,
 `make -s -o build test-profile-search-gprofng` passed in 7.2 s using the already
 verified build outputs.
+
+### Leading PCRE2 case reset with command-line `-i` (2027-01-03)
+
+Added separate PCRE2-context pattern and ignore-case settings to the benchmark
+runner so it can measure `-P -i '(?-i)needle'` without changing the ordinary
+regex control. A test-first benchmark-density regression checks Make variable
+forwarding, the recorded invocation, output parity, stderr, status, and the
+single-worker PCRE2 context setting. The focused target passed in 31.55 s; an
+initial red run caught the missing option forwarding, and a follow-up caught
+the PCRE2 context worker count being one rather than the four-worker test
+default.
+
+The exact-source comparison used baseline `b89c60c` and candidate `0dd4403`,
+CPU 9, 24 files × 25,000 rows (11,990,487 bytes), seven samples per tool in
+three alternating rounds, and one PCRE2 context worker. Fixed and ordinary
+regex controls retained their default four-worker comparisons. Exact stdout,
+empty stderr, and exit-status parity passed for all three modes across both
+Goose sources, ripgrep 16.0.0, and GNU grep 3.11. The context output was
+461,328 bytes (23,759 lines; status 0).
+Later commits `3b186395`, `cfcdece4`, and `c0f318a1` add separate inline-option
+and comment forms; source review confirms they retain the same leading
+`(?-i)` literal route. This result measures that route, not the later forms.
+
+| Mode | Baseline median (ms) | Current median (ms) | Change | Current gg (MiB/s) | ripgrep (MiB/s) | GNU grep (MiB/s) |
+|---|---:|---:|---:|---:|---:|---:|
+| PCRE2 context, `-i '(?-i)needle'` | 74.302 | 46.010 | -38.1% | 263.8 | 435.6 | 3562.8 |
+
+The context median improved in each paired round by 25.5–40.9%. Fixed and
+regex controls changed +12.0% and +6.3%, with default-thread controls moving
+more, so this is a mode-specific measurement rather than a general speed claim.
+The current route remains slower than ripgrep and GNU grep on this corpus; no
+additional source optimization was selected. The exact report and raw samples
+are at `build/.codex-checklists/gripgrep-pcre2-case-reset-b89c60c-0dd4403-20270103.md`.
+The pinned target took 426.72 s including exact snapshot builds; its private
+scratch was removed by the runner's exit trap.

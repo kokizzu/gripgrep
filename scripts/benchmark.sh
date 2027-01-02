@@ -37,6 +37,7 @@ CONTEXT_LINE_NUMBERS=${GRIPGREP_BENCH_CONTEXT_LINE_NUMBERS:-1}
 CONTEXT_LINES=${GRIPGREP_BENCH_CONTEXT_LINES:-1}
 CONTEXT_REGEX=${GRIPGREP_BENCH_CONTEXT_REGEX:-0}
 CONTEXT_PCRE=${GRIPGREP_BENCH_CONTEXT_PCRE:-0}
+CONTEXT_PCRE_IGNORE_CASE=${GRIPGREP_BENCH_CONTEXT_PCRE_IGNORE_CASE:-0}
 MMAP=${GRIPGREP_BENCH_MMAP:-${BENCH_MMAP:-0}}
 TEXT_MODE=${GRIPGREP_BENCH_TEXT:-0}
 COUNT_ONLY=${GRIPGREP_BENCH_COUNT_ONLY:-0}
@@ -75,6 +76,10 @@ done
     printf 'invalid context PCRE2 setting: %s\n' "$CONTEXT_PCRE" >&2
     exit 2
 }
+[[ "$CONTEXT_PCRE_IGNORE_CASE" =~ ^[01]$ ]] || {
+    printf 'invalid context PCRE2 ignore-case setting: %s\n' "$CONTEXT_PCRE_IGNORE_CASE" >&2
+    exit 2
+}
 [[ "$CONTEXT_REGEX" != 1 || "$CONTEXT_PCRE" != 1 ]] || {
     printf '%s\n' 'context regex and PCRE2 settings are mutually exclusive' >&2
     exit 2
@@ -111,6 +116,7 @@ done
 }
 PATTERN=needle
 REGEX=${GRIPGREP_BENCH_REGEX:-'needle|target-[0-9]{2}'}
+CONTEXT_PCRE_PATTERN=${GRIPGREP_BENCH_CONTEXT_PCRE_PATTERN:-$REGEX}
 context_line_number_text=disabled
 context_pattern_text=fixed
 CONTEXT_ARGS=(-C "$CONTEXT_LINES")
@@ -120,9 +126,14 @@ RG_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
 GREP_CONTEXT_PATTERN_ARGS=(-F -- "$PATTERN")
 if [[ "$CONTEXT_PCRE" == 1 ]]; then
     context_pattern_text=PCRE2
-    GG_CONTEXT_PATTERN_ARGS=(-P "$REGEX")
-    RG_CONTEXT_PATTERN_ARGS=(-P -- "$REGEX")
-    GREP_CONTEXT_PATTERN_ARGS=(-P -e "$REGEX")
+    GG_CONTEXT_PATTERN_ARGS=(-P "$CONTEXT_PCRE_PATTERN")
+    RG_CONTEXT_PATTERN_ARGS=(-P -- "$CONTEXT_PCRE_PATTERN")
+    GREP_CONTEXT_PATTERN_ARGS=(-P -e "$CONTEXT_PCRE_PATTERN")
+    if [[ "$CONTEXT_PCRE_IGNORE_CASE" == 1 ]]; then
+        GG_CONTEXT_PATTERN_ARGS=(-i "${GG_CONTEXT_PATTERN_ARGS[@]}")
+        RG_CONTEXT_PATTERN_ARGS=(-i "${RG_CONTEXT_PATTERN_ARGS[@]}")
+        GREP_CONTEXT_PATTERN_ARGS=(-i "${GREP_CONTEXT_PATTERN_ARGS[@]}")
+    fi
 elif [[ "$CONTEXT_REGEX" == 1 ]]; then
     context_pattern_text=regex
     GG_CONTEXT_PATTERN_ARGS=(-- "$REGEX")
@@ -849,6 +860,7 @@ emitting needle every $NEEDLE_EVERY lines and target-42 every $TARGET_EVERY line
 false-prefix \`$NEAR_PREFIX_TEXT\` every $NEAR_PREFIX_EVERY lines, unless a true match token
 takes precedence; 0 disables each token. False-prefix collision rows: $FALSE_PREFIX_ROWS (interval every $NEAR_PREFIX_EVERY lines).
 Context mode used \`-C $CONTEXT_LINES\` with the $context_pattern_text pattern; line numbers were $context_line_number_text.
+$(if [[ "$CONTEXT_PCRE" == 1 ]]; then printf 'PCRE2 context pattern `%s` used command-line -i %s.\n' "$CONTEXT_PCRE_PATTERN" "$( [[ "$CONTEXT_PCRE_IGNORE_CASE" == 1 ]] && printf enabled || printf disabled )"; fi)
 Explicit-operand context parity was byte-identical across all tools: $context_exact_bytes stdout bytes, empty stderr, and exit status $expected_context_status across $FILES file operands.
 Count-only control: $([[ "$COUNT_ONLY" == 1 ]] && printf enabled || printf disabled).
 The \`--mmap\` option was $MMAP_DESCRIPTION for grip/gg and ripgrep.
