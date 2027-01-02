@@ -14513,8 +14513,20 @@ versions, per-case summaries, and raw samples are preserved in:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-recursive-f-o-full-full.jsonl`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-recursive-f-o-full-full.jsonl`
 
-The next useful diagnostic is a current-source profile of this recursive fixed
-match-only path with the same D2 fixture and exact preflight. Existing
-`--files` traversal samples cover directory listing alone, so they cannot
-explain this scan/output gap. Keep rejected directory-sort and buffer-size
-changes out of the candidate set.
+Follow-up profiling used current source at `7b99b89` and the same D2 tree.
+The 200-repeat profile passed exact gg/rg/GNU grep preflight but collected
+only 25 ms of sampled CPU, so it is retained as a low-resolution run. A second
+run changed only the repeat count to 800: the tools matched 6,963,200 stdout
+bytes, empty stderr, and status 0 across all root operands; preflight took
+17.911 s, gprofng collection took 10.602 s, the full workflow took 28.563 s,
+and 105 ms of CPU samples were collected. The largest exclusive samples were
+`regex_find_end` (17.14%), `gs_scan_pair` (16.19%), `read` (14.29%),
+`process_line` (13.33%), and `find_search_match` (11.43%). Directory-related
+samples (`fstatat` and ignore-file loading) were about 2% combined, and no
+distinct output routine appeared in the sample table. The profile therefore
+does not isolate a separate traversal or output bottleneck; no search-code
+change was selected. Keep rejected directory-sort and buffer-size changes out
+of the candidate set. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-d2-200x-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-d2-800x-20270102.md`
