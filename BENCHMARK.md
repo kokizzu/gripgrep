@@ -14865,3 +14865,34 @@ remains open for another independently measured mode.
 Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-d2-800x-20270102.md`
+
+### Recursive PCRE2 all-miss profile (diagnostic, 2027-01-02)
+
+Profiled the current-source recursive PCRE2 match-only path (`-o -P
+'needle|target-[0-9][0-9]'`) on the preserved 16-file, 8,388,608-byte `miss`
+tree. Its SHA-256 is
+`32d6f2848b2a69989d981457c91ae20e421fccccc4a678f06c589cacf405d078`, matching
+the tree used by the current-source `P-o` throughput matrix. The exact old
+PCRE2 miss profile used source `23e8338`; `src/` changed by 312 insertions and
+41 deletions through
+`cfe7eb4`. `git diff --quiet cfe7eb4 HEAD -- src` confirms no later search
+source changes. The matrix shows gg took 4.18–4.29× as long as ripgrep and
+3.14–3.20× as long as GNU grep on this all-miss tree. This is a diagnostic
+profile, not a new timing comparison.
+
+Each tool received the same recursive root 800 times on CPU 9. Before
+sampling, gg, ripgrep, and GNU grep matched 0 stdout bytes, empty stderr, and
+exit status 1 across all 800 root operands; exact parity preflight took
+32.725 s. GNU gprofng 2.42 collected 246 ms of CPU samples during a 24.708 s
+collection. The complete profile workflow took 57.453 s; the exclusive
+benchmark target reported 58.01 s.
+
+Two native PCRE2 symbols accounted for 58.13% exclusive CPU, with a third
+native PCRE2 symbol at 11.38%; `gripgrep_pcre2_find_g` accounted for 0.41%
+exclusive CPU. The all-miss profile therefore repeats the native matcher
+finding and does not isolate a distinct Goose-side optimization. Keep the
+rejected native PCRE2 optimization rejected and make no source change.
+
+Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-miss-8m-800x-20270102.md`
