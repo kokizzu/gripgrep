@@ -107,6 +107,12 @@ fn has_full_byte_scoped_caseless_group(pattern: const u8[:]) -> bool {
         && pattern[3] == ':' && pattern[pattern.len - 1] == ')';
 }
 
+// Returns whether byte-mode inline options make the complete literal caseless.
+fn has_byte_inline_caseless_option(pattern: const u8[:]) -> bool {
+    return has_leading_byte_caseless_option(pattern)
+        || has_full_byte_scoped_caseless_group(pattern);
+}
+
 // Decodes a literal subset from the Rust reference parser and encodes Unicode
 // codepoints as UTF-8. It supports escaped PCRE2 metacharacters, simple data
 // and \c escapes, and numeric hex/octal escapes through 0xff in byte mode or

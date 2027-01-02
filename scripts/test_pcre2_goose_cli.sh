@@ -170,6 +170,12 @@ compare_exact_byte_mode_option_with_ripgrep \
 compare_exact_byte_mode_option_with_ripgrep \
     'byte-mode whole-pattern scoped caseless option' '(?i:foo)' valid.txt --no-pcre2-unicode -P '(?i:foo)'
 compare_exact_byte_mode_option_with_ripgrep \
+    'inline global caseless option with command-line -i' '(?i)foo' valid.txt \
+    --rg-ignore-case --no-pcre2-unicode -i -P '(?i)foo'
+compare_exact_byte_mode_option_with_ripgrep \
+    'inline scoped caseless option with command-line --ignore-case' '(?i:foo)' valid.txt \
+    --rg-ignore-case --no-pcre2-unicode --ignore-case -P '(?i:foo)'
+compare_exact_byte_mode_option_with_ripgrep \
     'leading byte case reset overrides command-line ignore-case' '(?-i)foo' valid.txt \
     --rg-ignore-case --no-pcre2-unicode -i -P '(?-i)foo'
 compare_with_ripgrep '--engine=pcre2 -e form on valid UTF-8 input' foo valid.txt --engine=pcre2 -e foo
@@ -322,4 +328,4 @@ assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (92 literal cases; 35 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (94 literal cases; 35 unsupported forms retained helper fallback; no helper copied).'
