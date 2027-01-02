@@ -67,7 +67,7 @@ BENCH_FIXED_FOLD_REPORT ?=
 export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
-.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned benchmark-fixed-fold-numbered-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned benchmark-fixed-fold-numbered-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density test-benchmark-compare-pcre2-helper clean
 PROFILE_BUILD_TARGET ?= build
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
@@ -136,7 +136,7 @@ benchmark-pcre2-count-sparse: build
 		bash scripts/benchmark_pcre2_count_sparse.sh "$(abspath $(UPSTREAM_TEST_BINARY))-pcre2"
 
 # BENCH_CURRENT_BINARY selects a prebuilt candidate; BENCH_CURRENT_REF builds an exact commit snapshot.
-benchmark-compare: $(if $(BENCH_CURRENT_REF),,build-main)
+benchmark-compare: $(if $(BENCH_CURRENT_REF),,$(if $(filter file,$(origin BENCH_CURRENT_BINARY)),$(if $(filter 1,$(BENCH_CONTEXT_PCRE)),build,build-main)))
 	@BENCH_CURRENT_BINARY="$(if $(BENCH_CURRENT_REF),,$(if $(BENCH_CURRENT_BINARY),$(abspath $(BENCH_CURRENT_BINARY)),))" BENCH_CURRENT_REF="$(BENCH_CURRENT_REF)" BENCH_BASELINE_REF="$(BENCH_BASELINE_REF)" BENCH_REPORT="$(BENCH_REPORT)" BENCH_THREADS="$(BENCH_THREADS)" BENCH_CONTEXT_THREADS="$(BENCH_CONTEXT_THREADS)" BENCH_CONTEXT_LINE_NUMBERS="$(BENCH_CONTEXT_LINE_NUMBERS)" BENCH_CONTEXT_LINES="$(BENCH_CONTEXT_LINES)" BENCH_CONTEXT_REGEX="$(BENCH_CONTEXT_REGEX)" BENCH_RIPGREP_THREADS="$(BENCH_RIPGREP_THREADS)" BENCH_FILES="$(BENCH_FILES)" BENCH_ROWS_PER_FILE="$(BENCH_ROWS_PER_FILE)" BENCH_NEEDLE_EVERY="$(BENCH_NEEDLE_EVERY)" BENCH_TARGET_EVERY="$(BENCH_TARGET_EVERY)" BENCH_NEAR_PREFIX_EVERY="$(BENCH_NEAR_PREFIX_EVERY)" BENCH_NEAR_PREFIX_TEXT="$(BENCH_NEAR_PREFIX_TEXT)" BENCH_REGEX="$(BENCH_REGEX)" BENCH_COUNT_ONLY="$(BENCH_COUNT_ONLY)" BENCH_COLOR="$(BENCH_COLOR)" BENCH_LINE_BUFFERED="$(BENCH_LINE_BUFFERED)" bash scripts/benchmark-compare.sh
 
 benchmark-compare-pinned:
@@ -179,6 +179,9 @@ benchmark-inline-level-pinned:
 
 test-benchmark-density: build-main
 	@bash scripts/test_benchmark_density.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
+
+test-benchmark-compare-pcre2-helper: build
+	@bash scripts/test_benchmark_compare_pcre2_helper.sh "$(abspath $(UPSTREAM_TEST_BINARY))"
 
 clean:
 	@bash scripts/gripgrep.sh clean

@@ -60,6 +60,12 @@ if ! rg -F -q 'BENCH_CONTEXT_PCRE = 1' <<< "$context_pcre_compare_plan"; then
         "$context_pcre_compare_plan" >&2
     exit 1
 fi
+context_pcre_default_compare_plan=$(make -s -n -C "$ROOT" benchmark-compare BENCH_CONTEXT_PCRE=1)
+if ! rg -F -q 'scripts/gripgrep.sh build ' <<< "$context_pcre_default_compare_plan"; then
+    printf 'PCRE2-context comparison did not build the candidate helper artifacts:\n%s\n' \
+        "$context_pcre_default_compare_plan" >&2
+    exit 1
+fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 

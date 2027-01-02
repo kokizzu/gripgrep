@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+source "$ROOT/scripts/pcre2_benchmark_runner.sh"
 BASELINE_REF=${BENCH_BASELINE_REF:-HEAD}
 BENCH_CURRENT_REF=${BENCH_CURRENT_REF:-}
 BENCH_CURRENT_BINARY=${BENCH_CURRENT_BINARY:-}
@@ -87,12 +88,28 @@ build_snapshot() {
     local snapshot_dir="$1" output="$2"
     local context_count_source="$snapshot_dir/src/context_count.c"
     local real_cc=${GRIPGREP_REAL_CC:-/usr/bin/cc}
+    local helper_binary
     if [[ -f "$context_count_source" ]]; then
         GRIPGREP_REAL_CC="$real_cc" \
         GRIPGREP_CONTEXT_COUNT_SOURCE="$context_count_source" \
             make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $output --cc $ROOT/scripts/gcc-context-count.sh"
     else
         make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $output --cc $real_cc"
+    fi
+    if [[ "$BENCH_CONTEXT_PCRE" == 1 ]]; then
+        helper_binary=$(pcre2_benchmark_helper_binary "$output")
+        pcre2_benchmark_enable_helper_source "$snapshot_dir/src/pcre2.goose"
+        if [[ -f "$context_count_source" ]]; then
+            GRIPGREP_REAL_CC="$real_cc" \
+            GRIPGREP_CONTEXT_COUNT_SOURCE="$context_count_source" \
+                make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $helper_binary --cc $ROOT/scripts/gcc-context-count.sh"
+        else
+            make -C "$ROOT" goose ARGS="build $snapshot_dir/src/gripgrep.goose -o $helper_binary --cc $real_cc"
+        fi
+        [[ -x "$helper_binary" ]] || {
+            printf 'source snapshot PCRE2 helper was not built: %s\n' "$helper_binary" >&2
+            return 2
+        }
     fi
 }
 build_snapshot "$TASK_TMP/baseline" "$TASK_TMP/gg-baseline"
@@ -103,6 +120,13 @@ if [[ -n "$BENCH_CURRENT_REF" ]]; then
     CURRENT_BINARY="$TASK_TMP/gg-current"
 fi
 [[ -x "$CURRENT_BINARY" ]] || { printf 'current benchmark binary is not executable: %s\n' "$CURRENT_BINARY" >&2; exit 2; }
+if [[ "$BENCH_CONTEXT_PCRE" == 1 ]]; then
+    current_pcre2_helper=$(pcre2_benchmark_helper_binary "$CURRENT_BINARY")
+    [[ -x "$current_pcre2_helper" ]] || {
+        printf 'current benchmark PCRE2 helper is not executable: %s\n' "$current_pcre2_helper" >&2
+        exit 2
+    }
+fi
 if [[ "$BENCH_COLOR" == always ]]; then
     printf 'before\nneedle alpha\nmiddle\nneedle beta\nafter\n' > "$TASK_TMP/color-parity.txt"
     if "$TASK_TMP/gg-baseline" --color=always -n -C 1 -F needle "$TASK_TMP/color-parity.txt" > "$TASK_TMP/baseline.color"; then
