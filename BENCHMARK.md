@@ -14751,3 +14751,38 @@ The 20-repeat diagnostic report is
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-match-only-nb-sparse-125mb-20x-301a045-20270102.md`.
 The longer profile report is
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-match-only-nb-sparse-125mb-100x-301a045-20270102.md`.
+
+### Current-source default-regex full-line throughput (file sink, 2027-01-02)
+
+Measured source `4db02503e7b0f4ea22af12cea7bfcf0dd080fd7f` with the pinned
+`benchmark-pinned` target on CPU 9. Each case used 24 files × 250,000 rows
+(6,000,000 rows; 124,906,251 bytes), one search thread, mmap disabled, one
+warm-up, and seven warm-cache samples. The regex was
+`needle|target-[0-9]{2}`; `target-42` was disabled and `nexxxxxx` occupied each
+nonmatch row. A regular-file output sink includes match-output work in the
+timings.
+
+Before timing, the benchmark checked sorted stdout byte-for-byte across gg,
+ripgrep, and GNU grep, required empty stderr, and checked matching exit
+statuses. Sparse and dense output returned status 0; the all-miss case
+returned status 1. Fixed-string and context controls passed the same checks.
+
+| Workload | Regex matches | Sorted stdout bytes | gg default median (ms) | ripgrep median (ms) | GNU grep median (ms) |
+|---|---:|---:|---:|---:|---:|
+| Sparse hit (`needle` every 128 rows) | 46,875 | 3,039,063 | 49.266 | 45.915 | 134.037 |
+| Dense hit (`needle` every 2 rows) | 3,000,000 | 194,500,001 | 523.698 | 704.683 | 658.045 |
+| All miss | 0 | 0 | 48.009 | 37.792 | 128.713 |
+
+On sparse input gg was about 7% slower than ripgrep and its timing ranges
+overlapped. On dense input gg was faster than both references. On all-miss
+input gg was about 27% slower than ripgrep while remaining faster than GNU
+grep; the ranges were nearly separated. The miss result is the next profile
+candidate because it isolates scanning with no match-output work. No search
+code changed in this comparison. The pinned runs took 16.53 s (sparse),
+378.82 s (dense), and 13.79 s (miss).
+
+Per-case reports with raw samples and parity details:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-sparse-125mb-file-sink-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-dense-125mb-file-sink-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-miss-125mb-file-sink-20270102.md`
