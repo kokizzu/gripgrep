@@ -32,7 +32,7 @@ if [[ "$thread_policy_status" -ne 1 || -n "$thread_policy_output" ]]; then
 fi
 
 cp -- "$binary" "$TASK_TMP/gg"
-printf 'prefix foo\nno match\nbyte-case FOO\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\n' > "$TASK_TMP/valid.txt"
+printf 'prefix foo\nno match\nbyte-case FOO\n\xc3\xa9foo\nalpha-beta\none:two;three, four\npath/to_file#tag=100%%@host\npunct ! # : _ - %%\nliteral: . + * ? ^ $ { } [ ] ( ) | \\ slash A\nliteral.bar\na*b+\nabc\nfoo bar\nleftright\n' > "$TASK_TMP/valid.txt"
 printf 'nul:\000x\nno-nul\n' > "$TASK_TMP/nul.txt"
 printf 'Unicode code points: café € 😀 Ā ÿ\n' >> "$TASK_TMP/valid.txt"
 printf '\377foo\n' > "$TASK_TMP/invalid-utf8.txt"
@@ -165,6 +165,8 @@ compare_binary_with_ripgrep() {
 }
 
 compare_with_ripgrep 'short -P form on valid UTF-8 input' foo valid.txt -P foo
+compare_with_ripgrep 'bracketed comment between literal fragments' 'left(?#ignored)right' \
+    valid.txt -P 'left(?#ignored)right'
 compare_exact_byte_mode_option_with_ripgrep \
     'byte-mode leading inline caseless option' '(?i)foo' valid.txt --no-pcre2-unicode -P '(?i)foo'
 compare_exact_byte_mode_option_with_ripgrep \
@@ -331,5 +333,8 @@ assert_uses_fallback 'leading octal value above byte range without UTF mode' -P 
 assert_uses_fallback 'malformed braced octal' -P '\o{128}'
 assert_uses_fallback 'incomplete braced octal' -P '\o{56'
 assert_uses_fallback 'CRLF mode with escaped carriage return' -P --crlf '\r'
+assert_uses_fallback 'unterminated bracketed comment' -P 'left(?#ignored'
+assert_uses_fallback 'non-ASCII bracketed comment' -P 'left(?#é)right'
+assert_uses_fallback 'regex operator after bracketed comment' -P 'left(?#note)right+'
 
-printf '%s\n' 'PCRE2 Goose CLI parity passed (95 literal cases; 36 unsupported forms retained helper fallback; no helper copied).'
+printf '%s\n' 'PCRE2 Goose CLI parity passed (96 literal cases; 39 unsupported forms retained helper fallback; no helper copied).'

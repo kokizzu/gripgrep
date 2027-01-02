@@ -522,6 +522,9 @@ fn main() {
     );
     require_ascii_pattern_parity("noncapturing literal wrapper", "(?:foo)", "xfoo!", 0, false);
     require_ascii_pattern_parity("nested noncapturing literal wrappers", "pre(?:(?:fix))", "prefix!", 0, false);
+    require_ascii_pattern_parity(
+        "bracketed comment between literal fragments", "left(?#ignored)right", "xleftright!", 0, false,
+    );
     require_pattern_parity_with_utf(
         "leading inline caseless byte-mode literal", "(?i)foo", "xFOO!", 0, false, false,
     );
@@ -727,6 +730,10 @@ fn main() {
     require_plain_literal_support("close group", ")", false);
     require_plain_literal_support("noncapturing literal wrapper", "(?:literal)", true);
     require_plain_literal_support("nested noncapturing literal wrappers", "pre(?:(?:fix))", true);
+    require_plain_literal_support("bracketed comment between literal fragments", "left(?#ignored)right", true);
+    require_plain_literal_support("unterminated bracketed comment remains native", "left(?#ignored", false);
+    require_plain_literal_support("non-ASCII bracketed comment remains native", "left(?#é)right", false);
+    require_plain_literal_support("regex operator after bracketed comment remains native", "left(?#note)right+", false);
     require_plain_literal_support_with_utf(
         "leading inline caseless UTF stays native", "(?i)foo", true, false,
     );
@@ -780,7 +787,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (222 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (223 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",

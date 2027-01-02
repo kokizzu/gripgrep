@@ -132,10 +132,10 @@ fn has_byte_inline_caseless_option(pattern: const u8[:]) -> bool {
 // and \c escapes, and numeric hex/octal escapes through 0xff in byte mode or
 // through valid Unicode scalar values in UTF mode,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
-// around those literals, singleton printable-ASCII character classes, and
-// UTF-mode \N{U+...} escapes for Unicode scalar values. Escaped NUL data is
-// supported. Raw non-ASCII text, raw NUL, invalid scalar values, malformed,
-// and semantic escapes remain native.
+// and closed printable-ASCII (?#...) comments around those literals, singleton
+// printable-ASCII character classes, and UTF-mode \N{U+...} escapes for
+// Unicode scalar values. Escaped NUL data is supported. Raw non-ASCII text,
+// raw NUL, invalid scalar values, malformed, and semantic escapes remain native.
 fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
 ) -> i64 {
@@ -351,6 +351,18 @@ fn decode_literal_pattern(
             output_length += 1;
             input_index += 2;
         } else {
+            if value == '(' && input_index + 2 < pattern.len
+                && pattern[input_index + 1] == '?' && pattern[input_index + 2] == '#' {
+                var comment_index = input_index + 3;
+                while comment_index < pattern.len && pattern[comment_index] != ')' {
+                    let comment_byte = pattern[comment_index];
+                    if comment_byte < ' ' || comment_byte > '~' { return 0; }
+                    comment_index += 1;
+                }
+                if comment_index >= pattern.len { return 0; }
+                input_index = comment_index + 1;
+                continue;
+            }
             if value == '[' {
                 if input_index + 5 < pattern.len && pattern[input_index + 1] == '\\'
                     && pattern[input_index + 2] == 'x' && pattern[input_index + 5] == ']' {

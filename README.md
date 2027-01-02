@@ -26,7 +26,8 @@ only the primary binary, which starts even when PCRE2 is absent. A single
 printable-ASCII literal pattern selected with `-P` uses the Goose byte matcher
 directly. This includes raw literal text; escaped ASCII punctuation; two-digit
 and braced `\x` escapes; braced `\o` escapes; and closed `\Q...\E` quoted
-spans when their decoded values are printable ASCII. With
+spans when their decoded values are printable ASCII. Closed printable-ASCII
+`(?#...)` comments may appear between literal fragments. With
 `--no-pcre2-unicode`, ASCII literals may also use a leading global `(?i)` or a
 whole-pattern scoped `(?i:...)` caseless option. UTF-mode caseless patterns,
 partial or mixed scoped options, and other PCRE2 patterns still use the helper
@@ -52,7 +53,8 @@ programs that create threads, and gripgrep supports threaded searches.
 The process and Linux filesystem adapters are Goose code that call POSIX/Linux
 APIs through FFI. The Goose byte matcher handles one printable-ASCII literal
 pattern, including escaped ASCII punctuation, printable two-digit and braced
-hexadecimal escapes, braced octal escapes, and closed quoted spans; in byte
+hexadecimal escapes, braced octal escapes, closed quoted spans, and closed
+printable-ASCII `(?#...)` comments; in byte
 mode it also handles leading global `(?i)` and whole-pattern scoped `(?i:...)`
 on ASCII literals. A leading global `(?-i)` disables inherited caseless
 matching for otherwise supported literals in either byte or UTF mode. The
