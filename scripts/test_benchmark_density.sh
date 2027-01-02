@@ -63,6 +63,37 @@ fi
 TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gripgrep-benchmark-density.XXXXXX")
 trap 'rm -rf -- "$TASK_TMP"' EXIT
 
+noisy_regex_binary="$TASK_TMP/noisy-regex-gg"
+cat > "$noisy_regex_binary" <<'NOISY_GG'
+#!/usr/bin/env bash
+set -u
+if "$GRIPGREP_REAL_BINARY" "$@"; then
+    status=0
+else
+    status=$?
+fi
+for arg in "$@"; do
+    if [[ "$arg" == 'needle|target-[0-9]{2}' ]]; then
+        printf '%s\n' 'injected regex stderr' >&2
+        break
+    fi
+done
+exit "$status"
+NOISY_GG
+chmod 700 "$noisy_regex_binary"
+if GRIPGREP_REAL_BINARY="$BIN" make -C "$ROOT" benchmark \
+    BENCH_BINARY="$noisy_regex_binary" BENCH_REPORT="$TASK_TMP/noisy-regex.md" \
+    BENCH_FILES=2 BENCH_ROWS_PER_FILE=20 BENCH_NEEDLE_EVERY=2 BENCH_TARGET_EVERY=0 \
+    > "$TASK_TMP/noisy-regex.log" 2>&1; then
+    printf 'benchmark accepted injected stderr from a default-regex search\n' >&2
+    exit 1
+fi
+if ! rg -F -q 'regex gg single-thread search wrote unexpected stderr' "$TASK_TMP/noisy-regex.log"; then
+    printf 'benchmark rejected injected regex stderr for an unexpected reason:\n' >&2
+    cat "$TASK_TMP/noisy-regex.log" >&2
+    exit 1
+fi
+
 run_case() {
     local label="$1" needle_every="$2" target_every="$3" fixed_expected="$4"
     local regex_expected="${5:-$fixed_expected}" files="${6:-2}" rows="${7:-202}"
@@ -100,6 +131,11 @@ run_case() {
         printf 'benchmark %s did not report %s fixed and %s regex matches:\n' \
             "$label" "$fixed_expected" "$regex_expected" >&2
         rg -n 'Fixed search matched' "$report" >&2 || true
+        return 1
+    fi
+    if ! rg -F -q 'Fixed and regex parity: sorted stdout matched byte-for-byte; stderr was empty; exit statuses matched across tools.' "$report"; then
+        printf 'benchmark %s omitted fixed/regex stderr and status parity evidence:\n' "$label" >&2
+        rg -n 'Fixed and regex parity' "$report" >&2 || true
         return 1
     fi
     rg -Fxq "Timed output sink: $sink" "$report" || {

@@ -187,6 +187,25 @@ run_search_to_file() {
     fi
 }
 
+run_search_to_file_with_stderr() {
+    local label="$1" output="$2" stderr="$3"
+    shift 3
+    if "$@" > "$output" 2> "$stderr"; then
+        SEARCH_STATUS=0
+    else
+        SEARCH_STATUS=$?
+    fi
+    if (( SEARCH_STATUS > 1 )); then
+        printf 'benchmark %s search failed with exit status %s\n' "$label" "$SEARCH_STATUS" >&2
+        return "$SEARCH_STATUS"
+    fi
+    if [[ -s "$stderr" ]]; then
+        printf 'benchmark %s search wrote unexpected stderr to %s\n' "$label" "$stderr" >&2
+        cat "$stderr" >&2
+        return 1
+    fi
+}
+
 run_search_discard() {
     local label="$1"
     shift
@@ -258,18 +277,20 @@ assert_same_output() {
 }
 
 # Verify identical matching lines before comparing speed.
-run_search_to_file 'fixed gg single-thread' "$TASK_TMP/gg_single.out" \
+run_search_to_file_with_stderr 'fixed gg single-thread' "$TASK_TMP/gg_single.out" "$TASK_TMP/gg_single.stderr" \
     "${GG_COMMAND[@]}" --threads 1 -F "$PATTERN" "$FIXTURE"
 gg_single_status=$SEARCH_STATUS
-run_search_to_file 'fixed gg parallel' "$TASK_TMP/gg_parallel.out" \
+run_search_to_file_with_stderr 'fixed gg parallel' "$TASK_TMP/gg_parallel.out" "$TASK_TMP/gg_parallel.stderr" \
     "${GG_COMMAND[@]}" --threads "$THREADS" -F "$PATTERN" "$FIXTURE"
 gg_parallel_status=$SEARCH_STATUS
-run_search_to_file 'fixed gg default' "$TASK_TMP/gg_default.out" \
+run_search_to_file_with_stderr 'fixed gg default' "$TASK_TMP/gg_default.out" "$TASK_TMP/gg_default.stderr" \
     env -u RIPGREP_THREADS "${GG_COMMAND[@]}" -F "$PATTERN" "$FIXTURE"
 gg_default_status=$SEARCH_STATUS
-run_search_to_file 'fixed ripgrep' "$TASK_TMP/rg.out" "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
+run_search_to_file_with_stderr 'fixed ripgrep' "$TASK_TMP/rg.out" "$TASK_TMP/rg.stderr" \
+    "${RG_COMMAND[@]}" --no-heading -F -- "$PATTERN" "$FIXTURE"
 rg_fixed_status=$SEARCH_STATUS
-run_search_to_file 'fixed grep' "$TASK_TMP/grep.out" "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE"
+run_search_to_file_with_stderr 'fixed grep' "$TASK_TMP/grep.out" "$TASK_TMP/grep.stderr" \
+    "${GREP_COMMAND[@]}" -rF -- "$PATTERN" "$FIXTURE"
 grep_fixed_status=$SEARCH_STATUS
 normalize_color_output "$TASK_TMP/gg_single.out"
 normalize_color_output "$TASK_TMP/gg_parallel.out"
@@ -291,18 +312,20 @@ if [[ "$match_lines" -eq 0 ]]; then expected_fixed_status=1; fi
 assert_search_statuses fixed "$expected_fixed_status" "$gg_single_status" "$gg_parallel_status" \
     "$gg_default_status" "$rg_fixed_status" "$grep_fixed_status"
 
-run_search_to_file 'regex gg single-thread' "$TASK_TMP/gg_single.regex.out" \
+run_search_to_file_with_stderr 'regex gg single-thread' "$TASK_TMP/gg_single.regex.out" "$TASK_TMP/gg_single.regex.stderr" \
     "${GG_COMMAND[@]}" --threads 1 "$REGEX" "$FIXTURE"
 gg_single_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex gg parallel' "$TASK_TMP/gg_parallel.regex.out" \
+run_search_to_file_with_stderr 'regex gg parallel' "$TASK_TMP/gg_parallel.regex.out" "$TASK_TMP/gg_parallel.regex.stderr" \
     "${GG_COMMAND[@]}" --threads "$THREADS" "$REGEX" "$FIXTURE"
 gg_parallel_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex gg default' "$TASK_TMP/gg_default.regex.out" \
+run_search_to_file_with_stderr 'regex gg default' "$TASK_TMP/gg_default.regex.out" "$TASK_TMP/gg_default.regex.stderr" \
     env -u RIPGREP_THREADS "${GG_COMMAND[@]}" "$REGEX" "$FIXTURE"
 gg_default_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex ripgrep' "$TASK_TMP/rg.regex.out" "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
+run_search_to_file_with_stderr 'regex ripgrep' "$TASK_TMP/rg.regex.out" "$TASK_TMP/rg.regex.stderr" \
+    "${RG_COMMAND[@]}" --no-heading -- "$REGEX" "$FIXTURE"
 rg_regex_status=$SEARCH_STATUS
-run_search_to_file 'regex grep' "$TASK_TMP/grep.regex.out" "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
+run_search_to_file_with_stderr 'regex grep' "$TASK_TMP/grep.regex.out" "$TASK_TMP/grep.regex.stderr" \
+    "${GREP_COMMAND[@]}" -rE -- "$REGEX" "$FIXTURE"
 grep_regex_status=$SEARCH_STATUS
 normalize_color_output "$TASK_TMP/gg_single.regex.out"
 normalize_color_output "$TASK_TMP/gg_parallel.regex.out"
@@ -323,6 +346,8 @@ expected_regex_status=0
 if [[ "$regex_match_lines" -eq 0 ]]; then expected_regex_status=1; fi
 assert_search_statuses regex "$expected_regex_status" "$gg_single_regex_status" \
     "$gg_parallel_regex_status" "$gg_default_regex_status" "$rg_regex_status" "$grep_regex_status"
+fixed_preflight_bytes=$(wc -c < "$TASK_TMP/gg_single.sorted")
+regex_preflight_bytes=$(wc -c < "$TASK_TMP/gg_single.regex.sorted")
 
 expected_context_status=$expected_fixed_status
 if [[ "$CONTEXT_REGEX" == 1 || "$CONTEXT_PCRE" == 1 ]]; then expected_context_status=$expected_regex_status; fi
@@ -839,6 +864,8 @@ The corpus has $FILES files, each with $ROWS_PER_FILE lines
 Fixed search matched $match_lines lines; regex search matched $regex_match_lines
 lines; context output contained $context_output_lines lines, including group
 separators. Outputs were sorted and compared byte-for-byte after the color normalization above before timing. One
+Fixed and regex parity: sorted stdout matched byte-for-byte; stderr was empty; exit statuses matched across tools.
+Sorted stdout byte counts: fixed $fixed_preflight_bytes, regex $regex_preflight_bytes.
 warm-up run preceded $RUNS measured runs per tool/mode combination. Timings use wall-clock nanoseconds
 with the file cache warm. File mode overwrites one private regular file per
 sample. Null mode discards output and may let GNU grep stop early.
