@@ -33,7 +33,7 @@ done
 [[ "$PROFILE_NEAR_PREFIX_TEXT" =~ ^[A-Za-z0-9._-]+$ ]] || { printf 'invalid false-prefix token: %s\n' "$PROFILE_NEAR_PREFIX_TEXT" >&2; exit 2; }
 valid_modes=''
 for mode in $PROFILE_MODES; do
-    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
+    case "$mode" in fixed|fixed-match-only|fixed-two-literal-match-only-n|fixed-two-literal-match-only-b|regex|regex-all-miss|regex-count|fixed-count-sparse|regex-count-sparse|regex-match-only-nbo|regex-match-only-n-sparse|regex-match-only-b-sparse|context|context-two-literal-fixed|regex-context-c5-sparse|fixed-context-c5-sparse|pcre2|pcre2-sparse|pcre2-match-only-sparse|pcre2-match-only-n-sparse|pcre2-match-only-b-sparse|pcre2-context-sparse|pcre2-context-c5-sparse|traversal|recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only) ;; *) printf 'invalid gprofng profile mode: %s\n' "$mode" >&2; exit 2 ;; esac
     if [[ " $valid_modes " == *" $mode "* ]]; then
         printf 'duplicate gprofng profile mode: %s\n' "$mode" >&2
         exit 2
@@ -65,10 +65,10 @@ done
 if [[ " $valid_modes " == *' traversal '* ]]; then
     [[ "$PROFILE_TRAVERSAL_FILES" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal file count: %s\n' "$PROFILE_TRAVERSAL_FILES" >&2; exit 2; }
 fi
-if [[ " $valid_modes " == *' traversal '* || " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* ]]; then
+if [[ " $valid_modes " == *' traversal '* || " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* || " $valid_modes " == *' recursive-pcre2-match-only '* ]]; then
     [[ "$PROFILE_TRAVERSAL_REPEATS" =~ ^[1-9][0-9]*$ ]] || { printf 'invalid gprofng traversal repeat count: %s\n' "$PROFILE_TRAVERSAL_REPEATS" >&2; exit 2; }
 fi
-if [[ " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* ]]; then
+if [[ " $valid_modes " == *' recursive-fixed-match-only '* || " $valid_modes " == *' recursive-regex-match-only '* || " $valid_modes " == *' recursive-pcre2-match-only '* ]]; then
     [[ "$PROFILE_TRAVERSAL_ROOT" == /* && -d "$PROFILE_TRAVERSAL_ROOT" && ! -L "$PROFILE_TRAVERSAL_ROOT" ]] || {
         printf '%s\n' 'recursive match-only modes require an existing absolute non-symlink traversal root' >&2
         exit 2
@@ -555,6 +555,11 @@ run_recursive_match_only_parity() {
         gg_args=(--threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}")
         rg_args=(--threads 1 --no-mmap --no-heading --no-filename -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
         grep_args=(-r -h -F -o -e needle -e target-42 "${repeated_recursive_roots[@]}")
+    elif [[ "$mode" == recursive-pcre2-match-only ]]; then
+        kind=pcre2
+        gg_args=(--threads 1 --no-mmap --no-filename -o -P 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
+        rg_args=(--threads 1 --no-mmap --no-heading --no-filename -o -P 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
+        grep_args=(-r -h -P -o -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
     else
         kind=regex
         gg_args=(--threads 1 --no-mmap --no-filename --only-matching -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}")
@@ -616,11 +621,12 @@ profile_started=$(date +%s%N)
     printf 'Corpus: %s files, %s lines, %s bytes; `%s` false-prefix token on %s rows; warm cache.\n' \
         "$PROFILE_FILES" "$profile_lines" "$profile_bytes" "$PROFILE_NEAR_PREFIX_TEXT" "$false_prefix_rows"
     printf 'Modes: %s; one direct workload run per mode; 1 ms clock sampling.\n' "$valid_modes"
-    if [[ " $valid_modes " != *' recursive-fixed-match-only '* && " $valid_modes " != *' recursive-regex-match-only '* ]]; then
+    if [[ " $valid_modes " != *' recursive-fixed-match-only '* && " $valid_modes " != *' recursive-regex-match-only '* && " $valid_modes " != *' recursive-pcre2-match-only '* ]]; then
         printf 'Search inputs: %s unique files x %s path repeats = %s file arguments per non-traversal mode\n' \
             "$PROFILE_FILES" "$PROFILE_INPUT_REPEATS" "$((PROFILE_FILES * PROFILE_INPUT_REPEATS))"
     fi
     if [[ " $valid_modes " == *' pcre2 '* || " $valid_modes " == *' pcre2-sparse '* || " $valid_modes " == *' pcre2-match-only-sparse '* || " $valid_modes " == *' pcre2-match-only-n-sparse '* || " $valid_modes " == *' pcre2-match-only-b-sparse '* || " $valid_modes " == *' pcre2-context-sparse '* || " $valid_modes " == *' pcre2-context-c5-sparse '* ]]; then printf 'PCRE2 pattern: `%s`\n' "$PROFILE_PCRE_PATTERN"; fi
+    if [[ " $valid_modes " == *' recursive-pcre2-match-only '* ]]; then printf 'Recursive PCRE2 pattern: `needle|target-[0-9][0-9]`\n'; fi
     if [[ " $valid_modes " == *' pcre2-match-only-sparse '* ]]; then printf 'PCRE2 match-only: `-o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' pcre2-match-only-n-sparse '* ]]; then printf 'PCRE2 line-numbered match-only: `-n -o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
     if [[ " $valid_modes " == *' pcre2-match-only-b-sparse '* ]]; then printf 'PCRE2 byte-numbered match-only: `-b -o -P %s`\n' "$PROFILE_PCRE_PATTERN"; fi
@@ -643,6 +649,10 @@ profile_started=$(date +%s%N)
     fi
     if [[ " $valid_modes " == *' recursive-regex-match-only '* ]]; then
         printf 'Recursive default-regex match-only input: %s; one root x %s repeats = %s root arguments; `-o needle|target-[0-9][0-9]`.\n' \
+            "$PROFILE_TRAVERSAL_ROOT" "$PROFILE_TRAVERSAL_REPEATS" "$PROFILE_TRAVERSAL_REPEATS"
+    fi
+    if [[ " $valid_modes " == *' recursive-pcre2-match-only '* ]]; then
+        printf 'Recursive PCRE2 match-only input: %s; one root x %s repeats = %s root arguments; `-o -P needle|target-[0-9][0-9]`.\n' \
             "$PROFILE_TRAVERSAL_ROOT" "$PROFILE_TRAVERSAL_REPEATS" "$PROFILE_TRAVERSAL_REPEATS"
     fi
     printf '\nInstrumented sampling is diagnostic only; these runs are not throughput measurements.\n'
@@ -748,9 +758,11 @@ for mode in $valid_modes; do
             ;;
         pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
         traversal) set -- --files "${repeated_walk_paths[@]}" ;;
-        recursive-fixed-match-only|recursive-regex-match-only)
+        recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only)
             if [[ "$mode" == recursive-fixed-match-only ]]; then
                 set -- --threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 "${repeated_recursive_roots[@]}"
+            elif [[ "$mode" == recursive-pcre2-match-only ]]; then
+                set -- --threads 1 --no-mmap --no-filename -o -P 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}"
             else
                 set -- --threads 1 --no-mmap --no-filename --only-matching -e 'needle|target-[0-9][0-9]' "${repeated_recursive_roots[@]}"
             fi

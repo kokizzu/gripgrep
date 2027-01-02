@@ -157,7 +157,7 @@ mkdir -p "$RECURSIVE_ROOT/nested"
 printf '%s\n' needle nexdle target-42 > "$RECURSIVE_ROOT/nested/part.log"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
-GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse regex-match-only-n-sparse regex-match-only-b-sparse recursive-fixed-match-only recursive-regex-match-only' \
+GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse regex-match-only-n-sparse regex-match-only-b-sparse recursive-fixed-match-only recursive-regex-match-only recursive-pcre2-match-only' \
 GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
 GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
 GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
@@ -192,6 +192,10 @@ rg -q '^## regex-match-only-n-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## regex-match-only-b-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-fixed-match-only gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## recursive-regex-match-only gg -j1 high-collision$' "$PARITY_REPORT"
+rg -q '^## recursive-pcre2-match-only gg -j1 high-collision$' "$PARITY_REPORT"
+rg -Fq -- 'Recursive PCRE2 match-only input:' "$PARITY_REPORT"
+rg -Fq -- 'Recursive PCRE2 pattern: `needle|target-[0-9][0-9]`' "$PARITY_REPORT"
+rg -Fq -- '`-o -P needle|target-[0-9][0-9]`.' "$PARITY_REPORT"
 rg -Fq -- 'Fixed-string count: `-c -H -F needle`' "$PARITY_REPORT"
 rg -Fq -- 'Default-regex count: `-c -H needle|target-[0-9]{2}`' "$PARITY_REPORT"
 parity_lines=$(rg -c '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT")
@@ -202,14 +206,15 @@ fi
 rg -q '^Exact recursive parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 root operands \([0-9]+ ms\)\.$' "$PARITY_REPORT"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap --no-filename -F --only-matching -e needle -e target-42 $RECURSIVE_ROOT $RECURSIVE_ROOT" "$LOG"
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap --no-filename --only-matching -e needle|target-[0-9][0-9] $RECURSIVE_ROOT $RECURSIVE_ROOT" "$LOG"
+rg -Fq -- "$ROOT/build/gg --threads 1 --no-mmap --no-filename -o -P needle|target-[0-9][0-9] $RECURSIVE_ROOT $RECURSIVE_ROOT" "$LOG"
 recursive_root_occurrences=$(rg -F -o -- "$RECURSIVE_ROOT" "$LOG" | wc -l)
-if [[ "$recursive_root_occurrences" -ne 4 ]]; then
-    printf 'gprofng received %s recursive fixture roots, expected 4 across both modes\n' "$recursive_root_occurrences" >&2
+if [[ "$recursive_root_occurrences" -ne 6 ]]; then
+    printf 'gprofng received %s recursive fixture roots, expected 6 across the three modes\n' "$recursive_root_occurrences" >&2
     exit 1
 fi
 recursive_parity_lines=$(rg -c '^Exact recursive parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 2 root operands \([0-9]+ ms\)\.$' "$PARITY_REPORT")
-if [[ "$recursive_parity_lines" -ne 2 ]]; then
-    printf 'gprofng wrote %s recursive parity results, expected 2\n' "$recursive_parity_lines" >&2
+if [[ "$recursive_parity_lines" -ne 3 ]]; then
+    printf 'gprofng wrote %s recursive parity results, expected 3\n' "$recursive_parity_lines" >&2
     exit 1
 fi
 rg -Fq -- 'Default-regex context: `-n -C 5 needle|target-[0-9]{2}`' "$PARITY_REPORT"
@@ -272,7 +277,7 @@ fi
 if FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
     GRIPGREP_PROFILE_REPORT="$TASK_TMP/missing-recursive.md" \
-    GRIPGREP_PROFILE_MODES='recursive-fixed-match-only recursive-regex-match-only' \
+    GRIPGREP_PROFILE_MODES='recursive-fixed-match-only recursive-regex-match-only recursive-pcre2-match-only' \
     GRIPGREP_PROFILE_TRAVERSAL_ROOT="$TASK_TMP/missing-recursive" \
     bash "$ROOT/scripts/profile_search_gprofng.sh" \
     > "$TASK_TMP/missing-recursive.stdout" 2> "$TASK_TMP/missing-recursive.stderr"; then
