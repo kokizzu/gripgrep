@@ -15193,3 +15193,34 @@ keep the rejected native PCRE2 optimization rejected.
 The exclusive heavy target waited 440.93 s for a scheduler slot and ran for
 68.54 s. Profile report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-a-8m-800x-20270102.md`.
+
+### Recursive default-regex dense-v2 match-only profile (diagnostic, 2027-01-02)
+
+Profiled the current-source recursive default-regex match-only path
+(`-o needle|target-[0-9][0-9]`) on the preserved 16-file, 8,388,608-byte
+`dense-v2` tree (SHA-256
+`4d853b03f3821d533c1f9d9b64cd274bf5c4833fdbf3cf2ddde03d6e5101dd86`). The
+profile used source `8475a14`; the current `R-o` matrix used `f5c9954`, and no
+search-source changes occurred between them. On CPU 9 the matrix measured
+300.1/223.6/88.2 MiB/s for gg/ripgrep/GNU grep, with 1,114,112 output bytes
+per root. The full matrix passed exact stdout, stderr, and exit-status parity
+on all 576 timed launches.
+
+The 200-root parity run matched 222,822,400 stdout bytes, empty stderr, and
+status 0; gprofng collected 38 ms of CPU samples in 3.934 s and the workflow
+took 21.138 s. That sample was too small to rank functions, so one equivalent
+400-root follow-up was run. It matched 445,644,800 stdout bytes, empty stderr,
+and status 0 in 34.237 s; gprofng 2.42 collected 79 ms in an 8.164 s
+collection. The full workflow took 42.418 s and the heavy target 43.25 s with
+no scheduler wait.
+
+The largest exclusive samples were `regex_find_end` (16.46%), `process_line`
+(13.92%), `find_line_regex_match` (12.66%), `read` (10.13%), and
+`find_search_match` and `print_only_matching` (8.86% each). The output printer
+is visible but does not dominate the shared regex and line-matching path; no
+distinct actionable output cost emerged. No source change was selected. Keep
+the plain-regex selector expansion rejected because its sparse gains came
+with about a 20% dense-v2 regression. Reports:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-dense-v2-8m-200x-20270102.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-dense-v2-8m-400x-20270102.md`
