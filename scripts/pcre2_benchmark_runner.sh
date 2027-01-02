@@ -39,3 +39,15 @@ pcre2_benchmark_run_with_threads() {
     fi
     env "RIPGREP_THREADS=$thread_count" "$@"
 }
+
+pcre2_benchmark_files_match() {
+    local stream="$1" scenario="$2" baseline="$3" candidate
+    shift 3
+    for candidate in "$@"; do
+        if ! cmp -s -- "$baseline" "$candidate"; then
+            printf 'PCRE2 %s byte mismatch in %s: %s differs from baseline\n' \
+                "$stream" "$scenario" "$candidate" >&2
+            return 1
+        fi
+    done
+}

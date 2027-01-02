@@ -66,4 +66,21 @@ pcre2_benchmark_enable_helper_source "$helper_source"
 rg -q '^const PCRE2_HELPER = true;$' "$helper_source" \
     || fail 'baseline source did not enable its direct PCRE2 helper'
 
-printf '%s\n' 'PCRE2 benchmark pattern and helper configuration passed.'
+parity_baseline="$TASK_TMP/parity-baseline"
+parity_same="$TASK_TMP/parity-same"
+parity_reordered="$TASK_TMP/parity-reordered"
+printf 'first\nsecond\n' > "$parity_baseline"
+cp -- "$parity_baseline" "$parity_same"
+printf 'second\nfirst\n' > "$parity_reordered"
+pcre2_benchmark_files_match stdout matching "$parity_baseline" "$parity_same" \
+    || fail 'byte-identical benchmark outputs were rejected'
+if pcre2_benchmark_files_match stdout reordered "$parity_baseline" "$parity_reordered" 2>/dev/null; then
+    fail 'reordered benchmark output was accepted as byte-identical'
+fi
+pcre2_benchmark_files_match stderr matching "$parity_baseline" "$parity_same" \
+    || fail 'byte-identical benchmark stderr was rejected'
+if pcre2_benchmark_files_match stderr mismatch "$parity_baseline" "$parity_reordered" 2>/dev/null; then
+    fail 'mismatched benchmark stderr was accepted'
+fi
+
+printf '%s\n' 'PCRE2 benchmark pattern, helper configuration, and byte-parity checks passed.'

@@ -114,29 +114,31 @@ scenario() {
     local current_output="$TASK_TMP/$name-current.out"
     local rg_output="$TASK_TMP/$name-rg.out"
     local grep_output="$TASK_TMP/$name-grep.out"
-    local baseline_sorted="$TASK_TMP/$name-baseline.sorted"
-    local current_sorted="$TASK_TMP/$name-current.sorted"
-    local rg_sorted="$TASK_TMP/$name-rg.sorted"
-    local grep_sorted="$TASK_TMP/$name-grep.sorted"
+    local baseline_stderr="$TASK_TMP/$name-baseline.err"
+    local current_stderr="$TASK_TMP/$name-current.err"
+    local rg_stderr="$TASK_TMP/$name-rg.err"
+    local grep_stderr="$TASK_TMP/$name-grep.err"
     local baseline_status current_status rg_status grep_status
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$BASELINE_BINARY" \
-        -P "$PATTERN" "$fixture" > "$baseline_output"; then
+        -P "$PATTERN" "$fixture" > "$baseline_output" 2> "$baseline_stderr"; then
         baseline_status=0
     else
         baseline_status=$?
     fi
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$CURRENT_BINARY" \
-        -P "$PATTERN" "$fixture" > "$current_output"; then
+        -P "$PATTERN" "$fixture" > "$current_output" 2> "$current_stderr"; then
         current_status=0
     else
         current_status=$?
     fi
-    if rg --threads 1 --no-heading -P -- "$PATTERN" "$fixture" > "$rg_output"; then
+    if rg --threads 1 --no-heading -P -- "$PATTERN" "$fixture" \
+        > "$rg_output" 2> "$rg_stderr"; then
         rg_status=0
     else
         rg_status=$?
     fi
-    if grep -r -H -P -- "$PATTERN" "$fixture" > "$grep_output"; then
+    if grep -r -H -P -- "$PATTERN" "$fixture" \
+        > "$grep_output" 2> "$grep_stderr"; then
         grep_status=0
     else
         grep_status=$?
@@ -162,22 +164,10 @@ scenario() {
             "$name" "$baseline_status" "$current_status" "$rg_status" "$grep_status" >&2
         return 1
     fi
-    LC_ALL=C sort "$baseline_output" > "$baseline_sorted"
-    LC_ALL=C sort "$current_output" > "$current_sorted"
-    LC_ALL=C sort "$rg_output" > "$rg_sorted"
-    LC_ALL=C sort "$grep_output" > "$grep_sorted"
-    diff -q "$baseline_sorted" "$current_sorted" > /dev/null || {
-        printf 'candidate output differed from baseline in %s mode; benchmark stopped.\n' "$name" >&2
-        return 1
-    }
-    diff -q "$baseline_sorted" "$rg_sorted" > /dev/null || {
-        printf 'Goose PCRE2 output differed from ripgrep in %s mode; benchmark stopped.\n' "$name" >&2
-        return 1
-    }
-    diff -q "$baseline_sorted" "$grep_sorted" > /dev/null || {
-        printf 'Goose PCRE2 output differed from GNU grep in %s mode; benchmark stopped.\n' "$name" >&2
-        return 1
-    }
+    pcre2_benchmark_files_match stdout "$name" "$baseline_output" \
+        "$current_output" "$rg_output" "$grep_output"
+    pcre2_benchmark_files_match stderr "$name" "$baseline_stderr" \
+        "$current_stderr" "$rg_stderr" "$grep_stderr"
 
     run_baseline "$fixture" > /dev/null
     run_current "$fixture" > /dev/null
@@ -225,7 +215,7 @@ scenario() {
         -v rg_min="$(min_ns "$name-rg")" -v rg_max="$(max_ns "$name-rg")" \
         -v grep_min="$(min_ns "$name-grep")" -v grep_max="$(max_ns "$name-grep")" \
         'BEGIN {
-            printf "%s: output/status parity passed; bytes=%d; samples=7\n", name, bytes;
+            printf "%s: byte stdout/stderr and exit-status parity passed; bytes=%d; samples=7\n", name, bytes;
             printf "median ms: baseline=%0.3f candidate=%0.3f ripgrep=%0.3f grep=%0.3f; candidate/baseline=%0.2fx; candidate/rg=%0.2fx; candidate/grep=%0.2fx\n",
                 baseline / 1000000, current / 1000000, rg / 1000000, grep / 1000000,
                 current / baseline, current / rg, current / grep;

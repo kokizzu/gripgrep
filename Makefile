@@ -56,7 +56,7 @@ help:
 	@printf '%s\n' '  make test-profile-search-gprofng  Test gprofng profiling and exact mode parity'
 	@printf '%s\n' '  make test-profile-search-syscalls  Test syscall profiler fixtures and arguments'
 	@printf '%s\n' '  make test-pcre2-goose-cli  Check Goose literal -P routing without helpers'
-	@printf '%s\n' '  make test-pcre2-benchmark-pattern  Test raw -P benchmark pattern selection'
+	@printf '%s\n' '  make test-pcre2-benchmark-pattern  Test raw -P benchmark configuration and byte-parity checks'
 	@printf '%s\n' '  make test-codec-helper  Run focused Brotli/LZ4 adapter compatibility tests'
 	@printf '%s\n' '  make test-lz4-frame  Run Goose LZ4 block and frame decoder tests'
 	@printf '%s\n' '  make test-brotli-decoder  Run Goose Brotli decoder and Huffman tests'
