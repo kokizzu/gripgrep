@@ -15155,3 +15155,27 @@ regex selector expansion out because it regressed dense-v2 by about 20%.
 
 Profile report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-a-8m-800x-20270102.md`.
+
+### Recursive PCRE2 high-collision match-only profile (diagnostic, 2027-01-02)
+
+Profiled recursive PCRE2 match-only (`-o -P needle|target-[0-9][0-9]`) on the
+same preserved 16-file, 8,388,608-byte `A` tree used by the current-source
+`P-o` throughput matrix. The profile used source `0e65c71`; the matrix used
+`a88ea4e`, and `src/` is unchanged between them. On CPU 9, the matrix measured
+174.7/775.5/551.1 MiB/s for gg/ripgrep/GNU grep. The full two-CPU matrix passed
+exact stdout, stderr, and exit-status parity on all 576 timed launches.
+
+The profile repeated the same root 800 times on CPU 9. Its parity preflight
+matched 6,963,200 stdout bytes, empty stderr, and status 0 in 38.911 s. GNU
+gprofng 2.42 collected 286 ms of CPU samples; collection and report took
+28.864 s, and the profile workflow took 67.800 s. Native PCRE2 symbols led:
+`pcre2_match_8` accounted for 30.77% exclusive CPU and two other native
+symbols for 27.62% and 13.99%. The Goose wrapper `gripgrep_pcre2_find`
+accounted for 0.35%; `print_only_matching` received no exclusive samples. This
+repeats the native-matcher result from D2, dense-v2, and all-miss profiles and
+does not isolate a new Goose-side candidate. No source change was selected;
+keep the rejected native PCRE2 optimization rejected.
+
+The exclusive heavy target waited 440.93 s for a scheduler slot and ran for
+68.54 s. Profile report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-a-8m-800x-20270102.md`.
