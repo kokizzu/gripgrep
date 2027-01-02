@@ -14807,9 +14807,36 @@ the full profile workflow took 22.583 s. `read` accounted for 60.00% of the
 samples, `gs_scan_pair` 22.86%, and `gs_scan_any` 11.43%. With only 35 ms of
 sampled CPU, treat these percentages as coarse. They do not isolate a distinct
 source-level optimization candidate; no search-code change was selected. The
-all-miss throughput gap recorded above remains open, and P-o remains queued as
-the next unprofiled mode.
+all-miss throughput gap recorded above remains open. Sparse PCRE2 `-o`
+profiling is recorded below; the diagnostic did not isolate a source-level
+optimization candidate.
 
 Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-full-line-all-miss-120mb-20270102.md`
+
+### Sparse PCRE2 match-only profile (diagnostic, 2027-01-02)
+
+Added and test-gated the `pcre2-match-only-sparse` gprofng mode in `3741127`.
+The run used the existing 24-file sparse corpus (6,000,000 rows;
+124,906,251 bytes), `needle|target-[0-9]{2}`, disabled `target-42`, and the
+`nexxxxxx` false-prefix on every non-hit row. It repeated each of the 24 file
+operands 20 times (480 operands total) on CPU 9 with warm cache. Before
+sampling, gg, ripgrep, and GNU grep matched 6,562,500 stdout bytes, empty
+stderr, and exit status 0; the parity preflight took 24.042 s.
+
+GNU gprofng 2.42 collected 154 ms of CPU samples during a 15.550 s collection;
+the complete workflow took 39.609 s. `pcre2_match_8` accounted for 29.22% of
+exclusive and 53.90% of inclusive CPU. Other visible costs included
+`find_search_match` (9.74% exclusive), chunk and line processing (8.44% each),
+`find_line_regex_match` (7.14%), `gs_scan_any` (5.19%), and `read` (4.55%). The
+native PCRE2 matcher is the largest sampled cost; the short sample does not
+isolate a distinct Goose-side match-output hotspot. Treat this as diagnostic,
+not a throughput result. The saved P-o throughput matrix remains applicable:
+search source is unchanged since `a88ea4e`. No source optimization was
+selected. The shared worktree had concurrent profiler-harness edits, but no
+`src/` changes; the sampled executable was current at `3741127`.
+
+Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-sparse-125mb-20x-20270102.md`
