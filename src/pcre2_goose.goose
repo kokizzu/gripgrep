@@ -313,6 +313,18 @@ fn decode_literal_pattern(
             input_index += 2;
         } else {
             if value == '[' {
+                if input_index + 5 < pattern.len && pattern[input_index + 1] == '\\'
+                    && pattern[input_index + 2] == 'x' && pattern[input_index + 5] == ']' {
+                    let high = ascii_hex_value(pattern[input_index + 3]);
+                    let low = ascii_hex_value(pattern[input_index + 4]);
+                    let class_value = high * 16 + low;
+                    if high < 0 || low < 0 || class_value > 0x7f
+                        || output_length >= MAX_LITERAL_PATTERN { return 0; }
+                    output[output_length] = class_value as u8;
+                    output_length += 1;
+                    input_index += 6;
+                    continue;
+                }
                 if input_index + 2 >= pattern.len || pattern[input_index + 2] != ']' {
                     return 0;
                 }

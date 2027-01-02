@@ -2741,6 +2741,28 @@ fn test_pcre2_singleton_ascii_class_uses_goose_matcher() {
     record_pcre2_test(ID);
 }
 
+fn test_pcre2_singleton_hex_class_uses_goose_matcher() {
+    const ID = "matcher::tests::pcre2_singleton_hex_class_uses_goose_matcher";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "prefix[\\x2E]suffix");
+    var compile_error: u8[>..] = [];
+    let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "single-member hexadecimal class did not select the Goose literal matcher");
+    }
+    let start, end = find_search_match("xxprefix.suffixyy", 0, options, expression);
+    if start != 2 || end != 15 {
+        fail_pcre2_test(ID, "single-member hexadecimal class returned different match offsets");
+    }
+    pcre2_test_close(options);
+    if pcre2_goose::supports_plain_literal_with_utf("prefix[\\xFF]suffix", true)
+        || pcre2_goose::supports_plain_literal_with_utf("prefix[\\xFF]suffix", false) {
+        fail_pcre2_test(ID, "non-ASCII hexadecimal class did not retain native fallback");
+    }
+    record_pcre2_test(ID);
+}
+
 fn require_pcre2_numeric_literal_match(
     id: const u8[:], pattern: const u8[:], text: const u8[:], utf: bool,
     expected_start: i64, expected_end: i64,
@@ -5618,6 +5640,7 @@ fn main() {
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
     test_pcre2_singleton_ascii_class_uses_goose_matcher();
+    test_pcre2_singleton_hex_class_uses_goose_matcher();
     test_pcre2_numeric_escape_byte_and_unicode_limits();
     test_pcre2_escaped_tab_uses_goose_matcher();
     test_pcre2_simple_data_escapes_use_goose_matcher();

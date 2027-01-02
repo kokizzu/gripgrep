@@ -481,6 +481,9 @@ fn main() {
     require_ascii_pattern_parity("escaped braces", "\\{\\}", "x{}y", 0, false);
     require_ascii_pattern_parity("escaped brackets", "\\[x\\]", "x[x]y", 0, false);
     require_ascii_pattern_parity("escaped parentheses", "\\(x\\)", "x(x)y", 0, false);
+    require_ascii_pattern_parity(
+        "single-member hexadecimal character class", "literal[\\x2E]bar", "literal.bar", 0, false,
+    );
     require_pattern_parity_with_utf(
         "UTF braced Unicode ASCII code point", "\\N{U+0041}", "xAy", 0, false, true,
     );
@@ -621,6 +624,7 @@ fn main() {
     require_plain_literal_support("braced octal blanks and leading zeroes", "\\o{ 0040 }", true);
     require_plain_literal_support("mixed braced octal and raw ASCII", "literal\\o{056}bar", true);
     require_plain_literal_support("character class escape", "\\d", false);
+    require_plain_literal_support("non-ASCII hexadecimal singleton class remains fallback", "literal[\\xFF]bar", false);
     require_plain_literal_support("braced hex control byte", "\\x{0A}", true);
     require_plain_literal_support("UTF braced Unicode ASCII code point", "\\N{U+0041}", true);
     require_plain_literal_support("spaced Unicode code point syntax remains fallback", "\\N{ U+0041 }", false);
@@ -718,7 +722,7 @@ fn main() {
     max_literal.push('x');
     require_plain_literal_support("over maximum supported length", max_literal, false);
 
-    print("PCRE2 Goose API probe passed (212 semantic cases).\n");
+    print("PCRE2 Goose API probe passed (214 semantic cases).\n");
     report_literal_matcher_timing("no-match 55-byte line", "needle",
         "row-000001 haystack is a short input without any target", 0, -1, -1);
     report_literal_matcher_timing("late-match 42-byte line", "needle",
