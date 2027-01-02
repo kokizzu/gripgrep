@@ -11,7 +11,7 @@ help:
 	@printf '%s\n' '  make test-pcre2-api  Check PCRE2 API and Goose literal-engine parity'
 	@printf '%s\n' '  make build-main     Build only the primary Goose binary'
 	@printf '%s\n' '  make build-native   Build build/gg-native with host-specific GCC optimization flags'
-	@printf '%s\n' '  make benchmark-pcre2-goose-cli BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX BENCH_PCRE2_LITERAL_TEXT=TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT=TEXT BENCH_PCRE2_REPEATED_SUFFIX_TEXT=TEXT]  Compare PCRE2 throughput and output/status parity across tools'
+	@printf '%s\n' '  make benchmark-pcre2-goose-cli BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX BENCH_PCRE2_LITERAL_TEXT=TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT=TEXT BENCH_PCRE2_REPEATED_SUFFIX_TEXT=TEXT]  Compare PCRE2 throughput with exact stdout/stderr byte and status parity across tools'
 	@printf '%s\n' '  make benchmark-pcre2-count-sparse  Measure helper-enabled sparse PCRE2 digit-pair count against ripgrep and GNU grep'
 	@printf '%s\n' '  make test-benchmark-pcre2-count-sparse  Check sparse PCRE2 count parity and benchmark reporting'
 	@printf '%s\n' '  make benchmark-pcre2-goose-cli-pinned BENCH_CPUS=8-15 BENCH_CURRENT_THREADS=4|auto [BENCH_PCRE2_PATTERN=REGEX BENCH_PCRE2_LITERAL_TEXT=TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT=TEXT BENCH_PCRE2_REPEATED_SUFFIX_TEXT=TEXT]  Pin the PCRE2 comparison tools to one CPU set'

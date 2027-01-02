@@ -15499,3 +15499,38 @@ The initial runner invocation used its default literal pattern `needle`, not
 the alternation needed for raw PCRE2. That separate literal-route control is
 preserved at `/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-current-full-line-p-allmiss-20270102.md`
 and is excluded from the raw-`-P` results above.
+
+### Full-line raw `-P` source comparison with exact byte parity (2027-01-02)
+
+Compared baseline `1976fd7` with current candidate `e4ec192` (whose `src/`
+matches `9e73605`) on CPU 9, one worker, the explicit pattern
+`needle|target-[0-9]{2}`, and five 24-file × 25,000-row scenarios. Each search
+received the same lexicographically ordered list of 24 explicit file operands.
+This avoids recursive traversal-order differences and keeps raw stdout
+byte-comparable across tools. The updated runner uses `cmp` on stdout and
+stderr and compares exit status before timing. Exact stdout, stderr, and
+status parity passed for all 20 tool/scenario combinations (baseline, current
+gg, ripgrep, GNU grep × five scenarios); stderr was empty in every case.
+
+| Scenario | Input bytes | gg baseline/current median ms | ripgrep median ms | GNU grep median ms | current gg / rg time | current gg / grep time |
+|---|---:|---:|---:|---:|---:|---:|
+| No match, status 1 | 12,000,000 | 59.404 / 59.432 | 24.585 | 29.454 | 2.42× | 2.02× |
+| Sparse, status 0 | 11,988,144 | 61.891 / 62.286 | 25.121 | 3.561 | 2.48× | 17.49× |
+| Dense, status 0 | 11,400,000 | 156.232 / 144.793 | 48.323 | 3.585 | 3.00× | 40.39× |
+| False-prefix with final hit, status 0 | 11,999,998 | 61.655 / 61.017 | 23.946 | 28.688 | 2.55× | 2.13× |
+| Repeated-suffix with final hit, status 0 | 10,200,001 | 56.785 / 57.285 | 24.445 | 27.692 | 2.34× | 2.07× |
+
+Current-source raw `-P` remains slower than both external tools in all five
+scenarios on this corpus. The dense median improved 7.3% against baseline,
+while the other candidate changes ranged from 1.0% faster to 1.0% slower; all
+baseline/current sample ranges overlap, so this does not establish a source
+gain. Sparse and dense GNU grep results are especially far ahead and warrant
+profiling the full-line PCRE path before choosing another Goose-side change.
+Do not start the deferred PCRE2 engine port from this timing alone. A preceding
+directory-based exact-byte attempt stopped at sparse because traversal order
+differed; its completed no-match samples and stop reason are recorded at
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-byte-parity-throughput-20270102.md`.
+The successful exact-parity run took 102.46 s, including a 90.784 s baseline
+build and no scheduler wait. Full output and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-pcre2-byte-parity-explicit-operands-20270102.md`

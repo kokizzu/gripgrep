@@ -79,18 +79,19 @@ run_allow_no_match() {
 
 run_baseline() {
     run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
-        "$BASELINE_BINARY" -P "$PATTERN" "$1"
+        "$BASELINE_BINARY" -P "$PATTERN" "$@"
 }
 run_current() {
     run_allow_no_match pcre2_benchmark_run_with_threads "$CURRENT_THREADS" \
-        "$CURRENT_BINARY" -P "$PATTERN" "$1"
+        "$CURRENT_BINARY" -P "$PATTERN" "$@"
 }
-run_rg() { run_allow_no_match rg --threads 1 --no-heading -P -- "$PATTERN" "$1"; }
-run_grep() { run_allow_no_match grep -r -H -P -- "$PATTERN" "$1"; }
+run_rg() { run_allow_no_match rg --threads 1 --no-heading -P -- "$PATTERN" "$@"; }
+run_grep() { run_allow_no_match grep -H -P -- "$PATTERN" "$@"; }
 
 scenario() {
     local name="$1" needle_every="$2" false_prefix_text="${3:-}"
     local fixture="$TASK_TMP/$name/corpus"
+    local -a files=()
     mkdir -p "$fixture"
     for ((file_number = 1; file_number <= FILES; file_number++)); do
         printf -v filename 'file-%02d.txt' "$file_number"
@@ -108,6 +109,7 @@ scenario() {
                 printf "row-%06d %s\n", i, value
             }
         }' > "$fixture/$filename"
+        files+=("$fixture/$filename")
     done
 
     local baseline_output="$TASK_TMP/$name-baseline.out"
@@ -120,24 +122,24 @@ scenario() {
     local grep_stderr="$TASK_TMP/$name-grep.err"
     local baseline_status current_status rg_status grep_status
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$BASELINE_BINARY" \
-        -P "$PATTERN" "$fixture" > "$baseline_output" 2> "$baseline_stderr"; then
+        -P "$PATTERN" "${files[@]}" > "$baseline_output" 2> "$baseline_stderr"; then
         baseline_status=0
     else
         baseline_status=$?
     fi
     if pcre2_benchmark_run_with_threads "$CURRENT_THREADS" "$CURRENT_BINARY" \
-        -P "$PATTERN" "$fixture" > "$current_output" 2> "$current_stderr"; then
+        -P "$PATTERN" "${files[@]}" > "$current_output" 2> "$current_stderr"; then
         current_status=0
     else
         current_status=$?
     fi
-    if rg --threads 1 --no-heading -P -- "$PATTERN" "$fixture" \
+    if rg --threads 1 --no-heading -P -- "$PATTERN" "${files[@]}" \
         > "$rg_output" 2> "$rg_stderr"; then
         rg_status=0
     else
         rg_status=$?
     fi
-    if grep -r -H -P -- "$PATTERN" "$fixture" \
+    if grep -H -P -- "$PATTERN" "${files[@]}" \
         > "$grep_output" 2> "$grep_stderr"; then
         grep_status=0
     else
@@ -169,35 +171,35 @@ scenario() {
     pcre2_benchmark_files_match stderr "$name" "$baseline_stderr" \
         "$current_stderr" "$rg_stderr" "$grep_stderr"
 
-    run_baseline "$fixture" > /dev/null
-    run_current "$fixture" > /dev/null
-    run_rg "$fixture" > /dev/null
-    run_grep "$fixture" > /dev/null
+    run_baseline "${files[@]}" > /dev/null
+    run_current "${files[@]}" > /dev/null
+    run_rg "${files[@]}" > /dev/null
+    run_grep "${files[@]}" > /dev/null
     for ((run = 1; run <= RUNS; run++)); do
         case $((run % 4)) in
             1)
-                measure "$name-baseline" run_baseline "$fixture"
-                measure "$name-rg" run_rg "$fixture"
-                measure "$name-current" run_current "$fixture"
-                measure "$name-grep" run_grep "$fixture"
+                measure "$name-baseline" run_baseline "${files[@]}"
+                measure "$name-rg" run_rg "${files[@]}"
+                measure "$name-current" run_current "${files[@]}"
+                measure "$name-grep" run_grep "${files[@]}"
                 ;;
             2)
-                measure "$name-rg" run_rg "$fixture"
-                measure "$name-current" run_current "$fixture"
-                measure "$name-grep" run_grep "$fixture"
-                measure "$name-baseline" run_baseline "$fixture"
+                measure "$name-rg" run_rg "${files[@]}"
+                measure "$name-current" run_current "${files[@]}"
+                measure "$name-grep" run_grep "${files[@]}"
+                measure "$name-baseline" run_baseline "${files[@]}"
                 ;;
             0)
-                measure "$name-current" run_current "$fixture"
-                measure "$name-grep" run_grep "$fixture"
-                measure "$name-baseline" run_baseline "$fixture"
-                measure "$name-rg" run_rg "$fixture"
+                measure "$name-current" run_current "${files[@]}"
+                measure "$name-grep" run_grep "${files[@]}"
+                measure "$name-baseline" run_baseline "${files[@]}"
+                measure "$name-rg" run_rg "${files[@]}"
                 ;;
             3)
-                measure "$name-grep" run_grep "$fixture"
-                measure "$name-baseline" run_baseline "$fixture"
-                measure "$name-rg" run_rg "$fixture"
-                measure "$name-current" run_current "$fixture"
+                measure "$name-grep" run_grep "${files[@]}"
+                measure "$name-baseline" run_baseline "${files[@]}"
+                measure "$name-rg" run_rg "${files[@]}"
+                measure "$name-current" run_current "${files[@]}"
                 ;;
         esac
     done
@@ -234,7 +236,7 @@ scenario() {
         "$(samples_ns "$name-rg")" "$(samples_ns "$name-grep")"
 }
 
-printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 files x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
+printf 'PCRE2 Goose CLI comparison: baseline=%s candidate=%s baseline_threads=%s candidate_threads=%s corpus=24 explicit file operands x 25000 rows, 7 samples; tools=gg, rg, grep\n' \
     "$BASELINE_LABEL" "$CURRENT_SOURCE" "$CURRENT_THREADS" "$CURRENT_THREADS"
 printf 'PCRE2 pattern: %s\n' "$PATTERN"
 printf 'target / false-prefix / repeated-suffix text: %s / %s / %s\n' \
