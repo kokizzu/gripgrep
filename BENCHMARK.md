@@ -15032,6 +15032,49 @@ Profile reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-200x-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-dense-v2-8m-400x-20270102.md`
 
+### Recursive default-regex plain match-only selector candidate (rejected, 2027-01-02)
+
+The sparse and all-miss recursive `R-o` profiles showed repeated line and
+regex work but no output-only hotspot. The existing regex chunk-candidate
+route was already used for numbered and byte-offset `-o`; plain `-o` remained
+on the per-line path. A test-first candidate enabled that existing route for
+eligible plain default-regex match-only searches. The candidate changed only
+selector eligibility and reused the existing chunk search and line printer.
+
+The baseline was `23411aa`; the candidate was built from the same source with
+only that selector change. The exact preserved 8 MiB `A`, `D2`, `dense-v2`, and
+`miss` trees were used with pattern `needle|target-[0-9][0-9]`, one worker,
+mmap disabled, and `C.UTF-8`. The fixture verifier passed 144 parity checks.
+The paired run used CPUs 9 and 10, all 24 randomized orders of baseline,
+candidate, ripgrep, and GNU grep for each tree, and checked exact stdout,
+stderr, and exit status on every timed launch (768 launches).
+
+| CPU | Tree | Baseline median | Candidate median | Candidate paired elapsed change |
+|---:|---|---:|---:|---:|
+| 9 | A | 14.536 ms | 7.957 ms | -45.57% |
+| 9 | D2 | 15.197 ms | 8.483 ms | -44.43% |
+| 9 | dense-v2 | 22.548 ms | 26.915 ms | +19.62% |
+| 9 | miss | 13.709 ms | 7.012 ms | -49.27% |
+| 10 | A | 14.405 ms | 7.957 ms | -45.11% |
+| 10 | D2 | 13.923 ms | 7.590 ms | -45.46% |
+| 10 | dense-v2 | 21.491 ms | 25.711 ms | +19.96% |
+| 10 | miss | 13.960 ms | 7.331 ms | -47.89% |
+
+The broad selector expansion materially improved both sparse trees and the
+all-miss tree, but regressed dense-v2 by about 20% on both CPUs. It fails the
+dense-control gate, so the source selector change was removed. The plain
+default-regex `-o` CLI parity cases remain as characterization coverage. Do
+not retry this unconditional selector expansion. A density-aware fallback
+would be a different candidate and needs a new design that preserves dense
+throughput before any implementation.
+
+The comparison completed all 768 timed launches and wrote the raw samples,
+then its report-generation stage failed because the baseline binary's
+`--version` query returned status 2. No measurement or parity run was lost;
+the version-query handling was corrected to record the status without failing
+the comparison. Full per-launch samples are retained at
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/selector-raw-20270102-r-o-selector.jsonl`.
+
 ### Recursive fixed all-miss match-only profile (diagnostic, 2027-01-02)
 
 Profiled current-source recursive fixed match-only (`-F -o -e needle -e
