@@ -365,7 +365,7 @@ run_sparse_count_parity() {
 }
 
 run_pcre2_sparse_parity() {
-    local context_lines="${1:-0}" match_only_prefix="${2:-}" mode_label='sparse PCRE2'
+    local context_lines="${1:-0}" match_only_prefix="${2:-}" mode_label="${3:-sparse PCRE2}"
     local gg_status rg_status grep_status parity_started parity_finished
     local rg_bin grep_bin parity_bytes
     local -a gg_args rg_args grep_args
@@ -887,7 +887,12 @@ for mode in $valid_modes; do
             printf 'Exact parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
                 "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
             ;;
-        pcre2) set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}" ;;
+        pcre2)
+            set -- --threads 1 -P "$PROFILE_PCRE_PATTERN" "${repeated_search_paths[@]}"
+            run_pcre2_sparse_parity 0 '' 'full-line PCRE2'
+            printf 'Exact full-line PCRE2 parity preflight: gg, rg, and GNU grep matched %s stdout bytes, empty stderr, and exit status %s across the same %s file operands (%s ms).\n\n' \
+                "$PCRE2_PARITY_BYTES" "$PCRE2_PARITY_STATUS" "${#repeated_search_paths[@]}" "$PCRE2_PARITY_ELAPSED_MS" >> "$REPORT"
+            ;;
         traversal) set -- --files "${repeated_walk_paths[@]}" ;;
         recursive-fixed-match-only|recursive-regex-match-only|recursive-pcre2-match-only)
             if [[ "$mode" == recursive-fixed-match-only ]]; then

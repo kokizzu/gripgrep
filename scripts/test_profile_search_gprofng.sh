@@ -57,7 +57,7 @@ chmod 700 "$FAKE_GPROFNG"
     FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
     GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY=/bin/true \
     GRIPGREP_PROFILE_REPORT="$REPORT" \
-    GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context pcre2 traversal' \
+    GRIPGREP_PROFILE_MODES='fixed fixed-match-only fixed-two-literal-match-only-n fixed-two-literal-match-only-b regex regex-count regex-match-only-nbo context traversal' \
     GRIPGREP_PROFILE_INPUT_REPEATS=3 \
     GRIPGREP_PROFILE_TRAVERSAL_REPEATS=3 \
     GRIPGREP_PROFILE_FILES=1 GRIPGREP_PROFILE_ROWS_PER_FILE=4 \
@@ -76,12 +76,11 @@ rg -q '^## regex-count gg -j1 high-collision$' "$REPORT"
 rg -q '^## regex-match-only-nbo gg -j1 high-collision$' "$REPORT"
 rg -Fq -- '/bin/true --threads 1 -c -H -- needle|target-[0-9]{2} ' "$LOG"
 rg -q '^## context gg -j1 high-collision$' "$REPORT"
-rg -q '^## pcre2 gg -j1 high-collision$' "$REPORT"
 rg -q '^## traversal gg -j1 high-collision$' "$REPORT"
 rg -q '^Search inputs: 1 unique files x 3 path repeats = 3 file arguments per non-traversal mode$' "$REPORT"
 path_occurrences=$(rg -F -o -- '/corpus/file-01.txt' "$LOG" | wc -l)
-if [[ "$path_occurrences" -ne 27 ]]; then
-    printf 'gprofng received %s repeated corpus paths, expected 27 across nine search modes\n' "$path_occurrences" >&2
+if [[ "$path_occurrences" -ne 24 ]]; then
+    printf 'gprofng received %s repeated corpus paths, expected 24 across eight search modes\n' "$path_occurrences" >&2
     exit 1
 fi
 rg -q '^Traversal inputs: 1 root path x 3 repeats = 3 root arguments$' "$REPORT"
@@ -106,7 +105,6 @@ fi
 rg -q 'collect app -p 1 -o .* /bin/true --threads 1 needle\|target-\[0-9\]\{2\} ' "$LOG"
 rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -n -b --only-matching needle ' "$LOG"
 rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -n -C 1 -F needle ' "$LOG"
-rg -q 'collect app -p 1 -o .* /bin/true --threads 1 -P needle\|target-\[0-9\]\{2\} ' "$LOG"
 rg -q 'collect app -p 1 -o .* /bin/true --files ' "$LOG"
 if rg -q '/usr/bin/bash|--worker| -F =gg ' "$LOG"; then
     printf '%s\n' 'gprofng should profile gg directly without a worker shell or process-name filter' >&2
@@ -185,7 +183,7 @@ mkdir -p "$RECURSIVE_ROOT/nested"
 printf '%s\n' needle nexdle target-42 > "$RECURSIVE_ROOT/nested/part.log"
 FAKE_GPROFNG_LOG="$LOG" TMPDIR="$TASK_TMP/scratch" \
 GRIPGREP_GPROFNG_BIN="$FAKE_GPROFNG" GRIPGREP_PROFILE_BINARY="$ROOT/build/gg" \
-GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse regex-match-only-n-sparse regex-match-only-b-sparse recursive-fixed-match-only recursive-regex-match-only recursive-pcre2-match-only' \
+GRIPGREP_PROFILE_REPORT="$PARITY_REPORT" GRIPGREP_PROFILE_MODES='context-two-literal-fixed pcre2 pcre2-sparse pcre2-match-only-sparse pcre2-match-only-n-sparse pcre2-match-only-b-sparse pcre2-context-sparse pcre2-context-c5-sparse regex-context-c5-sparse fixed-context-c5-sparse fixed-count-sparse regex-count-sparse regex-match-only-n-sparse regex-match-only-b-sparse recursive-fixed-match-only recursive-regex-match-only recursive-pcre2-match-only' \
 GRIPGREP_PROFILE_FILES=2 GRIPGREP_PROFILE_ROWS_PER_FILE=64 \
 GRIPGREP_PROFILE_INPUT_REPEATS=2 GRIPGREP_PROFILE_NEEDLE_EVERY=8 \
 GRIPGREP_PROFILE_TARGET_EVERY=0 GRIPGREP_PROFILE_NEAR_PREFIX_EVERY=1 \
@@ -206,6 +204,8 @@ rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -n -o -- needle|target-[0-9]
 rg -Fq -- "$ROOT/build/gg --threads 1 --no-filename -b -o -- needle|target-[0-9]{2} " "$LOG"
 rg -q '^Exact parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands \([0-9]+ ms\)\.$' "$PARITY_REPORT"
 rg -q '^## context-two-literal-fixed gg -j1 high-collision$' "$PARITY_REPORT"
+rg -q '^Exact full-line PCRE2 parity preflight: gg, rg, and GNU grep matched [0-9]+ stdout bytes, empty stderr, and exit status 0 across the same 4 file operands [(][0-9]+ ms[)][.]$' "$PARITY_REPORT"
+rg -q '^## pcre2 gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## pcre2-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## pcre2-match-only-sparse gg -j1 high-collision$' "$PARITY_REPORT"
 rg -q '^## pcre2-match-only-n-sparse gg -j1 high-collision$' "$PARITY_REPORT"
