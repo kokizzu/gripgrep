@@ -85,9 +85,10 @@ fn append_utf8_codepoint(
 // braced \x escapes for Unicode scalar values, braced \o escapes and
 // leading-zero or unambiguous two-/three-digit octal escapes for 7-bit bytes,
 // quoted text from \Q through \E or pattern end, balanced noncapturing groups
-// around those literals, and UTF-mode \N{U+...} escapes for Unicode scalar
-// values. Escaped NUL data is supported. Raw non-ASCII text, raw NUL, invalid
-// scalar values, malformed, and semantic escapes remain native.
+// around those literals, singleton printable-ASCII character classes, and
+// UTF-mode \N{U+...} escapes for Unicode scalar values. Escaped NUL data is
+// supported. Raw non-ASCII text, raw NUL, invalid scalar values, malformed,
+// and semantic escapes remain native.
 fn decode_literal_pattern(
     pattern: const u8[:], utf: bool, output: u8[MAX_LITERAL_PATTERN]&,
 ) -> i64 {
@@ -306,6 +307,21 @@ fn decode_literal_pattern(
             output_length += 1;
             input_index += 2;
         } else {
+            if value == '[' {
+                if input_index + 2 >= pattern.len || pattern[input_index + 2] != ']' {
+                    return 0;
+                }
+                let class_value = pattern[input_index + 1];
+                if class_value < 0x20 || class_value > 0x7e
+                    || class_value == '\\' || class_value == '[' || class_value == ']'
+                    || class_value == '^' || class_value == '-' || output_length >= MAX_LITERAL_PATTERN {
+                    return 0;
+                }
+                output[output_length] = class_value;
+                output_length += 1;
+                input_index += 3;
+                continue;
+            }
             if value == '(' {
                 if input_index + 2 >= pattern.len
                     || pattern[input_index + 1] != '?'

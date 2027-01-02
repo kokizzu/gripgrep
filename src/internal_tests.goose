@@ -2645,7 +2645,7 @@ fn test_pcre2_braced_hex_ascii_literal_uses_fixed_search() {
     pcre2_test_close(unicode_options);
 
     if !pcre2_goose::supports_plain_literal("\\x{0A}")
-        || pcre2_goose::supports_plain_literal("\\x{0}")
+        || !pcre2_goose::supports_plain_literal("\\x{0}")
         || !pcre2_goose::supports_plain_literal("\\x{100}")
         || pcre2_goose::supports_plain_literal("\\x{4z}")
         || pcre2_goose::supports_plain_literal("\\x{41") {
@@ -2686,7 +2686,7 @@ fn test_pcre2_braced_octal_ascii_literal_uses_fixed_search() {
     }
     pcre2_test_close(spaced_options);
 
-    if pcre2_goose::supports_plain_literal("\\o{0}")
+    if !pcre2_goose::supports_plain_literal("\\o{0}")
         || pcre2_goose::supports_plain_literal("\\o{400}")
         || pcre2_goose::supports_plain_literal("\\o{128}")
         || pcre2_goose::supports_plain_literal("\\o{56") {
@@ -2712,6 +2712,32 @@ fn test_pcre2_escaped_ascii_punctuation_uses_fixed_search() {
         fail_pcre2_test(ID, "escaped ASCII punctuation returned different match offsets");
     }
     pcre2_goose::close(handle);
+    record_pcre2_test(ID);
+}
+
+fn test_pcre2_singleton_ascii_class_uses_goose_matcher() {
+    const ID = "matcher::tests::pcre2_singleton_ascii_class_uses_goose_matcher";
+    var options = SearchOptions { .. };
+    pcre2_test_options(options, "prefix[.]suffix");
+    var compile_error: u8[>..] = [];
+    let expression = compile_search_expression(options, compile_error);
+    if compile_error.len > 0 { fail_pcre2_test(ID, compile_error); }
+    if options.Pcre2GooseHandle == 0 || options.Pcre2Handle != 0 {
+        fail_pcre2_test(ID, "single-member ASCII class did not select the Goose literal matcher");
+    }
+    let start, end = find_search_match("xxprefix.suffixyy", 0, options, expression);
+    if start != 2 || end != 15 {
+        fail_pcre2_test(ID, "single-member ASCII class returned different match offsets");
+    }
+    pcre2_test_close(options);
+
+    if pcre2_goose::supports_plain_literal("prefix[a-z]suffix")
+        || pcre2_goose::supports_plain_literal("prefix[ab]suffix")
+        || pcre2_goose::supports_plain_literal("prefix[^a]suffix")
+        || pcre2_goose::supports_plain_literal("prefix[\\d]suffix")
+        || pcre2_goose::supports_plain_literal("prefix[a") {
+        fail_pcre2_test(ID, "complex or malformed character class selected the Goose literal matcher");
+    }
     record_pcre2_test(ID);
 }
 
@@ -5551,6 +5577,7 @@ fn main() {
     test_pcre2_braced_hex_ascii_literal_uses_fixed_search();
     test_pcre2_braced_octal_ascii_literal_uses_fixed_search();
     test_pcre2_escaped_ascii_punctuation_uses_fixed_search();
+    test_pcre2_singleton_ascii_class_uses_goose_matcher();
     test_pcre2_escaped_tab_uses_goose_matcher();
     test_pcre2_simple_data_escapes_use_goose_matcher();
     test_pcre2_case_smart();
