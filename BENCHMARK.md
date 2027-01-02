@@ -14618,3 +14618,38 @@ eligible Goose-side candidate. No search-code change was selected. Full
 profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-d2-800x-20270102.md`
+
+### Current-source PCRE match-only throughput (2027-01-02)
+
+Refreshed the `P-o` (`-P -o needle|target-[0-9][0-9]`) row on current source
+`a88ea4e` using the same A, D2, dense-v2, and miss fixture trees as the
+default-regex `R-o` measurement. gg and ripgrep used one thread with mmap
+disabled; GNU grep used recursive `-r -h -o`. The complete fixture verifier
+passed 144 output/stderr/status checks. The timed matrix used CPUs 9 and 10
+with 24 randomized tool orders per tree and checked exact stdout, empty
+stderr, and exit status on all 576 launches.
+
+| CPU | Tree | gg MiB/s | ripgrep MiB/s | GNU grep MiB/s | gg elapsed Δ vs rg | gg elapsed Δ vs grep |
+|---:|---|---:|---:|---:|---:|---:|
+| 9 | A | 174.7 | 775.5 | 551.1 | +341.05% | +210.44% |
+| 9 | D2 | 200.3 | 872.9 | 627.4 | +328.31% | +205.69% |
+| 9 | dense-v2 | 146.1 | 337.8 | 217.9 | +122.27% | +45.81% |
+| 9 | miss | 205.2 | 879.5 | 643.6 | +326.85% | +206.77% |
+| 10 | A | 214.3 | 900.7 | 654.9 | +319.23% | +205.82% |
+| 10 | D2 | 208.8 | 869.8 | 621.6 | +313.14% | +201.38% |
+| 10 | dense-v2 | 151.1 | 323.3 | 210.7 | +122.72% | +39.27% |
+| 10 | miss | 184.1 | 769.3 | 588.4 | +321.97% | +215.06% |
+
+On sparse A/D2 and miss, gg took 4.13–4.41× as long as ripgrep and
+3.01–3.15× as long as GNU grep in paired elapsed time. On dense-v2 it took
+2.22–2.23× as long as ripgrep and 1.39–1.46× as long as GNU grep. This is the
+current-source measurement for this mode, not a before/after claim. The
+earlier exact `-P -o` profile is dominated by native PCRE2 functions; this
+refresh does not isolate a distinct Goose-side candidate. Keep the rejected
+native PCRE2 optimization rejected. The timing phase took 16.32s; the
+exclusive scheduler waited 49.11s and ran the matrix for 16.50s. Full report
+and samples:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/report-20270102-current-source-P-o-full-full.md`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/raw-20270102-current-source-P-o-full-full.jsonl`
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-match-only-high-collision-20261231/samples-20270102-current-source-P-o-full-full.jsonl`
