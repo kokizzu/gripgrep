@@ -15466,3 +15466,36 @@ result. Full reports:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-on-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-on-r2-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-all-miss-regex-mmap-off-r2-20270102.md`
+
+### Current-source full-line raw `-P` throughput (2027-01-02)
+
+Measured the current `86cc38e` source with the pinned PCRE2 CLI runner on CPU
+9, one search thread, 24 files × 25,000 rows, and seven warm-cache samples.
+The explicit pattern `needle|target-[0-9]{2}` exercises the native PCRE2
+alternation route. The runner compared baseline and candidate builds of the
+same source, plus ripgrep 16.0.0 and GNU grep 3.11. All five scenarios passed
+sorted-stdout and exit-status parity. No tool stderr appeared in the captured
+run log; this runner does not compare stderr in separate files.
+
+| Scenario | Input bytes | gg median ms / MiB/s | ripgrep median ms / MiB/s | GNU grep median ms / MiB/s | gg / same-source baseline time |
+|---|---:|---:|---:|---:|---:|
+| No match, status 1 | 12,000,000 | 8.448 / 1,354.7 | 22.507 / 508.5 | 27.825 / 411.3 | 0.98× |
+| Sparse, status 0 | 11,988,144 | 9.949 / 1,149.1 | 23.867 / 479.0 | 3.451 / 3,313.2 | 1.01× |
+| Dense, status 0 | 11,400,000 | 25.168 / 432.0 | 48.883 / 222.4 | 3.603 / 3,017.2 | 0.98× |
+| False-prefix with final hit, status 0 | 11,999,998 | 8.855 / 1,292.3 | 23.956 / 477.7 | 27.931 / 409.7 | 0.96× |
+| Repeated-suffix with final hit, status 0 | 10,200,001 | 8.010 / 1,214.4 | 23.839 / 408.0 | 27.923 / 348.4 | 0.92× |
+
+The no-match median is 2.66× faster than ripgrep and 3.29× faster than GNU
+grep on this 12 MB corpus. Sparse and dense medians are 2.40× and 1.94× faster
+than ripgrep, while GNU grep is 2.88× and 6.98× faster than gg there. These
+are workload-specific measurements, not a general ranking. Baseline and
+candidate use identical source, so their small differences are run variation,
+not source gains. The baseline build took 101.085 s; the benchmark target ran
+106.95 s after a 0.50 s scheduler wait. Full output and sample arrays:
+
+- `/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-current-full-line-raw-p-12mb-20270102.md`
+
+The initial runner invocation used its default literal pattern `needle`, not
+the alternation needed for raw PCRE2. That separate literal-route control is
+preserved at `/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-current-full-line-p-allmiss-20270102.md`
+and is excluded from the raw-`-P` results above.
