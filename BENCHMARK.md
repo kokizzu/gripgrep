@@ -15332,3 +15332,42 @@ evidence before selecting another candidate.
 
 Profile report:
 `/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-fixed-fold-match-only-miss-postscan-200x-20270102.md`.
+
+## Fixed-fold numbered match-only comparison (2027-01-02)
+
+Measured the published case-insensitive fixed match-only route with both line
+and byte prefixes (`-F -i -n -b -o needle`). The exact Goose sources were
+baseline `1976fd7` and candidate `9e73605`; current `src/` is unchanged from
+the candidate. All tools used one search thread and `LC_ALL=C`. Goose and
+ripgrep disabled mmap. GNU grep has no equivalent mmap switch.
+
+The deterministic corpus had 24 explicit files with 250,000 rows each. Every
+row contained uppercase `NEEDLE` or the near-prefix `nexxxxxx`. Sparse input
+matched every 101 rows; dense input matched every second row; the miss control
+had no true matches. The near-prefix appeared on every nonmatching row. Each
+workload was checked for exact stdout, empty stderr, and exit-status parity
+across both Goose sources, ripgrep, and GNU grep before timing. Every timed
+launch rechecked expected status and empty stderr. Three rounds of seven
+samples per tool used rotated tool order; reported times are median-of-round
+medians.
+
+| Case | Input bytes | Output bytes | Baseline ms / MiB/s | Candidate ms / MiB/s | rg ms / MiB/s | GNU grep ms / MiB/s |
+|---|---:|---:|---:|---:|---:|---:|
+| Sparse, 59,405 matches | 124,881,191 | 1,980,667 | 297.254 / 400.7 | 289.957 / 410.7 | 56.184 / 2,119.7 | 3.115 / 38,227.0 |
+| Dense, 3,000,000 matches | 119,000,001 | 99,994,312 | 489.916 / 231.6 | 473.786 / 239.5 | 963.731 / 117.8 | 3.038 / 37,353.5 |
+| All miss, false prefix | 125,000,001 | 0 | 290.436 / 410.4 | 286.549 / 416.0 | 40.530 / 2,941.3 | 124.482 / 957.6 |
+
+Candidate median-of-rounds changed by -2.45% sparse, -3.29% dense, and -1.34%
+miss against baseline. Paired per-round changes were -1.89%, +0.17%, and
+-3.22% sparse; -0.99%, -3.42%, and -6.74% dense; and -1.34%, +5.79%, and
+-10.39% miss. Treat these small, mixed fixed-fold differences as no separate
+numbered-mode gain. Candidate elapsed time remained 5.16× ripgrep on sparse
+and 7.07× on miss; it was 50.84% lower than ripgrep on dense. It was slower
+than GNU grep in all three timed runs. Timed stdout went to `/dev/null`; the
+preflight captured stdout and checked exact bytes. No new source change was
+selected from this screen.
+
+The coordinated benchmark waited 21.15 s and ran for 281.32 s, including both
+exact-source Goose builds. Full report and 264 raw warm-up/timed records are
+kept locally at `build/.codex-checklists/gripgrep-fixed-fold-numbered-9e73605-20270102-195431.md`
+and its `.tsv` sidecar.

@@ -30,6 +30,7 @@ help:
 	@printf '%s\n' '  make benchmark-compare-pinned BENCH_BASELINE_REF=<commit> BENCH_CURRENT_REF=<commit> BENCH_CPUS=0-7  Compare exact source commits, or omit BENCH_CURRENT_REF to compare the working tree'
 	@printf '%s\n' '  make benchmark-compare-native-pinned BENCH_CPUS=0-7  Compare a native-target GCC build with the default GCC build'
 	@printf '%s\n' '  make benchmark-inline-level-pinned BENCH_INLINE_LEVEL=1 BENCH_CPUS=0-7 BENCH_REPORT=/absolute/report.md  Compare a supplied Goose inlining level with the default build'
+	@printf '%s\n' '  make benchmark-fixed-fold-numbered-pinned  Compare fixed -i -n -b -o against a Goose baseline, rg, and GNU grep'
 	@printf '%s\n' '  make profile-search-syscalls  Compare syscall counts across search modes'
 	@printf '%s\n' '  make profile-search-cpu  Profile Goose CPU hot paths with gprof'
 	@printf '%s\n' '  make profile-search-gprofng  Profile current Goose search paths with gprofng sampling'

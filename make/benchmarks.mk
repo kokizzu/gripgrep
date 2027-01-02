@@ -56,10 +56,18 @@ BENCH_PCRE2_COUNT_INPUT_REPEATS ?= 20
 BENCH_PCRE2_COUNT_RUNS ?= 7
 BENCH_PCRE2_COUNT_CPU ?= 9
 BENCH_PCRE2_COUNT_REPORT ?=
+BENCH_FIXED_FOLD_BASELINE_REF ?= 1976fd7
+BENCH_FIXED_FOLD_CURRENT_REF ?= 9e73605
+BENCH_FIXED_FOLD_CPU ?= 9
+BENCH_FIXED_FOLD_FILES ?= 24
+BENCH_FIXED_FOLD_ROWS_PER_FILE ?= 250000
+BENCH_FIXED_FOLD_ROUNDS ?= 3
+BENCH_FIXED_FOLD_SAMPLES ?= 7
+BENCH_FIXED_FOLD_REPORT ?=
 export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEXT \
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
-.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density clean
+.PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned benchmark-fixed-fold-numbered-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density clean
 PROFILE_BUILD_TARGET ?= build
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
@@ -133,6 +141,18 @@ benchmark-compare: $(if $(BENCH_CURRENT_REF),,build-main)
 
 benchmark-compare-pinned:
 	@BENCH_CPU_AFFINITY="$(BENCH_CPUS)" taskset --cpu-list "$(BENCH_CPUS)" $(MAKE) --no-print-directory benchmark-compare
+
+# Fixed case-insensitive match-only output with line and byte prefixes.
+benchmark-fixed-fold-numbered-pinned:
+	@BENCH_FIXED_FOLD_BASELINE_REF="$(BENCH_FIXED_FOLD_BASELINE_REF)" \
+		BENCH_FIXED_FOLD_CURRENT_REF="$(BENCH_FIXED_FOLD_CURRENT_REF)" \
+		BENCH_FIXED_FOLD_CPU="$(BENCH_FIXED_FOLD_CPU)" \
+		BENCH_FIXED_FOLD_FILES="$(BENCH_FIXED_FOLD_FILES)" \
+		BENCH_FIXED_FOLD_ROWS_PER_FILE="$(BENCH_FIXED_FOLD_ROWS_PER_FILE)" \
+		BENCH_FIXED_FOLD_ROUNDS="$(BENCH_FIXED_FOLD_ROUNDS)" \
+		BENCH_FIXED_FOLD_SAMPLES="$(BENCH_FIXED_FOLD_SAMPLES)" \
+		BENCH_FIXED_FOLD_REPORT="$(BENCH_FIXED_FOLD_REPORT)" \
+		taskset --cpu-list "$(BENCH_FIXED_FOLD_CPU)" bash scripts/benchmark_fixed_fold_numbered.sh
 
 benchmark-compare-native-pinned:
 	@BENCH_CPUS="$(BENCH_CPUS)" BENCH_REPORT="$(BENCH_REPORT)" \
