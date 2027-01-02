@@ -14699,3 +14699,25 @@ dense gaps remain measurement evidence, not a code-change justification.
 Keep the rejected native PCRE2 optimization rejected. Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-n-sparse-125mb-20x-8f2ae1f-20270102.md`
+
+### Sparse native PCRE2 P-bo profile (diagnostic, 2027-01-02)
+
+Added and test-gated `pcre2-match-only-b-sparse` for byte-numbered match-only
+(`-b -o -P needle|target-[0-9]{2}`). It used the same 24-file,
+6,000,000-row, 124,906,251-byte sparse corpus and 20 repeats of each operand.
+Before sampling, gg, ripgrep, and GNU grep matched 13,862,380 stdout bytes,
+empty stderr, and status 0 across 480 operands. The parity preflight took
+27.186 s; gprofng 2.42 collected 162 ms of CPU samples in 16.340 s on CPU 9.
+Total workflow time was 43.549 s; the exclusive benchmark target reported
+48.48 s after a 2.51 s scheduler wait.
+
+Native PCRE2 library samples accounted for 23.46% exclusive CPU, and
+`pcre2_match_8` for 21.60% exclusive / 55.56% inclusive. `process_line`
+accounted for 15.43% exclusive / 85.19% inclusive. The profile does not
+isolate a distinct byte-offset or match-only output cost. Existing current-
+source P-bo throughput already has exact parity on all 1,152 timed launches;
+no search-source changes have followed its build revision `cfe7eb4`. Retain
+those measured gaps as evidence and keep the rejected native PCRE2
+optimization rejected. Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-b-sparse-125mb-20x-7acdc89-20270102.md`
