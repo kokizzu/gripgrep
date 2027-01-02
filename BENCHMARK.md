@@ -14791,3 +14791,25 @@ Per-case reports with raw samples and parity details:
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-sparse-125mb-file-sink-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-dense-125mb-file-sink-20270102.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-current-regex-full-line-miss-125mb-file-sink-20270102.md`
+
+### All-miss default-regex full-line profile (diagnostic, 2027-01-02)
+
+Added and test-gated the `regex-all-miss` gprofng mode in `23d3cde`. It uses
+the same current-source full-line regex workload above: 24 files × 250,000
+rows (6,000,000 rows; 125,000,001 bytes), `needle|target-[0-9]{2}`, no true
+match tokens, and the `nexxxxxx` false-prefix on every row. The profile ran on
+CPU 9 with 100 repeats of each file operand (2,400 operands). The exact parity
+preflight matched 0 stdout bytes, empty stderr, and exit status 1 across gg,
+ripgrep, and GNU grep; the preflight took 18.965 s.
+
+GNU gprofng 2.42 collected 35 ms of CPU samples during a 3.580 s collection;
+the full profile workflow took 22.583 s. `read` accounted for 60.00% of the
+samples, `gs_scan_pair` 22.86%, and `gs_scan_any` 11.43%. With only 35 ms of
+sampled CPU, treat these percentages as coarse. They do not isolate a distinct
+source-level optimization candidate; no search-code change was selected. The
+all-miss throughput gap recorded above remains open, and P-o remains queued as
+the next unprofiled mode.
+
+Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-regex-full-line-all-miss-120mb-20270102.md`
