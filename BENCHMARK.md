@@ -14972,3 +14972,30 @@ hotspot. No source change was selected; the measured sparse and all-miss R-o
 throughput gap remains open for later candidate work.
 
 Profile report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-regex-match-only-miss-8m-800x-20270102.md`.
+
+### Recursive PCRE2 dense-v2 match-only profile (diagnostic, 2027-01-02)
+
+Profiled current-source recursive PCRE2 match-only (`-o -P
+needle|target-[0-9][0-9]`) on the preserved 16-file, 8,388,608-byte dense-v2
+tree from the current-source `P-o` matrix. Its tree hash is
+`4d853b03f3821d533c1f9d9b64cd274bf5c4833fdbf3cf2ddde03d6e5101dd86`. The
+matrix source `a88ea4e` has no later `src/` changes through profile source
+`a89e0e3`. The existing throughput matrix measured 146.1 MiB/s for gg,
+337.8 MiB/s for ripgrep, and 217.9 MiB/s for GNU grep on CPU 9; this profile
+is diagnostic and not a throughput measurement.
+
+The saved fixture verifier passed all 144 output/stderr/status checks. Before
+sampling, gg, ripgrep, and GNU grep matched 222,822,400 stdout bytes, empty
+stderr, and exit status 0 across the same 200 root operands; parity took
+16.859 s. GNU gprofng 2.42 collected 86 ms of CPU samples in an 8.769 s
+collection; the full workflow took 25.644 s.
+
+The largest exclusive samples were `pcre2_match_8` (23.26%) and two PCRE2
+shared-library functions (18.60% and 13.95%). Goose's
+`find_line_regex_match` and `print_only_matching` each accounted for 5.81%
+exclusive, while `gripgrep_pcre2_find` accounted for 1.16%. The sampled time
+remains concentrated in native PCRE2 and shared line processing; it does not
+isolate a distinct Goose-side candidate. No source change was selected, and
+the rejected native PCRE2 optimization remains rejected.
+
+Profile report: `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-dense-v2-8m-200x-20270102.md`.
