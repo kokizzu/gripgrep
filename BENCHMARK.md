@@ -14434,6 +14434,20 @@ change was selected. The test covers exact parity and rejects an all-miss
 corpus for this sparse-hit profile mode. Full sample table:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-count-sparse-125mb-20x-20270102.md`.
 
+Extended the fixed-count profile to 200 repeats because the first run collected
+only 7 ms of CPU samples. This kept the same 24-file corpus, count pattern,
+false-prefix schedule, and CPU; `src/` is unchanged since profile source
+`f27bf9c`. Exact preflight parity matched 254,400 stdout bytes, empty stderr,
+and status 0 across 4,800 operands in 31.817 s. GNU gprofng 2.42 collected
+60 ms of samples in a 6.127 s collection; the full profile workflow took
+38.006 s and the heavy target 43.20 s with no scheduler wait. `read` accounted
+for 75.00% exclusive CPU and the AVX2 pair/NUL scan 13.33%. This higher-sample
+run still shows shared input-read and scan costs, not a distinct count-output
+candidate. The throughput comparison remains 3,151.4 MiB/s for gg versus
+3,514.8 for ripgrep and 1,162.7 for GNU grep; no source change is selected.
+Full sample table:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-fixed-count-sparse-125mb-200x-20270102.md`.
+
 ### Sparse default-regex count throughput and CPU profile (diagnostic, 2027-01-02)
 
 Measured count-only default-regex search (`-c -H needle|target-[0-9]{2}`) on
