@@ -14840,3 +14840,28 @@ selected. The shared worktree had concurrent profiler-harness edits, but no
 Profile report:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-pcre2-match-only-sparse-125mb-20x-20270102.md`
+
+### Recursive PCRE2 match-only profile (diagnostic, 2027-01-02)
+
+Added and test-gated `recursive-pcre2-match-only` in `b1a8d10`, then profiled
+the exact recursive `P-o` workload from the current-source throughput matrix:
+`-o -P 'needle|target-[0-9][0-9]'` on the D2 tree regenerated from the saved
+fixture generator. The 16-file tree is 8,388,608 bytes and has the matrix SHA-256
+`dc2633ba171d829b6ea6569550579063db7f336246ada72a23276cc9c1d9290f`. gg and
+ripgrep used one thread with mmap disabled; GNU grep used recursive PCRE2
+`-r -h -P -o`. Each tool received the same root 800 times on CPU 9.
+
+Before sampling, the tools matched 6,963,200 stdout bytes, empty stderr, and
+exit status 0 across all 800 root operands. The exact parity preflight took
+33.344 s. GNU gprofng 2.42 collected 247 ms of CPU samples in a 24.805 s
+collection; the complete workflow took 58.168 s. Two native PCRE2 symbols
+accounted for 46.16% exclusive CPU and `pcre2_match_8` another 28.74%.
+`process_line_g` accounted for 5.67%, while `gripgrep_pcre2_find_g` accounted
+for 0.81%. This confirms the large measured PCRE2 `-o` gap remains centered in
+native matching; it does not select a distinct Goose-side optimization.
+Keep the rejected native PCRE2 optimization rejected. The throughput goal
+remains open for another independently measured mode.
+
+Profile report:
+
+- `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-pcre2-match-only-d2-800x-20270102.md`
