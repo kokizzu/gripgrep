@@ -60,6 +60,7 @@ export BENCH_PCRE2_PATTERN BENCH_PCRE2_LITERAL_TEXT BENCH_PCRE2_FALSE_PREFIX_TEX
 	BENCH_PCRE2_REPEATED_SUFFIX_TEXT
 
 .PHONY: benchmark benchmark-pinned benchmark-pcre2-goose-cli benchmark-pcre2-goose-cli-pinned benchmark-pcre2-count-sparse benchmark-compare benchmark-compare-pinned benchmark-compare-native-pinned benchmark-inline-level-pinned profile-search-syscalls profile-search-cpu profile-search-gprofng test-profile-search-corpus test-profile-search-gprofng test-profile-search-syscalls test-pcre2-benchmark-pattern test-benchmark-pcre2-count-sparse test-benchmark-density clean
+PROFILE_BUILD_TARGET ?= build
 profile-search-syscalls: build-main
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" bash scripts/profile_search_syscalls.sh
 
@@ -71,7 +72,7 @@ profile-search-cpu:
 		GRIPGREP_PROFILE_NEAR_PREFIX_EVERY="$(PROFILE_NEAR_PREFIX_EVERY)" \
 		GRIPGREP_PROFILE_NEAR_PREFIX_TEXT="$(PROFILE_NEAR_PREFIX_TEXT)" bash scripts/profile_search_cpu.sh
 
-profile-search-gprofng: build
+profile-search-gprofng: $(PROFILE_BUILD_TARGET)
 	@GRIPGREP_PROFILE_BINARY="$(abspath $(UPSTREAM_TEST_BINARY))" \
 		GRIPGREP_PROFILE_REPORT="$(PROFILE_REPORT)" \
 		GRIPGREP_PROFILE_FILES="$(PROFILE_FILES)" \
