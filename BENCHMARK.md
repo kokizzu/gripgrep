@@ -15310,3 +15310,25 @@ Candidate comparison and raw samples:
 
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-190636.md`
 - `/home/kyz/.local/state/codex/benchmarks/gripgrep-single-literal-fixed-match-only-20270101/single-literal-fixed-match-only-candidate-fixed-fold-20270102-190636.jsonl`
+
+### Current fixed-fold match-only all-miss profile (diagnostic, 2027-01-02)
+
+Profiled the published `9e73605` `-F -i -o NEEDLE` path on the 125,000,001-byte
+all-miss corpus with the `nexxxxxx` false-prefix on every row. The fixture had
+24 files and 6,000,000 rows; the profile repeated those file operands 200 times
+on CPU 9 with warm cache. Before sampling, grip/gg, ripgrep, and GNU grep
+matched 0 stdout bytes, empty stderr, and exit status 1 across all 4,800 file
+operands.
+
+GNU gprofng 2.42 collected 75 ms of CPU samples during a 7.598 s instrumented
+run. Exclusive samples were `read` 61.33%, `gs_scan_pair` 21.33%, and
+`gs_scan_any` 12.00%. An initial 20-repeat pilot collected only 7 ms and was
+too small to rank; it is retained only as a cost note. The 200-repeat profile
+workflow took 43.050 s and the exclusive target took 47.66 s with no scheduler
+wait. The sampling result shows input reads and scanning dominate this
+all-miss mode, but does not isolate a new Goose-side optimization. Keep the
+published candidate, do not revive rejected scanner changes, and require new
+evidence before selecting another candidate.
+
+Profile report:
+`/home/kyz/go/src/gripgrep/build/.codex-checklists/gripgrep-fixed-fold-match-only-miss-postscan-200x-20270102.md`.
