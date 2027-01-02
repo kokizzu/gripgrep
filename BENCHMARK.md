@@ -14760,7 +14760,10 @@ Measured source `4db02503e7b0f4ea22af12cea7bfcf0dd080fd7f` with the pinned
 warm-up, and seven warm-cache samples. The regex was
 `needle|target-[0-9]{2}`; `target-42` was disabled and `nexxxxxx` occupied each
 nonmatch row. A regular-file output sink includes match-output work in the
-timings.
+timings. Matched `/dev/null` timings are excluded because GNU grep 3.11 has a
+fast path for stdout directed to `/dev/null`; on this workload it stopped
+after the first matching line per file. The all-miss case cannot take that
+path, but all three rows below use the file sink for consistent measurement.
 
 Before timing, the benchmark checked sorted stdout byte-for-byte across gg,
 ripgrep, and GNU grep, required empty stderr, and checked matching exit
@@ -14773,13 +14776,15 @@ returned status 1. Fixed-string and context controls passed the same checks.
 | Dense hit (`needle` every 2 rows) | 3,000,000 | 194,500,001 | 523.698 | 704.683 | 658.045 |
 | All miss | 0 | 0 | 48.009 | 37.792 | 128.713 |
 
-On sparse input gg was about 7% slower than ripgrep and its timing ranges
-overlapped. On dense input gg was faster than both references. On all-miss
-input gg was about 27% slower than ripgrep while remaining faster than GNU
-grep; the ranges were nearly separated. The miss result is the next profile
-candidate because it isolates scanning with no match-output work. No search
-code changed in this comparison. The pinned runs took 16.53 s (sparse),
-378.82 s (dense), and 13.79 s (miss).
+On sparse input gg was about 7% slower than ripgrep and their timing ranges
+overlapped. Dense medians favored gg, but the samples were highly variable:
+the default regex range was 443–664 ms for gg, 658–850 ms for ripgrep, and
+615 ms–23.2 s for GNU grep. Treat the dense result as inconclusive and do not
+claim a performance win from it. On all-miss input gg was about 27% slower
+than ripgrep while remaining faster than GNU grep; the ranges were nearly
+separated. The miss result is the next profile candidate because it isolates
+scanning with no match-output work. No search code changed in this comparison.
+The pinned runs took 16.53 s (sparse), 378.82 s (dense), and 13.79 s (miss).
 
 Per-case reports with raw samples and parity details:
 
