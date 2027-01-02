@@ -15104,3 +15104,28 @@ parked until new evidence identifies a separate mechanism.
 
 Profile report:
 `/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-miss-8m-800x-20270102.md`.
+
+### Recursive fixed high-collision match-only profile (diagnostic, 2027-01-02)
+
+Profiled the recursive fixed match-only path (`-F -o -e needle -e target-42`)
+on the preserved 16-file, 8,388,608-byte `A` tree. The profile used source
+`18176f0`, CPU 9, and 800 repeats of the same root path. The current-source
+throughput matrix at `34a1a81` has no intervening search-source changes through
+`18176f0` or the current documentation-only `532ae7b`. On CPU 9, gg/ripgrep/GNU
+grep measured 428.6/1,394.7/979.4 MiB/s for this exact workload; the full
+matrix passed exact stdout/stderr/exit-status parity for all 576 timed launches.
+
+The profile's preflight matched 6,963,200 stdout bytes, empty stderr, and
+status 0 across the same 800 root operands. GNU gprofng 2.42 collected 92 ms
+of CPU samples in 9.316 s; the full profile workflow took 23.923 s. The heavy
+target took 310.19 s overall because it rebuilt the main binary and both
+PCRE2 variants. The largest exclusive samples were `process_line` and
+`regex_find_end` (19.57% each), `find_line_regex_match` (14.13%),
+`process_chunk_with_fixed_hint` (11.96%), and `gs_scan_any` (8.70%).
+`print_only_matching` was 1.09%. The profile repeats shared line, regex-end,
+and chunk costs seen in the dense and all-miss fixed profiles; it isolates no
+new Goose-side bottleneck, so no source change was selected. Keep all rejected
+shared-scan candidates parked.
+
+Profile report:
+`/home/kyz/.local/state/codex/benchmarks/gripgrep-gprofng-recursive-fixed-match-only-a-8m-800x-20270102.md`.
